@@ -50,10 +50,8 @@ public sealed partial class AppDatabase
     public IReadOnlyList<MessageRecord> GetDirectMessages(string contactId, int limit = 500, long? beforeSortDate = null)
     {
         using var c = Open();
-        var rows = c.Query<MessageRecord>("""
-            SELECT * FROM Messages WHERE ContactId=@contactId AND (@before IS NULL OR SortDate < @before)
-            ORDER BY SortDate DESC LIMIT @limit
-            """, new { contactId, limit, before = beforeSortDate }).ToList();
+        var rows = c.Query<MessageRecord>("SELECT * FROM Messages WHERE ContactId=@contactId" + PageBySortDate(beforeSortDate),
+            new { contactId, limit, before = beforeSortDate }).AsList();
         rows.Reverse();
         return rows;
     }
@@ -61,13 +59,15 @@ public sealed partial class AppDatabase
     public IReadOnlyList<MessageRecord> GetChannelMessages(string radioId, int channelIndex, int limit = 500, long? beforeSortDate = null)
     {
         using var c = Open();
-        var rows = c.Query<MessageRecord>("""
-            SELECT * FROM Messages WHERE RadioId=@radioId AND ChannelIndex=@channelIndex AND (@before IS NULL OR SortDate < @before)
-            ORDER BY SortDate DESC LIMIT @limit
-            """, new { radioId, channelIndex, limit, before = beforeSortDate }).ToList();
+        var rows = c.Query<MessageRecord>("SELECT * FROM Messages WHERE RadioId=@radioId AND ChannelIndex=@channelIndex" + PageBySortDate(beforeSortDate),
+            new { radioId, channelIndex, limit, before = beforeSortDate }).AsList();
         rows.Reverse();
         return rows;
     }
+
+    // A nullable OR predicate prevents SQLite seeking directly to the requested point in the date index.
+    private static string PageBySortDate(long? before) =>
+        (before.HasValue ? " AND SortDate < @before" : "") + " ORDER BY SortDate DESC, rowid DESC LIMIT @limit";
 
     public MessageRecord? GetLastDirectMessage(string contactId)
     {
@@ -138,8 +138,7 @@ public sealed partial class AppDatabase
     public int IncrementHeardRepeats(string id)
     {
         using var c = Open();
-        c.Execute("UPDATE Messages SET HeardRepeats=HeardRepeats+1 WHERE Id=@id", new { id });
-        return c.ExecuteScalar<int>("SELECT HeardRepeats FROM Messages WHERE Id=@id", new { id });
+        return c.ExecuteScalar<int>("UPDATE Messages SET HeardRepeats=HeardRepeats+1 WHERE Id=@id RETURNING HeardRepeats", new { id });
     }
 
     public void ResetHeardRepeats(string id)
@@ -200,13 +199,13 @@ public sealed partial class AppDatabase
         using var c = Open();
         return c.Query<MessageRecord>("""
             SELECT * FROM Messages WHERE RadioId=@radioId AND Text LIKE @q ESCAPE '\' ORDER BY SortDate DESC LIMIT @limit
-            """, new { radioId, q = "%" + query.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%", limit }).ToList();
+            """, new { radioId, q = "%" + query.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%", limit }).AsList();
     }
 
     public IReadOnlyList<MessageRecord> GetPendingOutgoing(string radioId)
     {
         using var c = Open();
-        return c.Query<MessageRecord>("SELECT * FROM Messages WHERE RadioId=@radioId AND Direction=1 AND Status IN (0,1,5)", new { radioId }).ToList();
+        return c.Query<MessageRecord>("SELECT * FROM Messages WHERE RadioId=@radioId AND Direction=1 AND Status IN (0,1,5)", new { radioId }).AsList();
     }
 
     public int FailStuckOutgoing(string radioId)
@@ -226,13 +225,13 @@ public sealed partial class AppDatabase
     public IReadOnlyList<MessageRepeatRecord> GetRepeats(string messageId)
     {
         using var c = Open();
-        return c.Query<MessageRepeatRecord>("SELECT * FROM MessageRepeats WHERE MessageId=@messageId ORDER BY ReceivedAt", new { messageId }).ToList();
+        return c.Query<MessageRepeatRecord>("SELECT * FROM MessageRepeats WHERE MessageId=@messageId ORDER BY ReceivedAt", new { messageId }).AsList();
     }
 
     public bool RepeatExistsForRxEntry(string rxLogEntryId)
     {
         using var c = Open();
-        return c.ExecuteScalar<long>("SELECT COUNT(*) FROM MessageRepeats WHERE RxLogEntryId=@rxLogEntryId", new { rxLogEntryId }) > 0;
+        return c.ExecuteScalar<bool>("SELECT EXISTS(SELECT 1 FROM MessageRepeats WHERE RxLogEntryId=@rxLogEntryId)", new { rxLogEntryId });
     }
 
     // MARK: Reactions
@@ -252,7 +251,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<ReactionRecord> GetReactions(string messageId)
     {
         using var c = Open();
-        return c.Query<ReactionRecord>("SELECT * FROM Reactions WHERE MessageId=@messageId ORDER BY ReceivedAt", new { messageId }).ToList();
+        return c.Query<ReactionRecord>("SELECT * FROM Reactions WHERE MessageId=@messageId ORDER BY ReceivedAt", new { messageId }).AsList();
     }
 
     public void DeleteReaction(string messageId, string senderName, string emoji)
@@ -277,22 +276,21 @@ public sealed partial class AppDatabase
     public IReadOnlyList<RxLogRecord> GetRxLog(string radioId, int limit = 1000)
     {
         using var c = Open();
-        var rows = c.Query<RxLogRecord>("SELECT * FROM RxLog WHERE RadioId=@radioId ORDER BY ReceivedAt DESC LIMIT @limit", new { radioId, limit }).ToList();
-        return rows;
+        return c.Query<RxLogRecord>("SELECT * FROM RxLog WHERE RadioId=@radioId ORDER BY ReceivedAt DESC, rowid DESC LIMIT @limit", new { radioId, limit }).AsList();
     }
 
     public IReadOnlyList<RxLogRecord> GetRxLogForChannel(string radioId, int channelIndex, long senderTimestamp)
     {
         using var c = Open();
         return c.Query<RxLogRecord>("SELECT * FROM RxLog WHERE RadioId=@radioId AND ChannelIndex=@channelIndex AND SenderTimestamp=@senderTimestamp ORDER BY ReceivedAt",
-            new { radioId, channelIndex, senderTimestamp }).ToList();
+            new { radioId, channelIndex, senderTimestamp }).AsList();
     }
 
     public IReadOnlyList<RxLogRecord> GetRecentRxLogByStatus(string radioId, DecryptStatus status, long sinceMs)
     {
         using var c = Open();
         return c.Query<RxLogRecord>("SELECT * FROM RxLog WHERE RadioId=@radioId AND DecryptStatus=@s AND ReceivedAt>=@sinceMs",
-            new { radioId, s = (int)status, sinceMs }).ToList();
+            new { radioId, s = (int)status, sinceMs }).AsList();
     }
 
     public void UpdateRxLogDecryption(string id, int? channelIndex, string? channelName, long? senderTimestamp, string? decodedText, DecryptStatus status)
@@ -310,9 +308,13 @@ public sealed partial class AppDatabase
 
     public void TrimRxLog(string radioId, int keep)
     {
+        // Negative LIMIT previously meant "keep all". Only collect the excess rowids, never a set of all retained IDs.
+        if (keep < 0) return;
         using var c = Open();
-        c.Execute("DELETE FROM RxLog WHERE RadioId=@radioId AND Id NOT IN (SELECT Id FROM RxLog WHERE RadioId=@radioId ORDER BY ReceivedAt DESC LIMIT @keep)",
-            new { radioId, keep });
+        c.Execute("""
+            DELETE FROM RxLog WHERE rowid IN (
+                SELECT rowid FROM RxLog WHERE RadioId=@radioId ORDER BY ReceivedAt DESC, rowid DESC LIMIT -1 OFFSET @keep)
+            """, new { radioId, keep });
     }
 
     // MARK: Remote sessions & rooms
@@ -320,7 +322,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<RemoteSessionRecord> GetRemoteSessions(string radioId)
     {
         using var c = Open();
-        return c.Query<RemoteSessionRecord>("SELECT * FROM RemoteSessions WHERE RadioId=@radioId ORDER BY LastActivity DESC", new { radioId }).ToList();
+        return c.Query<RemoteSessionRecord>("SELECT * FROM RemoteSessions WHERE RadioId=@radioId ORDER BY LastActivity DESC", new { radioId }).AsList();
     }
 
     public RemoteSessionRecord? GetRemoteSession(string id)
@@ -382,13 +384,13 @@ public sealed partial class AppDatabase
     public bool RoomMessageExists(string sessionId, string dedupKey)
     {
         using var c = Open();
-        return c.ExecuteScalar<long>("SELECT COUNT(*) FROM RoomMessages WHERE SessionId=@sessionId AND DedupKey=@dedupKey", new { sessionId, dedupKey }) > 0;
+        return c.ExecuteScalar<bool>("SELECT EXISTS(SELECT 1 FROM RoomMessages WHERE SessionId=@sessionId AND DedupKey=@dedupKey)", new { sessionId, dedupKey });
     }
 
     public IReadOnlyList<RoomMessageRecord> GetRoomMessages(string sessionId, int limit = 500)
     {
         using var c = Open();
-        var rows = c.Query<RoomMessageRecord>("SELECT * FROM RoomMessages WHERE SessionId=@sessionId ORDER BY Timestamp DESC, CreatedAt DESC LIMIT @limit", new { sessionId, limit }).ToList();
+        var rows = c.Query<RoomMessageRecord>("SELECT * FROM RoomMessages WHERE SessionId=@sessionId ORDER BY Timestamp DESC, CreatedAt DESC LIMIT @limit", new { sessionId, limit }).AsList();
         rows.Reverse();
         return rows;
     }
@@ -443,7 +445,7 @@ public sealed partial class AppDatabase
     {
         using var c = Open();
         return c.Query<NodeSnapshotRecord>("SELECT * FROM NodeSnapshots WHERE RadioId=@radioId AND PublicKey=@publicKey AND CapturedAt>=@sinceMs ORDER BY CapturedAt",
-            new { radioId, publicKey, sinceMs }).ToList();
+            new { radioId, publicKey, sinceMs }).AsList();
     }
 
     public void DeleteSnapshots(string radioId, byte[] publicKey)
@@ -457,7 +459,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<TracePathRecord> GetTracePaths(string radioId)
     {
         using var c = Open();
-        return c.Query<TracePathRecord>("SELECT * FROM TracePaths WHERE RadioId=@radioId ORDER BY CreatedAt DESC", new { radioId }).ToList();
+        return c.Query<TracePathRecord>("SELECT * FROM TracePaths WHERE RadioId=@radioId ORDER BY CreatedAt DESC", new { radioId }).AsList();
     }
 
     public void SaveTracePath(TracePathRecord t)

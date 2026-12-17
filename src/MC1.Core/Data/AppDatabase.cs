@@ -151,7 +151,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<RadioRecord> GetRadios()
     {
         using var c = Open();
-        return c.Query<RadioRecord>("SELECT * FROM Radios ORDER BY LastConnected DESC").ToList();
+        return c.Query<RadioRecord>("SELECT * FROM Radios ORDER BY LastConnected DESC").AsList();
     }
 
     public void UpsertRadio(RadioRecord r)
@@ -191,7 +191,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<ContactRecord> GetContacts(string radioId)
     {
         using var c = Open();
-        return c.Query<ContactRecord>("SELECT * FROM Contacts WHERE RadioId=@radioId ORDER BY Name COLLATE NOCASE", new { radioId }).ToList();
+        return c.Query<ContactRecord>("SELECT * FROM Contacts WHERE RadioId=@radioId ORDER BY Name COLLATE NOCASE", new { radioId }).AsList();
     }
 
     public ContactRecord? GetContact(string id)
@@ -317,7 +317,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<ContactRecord> GetBlockedContacts(string radioId)
     {
         using var c = Open();
-        return c.Query<ContactRecord>("SELECT * FROM Contacts WHERE RadioId=@radioId AND IsBlocked=1", new { radioId }).ToList();
+        return c.Query<ContactRecord>("SELECT * FROM Contacts WHERE RadioId=@radioId AND IsBlocked=1", new { radioId }).AsList();
     }
 
     // MARK: Discovered nodes
@@ -325,7 +325,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<DiscoveredNodeRecord> GetDiscoveredNodes(string radioId)
     {
         using var c = Open();
-        return c.Query<DiscoveredNodeRecord>("SELECT * FROM DiscoveredNodes WHERE RadioId=@radioId ORDER BY LastHeard DESC", new { radioId }).ToList();
+        return c.Query<DiscoveredNodeRecord>("SELECT * FROM DiscoveredNodes WHERE RadioId=@radioId ORDER BY LastHeard DESC", new { radioId }).AsList();
     }
 
     /// <returns>(record, isNew)</returns>
@@ -369,7 +369,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<ChannelRecord> GetChannels(string radioId)
     {
         using var c = Open();
-        return c.Query<ChannelRecord>("SELECT * FROM Channels WHERE RadioId=@radioId ORDER BY Idx", new { radioId }).ToList();
+        return c.Query<ChannelRecord>("SELECT * FROM Channels WHERE RadioId=@radioId ORDER BY Idx", new { radioId }).AsList();
     }
 
     public ChannelRecord? GetChannel(string radioId, int idx)
@@ -439,7 +439,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<BlockedSenderRecord> GetBlockedSenders(string radioId)
     {
         using var c = Open();
-        return c.Query<BlockedSenderRecord>("SELECT * FROM BlockedSenders WHERE RadioId=@radioId ORDER BY Name", new { radioId }).ToList();
+        return c.Query<BlockedSenderRecord>("SELECT * FROM BlockedSenders WHERE RadioId=@radioId ORDER BY Name", new { radioId }).AsList();
     }
 
     public void BlockSender(string radioId, string name)
