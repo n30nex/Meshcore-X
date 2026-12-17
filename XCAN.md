@@ -1,14 +1,14 @@
 # MeshCore-XCAN for Windows
 
-**Windows x64 · Hashtag channel test build**
+**Windows x64 · 1.3.1-xcan.1**
 
-This source build adds Beacon chat details for standard hashtag channels. The published 1.3.0-xcan.1 download has these controls in Public only.
+**New in 1.3.1** — Standard hashtag channels such as **#ykf** now show the same Beacon receiver counts, timelines and path maps as Public. XCAN checks existing RX captures when you open the chat.
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
 ## Get started
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.3.0-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.3.1-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.
@@ -16,9 +16,9 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 The app remembers your choice. The top-right region button and **Settings → General → Beacon region** let you change it or turn Beacon off. **Skip for now** keeps it off until you choose a region. The picker uses a built-in directory when the live list is unavailable.
 
-## Upgrade from the XCAN preview
+## Upgrade from an earlier XCAN version
 
-Exit XCAN, back up the entire `%APPDATA%\MeshCore-XCAN` folder and extract the new ZIP into a fresh application folder. Open the new executable. It reuses the regular XCAN profile and adds database indexes automatically. Legacy MeshCore and Map Lab profiles stay separate. Keep the previous application folder and backup in case you need to roll back.
+Exit XCAN completely, including the tray icon. Back up the entire `%APPDATA%\MeshCore-XCAN` folder and extract the new ZIP into a fresh application folder. Open the new executable. It reuses the regular XCAN profile, including your contacts, chats and RX log. Legacy MeshCore and Map Lab profiles stay separate. Keep the previous application folder and backup in case you need to roll back.
 
 ## Démarrage rapide
 
@@ -26,7 +26,7 @@ Décompressez le fichier ZIP et lancez **MeshCore-XCAN-x64.exe**. Choisissez la 
 
 La suggestion par IP est facultative. Elle envoie une requête à **ipwho.is**, qui voit votre adresse IP publique. Seul le code régional confirmé est enregistré par XCAN. Vous pouvez aussi choisir votre région manuellement ou ignorer cette étape.
 
-Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Dans cette version d’essai, ouvrez **Public** ou un canal à mot-clic comme **#ykf**, puis choisissez **Find A/B** et **A/B map** pour comparer deux réceptions du même message.
+Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Depuis la version 1.3.1, les canaux à mot-clic comme **#ykf** offrent les mêmes outils Beacon que **Public**. Sélectionnez le nombre de stations réceptrices pour voir les trajets ou choisissez **Find A/B** puis **A/B map** pour comparer deux réceptions du même message.
 
 ## Compare messages in Public and hashtag channels
 
