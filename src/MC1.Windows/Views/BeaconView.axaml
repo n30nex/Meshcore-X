@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.BeaconView"
+             x:DataType="vm:BeaconViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="{Binding Inset}" Spacing="9">
+      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+          <TextBlock Classes="h2" Text="Beacon" />
+          <TextBlock Classes="hint" IsVisible="{Binding IsBrowser}" Text="Recent YKF repeaters · Read only" />
+          <TextBlock Classes="hint" IsVisible="{Binding !IsBrowser}" Text="Compare adverts using this contact’s public key on Canadaverse Beacon." />
+        </StackPanel>
+        <Button Grid.Column="1" Content="Load Beacon" Classes="accent" Command="{Binding RefreshCommand}" IsVisible="{Binding !Opened}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshCommand}" IsVisible="{Binding Opened}" IsEnabled="{Binding !Busy}" VerticalAlignment="Center" />
+      </Grid>
+      <ComboBox IsVisible="{Binding IsBrowser}" IsEnabled="{Binding !Busy}" ItemsSource="{Binding Repeaters}" SelectedItem="{Binding SelectedNode}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" PlaceholderText="Choose a YKF repeater" MaxDropDownHeight="330">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BeaconChoice">
+            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding Busy}" />
+      <TextBlock Classes="hint" Foreground="{DynamicResource App.Warning}" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Spacing="10" IsVisible="{Binding HasNode}">
+        <TextBlock Text="{Binding Summary}" Classes="h3" TextWrapping="Wrap" />
+        <Border Classes="group" Padding="12">
+          <Grid ColumnDefinitions="*,*,*">
+            <StackPanel Spacing="5" Margin="0,0,6,0">
+              <TextBlock Classes="hint" Text="My RX log" />
+              <TextBlock FontWeight="SemiBold" Text="{Binding LocalHeard}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="5" Margin="2,0,6,0">
+              <TextBlock Classes="hint" Text="YKF region" />
+              <TextBlock FontWeight="SemiBold" Text="{Binding YkfHeard}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="5">
+              <TextBlock Classes="hint" Text="Beacon network" />
+              <TextBlock FontWeight="SemiBold" Text="{Binding NetworkHeard}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <TextBlock Text="Advert paths" Classes="h2" Margin="0,6,0,0" />
+        <StackPanel IsVisible="{Binding HasAdverts}" Spacing="6" IsEnabled="{Binding !Busy}">
+          <WrapPanel>
+            <Button Content="Latest" Command="{Binding LatestCommand}" Margin="0,0,6,3" />
+            <Button Content="Last shared" Command="{Binding LastSharedCommand}" IsEnabled="{Binding HasShared}" Margin="0,0,0,3"
+                    ToolTip.Tip="Most recent advert in both Beacon and this radio’s RX log." ToolTip.ShowOnDisabled="True" />
+          </WrapPanel>
+          <ComboBox ItemsSource="{Binding Adverts}" SelectedItem="{Binding SelectedAdvert}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MaxDropDownHeight="280">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:AdvertChoice">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <TextBlock Text="{Binding Comparison}" TextWrapping="Wrap" FontWeight="SemiBold" />
+        <SelectableTextBlock Text="{Binding PacketInfo}" IsVisible="{Binding HasAdverts}" FontSize="12" Classes="mono" Foreground="{DynamicResource App.TextSecondary}" TextWrapping="Wrap" />
+        <ItemsControl ItemsSource="{Binding Paths}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PathRow">
+              <Border Classes="card" Margin="0,0,0,7" Padding="12,10">
+                <StackPanel Spacing="5">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Receiver}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Signal}" Classes="caption" VerticalAlignment="Center" MaxWidth="184" TextWrapping="Wrap" />
+                  </Grid>
+                  <SelectableTextBlock Text="{Binding Route}" TextWrapping="Wrap" />
+                  <TextBlock Classes="hint" Text="{Binding Details}" />
+                  <TextBlock Classes="hint" IsVisible="{Binding Uncertain}" Foreground="{DynamicResource App.Warning}" Text="A question mark indicates an unknown or ambiguous repeater." />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="link" Content="{Binding MoreLabel}" Command="{Binding TogglePathsCommand}" IsVisible="{Binding HasMore}" />
+        <TextBlock Classes="hint" Text="Up to 10 adverts from the latest 200 Beacon reports. The local sample includes up to 50 receptions in 7 days. Signal is measured at each receiver." />
+        <TextBlock Classes="hint" Text="{Binding Updated}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

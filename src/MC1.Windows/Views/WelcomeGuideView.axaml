@@ -7,6 +7,8 @@
              x:DataType="vm:WelcomeGuideViewModel">
   <Grid RowDefinitions="Auto,*,Auto" Margin="28,20,28,22" MinHeight="400">
     <!-- Skip -->
+    <Button Grid.Row="0" Classes="link" Content="Browse Beacon · YKF" HorizontalAlignment="Left" Command="{Binding BrowseBeaconCommand}"
+            ToolTip.Tip="View live regional repeaters and advert paths without connecting a radio." />
     <Button Grid.Row="0" Classes="link" Content="{l:T 'Skip'}" HorizontalAlignment="Right" Command="{Binding SkipCommand}" IsVisible="{Binding ShowSkip}" />
 
     <!-- The page -->
@@ -54,8 +56,8 @@
           </Grid>
           <Grid ColumnDefinitions="*,Auto" Margin="14,10">
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{l:T 'Windows notifications'}" />
-              <TextBlock Text="{l:T 'For new messages, with quick reply'}" Classes="caption" />
+              <TextBlock Text="{l:T 'In-app notifications'}" />
+              <TextBlock Text="{l:T 'Shown only inside Beacon Test'}" Classes="caption" />
             </StackPanel>
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding Notifications}" OnContent="" OffContent="" />
           </Grid>

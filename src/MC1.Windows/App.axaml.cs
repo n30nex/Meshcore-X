@@ -37,10 +37,9 @@ public partial class App : Application
 
             var dialogs = new DialogService();
             AppHost.Dialogs = dialogs;
-            var inApp = new InAppNotifier();
-            _core.Notifier = inApp;
+            _core.Notifier = new InAppNotifier();
 #if WINDOWS
-            Platform.Windows.WindowsPlatform.Initialize(_core, inApp);
+            Platform.Windows.WindowsPlatform.Initialize(_core);
 #endif
             // The window first, without its data: with the start-up animation, its dark first frame shows straight
             // away while the pages are built behind it, and the animation starts once they're ready (so it doesn't
@@ -194,9 +193,6 @@ public partial class App : Application
             }
         }
         catch { /* shutting down anyway */ }
-#if WINDOWS
-        Platform.Windows.WindowsPlatform.Shutdown();
-#endif
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.Shutdown();
     }
 

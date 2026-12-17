@@ -1,3 +1,5 @@
+> **Beacon Test branch** · See [the test guide](BEACON-TEST.md) for the isolated Windows build, YKF repeater browser, and contact path comparison. The original project information and releases follow below.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">

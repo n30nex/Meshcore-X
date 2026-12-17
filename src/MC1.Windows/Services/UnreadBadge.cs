@@ -25,10 +25,11 @@ public static class UnreadBadge
         var enabled = AppHost.Core?.Settings.Current.ShowUnreadOnTaskbar ?? true;
         var shown = enabled ? unread : 0;
         var window = (app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        if (window is not null) window.Title = unread > 0 ? $"MeshCore ({unread})" : "MeshCore";
+        var title = app.Name ?? "MeshCore · Beacon Test";
+        if (window is not null) window.Title = unread > 0 ? $"{title} ({unread})" : title;
         if (TrayIcon.GetIcons(app) is { Count: > 0 } icons)
         {
-            icons[0].ToolTipText = unread > 0 ? L.Plural(unread, "MeshCore — {0} unread message", "MeshCore — {0} unread messages") : "MeshCore";
+            icons[0].ToolTipText = unread > 0 ? title + " — " + L.Plural(unread, "{0} unread message", "{0} unread messages") : title;
             if (shown != _last)
             {
                 try

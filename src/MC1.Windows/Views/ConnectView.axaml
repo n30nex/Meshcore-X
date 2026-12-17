@@ -129,7 +129,10 @@
           </StackPanel>
         </StackPanel>
       </Border>
-      <Button Content="{l:T 'Close'}" HorizontalAlignment="Right" Command="{Binding CancelCommand}" />
+      <Grid ColumnDefinitions="*,Auto">
+        <Button Classes="link" Content="Browse Beacon · YKF" Command="{Binding BrowseBeaconCommand}" IsEnabled="{Binding !IsConnecting}" />
+        <Button Grid.Column="1" Content="{l:T 'Close'}" HorizontalAlignment="Right" Command="{Binding CancelCommand}" />
+      </Grid>
     </StackPanel>
   </Grid>
 </UserControl>

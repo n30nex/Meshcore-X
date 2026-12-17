@@ -6,15 +6,14 @@ using Windows.Devices.Geolocation;
 
 namespace MC1.Windows.Platform.Windows;
 
-/// <summary>Wires Windows-only services (Bluetooth LE, toasts, location, COM port names, meshcore:// links) into the app.</summary>
+/// <summary>Windows services scoped to this instance. Leave meshcore://, startup, system toasts
+/// and lock-screen integration to the regular installation.</summary>
 public static class WindowsPlatform
 {
-    public static void Initialize(MeshApp core, InAppNotifier inApp)
+    public static void Initialize(MeshApp core)
     {
         core.BluetoothTransportFactory = t => new WinBleTransport(WinBleTransport.ParseAddress(t.Address), t.DisplayName, () => core.Settings.Current.BluetoothPin, core.Log);
         AppHost.Bluetooth = new WinBleScanner();
-        try { inApp.System = new ToastNotifier(core); }
-        catch (Exception ex) { core.Log.Warn("Toast", "Windows notifications unavailable: " + ex.Message); }
         AppHost.GetPcLocation = GetLocationAsync;
         WavPlayer.Initialize(core.Log);
         Controls.StartupSplash.PlayWav = WavPlayer.Play;
@@ -28,18 +27,8 @@ public static class WindowsPlatform
             try { TaskbarOverlay.Set(window, count); }
             catch (Exception ex) { core.Log.Debug("App", "Taskbar badge unavailable: " + ex.Message); }
         };
-        RegisterUrlProtocol(core);
         AppHost.SystemAnimationsEnabled = ClientAreaAnimationsEnabled;
-        AppHost.GetAutoStart = AutoStart.IsEnabled;
-        AppHost.SetAutoStart = on => AutoStart.Set(on, core);
-        AutoStart.RefreshPath(core);
-        LockScreenStatus.Initialize(core);
-        LiveStatusHub.StartPipeServer(m => core.Log.Info("Widget", m));
-        AppHost.LockScreenStatusChanged = on => { if (!on) LockScreenStatus.Hide(); };
-        AppHost.Widget = new LockScreenWidgetInstaller(core);
     }
-
-    public static void Shutdown() => ToastNotifier.Shutdown();
 
     [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
     private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, out int pvParam, uint fWinIni);
@@ -95,22 +84,5 @@ public static class WindowsPlatform
             }
         }
         return map;
-    }
-
-    /// <summary>Registers meshcore:// links for the current user so shared channel/contact links open the app.</summary>
-    private static void RegisterUrlProtocol(MeshApp core)
-    {
-        try
-        {
-            var exe = Environment.ProcessPath;
-            if (exe is null) return;
-            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Classes\meshcore");
-            key.SetValue("", "URL:MeshCore link");
-            key.SetValue("URL Protocol", "");
-            using (var icon = key.CreateSubKey("DefaultIcon")) icon.SetValue("", $"\"{exe}\",0");
-            using var cmd = key.CreateSubKey(@"shell\open\command");
-            cmd.SetValue("", $"\"{exe}\" \"%1\"");
-        }
-        catch (Exception ex) { core.Log.Debug("App", "Couldn't register meshcore:// links: " + ex.Message); }
     }
 }

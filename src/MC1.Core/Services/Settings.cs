@@ -20,14 +20,15 @@ public sealed record ConnectionTarget(ConnectionKind Kind, string Address, strin
     };
 }
 
-/// <summary>User preferences persisted as JSON in %APPDATA%\MeshCore\settings.json.</summary>
+/// <summary>User preferences persisted as JSON under the current AppPaths root.</summary>
 public sealed class AppSettings
 {
     // Connection
     public ConnectionTarget? LastConnection { get; set; }
     public List<ConnectionTarget> RecentConnections { get; set; } = [];
     public bool AutoReconnect { get; set; } = true;
-    public bool ConnectOnLaunch { get; set; } = true;
+    // Test builds should never grab the companion from another running client on launch.
+    public bool ConnectOnLaunch { get; set; }
     public string BluetoothPin { get; set; } = "123456";
     /// <summary>Radio id → its Bluetooth and WiFi links, so either can be used (switch, reconnect). Empty in older settings.</summary>
     public Dictionary<string, SavedRadioLinks> RadioLinks { get; set; } = new();
@@ -67,7 +68,7 @@ public sealed class AppSettings
     public bool NotifyNewContacts { get; set; } = true;
     public bool NotifyLowBattery { get; set; } = true;
     public bool NotificationSound { get; set; } = true;
-    public bool MinimizeToTray { get; set; } = true;
+    public bool MinimizeToTray { get; set; }
 
     // Map
     public string MapLayer { get; set; } = "Standard";
@@ -136,7 +137,7 @@ public sealed class AppSettings
     /// <summary>Play the start-up animation when MeshCore starts (not when the window is reopened from the tray).</summary>
     public bool StartupAnimation { get; set; } = true;
     /// <summary>Sound effects with the start-up animation.</summary>
-    public bool StartupSound { get; set; } = true;
+    public bool StartupSound { get; set; }
 
     /// <summary>Radio id → the preset last applied from this app (to tell apart presets with the same settings).</summary>
     public Dictionary<string, string> AppliedRadioPresets { get; set; } = new();
@@ -281,7 +282,7 @@ public sealed class SecretStore
     private static byte[] Unprotect(byte[] data) =>
         OperatingSystem.IsWindows() ? ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser) : data;
 
-    private static readonly byte[] Entropy = "MeshCoreOne.Windows.v1"u8.ToArray();
+    private static readonly byte[] Entropy = "MeshCore.BeaconTest.Windows.v1"u8.ToArray();
 
     public string? GetPassword(byte[] nodeKey)
     {
@@ -302,26 +303,11 @@ public sealed class SecretStore
 /// <summary>Standard per-user folders.</summary>
 public static class AppPaths
 {
-    public static string Root { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MeshCore");
+    // Keep the test build independent of both MeshCore and its earlier MeshCoreOne profile.
+    public const string ProfileName = "MeshCore-Beacon-Test";
+    public static string Root { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProfileName);
+    public static string LocalRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProfileName);
 
-    /// <summary>Folder used before the app was renamed from "MeshCore One" to "MeshCore".</summary>
-    public static string LegacyRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MeshCoreOne");
-
-    /// <summary>
-    /// Moves the data of the old "MeshCore One" build to the new folder the first time the renamed app starts.
-    /// If the old folder can't be moved (e.g. the old version is still running) it keeps using it.
-    /// </summary>
-    public static void MigrateLegacyFolder()
-    {
-        try
-        {
-            var legacy = LegacyRoot;
-            if (Directory.Exists(Root) || !Directory.Exists(legacy)) return;
-            try { Directory.Move(legacy, Root); }
-            catch { Root = legacy; }
-        }
-        catch { /* first run or no access: start fresh in Root */ }
-    }
     public static string Database => Path.Combine(Root, "meshcoreone.db");
     public static string Settings => Path.Combine(Root, "settings.json");
     public static string Secrets => Path.Combine(Root, "secrets.bin");

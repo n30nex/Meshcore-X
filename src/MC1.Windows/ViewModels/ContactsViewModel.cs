@@ -46,6 +46,10 @@ public sealed class DiscoveredRow
 
 public sealed partial class ContactsViewModel : ViewModelBase
 {
+    [RelayCommand] private Task BrowseBeacon() => BeaconViewModel.BrowseAsync();
+
+    partial void OnDetailChanging(ContactDetailViewModel? value) => Detail?.Beacon.Cancel();
+
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
     private List<ContactRecord> _contacts = new();
@@ -323,10 +327,12 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
     {
         _main = main;
         Contact = contact;
+        Beacon = new BeaconViewModel(contact);
         Refresh();
     }
 
     public ContactRecord Contact { get; private set; }
+    public BeaconViewModel Beacon { get; }
     public ObservableCollection<DetailRow> Info { get; } = new();
     public ObservableCollection<DetailRow> Telemetry { get; } = new();
 

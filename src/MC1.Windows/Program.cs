@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
+using MC1.Core.Services;
 
 namespace MC1.Windows;
 
@@ -10,13 +11,12 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        _singleInstance = new Mutex(true, "MeshCoreOne.Windows.SingleInstance", out var isFirst);
+        _singleInstance = new Mutex(true, AppPaths.ProfileName + ".SingleInstance", out var isFirst);
         if (!isFirst && !args.Contains("--allow-multiple"))
         {
             SingleInstance.SignalExistingInstance(args);
             return 0;
         }
-        MC1.Core.Services.AppPaths.MigrateLegacyFolder();
         try
         {
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
@@ -25,7 +25,7 @@ public static class Program
         {
             try
             {
-                var dir = MC1.Core.Services.AppPaths.Logs;
+                var dir = AppPaths.Logs;
                 Directory.CreateDirectory(dir);
                 File.AppendAllText(Path.Combine(dir, "crash.log"), $"{DateTime.Now:O} {ex}\n");
             }
@@ -58,7 +58,7 @@ public static class Program
 /// <summary>Brings the running instance to the front when the app is launched a second time.</summary>
 internal static class SingleInstance
 {
-    private const string PipeName = "MeshCoreOne.Windows.Activate";
+    private const string PipeName = AppPaths.ProfileName + ".Activate";
     public static event Action<string[]>? ActivationRequested;
 
     public static void SignalExistingInstance(string[] args)

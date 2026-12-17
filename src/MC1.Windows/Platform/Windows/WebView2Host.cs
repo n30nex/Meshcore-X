@@ -117,8 +117,7 @@ public static class WebView2Support
         return _env ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(DataFolder, "Profile"));
     }
 
-    private static string DataFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MeshCore", "WebView2");
+    private static string DataFolder => Path.Combine(AppPaths.LocalRoot, "WebView2");
 
     /// <summary>Single-file builds can't load WebView2Loader.dll from inside the bundle, so it's written to disk once.</summary>
     private static void PrepareLoader()

@@ -9,10 +9,10 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Title>MeshCore</Title>
-    <Product>MeshCore</Product>
-    <AssemblyTitle>MeshCore</AssemblyTitle>
-    <Description>MeshCore for Windows</Description>
+    <Title>MeshCore · Beacon Test</Title>
+    <Product>$(Title)</Product>
+    <AssemblyTitle>$(Title)</AssemblyTitle>
+    <Description>MeshCore · Beacon Test for Windows</Description>
     <Company>MeshCore</Company>
     <Copyright>GPL-3.0</Copyright>
   </PropertyGroup>
