@@ -61,7 +61,7 @@ public sealed partial class MapViewModel : ViewModelBase
         LoadPendingDownload();
     }
 
-    public ObservableCollection<MapMarker> Markers { get; } = new();
+    [ObservableProperty] private IReadOnlyList<MapMarker> _markers = [];
     public ObservableCollection<MapPolyline> Lines { get; } = new();
     /// <summary>
     /// The map layers for the layer picker, with their names in the app's language. The <see cref="MapLayerInfo.Id"/> (what's
@@ -108,6 +108,8 @@ public sealed partial class MapViewModel : ViewModelBase
     [ObservableProperty] private string _selDetail = "";
     [ObservableProperty] private string _selCoords = "";
     [ObservableProperty] private bool _selIsContact;
+    [ObservableProperty] private bool _selIsRepeater;
+    private PropagationRoute? _pathForInspection;
     [ObservableProperty] private bool _selIsDiscovered;
     [ObservableProperty] private bool _selCanMessage;
     [ObservableProperty] private bool _selCanManage;
@@ -225,9 +227,9 @@ public sealed partial class MapViewModel : ViewModelBase
                 Tag = c,
             });
         }
-        var known = contacts.Select(c => c.PublicKeyHex).ToHashSet();
         if (ShowDiscovered)
         {
+            var known = contacts.Select(c => c.PublicKeyHex).ToHashSet();
             foreach (var d in Core.Contacts.GetDiscovered().Where(d => d.HasLocation && !known.Contains(d.PublicKeyHex)))
             {
                 unfiltered++;
@@ -256,8 +258,8 @@ public sealed partial class MapViewModel : ViewModelBase
             list.Add(dup ? new MapMarker { Id = pm.Id, Latitude = pm.Latitude, Longitude = pm.Longitude, Label = "", Kind = pm.Kind, Color = pm.Color, Badge = pm.Badge } : pm);
         }
         if (_pin is not null) list.Add(_pin);
-        Markers.Clear();
-        foreach (var m in list) Markers.Add(m);
+        // Publish the complete snapshot in one change, even on a large contact sync.
+        Markers = list;
         var located = list.Count(m => m.Kind is not (MapMarkerKind.Self or MapMarkerKind.Pin or MapMarkerKind.Hop));
         Summary = Filter.IsActive
             ? L.F("{0} of {1} nodes with location match the filters", located, unfiltered)
@@ -269,6 +271,7 @@ public sealed partial class MapViewModel : ViewModelBase
     {
         HasSelection = value is not null;
         SelIsContact = value?.Tag is ContactRecord;
+        SelIsRepeater = value?.Tag is ContactRecord { ContactType: ContactType.Repeater };
         SelIsDiscovered = value?.Tag is DiscoveredNodeRecord;
         SelCanMessage = value?.Tag is ContactRecord { ContactType: ContactType.Chat or ContactType.Room or ContactType.Sensor };
         SelCanManage = value?.Tag is ContactRecord { ContactType: ContactType.Repeater or ContactType.Room or ContactType.Sensor };
@@ -314,33 +317,50 @@ public sealed partial class MapViewModel : ViewModelBase
     }
 
     /// <summary>Draws a route through the given repeater hashes (ending at this radio).</summary>
-    public void ShowPath(List<byte[]> hops)
+    public void ShowPath(List<byte[]> hops, bool trace = false)
     {
         _pathMarkers = new();
         var points = new List<(double Lat, double Lon)>();
+        var segmentStart = 0;
+        Lines.Clear();
+        void FinishSegment()
+        {
+            // Never draw a direct link across an unlocated hop.
+            if (points.Count - segmentStart >= 2)
+                Lines.Add(new MapPolyline { Points = points.GetRange(segmentStart, points.Count - segmentStart), Color = "#7C3AED", Thickness = 3.5 });
+            segmentStart = points.Count;
+        }
         var unresolved = 0;
+        var lookup = Core.Contacts.LookupPath();
+        var relays = hops.Select(h => MapLabTools.Relay(lookup, h, trace)).ToList();
+        relays.Add(new("Local radio", SelfLocation?.Lat, SelfLocation?.Lon));
+        _pathForInspection = new("Selected path", default, relays);
         for (var i = 0; i < hops.Count; i++)
         {
-            var hash = hops[i];
-            if (Core.Contacts.ResolveHopLocation(hash) is { } loc)
+            var point = relays[i];
+            if (point.Located)
             {
+                var loc = point.Location;
                 points.Add(loc);
                 _pathMarkers.Add(new MapMarker
                 {
                     Id = $"hop:{i}",
                     Latitude = loc.Lat,
                     Longitude = loc.Lon,
-                    Label = Core.Contacts.ResolveHopName(hash) ?? Convert.ToHexString(hash),
+                    Label = point.Name,
                     Kind = MapMarkerKind.Hop,
                     Color = "#7C3AED",
                     Badge = (i + 1).ToString(),
                 });
             }
-            else unresolved++;
+            else
+            {
+                unresolved++;
+                FinishSegment();
+            }
         }
         if (SelfLocation is { } me) points.Add(me);
-        Lines.Clear();
-        if (points.Count >= 2) Lines.Add(new MapPolyline { Points = points, Color = "#7C3AED", Thickness = 3.5 });
+        FinishSegment();
         HasPath = true;
         PathSummary = L.Plural(hops.Count, "{0} hop", "{0} hops") + (unresolved > 0 ? " · " + L.F("{0} without a known location", unresolved) : "");
         Reload();
@@ -350,6 +370,7 @@ public sealed partial class MapViewModel : ViewModelBase
     /// <summary>Shows a straight A→B link (line of sight tool).</summary>
     public void ShowSegment((double Lat, double Lon, string Label) a, (double Lat, double Lon, string Label) b)
     {
+        _pathForInspection = new("Selected link", default, [new(a.Label, a.Lat, a.Lon), new(b.Label, b.Lat, b.Lon)]);
         _pathMarkers =
         [
             new MapMarker { Id = "seg:a", Latitude = a.Lat, Longitude = a.Lon, Label = a.Label, Kind = MapMarkerKind.Hop, Color = "#E5484D", Badge = "A" },
@@ -366,6 +387,7 @@ public sealed partial class MapViewModel : ViewModelBase
     [RelayCommand]
     private void ClearPath()
     {
+        _pathForInspection = null;
         _pathMarkers.Clear();
         Lines.Clear();
         HasPath = false;
@@ -428,6 +450,34 @@ public sealed partial class MapViewModel : ViewModelBase
         _main.Navigate(Page.Chats);
         _main.Chats.OpenByKeyForce(MessageService.DmKey(c.Id));
     }
+
+    [RelayCommand]
+    private Task Heatmap() => Guard(() => MapActivityTools.ShowAsync(antenna: false));
+
+    [RelayCommand]
+    private Task Antennas() => Guard(() => MapActivityTools.ShowAsync(antenna: true));
+
+    [RelayCommand]
+    private Task Regions() => Guard(RegionalMapTools.ShowAsync);
+
+    [RelayCommand]
+    private Task RepeaterInfo() => SelectedMarker?.Tag is ContactRecord { ContactType: ContactType.Repeater } c
+        ? Guard(() => RegionalMapTools.InspectAsync(c)) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task InspectPath() => Guard(async () =>
+    {
+        if (_pathForInspection is { } route) { await MapLabTools.InspectAsync([route]); return; }
+        if (Core.RadioId is not { } id)
+        {
+            _main.ShowToast("No saved radio", "Select a radio with RX history, or open a path on the map.");
+            return;
+        }
+        var self = SelfLocation;
+        var lookup = Core.Contacts.LookupPath();
+        var paths = await Task.Run(() => MapLabTools.FromLog(Core.Db.GetRxLog(id, 256), lookup, self));
+        if (Core.RadioId == id) await MapLabTools.InspectAsync(paths);
+    });
 
     [RelayCommand]
     private void ShowSelectedContact()

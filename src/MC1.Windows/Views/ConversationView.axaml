@@ -80,7 +80,7 @@
 
     <Border DockPanel.Dock="Top" IsVisible="{Binding IsBeaconChannel}" Background="{DynamicResource App.Surface}"
             BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1" Padding="16,5">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
         <Button Classes="link" Command="{Binding ChooseBeaconRegionCommand}" ToolTip.Tip="Change Beacon region"
                 AutomationProperties.Name="Change Beacon region" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="6">
@@ -93,7 +93,10 @@
         <Button Grid.Column="2" Classes="link" IsVisible="{Binding HasBeaconMatch}" Content="Latest match"
                 ToolTip.Tip="Compare the newest matched message in this chat" Command="{Binding CompareBeaconCommand}"
                 CommandParameter="{Binding LatestBeaconMatch}" />
-        <Button Grid.Column="3" Classes="icon" IsEnabled="{Binding !BeaconBusy}" ToolTip.Tip="Refresh Beacon"
+        <Button Grid.Column="3" Classes="link" IsVisible="{Binding HasLocalPair}" Content="Find A/B" Margin="8,0,0,0"
+                ToolTip.Tip="Open a loaded message with multiple local receptions. Prefer paths with more adjacent repeater positions."
+                Command="{Binding FindLocalPairCommand}" />
+        <Button Grid.Column="4" Classes="icon" IsEnabled="{Binding !BeaconBusy}" ToolTip.Tip="Refresh Beacon"
                 AutomationProperties.Name="Refresh Beacon" Command="{Binding RefreshBeaconCommand}">
           <PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" />
         </Button>

@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:ctl="using:MC1.Windows.Controls"
+             x:Class="MC1.Windows.Views.PathComparisonView"
+             x:DataType="vm:PathComparisonViewModel">
+  <Panel Margin="16">
+    <ScrollViewer x:Name="Comparison" HorizontalScrollBarVisibility="Disabled">
+      <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" MinHeight="560">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <Border Classes="card" Padding="12,8">
+            <StackPanel Spacing="5">
+              <TextBlock Text="A   /   Solid blue" FontWeight="SemiBold"/>
+              <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival A"
+                        ItemsSource="{Binding Choices}" SelectedIndex="{Binding IndexA, Mode=TwoWay}"/>
+              <TextBlock Text="{Binding A.Details}" FontSize="13" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" Grid.Column="1" Padding="12,8">
+            <StackPanel Spacing="5">
+              <TextBlock Text="B   /   Dashed orange" FontWeight="SemiBold"/>
+              <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival B"
+                        ItemsSource="{Binding Choices}" SelectedIndex="{Binding IndexB, Mode=TwoWay}"/>
+              <TextBlock Text="{Binding B.Details}" FontSize="13" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+        <StackPanel Grid.Row="1" Spacing="4" Margin="0,10">
+          <TextBlock Text="{Binding Pair.Summary}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding Pair.Split}" TextWrapping="Wrap" />
+          <CheckBox IsVisible="{Binding HasEstimates}" IsChecked="{Binding ShowEstimates}"
+                    Content="Show estimated positions for unique local repeater matches"
+                    ToolTip.Tip="These unverified candidates never count as shared relays or appear as identified relays in the PNG."/>
+          <TextBlock Classes="hint" TextWrapping="Wrap"
+                     Text="Green links follow the same direction. S numbers mark shared relays with matching full keys. (?) marks missing positions."/>
+        </StackPanel>
+        <Border Grid.Row="2" CornerRadius="10" ClipToBounds="True" MinHeight="240"
+                Background="{DynamicResource App.SurfaceAlt}" BorderBrush="{DynamicResource App.Border}" BorderThickness="1">
+          <Panel>
+            <Panel x:Name="MapPanel">
+              <ctl:MapControl x:Name="Map" Markers="{Binding Pair.Markers}" Lines="{Binding Pair.Lines}"
+                              AutomationProperties.Name="A and B routes. Drag to pan and scroll to zoom."/>
+              <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8">
+                <Button Click="ZoomOut" Content="−" AutomationProperties.Name="Zoom out"/>
+                <Button Click="ZoomIn" Content="+" AutomationProperties.Name="Zoom in"/>
+                <Button Click="FitAll" Content="Fit both"/>
+              </StackPanel>
+            </Panel>
+            <Image x:Name="Schematic" AutomationProperties.Name="Schematic of both paths in hop order" Stretch="Uniform"/>
+          </Panel>
+        </Border>
+        <StackPanel Grid.Row="3" Spacing="5" Margin="0,10">
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="5" ColumnSpacing="10">
+            <TextBlock Text="A" FontWeight="Bold"/>
+            <TextBlock Grid.Column="1" Text="{Binding Pair.PathA}" TextWrapping="Wrap"/>
+            <TextBlock Grid.Row="1" Text="B" FontWeight="Bold"/>
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Pair.PathB}" TextWrapping="Wrap"/>
+          </Grid>
+          <TextBlock Classes="hint" TextWrapping="Wrap"
+                     Text="Delays start with the first report. Clocks may differ. SNR and RSSI describe each final hop."/>
+          <TextBlock Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !Pair.HasMap}"
+                     Text="No verified locations for this pair. Showing the recorded hop order."/>
+        </StackPanel>
+        <WrapPanel Grid.Row="4">
+          <Button Classes="accent" Click="OpenPreview" Content="Preview Discord PNG" Margin="0,0,6,6"/>
+          <Button Command="{Binding InspectCommand}" Content="Terrain &amp; unknown hops" Margin="0,0,6,6"/>
+          <Button x:Name="SwitchView" Click="ToggleDiagram" IsVisible="{Binding Pair.HasMap}" Margin="0,0,6,6"/>
+        </WrapPanel>
+      </Grid>
+    </ScrollViewer>
+    <ScrollViewer x:Name="Preview" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+      <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" MinHeight="430">
+        <TextBlock Text="Discord PNG preview" Classes="h2"/>
+        <TextBlock Grid.Row="1" Margin="0,6,0,12" TextWrapping="Wrap"
+                   Text="Only the diagram below goes into the PNG. Hop counts and patterns may be recognizable. Names, keys, positions, exact times and message text are hidden. Nothing is uploaded."/>
+        <Image Grid.Row="2" x:Name="PreviewImage" MinHeight="170" AutomationProperties.Name="Anonymous PNG preview" Stretch="Uniform"/>
+        <CheckBox Grid.Row="3" x:Name="Delay" Content="Include arrival difference rounded to 0.1 s" IsCheckedChanged="ChangeDelay" Margin="0,8"/>
+        <WrapPanel Grid.Row="4">
+          <Button Content="Back" Click="ClosePreview" Margin="0,0,8,0"/>
+          <Button x:Name="SaveButton" Classes="accent" Content="Save PNG…" Click="Save"/>
+          <TextBlock x:Name="Result" Classes="hint" VerticalAlignment="Center" Margin="12,0"/>
+        </WrapPanel>
+      </Grid>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

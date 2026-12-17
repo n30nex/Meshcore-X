@@ -32,7 +32,11 @@ public static class MapLabelLocalizer
     }
 
     /// <summary>The OpenStreetMap language suffix for an app language ("zh-Hans" → "zh").</summary>
-    public static string NameLanguage(string languageCode) => languageCode.Split('-')[0].ToLowerInvariant();
+    public static string NameLanguage(string languageCode)
+    {
+        var separator = languageCode.IndexOf('-');
+        return (separator < 0 ? languageCode : languageCode[..separator]).ToLowerInvariant();
+    }
 
     /// <summary>The label expression for a language: <c>["coalesce", ["get", "name:es"], ["get", "name"]]</c>.</summary>
     public static JsonArray Expression(string languageCode)

@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:svc="using:MC1.Core.Services"
+             xmlns:ctl="using:MC1.Windows.Controls"
+             x:Class="MC1.Windows.Views.RegionalMapView"
+             x:DataType="vm:RegionalMapViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+    <Grid Width="{Binding $parent[ScrollViewer].Bounds.Width}" Height="{Binding $parent[ScrollViewer].Bounds.Height}"
+          MinWidth="770" MinHeight="465" RowDefinitions="Auto,Auto,*">
+      <Grid ColumnDefinitions="*,310,Auto" Margin="18,14">
+        <StackPanel Spacing="3" VerticalAlignment="Center" Margin="0,0,15,0">
+          <TextBlock Text="Regional explorer" Classes="h2"/>
+          <TextBlock Text="live.meshcore.ca  ·  Browsing leaves your home region unchanged." Classes="hint" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ComboBox Grid.Column="1" AutomationProperties.Name="Explore Canadian Beacon region" ItemsSource="{Binding Regions}"
+                  SelectedItem="{Binding Region}" HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxDropDownHeight="340">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="svc:BeaconRegion"><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Grid.Column="2" Command="{Binding RefreshCommand}" Content="Refresh" Margin="8,0,0,0"
+                IsEnabled="{Binding !Busy}" VerticalAlignment="Center"/>
+      </Grid>
+      <ProgressBar Grid.Row="1" IsVisible="{Binding Busy}" IsIndeterminate="True" Height="3"/>
+      <TextBlock Grid.Row="1" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Foreground="{DynamicResource App.Warning}" Text="{Binding Notice}" Margin="18,0,18,10" TextWrapping="Wrap"/>
+      <Grid Grid.Row="2" ColumnDefinitions="300,*">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="14,0,14,14">
+          <StackPanel Spacing="5" Margin="0,0,0,8">
+            <TextBox Text="{Binding Search}" Watermark="Search name or public key" AutomationProperties.Name="Search repeaters"/>
+            <WrapPanel>
+              <CheckBox Content="Last 24 h" IsChecked="{Binding RecentOnly}" Margin="0,0,14,0"/>
+              <CheckBox Content="Unlocated only" IsChecked="{Binding UnlocatedOnly}"/>
+            </WrapPanel>
+            <TextBlock Classes="hint" Text="{Binding Summary}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutoScrollToSelectedItem="True"
+                   AutomationProperties.Name="Repeaters by last regional hearing" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:RegionalRepeater">
+                <StackPanel Spacing="3" Margin="0,2">
+                  <TextBlock Text="{Binding Node.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <TextBlock Text="{Binding Identity}" Classes="mono" FontSize="12"/>
+                    <TextBlock Text="{Binding Heard}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="2" Classes="hint" Text="{Binding Footnote}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        </Grid>
+        <Grid Grid.Column="1" RowDefinitions="*,Auto" Margin="0,0,14,14">
+          <ctl:MapControl x:Name="Map" CenterLatitude="{Binding Latitude}" CenterLongitude="{Binding Longitude}"
+                          Zoom="{Binding Zoom}" Metric="{Binding Metric}" Markers="{Binding Markers}" SelectedMarker="{Binding SelectedMarker}"/>
+          <Border Classes="card" Padding="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="290"
+                  IsVisible="{Binding MapHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Text="{Binding MapHint}" TextWrapping="Wrap" TextAlignment="Center"/>
+          </Border>
+          <Border Classes="card" Padding="4" Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <StackPanel Spacing="2">
+              <Button Classes="icon" Command="{Binding ZoomInCommand}" AutomationProperties.Name="Zoom in" ToolTip.Tip="Zoom in">
+                <PathIcon Data="{StaticResource Icon.Plus}"/>
+              </Button>
+              <Button Classes="icon" Command="{Binding ZoomOutCommand}" AutomationProperties.Name="Zoom out" ToolTip.Tip="Zoom out">
+                <PathIcon Data="{StaticResource Icon.Minus}"/>
+              </Button>
+              <Button Classes="icon" Command="{Binding FitCommand}" AutomationProperties.Name="Fit visible repeaters" ToolTip.Tip="Fit visible repeaters">
+                <PathIcon Data="{StaticResource Icon.Resize}"/>
+              </Button>
+            </StackPanel>
+          </Border>
+          <StackPanel Grid.Row="1" Spacing="5" Margin="0,10,0,0">
+            <WrapPanel>
+              <Ellipse Fill="#007F82" Width="10" Height="10" Margin="0,0,5,0"/>
+              <TextBlock Classes="hint" Text="Heard here in the last 24 h" Margin="0,0,16,0"/>
+              <Ellipse Fill="#64748B" Width="10" Height="10" Margin="0,0,5,0"/>
+              <TextBlock Classes="hint" Text="Earlier"/>
+            </WrapPanel>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Select a marker or list entry to inspect adverts and paths." TextWrapping="Wrap"
+                         IsVisible="{Binding !HasSelection}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <StackPanel IsVisible="{Binding HasSelection}" Margin="0,0,10,0" Spacing="2">
+                <TextBlock Text="{Binding Selected.Node.Name}" Classes="h3" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Selected.Activity}" Classes="hint" TextWrapping="Wrap"/>
+                <SelectableTextBlock Text="{Binding Selected.Position}" Classes="mono" FontSize="12"/>
+                <TextBlock Text="{Binding ShortIdWarning}" Classes="hint" TextWrapping="Wrap" Foreground="{DynamicResource Xcan.Cyan}"
+                           IsVisible="{Binding ShortIdWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="accent" Content="Repeater intelligence" IsEnabled="{Binding HasSelection}"
+                      Command="{Binding InspectCommand}" VerticalAlignment="Center"/>
+            </Grid>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

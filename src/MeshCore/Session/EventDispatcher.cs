@@ -20,7 +20,7 @@ public sealed class EventSubscription : IDisposable
             FullMode = BoundedChannelFullMode.DropOldest,
             SingleReader = true,
             SingleWriter = false,
-        });
+        }, owner.OnDropped);
     }
 
     public Guid Id { get; }
@@ -42,21 +42,27 @@ public sealed class EventDispatcher
 {
     private readonly object _lock = new();
     private readonly List<EventSubscription> _subs = new();
+    private EventSubscription[]? _snapshot;
+    private int _droppedEventCount;
 
-    public int DroppedEventCount { get; private set; }
+    /// <summary>Total queue entries evicted across subscribers that fell behind.</summary>
+    public int DroppedEventCount => Volatile.Read(ref _droppedEventCount);
+    internal void OnDropped(MeshEvent _) => Interlocked.Increment(ref _droppedEventCount);
     public int SubscriberCount { get { lock (_lock) return _subs.Count; } }
 
     public EventSubscription Subscribe(Func<MeshEvent, bool>? filter = null, int capacity = 2048)
     {
         var s = new EventSubscription(this, filter, capacity);
-        lock (_lock) _subs.Add(s);
+        lock (_lock) { _subs.Add(s); _snapshot = null; }
         return s;
     }
 
     public void Dispatch(MeshEvent e)
     {
         EventSubscription[] snapshot;
-        lock (_lock) snapshot = _subs.ToArray();
+        // A burst of incoming frames typically shares one set of listeners.
+        // Never hold the lock while invoking a filter, which may unsubscribe.
+        lock (_lock) snapshot = _snapshot ??= _subs.ToArray();
         foreach (var s in snapshot)
         {
             if (s.Filter is not null && !s.Filter(e)) continue;
@@ -66,14 +72,14 @@ public sealed class EventDispatcher
 
     internal void Remove(EventSubscription s)
     {
-        lock (_lock) _subs.Remove(s);
+        lock (_lock) { _subs.Remove(s); _snapshot = null; }
         s.Channel.Writer.TryComplete();
     }
 
     public void FinishAll()
     {
         EventSubscription[] snapshot;
-        lock (_lock) { snapshot = _subs.ToArray(); _subs.Clear(); }
+        lock (_lock) { snapshot = _snapshot ?? _subs.ToArray(); _subs.Clear(); _snapshot = null; }
         foreach (var s in snapshot) s.Channel.Writer.TryComplete();
     }
 }

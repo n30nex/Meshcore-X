@@ -138,6 +138,36 @@ public sealed class BeaconChatLocalTests
     }
 
     [Fact]
+    public async Task RepeatedCiphertextStillRequiresValidPerReceptionMetadataAndCurrentLog()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        db.UpsertChannel(Public());
+        var message = Message();
+        var wrongTime = Message();
+        wrongTime.Timestamp++;
+        var original = Packet();
+        db.SaveRxLog(original);
+        var copy = Packet();
+        copy.PacketPayload = original.PacketPayload.ToArray();
+        copy.SenderTimestamp = Stamp + 1;
+        db.SaveRxLog(copy);
+        var index = db.GetBeaconChatIndex(Radio, Slot, [message, wrongTime]);
+        Assert.Single(index);
+        Assert.Single(index[message.Id].Receptions);
+        var echo = Packet();
+        echo.PacketPayload = original.PacketPayload.ToArray();
+        echo.ReceivedAt += 100;
+        echo.Rssi = -111;
+        db.SaveRxLog(echo);
+        var fresh = db.GetBeaconChatIndex(Radio, Slot, [message, wrongTime]);
+        Assert.Equal(2, fresh[message.Id].Receptions.Count);
+        Assert.Equal(-111, fresh[message.Id].Receptions[1].Rssi);
+        Assert.Throws<OperationCanceledException>(() =>
+            db.GetBeaconChatIndex(Radio, Slot, [message], new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
     public async Task OnlyOneVerifiedLinkedHashCanResolveAmbiguousDecodedMessages()
     {
         await using var f = new AppFixture();

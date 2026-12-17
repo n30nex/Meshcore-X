@@ -128,10 +128,8 @@ public sealed partial class WelcomeGuideViewModel : ViewModelBase
         if (code == L.Code) return;
         AppHost.ChangeLanguage?.Invoke(code);
         BuildSteps();
-        var selected = code;
         Languages = LanguageOption.All(withWindowsDefault: false);
-        _selectedLanguage = Languages.FirstOrDefault(o => o.Code == selected);
-        OnPropertyChanged(nameof(SelectedLanguage));
+        SelectedLanguage = Languages.FirstOrDefault(o => o.Code == code);
         Update();
     }
 

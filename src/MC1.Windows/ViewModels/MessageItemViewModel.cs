@@ -99,27 +99,20 @@ public sealed partial class MessageItemViewModel : ObservableObject
     partial void OnHeardCountChanged(int value) { OnPropertyChanged(nameof(HasHeardChip)); OnPropertyChanged(nameof(HeardTip)); OnPropertyChanged(nameof(HasChips)); }
     partial void OnMetaTextChanged(string? value) => OnPropertyChanged(nameof(HasMeta));
 
-    public static MessageItemViewModel From(MessageRecord m, ConversationViewModel conv)
+    public static MessageItemViewModel From(MessageRecord m, ConversationViewModel conv, MessageItemViewModel? shown = null)
     {
-        var vm = new MessageItemViewModel { Id = m.Id, Conversation = conv };
+        var vm = shown?.Record is not null && shown.Text == m.Text
+            ? shown : new MessageItemViewModel { Id = m.Id, Conversation = conv };
         vm.Apply(m);
         return vm;
     }
 
-    public static MessageItemViewModel From(RoomMessageRecord m, ConversationViewModel conv)
+    public static MessageItemViewModel From(RoomMessageRecord m, ConversationViewModel conv, MessageItemViewModel? shown = null)
     {
-        var vm = new MessageItemViewModel { Id = m.Id, Conversation = conv };
+        var vm = shown?.RoomRecord is not null && shown.Text == m.Text
+            ? shown : new MessageItemViewModel { Id = m.Id, Conversation = conv };
         vm.Apply(m);
         return vm;
-    }
-
-    public void UpdateFrom(MessageItemViewModel other)
-    {
-        if (other.Record is { } r) Apply(r);
-        else if (other.RoomRecord is { } rr) Apply(rr);
-        DayHeader = other.DayHeader;
-        ShowSender = other.ShowSender;
-        ShowNewDivider = other.ShowNewDivider;
     }
 
     private void SetText(string text)
@@ -154,6 +147,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     private void Apply(MessageRecord m)
     {
         var first = Record is null;
+        var wasResendable = CanResend;
         Record = m;
         SetText(m.Text);
         IsOutgoing = m.IsOutgoing;
@@ -169,7 +163,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
         IsFailed = m.IsOutgoing && status == MessageStatus.Failed;
         IsPending = m.IsOutgoing && status is MessageStatus.Pending or MessageStatus.Sending or MessageStatus.Retrying;
         IsDelivered = m.IsOutgoing && status == MessageStatus.Delivered;
-        (StatusIcon, StatusText) = !m.IsOutgoing ? ("", "") : status switch
+        var (icon, statusText) = !m.IsOutgoing ? ("", "") : status switch
         {
             MessageStatus.Pending => ("Icon.ClockOutline", L.T("Queued")),
             MessageStatus.Sending => ("Icon.ClockOutline", L.T("Sending…")),
@@ -180,30 +174,38 @@ public sealed partial class MessageItemViewModel : ObservableObject
             _ => ("", ""),
         };
         RepeatCount = m.IsOutgoing && m.ChannelIndex is not null && core.Settings.Current.ShowHeardRepeats ? m.HeardRepeats : 0;
-        if (m.SendCount > 1 && m.IsOutgoing) StatusText += " · " + L.F("sent {0}×", m.SendCount);
-        var meta = new List<string>();
-        HopCount = null;
-        HeardCount = 0;
+        StatusIcon = icon;
+        StatusText = m.SendCount > 1 && m.IsOutgoing ? statusText + " · " + L.F("sent {0}×", m.SendCount) : statusText;
+        int? hops = null;
+        string? meta = null;
         if (!m.IsOutgoing)
         {
-            if (m.Snr is { } snr) meta.Add($"SNR {snr:0.#}");
+            if (m.Snr is { } snr) meta = $"SNR {snr:0.#}";
             // Like the iPhone app: flood-routed messages (all channel messages) show how many hops they took,
             // and channel messages heard more than once show how many times.
             var floodRouted = m.ChannelIndex is not null || m.PathLength != 0xFF;
-            if (floodRouted && PathEncoding.Decode((byte)m.PathLength) is { } h) HopCount = h.HopCount;
-            if (m.RegionScope is { } region) meta.Add(region);
-            if (m.HeardRepeats > 0) HeardCount = 1 + m.HeardRepeats;
+            if (floodRouted && PathEncoding.Decode((byte)m.PathLength) is { } h) hops = h.HopCount;
+            if (m.RegionScope is { } region) meta = meta is null ? region : $"{meta} · {region}";
         }
-        MetaText = meta.Count > 0 ? string.Join(" · ", meta) : null;
-        Reactions.Clear();
-        foreach (var (emoji, count) in ReactionParser.ParseSummary(m.ReactionSummary)) Reactions.Add(new ReactionChip(emoji, count));
-        OnPropertyChanged(nameof(HasReactions));
-        OnPropertyChanged(nameof(CanResend));
+        HopCount = hops;
+        HeardCount = !m.IsOutgoing && m.HeardRepeats > 0 ? 1 + m.HeardRepeats : 0;
+        MetaText = meta;
+        if (_reactionSummary != m.ReactionSummary)
+        {
+            _reactionSummary = m.ReactionSummary;
+            if (Reactions.Count != 0) Reactions.Clear();
+            foreach (var (emoji, count) in ReactionParser.ParseSummary(m.ReactionSummary)) Reactions.Add(new ReactionChip(emoji, count));
+            OnPropertyChanged(nameof(HasReactions));
+        }
+        if (wasResendable != CanResend) OnPropertyChanged(nameof(CanResend));
         if (first) _ = LoadPreviewAsync(m);
     }
 
+    private string? _reactionSummary;
+
     private void Apply(RoomMessageRecord m)
     {
+        var wasResendable = CanResend;
         RoomRecord = m;
         SetText(m.Text);
         IsOutgoing = m.IsFromSelf;
@@ -225,7 +227,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
             MessageStatus.Failed => ("Icon.AlertCircleOutline", L.T("Not delivered")),
             _ => ("", ""),
         };
-        OnPropertyChanged(nameof(CanResend));
+        if (wasResendable != CanResend) OnPropertyChanged(nameof(CanResend));
     }
 
     /// <summary>

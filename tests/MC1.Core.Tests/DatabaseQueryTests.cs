@@ -1,0 +1,109 @@
+using Dapper;
+using MC1.Core.Data;
+using MC1.Core.Models;
+using MC1.Core.Services;
+using Xunit;
+
+namespace MC1.Core.Tests;
+
+public sealed class DatabaseQueryTests
+{
+    [Fact]
+    public async Task ChatPreviewsRespectRadioVisibilityOrderingAndRoomTimeUnits()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        db.UpsertContact(new() { Id = "contact", RadioId = "r", PublicKey = [1] });
+        db.UpsertContact(new() { Id = "blocked", RadioId = "r", PublicKey = [2], IsBlocked = true });
+        db.UpsertChannel(new() { RadioId = "r", Idx = 0 });
+        db.UpsertChannel(new() { RadioId = "r", Idx = 1 });
+        db.UpsertChannel(new() { RadioId = "other", Idx = 0 });
+        db.UpsertRemoteSession(new() { Id = "room", IsRoom = true, RadioId = "r" });
+        db.SaveMessage(new() { RadioId = "r", ContactId = "contact", SortDate = 9, Text = "first" });
+        db.SaveMessage(new() { RadioId = "r", ContactId = "contact", SortDate = 9, Text = "second", Direction = 1, LinkPreviewImage = [1, 2] });
+        db.SaveMessage(new() { RadioId = "r", ContactId = "blocked" });
+        db.SaveMessage(new() { RadioId = "r", ContactId = "archived" });
+        db.SaveMessage(new() { RadioId = "r", ChannelIndex = 0, SortDate = 5, Text = "public", SenderName = "Alex" });
+        db.SaveMessage(new() { RadioId = "r", ChannelIndex = 0, SortDate = 4, Text = "late arrival" });
+        db.SaveMessage(new() { RadioId = "other", ChannelIndex = 0, SortDate = 10, Text = "other radio" });
+        db.SaveRoomMessage(new() { SessionId = "room", Timestamp = 42, CreatedAt = 2, Text = "newest", AuthorName = "Ben" });
+        db.SaveRoomMessage(new() { SessionId = "room", Timestamp = 42, CreatedAt = 1, Text = "older" });
+
+        var previews = db.GetChatPreviews("r");
+        Assert.Equal(3, previews.Count);
+        var dm = previews[MessageService.DmKey("contact")];
+        Assert.Equal("second", dm.Text);
+        Assert.True(dm.IsOutgoing);
+        Assert.Equal(9, dm.SortDate);
+        Assert.Equal(new byte[] { 1, 2 }, db.GetDirectMessages("contact")[^1].LinkPreviewImage);
+        Assert.True(db.HasArchivedDms("r"));
+        Assert.Equal("archived", Assert.Single(db.GetArchivedDms("r")).ContactId);
+        Assert.False(db.HasArchivedDms("other"));
+        var ch = previews[MessageService.ChannelKey(0)];
+        Assert.Equal("public", ch.Text);
+        Assert.Equal("Alex", ch.SenderName);
+        var room = previews[MessageService.RoomKey("room")];
+        Assert.Equal("newest", room.Text);
+        Assert.Equal("Ben", room.SenderName);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(42), room.Date);
+        db.DeleteRemoteSession("room");
+        Assert.DoesNotContain(MessageService.RoomKey("room"), db.GetChatPreviews("r").Keys);
+    }
+
+    [Fact]
+    public async Task TrimmingKeepsMostRecentRowsAcrossTiesAndLeavesOtherRadiosAlone()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        foreach (var (id, t) in new[] { ("a", 1), ("b", 3), ("c", 1), ("d", 2) })
+            db.SaveRxLog(new() { Id = id, RadioId = "r", ReceivedAt = t });
+        db.SaveRxLog(new() { Id = "other", RadioId = "other", ReceivedAt = 0 });
+        db.TrimRxLog("r", -1);
+        Assert.Equal(4, db.GetRxLog("r").Count);
+        db.TrimRxLog("r", 3);
+        Assert.Equal(new[] { "b", "d", "c" }, db.GetRxLog("r").Select(r => r.Id));
+        db.TrimRxLog("r", 0);
+        Assert.Empty(db.GetRxLog("r"));
+        Assert.Single(db.GetRxLog("other"));
+    }
+
+    [Fact]
+    public async Task VersionThreeUpgradePreservesHistoryPagingEchoesAndRepeatIds()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        for (var i = 0; i < 6; i++)
+        {
+            db.SaveMessage(new() { RadioId = "r", ContactId = "c", SortDate = i });
+            db.SaveMessage(new() { Id = $"m{i}", RadioId = "r", ChannelIndex = 1, Direction = 1, Timestamp = 8, Text = "echo", SortDate = i });
+        }
+        db.SaveRepeat(new() { MessageId = "m5", RxLogEntryId = "rx" });
+        db.UpsertRemoteSession(new() { Id = "room", RadioId = "r", IsRoom = true });
+        db.SaveRoomMessage(new() { SessionId = "room", DedupKey = "seen" });
+        using (var c = db.Open())
+            c.Execute("""
+                DROP INDEX IX_Repeats_RxEntry;
+                DROP INDEX IX_Messages_Sent;
+                DROP INDEX IX_Messages_DmHistory;
+                DROP INDEX IX_RoomMessages_Dedup;
+                PRAGMA user_version=3;
+                """);
+
+        db = new AppDatabase(db.Path);
+        Assert.Equal(AppDatabase.SchemaVersion, db.CurrentSchemaVersion);
+        using (var c = db.Open())
+            Assert.Equal(4, c.ExecuteScalar<int>("""
+                SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN
+                    ('IX_Repeats_RxEntry','IX_Messages_Sent','IX_Messages_DmHistory','IX_RoomMessages_Dedup')
+                """));
+        Assert.Equal(new long[] { 1, 2 }, db.GetDirectMessages("c", 2, 3).Select(m => m.SortDate));
+        Assert.Equal(new long[] { 1, 2 }, db.GetChannelMessages("r", 1, 2, 3).Select(m => m.SortDate));
+        Assert.Equal("m5", db.FindSentChannelMessage("r", 1, 8, "echo")?.Id);
+        Assert.True(db.RepeatExistsForRxEntry("rx"));
+        Assert.False(db.RepeatExistsForRxEntry("missing"));
+        Assert.Equal(1, db.IncrementHeardRepeats("m5"));
+        Assert.Equal(2, db.IncrementHeardRepeats("m5"));
+        Assert.True(db.RoomMessageExists("room", "seen"));
+        Assert.False(db.RoomMessageExists("other", "seen"));
+    }
+}

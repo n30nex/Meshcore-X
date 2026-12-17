@@ -7,6 +7,20 @@
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.MapView"
              x:DataType="vm:MapViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.mapTool">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="{DynamicResource App.SurfaceAlt}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="7,7" />
+    </Style>
+    <Style Selector="Button.mapTool PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+    </Style>
+  </UserControl.Styles>
   <Panel>
     <ctl:MapControl x:Name="Map"
                     CenterLatitude="{Binding CenterLatitude}" CenterLongitude="{Binding CenterLongitude}" Zoom="{Binding Zoom}"
@@ -37,6 +51,33 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
+        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
+          <Button Classes="mapTool" Command="{Binding HeatmapCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource Icon.MapMarkerRadius}" />
+              <TextBlock Text="RX heatmap" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="1" Classes="mapTool" Command="{Binding AntennasCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource Icon.Antenna}" />
+              <TextBlock Text="Antenna A/B" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="1" Classes="mapTool" Command="{Binding RegionsCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource Icon.Earth}" />
+              <TextBlock Text="Regions" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Row="1" Grid.Column="1" Classes="mapTool" Command="{Binding InspectPathCommand}"
+                  ToolTip.Tip="Inspect the selected path or recent flood routes from your RX log">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource Icon.Terrain}" />
+              <TextBlock Text="Hops &amp; terrain" />
+            </StackPanel>
+          </Button>
+        </Grid>
         <WrapPanel>
           <CheckBox Content="{l:T 'Companions'}" IsChecked="{Binding ShowChat}" Margin="0,0,10,0" />
           <CheckBox Content="{l:T 'Repeaters'}" IsChecked="{Binding ShowRepeaters}" Margin="0,0,10,0" />
@@ -172,6 +213,7 @@
           <Button Classes="accent" Content="{l:T 'Message'}" Margin="0,4,6,0" Command="{Binding MessageSelectedCommand}" IsVisible="{Binding SelCanMessage}" />
           <Button Content="{l:T 'Manage'}" Margin="0,4,6,0" Command="{Binding ManageSelectedCommand}" IsVisible="{Binding SelCanManage}" />
           <Button Content="{l:T 'Contact'}" Margin="0,4,6,0" Command="{Binding ShowSelectedContactCommand}" IsVisible="{Binding SelIsContact}" />
+          <Button Content="Repeater details" Margin="0,4,6,0" Command="{Binding RepeaterInfoCommand}" IsVisible="{Binding SelIsRepeater}" />
           <Button Content="{l:T 'Add to radio'}" Margin="0,4,6,0" Command="{Binding AddSelectedCommand}" IsVisible="{Binding SelIsDiscovered}" />
           <Button Content="{l:T 'Trace'}" Margin="0,4,6,0" Command="{Binding TraceToSelectedCommand}" IsVisible="{Binding SelCanManage}" />
           <Button Content="{l:T 'Line of sight'}" Margin="0,4,6,0" Command="{Binding LineOfSightToSelectedCommand}" />

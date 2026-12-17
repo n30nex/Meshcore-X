@@ -151,16 +151,17 @@ public sealed partial class ChatsViewModel : ViewModelBase
         }
         var db = Core.Db;
         HasArchivedDms = db.HasArchivedDms(radioId);
-        var last = db.GetLastMessages(radioId);
+        var last = db.GetChatPreviews(radioId);
         var list = new List<ConversationListItem>();
         foreach (var c in db.GetContacts(radioId))
         {
             if (c.IsBlocked) continue;
-            last.TryGetValue(c.Id, out var m);
+            var key = MessageService.DmKey(c.Id);
+            last.TryGetValue(key, out var m);
             if (m is null && c.UnreadCount == 0 && c.DraftText is null) continue;
             list.Add(new ConversationListItem
             {
-                Key = MessageService.DmKey(c.Id),
+                Key = key,
                 Title = c.DisplayName,
                 Preview = m is null ? "" : m.IsOutgoing ? L.F("You: {0}", OneLine(m.Text)) : OneLine(m.Text),
                 TimeText = m is null ? "" : Formatters.RelativeTime(m.Date),
@@ -178,10 +179,11 @@ public sealed partial class ChatsViewModel : ViewModelBase
         }
         foreach (var ch in db.GetChannels(radioId))
         {
-            last.TryGetValue("ch:" + ch.Idx, out var m);
+            var key = MessageService.ChannelKey(ch.Idx);
+            last.TryGetValue(key, out var m);
             list.Add(new ConversationListItem
             {
-                Key = MessageService.ChannelKey(ch.Idx),
+                Key = key,
                 Title = ch.DisplayName,
                 Preview = m is null ? (ch.IsPublic ? L.T("Public channel") : ch.IsHashtag ? L.T("Hashtag channel") : L.T("Private channel"))
                     : m.IsOutgoing ? L.F("You: {0}", OneLine(m.Text)) : (m.SenderName ?? "?") + ": " + OneLine(m.Text),
@@ -199,16 +201,16 @@ public sealed partial class ChatsViewModel : ViewModelBase
         }
         foreach (var r in db.GetRemoteSessions(radioId).Where(s => s.IsRoom))
         {
-            var msgs = db.GetRoomMessages(r.Id, 1);
-            var m = msgs.LastOrDefault();
+            var key = MessageService.RoomKey(r.Id);
+            last.TryGetValue(key, out var m);
             list.Add(new ConversationListItem
             {
-                Key = MessageService.RoomKey(r.Id),
+                Key = key,
                 Title = r.Name,
                 Preview = m is null ? (r.IsConnected ? L.T("Room · signed in") : L.T("Room · not signed in"))
-                    : m.IsFromSelf ? L.F("You: {0}", OneLine(m.Text)) : $"{m.AuthorName}: {OneLine(m.Text)}",
-                TimeText = m is null ? "" : Formatters.RelativeTime(DateTimeOffset.FromUnixTimeSeconds(m.Timestamp)),
-                SortKey = Math.Max(r.LastActivity, (m?.Timestamp ?? 0) * 1000),
+                    : m.IsOutgoing ? L.F("You: {0}", OneLine(m.Text)) : $"{m.SenderName}: {OneLine(m.Text)}",
+                TimeText = m is null ? "" : Formatters.RelativeTime(m.Date),
+                SortKey = Math.Max(r.LastActivity, m?.SortDate ?? 0),
                 Unread = r.UnreadCount,
                 IsMuted = r.NotificationLevel == (int)NotificationLevel.Muted,
                 IsPinned = r.IsPinned,

@@ -12,7 +12,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Tracked build inputs changed after checkout.' 
 
 $name = 'MeshCore-XCAN'
 $program = Get-Item -LiteralPath "dist/$name-x64.exe"
-$version = ([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).Project.PropertyGroup.Version
+$version = ([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+if ($program.VersionInfo.ProductName -ne $name) {
+    throw 'Only public MeshCore-XCAN builds can be packaged.'
+}
 if ($program.VersionInfo.ProductVersion -ne "$version+$revision") {
     throw 'The program version and source commit do not match the checkout.'
 }

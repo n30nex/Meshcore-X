@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0-xcan.1
+
+- Compare Public message arrivals, inspect uncertain relays, check terrain and preview a redacted Discord diagram.
+- Explore regional repeaters and their adverts, map recent RX activity and compare signal measurements between antenna test periods.
+- Speed up conversation refresh, Public packet matching, route playback and radio processing. Add indexes to existing XCAN profiles on first launch.
+- Preserve four-byte room traces and keep loops on one path separate from verified shared links.
+
 ## 1.2.0
 
 Brings the Windows app up to date with MeshCore One 1.7.1 (from 1.6.2).

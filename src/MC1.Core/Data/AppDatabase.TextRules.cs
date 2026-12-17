@@ -25,7 +25,7 @@ public sealed partial class AppDatabase
     public IReadOnlyList<RecentlyBlockedRecord> GetRecentlyBlocked()
     {
         using var c = Open();
-        return c.Query<RecentlyBlockedRecord>("SELECT * FROM RecentlyBlocked ORDER BY ArrivedAt DESC, Id DESC").ToList();
+        return c.Query<RecentlyBlockedRecord>("SELECT * FROM RecentlyBlocked ORDER BY ArrivedAt DESC, Id DESC").AsList();
     }
 
     public int CountRecentlyBlocked()

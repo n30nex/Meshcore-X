@@ -4,7 +4,22 @@ using System.Text.Json;
 namespace MC1.Core.Services;
 
 public sealed record BeaconNode(string Id, string PublicKey, string Name, DateTimeOffset LastSeen,
-    DateTimeOffset? RegionLastHeard, int KnownNeighborCount, string? Scope, bool Stale);
+    DateTimeOffset? RegionLastHeard, int KnownNeighborCount, string? Scope, bool Stale)
+{
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
+    public IReadOnlyList<BeaconHearing> HeardIn { get; init; } = [];
+
+    // A direct lookup and a directory row can describe the same snapshot in separate arrays.
+    public bool Equals(BeaconNode? other) => ReferenceEquals(this, other) || other is not null &&
+        Id == other.Id && PublicKey == other.PublicKey && Name == other.Name && LastSeen == other.LastSeen &&
+        RegionLastHeard == other.RegionLastHeard && KnownNeighborCount == other.KnownNeighborCount &&
+        Scope == other.Scope && Stale == other.Stale && Latitude == other.Latitude && Longitude == other.Longitude &&
+        HeardIn.SequenceEqual(other.HeardIn);
+
+    public override int GetHashCode() => HashCode.Combine(Id, PublicKey, LastSeen, RegionLastHeard);
+}
+public sealed record BeaconHearing(string Iata, DateTimeOffset At);
 public sealed record BeaconAdvert(string PacketHash, DateTimeOffset HeardAt);
 public sealed record BeaconPacket(string PacketHash, string PublicKey, IReadOnlyList<BeaconReception> Receptions);
 public sealed record BeaconReception(string ObserverId, string ObserverName, string Iata, DateTimeOffset HeardAt,
@@ -36,14 +51,23 @@ public sealed partial class BeaconService(string? region = null, HttpClient? htt
             publicKey.Equals(n.PublicKey, StringComparison.OrdinalIgnoreCase))?.ToModel(Region);
     }
 
-    public async Task<IReadOnlyList<BeaconNode>> GetRepeatersAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<BeaconNode>> GetRepeatersAsync(CancellationToken ct = default) =>
+        ReadRepeatersAsync(50, 1, ct);
+
+    /// <summary>Bounded regional snapshot. Unlocated repeaters remain available for inspection.</summary>
+    public Task<IReadOnlyList<BeaconNode>> GetRegionalRepeatersAsync(CancellationToken ct = default) =>
+        ReadRepeatersAsync(200, 4, ct);
+
+    private async Task<IReadOnlyList<BeaconNode>> ReadRepeatersAsync(int limit, int pages, CancellationToken ct)
     {
-        var nodes = await GetAsync<Page<Node>>($"nodes?iata={Region}&type=2&limit=50&sort=lastSeen&order=desc", ct)
-            .ConfigureAwait(false);
-        return (nodes?.Items ?? []).OfType<Node>().Where(n => n.NodeType == 2)
-            .Select(n => n.ToModel(Region)).OfType<BeaconNode>().Where(n => n.RegionLastHeard is not null)
-            .OrderByDescending(n => n.RegionLastHeard)
-            .DistinctBy(n => n.PublicKey).Take(50).ToArray();
+        var rows = new List<BeaconNode>();
+        var route = $"nodes?iata={Region}&type=2&limit={limit}&sort=lastSeen&order=desc";
+        await foreach (var row in ReadPagesAsync<Node>(route, pages, ct).ConfigureAwait(false))
+            if (row.NodeType == 2 && row.ToModel(Region) is { RegionLastHeard: not null } node)
+                rows.Add(node);
+        ct.ThrowIfCancellationRequested();
+        return rows.OrderByDescending(n => n.RegionLastHeard)
+            .DistinctBy(n => n.PublicKey).Take(limit * pages).ToArray();
     }
 
     public async Task<IReadOnlyList<BeaconAdvert>> GetAdvertsAsync(string nodeId, CancellationToken ct = default)
@@ -139,17 +163,23 @@ public sealed partial class BeaconService(string? region = null, HttpClient? htt
     private sealed record Page<T>(T?[]? Items, bool HasMore, string? NextPageCursor, long? NextCursor) where T : class;
     private sealed record Area(string? Iata, long LastHeard);
     private sealed record Node(string? Id, string? PublicKey, string? Name, int NodeType, long LastSeen,
-        Area?[]? Iatas, int KnownNeighborCount, string? DefaultScope, bool Stale)
+        Area?[]? Iatas, int KnownNeighborCount, string? DefaultScope, bool Stale, double? Lat, double? Lng)
     {
         public BeaconNode? ToModel(string region)
         {
             if (!Guid.TryParseExact(Id, "D", out var id) || !Hex(PublicKey, 64) || !ValidTime(LastSeen)) return null;
             var key = PublicKey!.ToUpperInvariant();
-            var local = (Iatas ?? []).OfType<Area>()
-                .Where(a => string.Equals(a.Iata, region, StringComparison.OrdinalIgnoreCase) && ValidTime(a.LastHeard))
-                .Select(a => (DateTimeOffset?)TimeOf(a.LastHeard)).Max();
+            var hearings = (Iatas ?? []).OfType<Area>().Where(a => ValidTime(a.LastHeard))
+                .Select(a => new BeaconHearing(BeaconRegion.NormalizeCode(a.Iata), TimeOf(a.LastHeard)))
+                .Where(a => a.Iata.Length > 0).OrderByDescending(a => a.At).DistinctBy(a => a.Iata).ToArray();
+            var located = ValidPosition(Lat, Lng);
             return new BeaconNode(id.ToString("D"), key, Clean(Name) ?? key[..12], TimeOf(LastSeen),
-                local, KnownNeighborCount, Clean(DefaultScope), Stale);
+                hearings.FirstOrDefault(a => a.Iata == region)?.At, Math.Max(0, KnownNeighborCount), Clean(DefaultScope), Stale)
+            {
+                Latitude = located ? Lat : null,
+                Longitude = located ? Lng : null,
+                HeardIn = hearings
+            };
         }
     }
 

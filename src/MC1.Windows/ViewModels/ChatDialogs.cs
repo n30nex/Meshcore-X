@@ -37,12 +37,13 @@ public sealed partial class MessageDetailsViewModel : ViewModelBase
             if (r.SendCount > 1) rows.Add(new(L.T("Times sent"), r.SendCount.ToString()));
             rows.Add(new(L.T("Bytes"), r.Text.Utf8Length().ToString()));
             var hashSize = PathEncoding.Decode((byte)r.PathLength)?.HashSize ?? 1;
+            var lookup = Core.Contacts.LookupPath();
             if (r.PathNodes is { Length: > 0 } path)
                 foreach (var h in PathEncoding.HopHexes(path, hashSize))
-                    Hops.Add(new PathHopRow(h, Core.Contacts.ResolveHopName(Convert.FromHexString(h)) ?? L.T("Unknown repeater"), null));
+                    Hops.Add(new PathHopRow(h, lookup.Name(Convert.FromHexString(h)) ?? L.T("Unknown repeater"), null));
             foreach (var rep in Core.Db.GetRepeats(r.Id))
                 Repeats.Add(new DetailRow(rep.PathNodes.Length == 0 ? L.T("Direct") : PathEncoding.HopHexes(rep.PathNodes, PathEncoding.Decode((byte)rep.PathLength)?.HashSize ?? 1)
-                    .Select(x => Core.Contacts.ResolveHopName(Convert.FromHexString(x)) ?? x).Aggregate((a, b) => a + " → " + b),
+                    .Select(x => lookup.Name(Convert.FromHexString(x)) ?? x).Aggregate((a, b) => a + " → " + b),
                     $"SNR {rep.Snr:0.#} · RSSI {rep.Rssi} · {Formatters.Clock(Time.FromMs(rep.ReceivedAt))}"));
             foreach (var rx in Core.Db.GetReactions(r.Id))
                 Reactions.Add(new DetailRow(rx.Emoji, rx.SenderName + " · " + Formatters.Clock(Time.FromMs(rx.ReceivedAt))));

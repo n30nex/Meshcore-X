@@ -1,0 +1,94 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:MC1.Windows.Views"
+        xmlns:c="using:MC1.Windows.Controls"
+        x:Class="MC1.Windows.Views.MapActivityWindow"
+        Width="1140" Height="780" MinWidth="820" MinHeight="570"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Background="{DynamicResource App.Surface}">
+  <Grid Margin="18" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Content="Close" Click="Dismiss" IsCancel="True" />
+      <StackPanel Spacing="2">
+        <TextBlock x:Name="Heading" Classes="pagetitle" />
+        <TextBlock x:Name="Range" Classes="hint" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </DockPanel>
+    <StackPanel Grid.Row="1" Spacing="6">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <ComboBox x:Name="Period" MinWidth="118" SelectedIndex="2" />
+        <CheckBox x:Name="Latest" Content="End at last RX" IsChecked="True" />
+        <Button x:Name="Reset" Content="Adjacent windows" Click="ResetTimes" />
+        <Button x:Name="Apply" Classes="accent" Content="Refresh" Click="Refresh" />
+        <CheckBox x:Name="Pins" Content="Show stations" />
+        <CheckBox x:Name="Links" Content="Relay links" />
+        <Button Click="FitAll" Content="Fit all" />
+      </StackPanel>
+      <StackPanel x:Name="Dates" Spacing="4">
+        <TextBlock Classes="hint" Text="Local time · yyyy-MM-dd HH:mm · End times excluded. Edit the two intervals or choose a duration and use Adjacent windows." TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto,*" ColumnSpacing="6">
+          <TextBlock Text="A" VerticalAlignment="Center" FontWeight="Bold" />
+          <TextBox Grid.Column="1" x:Name="StartA" Watermark="Start A" />
+          <TextBlock Grid.Column="2" Text="to" VerticalAlignment="Center" />
+          <TextBox Grid.Column="3" x:Name="EndA" Watermark="End A" />
+          <TextBlock Grid.Column="4" Text="B" VerticalAlignment="Center" FontWeight="Bold" />
+          <TextBox Grid.Column="5" x:Name="StartB" Watermark="Start B" />
+          <TextBlock Grid.Column="6" Text="to" VerticalAlignment="Center" />
+          <TextBox Grid.Column="7" x:Name="EndB" Watermark="End B" />
+        </Grid>
+      </StackPanel>
+    </StackPanel>
+    <TextBlock Grid.Row="2" x:Name="Status" TextWrapping="Wrap" FontWeight="SemiBold" />
+    <Grid Grid.Row="3" ColumnDefinitions="*,356" ColumnSpacing="12">
+      <Border Classes="card" Padding="0" ClipToBounds="True">
+        <Grid ClipToBounds="True">
+          <c:MapControl x:Name="Map" CenterLatitude="52" CenterLongitude="-98" Zoom="3" ShowLabels="False" />
+          <c:ActivityHeatLayer x:Name="Heat" IsHitTestVisible="False" />
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Spacing="4">
+            <Button Content="+" Width="36" Click="ZoomIn" HorizontalContentAlignment="Center" />
+            <Button Content="−" Width="36" Click="ZoomOut" HorizontalContentAlignment="Center" />
+          </StackPanel>
+          <Border Background="#E31B2435" Padding="10,6" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
+            <StackPanel>
+              <StackPanel x:Name="HeatKey" Orientation="Horizontal" Spacing="7">
+                <TextBlock Text="Lower RX" FontSize="12" Foreground="White" />
+                <Border Height="7" Width="92" CornerRadius="3">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                      <GradientStop Color="#03C6FF" Offset="0" />
+                      <GradientStop Color="#FEE333" Offset="0.6" />
+                      <GradientStop Color="#FF371E" Offset="1" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+                <TextBlock Text="Higher RX" FontSize="12" Foreground="White" />
+              </StackPanel>
+              <StackPanel x:Name="AntennaKey" Orientation="Horizontal" Spacing="6">
+                <Ellipse Fill="#2167DA" Stroke="White" Width="11" Height="11" />
+                <TextBlock Text="A only" FontSize="12" Foreground="White" />
+                <Ellipse Fill="#8841CE" Stroke="White" Width="11" Height="11" />
+                <TextBlock Text="Both" FontSize="12" Foreground="White" />
+                <Ellipse Fill="#0A996B" Stroke="White" Width="11" Height="11" />
+                <TextBlock Text="B only" FontSize="12" Foreground="White" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+      <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="5">
+        <TextBlock x:Name="Stations" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <ListBox Grid.Row="1" x:Name="Results" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="v:ActivityItem">
+              <StackPanel Spacing="2" Margin="0,3">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12" />
+                <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Classes="caption" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Grid>
+    <TextBlock Grid.Row="4" x:Name="Explanation" Classes="hint" TextWrapping="Wrap" />
+  </Grid>
+</Window>

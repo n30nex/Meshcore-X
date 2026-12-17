@@ -139,7 +139,8 @@ public sealed partial class RxLogViewModel : ToolPage
         };
         if (r.PathLength != 0xFF && r.HopCount > 0)
         {
-            var hops = PathEncoding.HopHexes(r.PathNodes, r.HashSize).Select(h => Core.Contacts.ResolveHopName(Convert.FromHexString(h)) is { } n ? $"{h} ({n})" : h);
+            var lookup = Core.Contacts.LookupPath();
+            var hops = PathEncoding.HopHexes(r.PathNodes, r.HashSize).Select(h => lookup.Name(Convert.FromHexString(h)) is { } n ? $"{h} ({n})" : h);
             rows.Add((L.T("Path"), string.Join(" → ", hops)));
         }
         else rows.Add((L.T("Path"), r.PathLength == 0 ? L.T("direct (0 hops)") : "–"));

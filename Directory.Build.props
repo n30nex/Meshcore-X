@@ -6,8 +6,12 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>1.2.0-xcan.1</Version>
+    <Version>1.3.0-xcan.1</Version>
     <Authors>MeshCore contributors</Authors>
     <Product>MeshCore-XCAN</Product>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MapLab)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_MAP_LAB</DefineConstants>
+    <Product>MeshCore-XCAN Map Lab</Product>
   </PropertyGroup>
 </Project>

@@ -5,16 +5,19 @@ namespace MC1.Core.Data;
 
 public sealed partial class AppDatabase
 {
-    private const string ArchivedDmFilter = """
-        FROM Messages m
-        WHERE m.RadioId = @radioId AND m.ChannelIndex IS NULL AND m.ContactId IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM Contacts c WHERE c.RadioId = m.RadioId AND c.Id = m.ContactId)
+    private const string DmHistory = """
+        FROM Messages WHERE RadioId = @radioId AND ChannelIndex IS NULL AND ContactId IS NOT NULL
         """;
 
     public bool HasArchivedDms(string radioId)
     {
         using var c = Open();
-        return c.ExecuteScalar<long>($"SELECT EXISTS(SELECT 1 {ArchivedDmFilter})", new { radioId }) != 0;
+        // The chat list needs this flag on every refresh. Probe Contacts once per distinct DM thread.
+        return c.ExecuteScalar<bool>($"""
+            SELECT EXISTS(
+                SELECT 1 FROM (SELECT DISTINCT ContactId {DmHistory}) m
+                WHERE NOT EXISTS (SELECT 1 FROM Contacts c WHERE c.RadioId = @radioId AND c.Id = m.ContactId))
+            """, new { radioId });
     }
 
     /// <summary>Read-only archive of DMs whose original contact record is absent on this radio.</summary>
@@ -22,9 +25,10 @@ public sealed partial class AppDatabase
     {
         using var c = Open();
         return c.Query<MessageRecord>($"""
-            SELECT m.Id, m.RadioId, m.ContactId, m.SortDate, m.Direction, m.Text
-            {ArchivedDmFilter}
-            ORDER BY m.ContactId, m.SortDate, m.Id
+            SELECT Id, RadioId, ContactId, SortDate, Direction, Text
+            {DmHistory}
+              AND NOT EXISTS (SELECT 1 FROM Contacts c WHERE c.RadioId = @radioId AND c.Id = Messages.ContactId)
+            ORDER BY ContactId, SortDate, Id
             """, new { radioId }).AsList();
     }
 }

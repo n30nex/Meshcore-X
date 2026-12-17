@@ -8,10 +8,21 @@ namespace MC1.Core.Data;
 /// <summary>Result of <see cref="AppDatabase.AdmitReaction"/>: the parent's summary after the write.</summary>
 public sealed record ReactionAdmission(string MessageId, string? Summary, bool Inserted);
 
+/// <summary>Only the fields displayed in the conversation list. SortDate is in milliseconds for all chat types.</summary>
+public sealed class ChatPreview
+{
+    public string Key { get; init; } = "";
+    public string Text { get; init; } = "";
+    public string? SenderName { get; init; }
+    public bool IsOutgoing { get; init; }
+    public long SortDate { get; init; }
+    public DateTimeOffset Date => Time.FromMs(SortDate);
+}
+
 public sealed partial class AppDatabase
 {
     /// <summary>The newest schema this build knows (PRAGMA user_version).</summary>
-    public const int SchemaVersion = 3;
+    public const int SchemaVersion = 4;
 
     /// <summary>Reactions counted in a message's summary (the most recent ones), like the iPhone app.</summary>
     public const int ReactionSummaryRowLimit = 100;
@@ -57,6 +68,16 @@ public sealed partial class AppDatabase
                 CREATE UNIQUE INDEX IF NOT EXISTS IX_RecentlyBlocked_Dedup ON RecentlyBlocked(RadioId, ConversationKey, DedupKey);
                 """, transaction: tx);
         });
+        if (version < 4) Step(c, 4, tx =>
+        {
+            // Every decoded channel packet checks its RX entry. Keep old repeat rows without an RX ID out of the index.
+            c.Execute("""
+                CREATE INDEX IF NOT EXISTS IX_Repeats_RxEntry ON MessageRepeats(RxLogEntryId) WHERE RxLogEntryId IS NOT NULL;
+                CREATE INDEX IF NOT EXISTS IX_Messages_Sent ON Messages(RadioId, ChannelIndex, Timestamp, SortDate) WHERE Direction=1;
+                CREATE INDEX IF NOT EXISTS IX_Messages_DmHistory ON Messages(RadioId, ContactId) WHERE ChannelIndex IS NULL AND ContactId IS NOT NULL;
+                CREATE INDEX IF NOT EXISTS IX_RoomMessages_Dedup ON RoomMessages(SessionId, DedupKey) WHERE DedupKey IS NOT NULL;
+                """, transaction: tx);
+        });
     }
 
     private static void Step(SqliteConnection c, int toVersion, Action<SqliteTransaction> apply)
@@ -72,6 +93,34 @@ public sealed partial class AppDatabase
         var columns = c.Query<string>($"SELECT name FROM pragma_table_info('{table}')", transaction: tx);
         if (columns.Contains(column, StringComparer.OrdinalIgnoreCase)) return;
         c.Execute($"ALTER TABLE {table} ADD COLUMN {column} {definition}", transaction: tx);
+    }
+
+    /// <summary>
+    /// Seek the latest row for each visible conversation, avoiding a history-wide GROUP BY, image blobs and
+    /// separate queries per room. Archived DMs remain available through GetArchivedDms.
+    /// </summary>
+    public IReadOnlyDictionary<string, ChatPreview> GetChatPreviews(string radioId)
+    {
+        using var c = Open();
+        return c.Query<ChatPreview>("""
+            SELECT 'dm:' || d.Id AS Key, m.Text, m.SenderName, m.Direction=1 AS IsOutgoing, m.SortDate
+            FROM Contacts d JOIN Messages m ON m.rowid = (
+                SELECT rowid FROM Messages WHERE ContactId=d.Id AND RadioId=@radioId
+                ORDER BY SortDate DESC, rowid DESC LIMIT 1)
+            WHERE d.RadioId=@radioId AND d.IsBlocked=0
+            UNION ALL
+            SELECT 'ch:' || ch.Idx, m.Text, m.SenderName, m.Direction=1, m.SortDate
+            FROM Channels ch JOIN Messages m ON m.rowid = (
+                SELECT rowid FROM Messages WHERE RadioId=@radioId AND ChannelIndex=ch.Idx AND ContactId IS NULL
+                ORDER BY SortDate DESC, rowid DESC LIMIT 1)
+            WHERE ch.RadioId=@radioId
+            UNION ALL
+            SELECT 'room:' || r.Id, m.Text, m.AuthorName, m.IsFromSelf, m.Timestamp * 1000
+            FROM RemoteSessions r JOIN RoomMessages m ON m.rowid = (
+                SELECT rowid FROM RoomMessages WHERE SessionId=r.Id
+                ORDER BY Timestamp DESC, CreatedAt DESC, rowid DESC LIMIT 1)
+            WHERE r.RadioId=@radioId AND r.IsRoom=1
+            """, new { radioId }).ToDictionary(p => p.Key);
     }
 
     // MARK: Chat pins (this PC only; not the radio's favourite flag)
@@ -165,7 +214,7 @@ public sealed partial class AppDatabase
                 """, r, tx);
         var rows = c.Query<ReactionRecord>(
             "SELECT Emoji, ReceivedAt FROM Reactions WHERE MessageId=@MessageId ORDER BY ReceivedAt DESC LIMIT @limit",
-            new { r.MessageId, limit = ReactionSummaryRowLimit }, tx).ToList();
+            new { r.MessageId, limit = ReactionSummaryRowLimit }, tx).AsList();
         var summary = ReactionParser.BuildSummary(rows.Select(x => (x.Emoji, x.ReceivedAt)));
         var stored = summary.Length == 0 ? null : summary;
         c.Execute("UPDATE Messages SET ReactionSummary=@stored WHERE Id=@MessageId", new { stored, r.MessageId }, tx);

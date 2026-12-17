@@ -172,6 +172,25 @@ public class BeaconCoverageServiceTests
     }
 
     [Fact]
+    public async Task ObserverCacheIsScopedToTheAreaSetAndHonoursCancellation()
+    {
+        object Page(double lat) => new { items = new[] { new { observerId = Id, lat, lng = -79, isObserver = true } } };
+        var handler = new Handler(Page(43), Page(44), Page(45));
+        using var client = new HttpClient(handler);
+        var service = new BeaconService("YKF", client);
+        var original = await service.GetObserverLocationsAsync(["ykf", "YYZ"]);
+        Assert.Same(original, await service.GetObserverLocationsAsync(["YYZ", "YKF", "ykf"]));
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.GetObserverLocationsAsync(["YKF", "YYZ"], stop.Token));
+        Assert.Single(handler.Routes);
+        Assert.Equal(44, (await service.GetObserverLocationsAsync(["YKF"]))[Id].Latitude);
+        Assert.Equal(45, (await new BeaconService("YVR", client).GetObserverLocationsAsync(["YKF"]))[Id].Latitude);
+        Assert.Equal(3, handler.Routes.Count);
+    }
+
+    [Fact]
     public async Task MapBatchesRegionsAndAcceptsOnlyValidAdvertisedPositionsByObserverId()
     {
         static object Node(string observerId, double? lat, double? lng, bool isObserver = true) =>
