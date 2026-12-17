@@ -9,14 +9,18 @@
         <TextBlock Text="{Binding Caption}" Classes="hint" TextTrimming="CharacterEllipsis"/>
         <TextBlock Text="{Binding Origin}" Classes="h2" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
-      <Button Grid.Column="1" Classes="accent" VerticalAlignment="Center"
-              Command="{Binding ReplayCommand}" IsEnabled="{Binding !Busy}" Content="Replay map"/>
+      <WrapPanel Grid.Column="1" VerticalAlignment="Center" IsEnabled="{Binding !Busy}">
+        <Button Command="{Binding CompareCommand}" IsEnabled="{Binding CanCompare}" Content="A/B map"
+                ToolTip.Tip="Compare two arrivals and preview a private Discord PNG." Margin="0,0,6,0"/>
+        <Button Classes="accent" Command="{Binding ReplayCommand}" Content="Replay map"/>
+      </WrapPanel>
     </Grid>
     <TextBlock Grid.Row="1" Text="{Binding Body}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Margin="0,6,0,14"/>
     <Border Grid.Row="2" Classes="group" Padding="12,9">
       <StackPanel Spacing="4">
         <TextBlock FontWeight="SemiBold" Text="{Binding Total}" TextWrapping="Wrap"/>
         <TextBlock Classes="hint" Text="{Binding Status}" TextWrapping="Wrap"/>
+        <TextBlock Classes="hint" IsVisible="{Binding !CanCompare}" Text="The A/B map needs at least two arrivals for this packet." TextWrapping="Wrap"/>
       </StackPanel>
     </Border>
     <ProgressBar Grid.Row="3" Height="3" IsVisible="{Binding Busy}" IsIndeterminate="True"/>
@@ -40,10 +44,20 @@
                           <TextBlock FontWeight="SemiBold" Text="{Binding Delay}" Foreground="{DynamicResource App.Accent}"/>
                         </StackPanel>
                       </Grid>
-                      <StackPanel Orientation="Horizontal" Spacing="12">
+                      <WrapPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="0,0,12,0">
                         <TextBlock Classes="hint" Text="{Binding HopCount}"/>
                         <TextBlock Classes="hint" Text="{Binding Signal}"/>
-                      </StackPanel>
+                        </StackPanel>
+                        <Button Classes="link" Content="Hops &amp; terrain" Margin="0,0,12,0"
+                                Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).InspectArrivalCommand}"
+                                CommandParameter="{Binding}"/>
+                        <Button Classes="link" Content="Compare as B"
+                                IsVisible="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).CanCompare}"
+                                IsEnabled="{Binding !$parent[UserControl].((vm:MessageReceptionViewModel)DataContext).Busy}"
+                                Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).CompareCommand}"
+                                CommandParameter="{Binding}"/>
+                      </WrapPanel>
                       <ItemsControl ItemsSource="{Binding Hops}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>

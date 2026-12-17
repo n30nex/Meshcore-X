@@ -2,13 +2,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MC1.Core.Models;
 using MC1.Core.Services;
+using MC1.Windows.Services;
 
 namespace MC1.Windows.ViewModels;
-
-public sealed record BeaconChoice(BeaconNode Node)
-{
-    public string Title => $"{Node.Name}  ·  {Node.PublicKey[..8]}";
-}
 
 public sealed record AdvertChoice(string Hash, DateTimeOffset At, bool Local, bool Network)
 {
@@ -27,9 +23,7 @@ public sealed partial class BeaconViewModel : ViewModelBase
     private bool _binding;
     private IReadOnlyList<BeaconLocalAdvert> _local = [];
     private IReadOnlyList<(string Key, string Name)> _known = [];
-    private string _key = "";
     private string _origin = "";
-    private string _listNotice = "";
     private string _nodeNotice = "";
     private string _localNotice = "";
     private IReadOnlyList<PathRow> _allPaths = [];
@@ -37,7 +31,7 @@ public sealed partial class BeaconViewModel : ViewModelBase
     // Bounded, session-only fallback. Cache projected public data only, never a user's RX log or messages.
     private static readonly Dictionary<string, (DateTimeOffset At, object Value)> Cache = new();
 
-    public BeaconViewModel(ContactRecord? contact = null, BeaconService? service = null)
+    public BeaconViewModel(ContactRecord? contact, BeaconService? service = null)
     {
         _contact = contact;
         _service = service ?? new BeaconService(Core.Settings.Current.BeaconRegion);
@@ -57,29 +51,22 @@ public sealed partial class BeaconViewModel : ViewModelBase
         _service = new BeaconService(region);
         ResetNode();
         Opened = false;
-        Notice = Updated = _listNotice = _nodeNotice = "";
+        Notice = Updated = _nodeNotice = "";
         RegionHeard = LocalHeard = NetworkHeard = "—";
         OnPropertyChanged(nameof(RegionLabel));
-        OnPropertyChanged(nameof(BrowserHint));
     }
 
     public string RegionLabel => $"{_service.Region} region";
-    public string BrowserHint => $"Recent {_service.Region} repeaters · live.meshcore.ca";
-    public bool IsBrowser => _contact is null;
     public bool Standalone { get; init; }
-    public Avalonia.Thickness Inset => new(IsBrowser || Standalone ? 20 : 0);
-    public static async Task BrowseAsync()
+    public string Title => Standalone && (_contact is null || _contact.Type == 2) ? "Repeater intelligence" : "Beacon";
+    public Avalonia.Thickness Inset => new(Standalone ? 20 : 0);
+    public static Task BrowseAsync() => RegionalMapTools.ShowAsync();
+
+    // Start from an exact public directory row without another lookup. Refresh rechecks its full key.
+    internal Task InspectAsync(BeaconNode node)
     {
-        if (!await EnsureRegionAsync()) return;
-        var vm = new BeaconViewModel();
-        try
-        {
-            var start = vm.RefreshCommand.ExecuteAsync(null);
-            await AppHost.Dialogs.ShowDialog(vm, $"Beacon · {vm._service.Region} repeaters", 800, 720);
-            vm.Cancel();
-            await start;
-        }
-        finally { vm.Cancel(); }
+        Opened = true;
+        return RunAsync(ct => LoadNodeAsync(node, node.PublicKey, ct));
     }
 
     public void Cancel() => _pending?.Cancel();
@@ -95,8 +82,9 @@ public sealed partial class BeaconViewModel : ViewModelBase
     [ObservableProperty] private string _updated = "";
     [ObservableProperty] private string _comparison = "";
     [ObservableProperty] private string _packetInfo = "";
-    [ObservableProperty] private IReadOnlyList<BeaconChoice> _repeaters = [];
-    [ObservableProperty] private BeaconChoice? _selectedNode;
+    [ObservableProperty] private string _regionalActivity = "";
+    [ObservableProperty] private string _advertSummary = "";
+    [ObservableProperty] private string _nodeKey = "";
     [ObservableProperty] private IReadOnlyList<AdvertChoice> _adverts = [];
     [ObservableProperty] private AdvertChoice? _selectedAdvert;
     [ObservableProperty] private IReadOnlyList<PathRow> _paths = [];
@@ -111,12 +99,6 @@ public sealed partial class BeaconViewModel : ViewModelBase
         var expand = Paths.Count < _allPaths.Count;
         Paths = expand ? _allPaths : _allPaths.Take(4).ToArray();
         MoreLabel = expand ? "Show fewer paths" : $"Show all {_allPaths.Count} paths";
-    }
-
-    partial void OnSelectedNodeChanged(BeaconChoice? value)
-    {
-        if (!_binding && value is not null)
-            _ = RunAsync(ct => LoadNodeAsync(value.Node, value.Node.PublicKey, ct));
     }
 
     partial void OnSelectedAdvertChanged(AdvertChoice? value)
@@ -142,35 +124,12 @@ public sealed partial class BeaconViewModel : ViewModelBase
     private async Task LoadAsync(CancellationToken ct)
     {
         Opened = true;
-        Notice = _listNotice = _nodeNotice = "";
+        Notice = _nodeNotice = "";
         Updated = "";
-        if (_contact is not null)
-        {
-            var key = Convert.ToHexString(_contact.PublicKey);
-            var node = await ReadAsync("node:" + key, () => _service.GetNodeAsync(key, ct), ct);
-            if (node is null && Notice.Length == 0) Notice = "No exact public key match on Beacon.";
-            await LoadNodeAsync(node, key, ct);
-            return;
-        }
-
-        var list = await ReadAsync("repeaters", () => _service.GetRepeatersAsync(ct), ct);
-        if (list is not { Count: > 0 })
-        {
-            ResetNode();
-            Repeaters = [];
-            if (Notice.Length == 0) Notice = $"No recent repeaters reported in {_service.Region}. Try another region in Settings.";
-            return;
-        }
-        var priorKey = SelectedNode?.Node.PublicKey;
-        _listNotice = Notice;
-        _binding = true;
-        try
-        {
-            Repeaters = list.Select(n => new BeaconChoice(n)).ToList();
-            SelectedNode = Repeaters.FirstOrDefault(n => n.Node.PublicKey == priorKey) ?? Repeaters[0];
-        }
-        finally { _binding = false; }
-        await LoadNodeAsync(SelectedNode.Node, SelectedNode.Node.PublicKey, ct);
+        var key = _contact is not null ? Convert.ToHexString(_contact.PublicKey) : NodeKey;
+        var node = await ReadAsync("node:" + key, () => _service.GetNodeAsync(key, ct), ct);
+        if (node is null && Notice.Length == 0) Notice = "No exact public key match on Beacon.";
+        await LoadNodeAsync(node, key, ct);
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> work)
@@ -226,7 +185,7 @@ public sealed partial class BeaconViewModel : ViewModelBase
         SelectedAdvert = null;
         Adverts = [];
         Paths = [];
-        Comparison = PacketInfo = Summary = _localNotice = "";
+        Comparison = PacketInfo = Summary = RegionalActivity = AdvertSummary = NodeKey = _localNotice = "";
         _known = [];
         _local = [];
         _allPaths = [];
@@ -235,29 +194,31 @@ public sealed partial class BeaconViewModel : ViewModelBase
     private async Task LoadNodeAsync(BeaconNode? node, string key, CancellationToken ct)
     {
         ResetNode();
-        if (IsBrowser) Notice = _listNotice;
-        _key = key;
+        NodeKey = key;
         _origin = node?.Name ?? _contact?.DisplayName ?? "Origin";
-        var radio = _contact?.RadioId ?? Core.RadioId;
+        var radio = _contact?.RadioId is { Length: > 0 } id ? id : Core.RadioId;
+        string? localRoute = _contact?.RouteDescription;
         if (radio is not null)
         {
             try
             {
                 var records = await Task.Run(() =>
                 {
-                    var log = Core.Db.GetBeaconLocalAdverts(radio, Convert.FromHexString(key), DateTimeOffset.UtcNow.AddDays(-7));
+                    var bytes = Convert.FromHexString(key);
+                    var log = Core.Db.GetBeaconLocalAdverts(radio, bytes, DateTimeOffset.UtcNow.AddDays(-7));
+                    var route = localRoute ?? Core.Db.GetContactByKey(radio, bytes)?.RouteDescription;
                     var names = log.Count == 0 ? [] : Core.Db.GetContacts(radio)
                         .Select(c => (Key: Convert.ToHexString(c.PublicKey), Name: c.DisplayName))
                         .Concat(Core.Db.GetDiscoveredNodes(radio).Select(d => (Key: Convert.ToHexString(d.PublicKey), Name: d.Name)))
                         .DistinctBy(n => n.Key).ToArray();
-                    return (log, names);
+                    return (log, names, route);
                 }, ct);
                 ct.ThrowIfCancellationRequested();
-                (_local, _known) = records;
+                (_local, _known, localRoute) = records;
             }
             catch (Microsoft.Data.Sqlite.SqliteException) { _localNotice = "Local RX log unavailable."; }
         }
-        else _localNotice = "Connect a radio to compare against your RX log.";
+        else _localNotice = "No local RX log selected.";
         if (radio is not null && !Core.Settings.Current.RxLogEnabled) _localNotice = "RX logging is off. Only previously logged adverts can match.";
         var localTime = _local.FirstOrDefault()?.ReceivedAt;
         LocalHeard = localTime is { } t ? Age(t) : radio is null ? "No radio" : "No entry";
@@ -266,6 +227,13 @@ public sealed partial class BeaconViewModel : ViewModelBase
         Summary = node is null ? "Local adverts only" :
             $"{node.Name}  ·  {node.KnownNeighborCount} known neighbours" +
             (string.IsNullOrWhiteSpace(node.Scope) ? "" : $"  ·  {node.Scope}") + (node.Stale ? "  ·  Stale" : "");
+        if (Standalone && node is not null)
+        {
+            var areas = node.HeardIn.Take(8).Select(a => $"{a.Iata} {Formatters.Ago(a.At)}");
+            RegionalActivity = node.HeardIn.Count == 0 ? "" :
+                $"Heard in {node.HeardIn.Count} region{(node.HeardIn.Count == 1 ? "" : "s")}  ·  " +
+                string.Join("  ·  ", areas) + (node.HeardIn.Count > 8 ? $"  ·  +{node.HeardIn.Count - 8} more" : "");
+        }
         HasNode = true;
         var network = node is null ? null :
             await ReadAsync("adverts:" + key, () => _service.GetAdvertsAsync(node.Id, ct), ct);
@@ -279,6 +247,9 @@ public sealed partial class BeaconViewModel : ViewModelBase
             .OrderByDescending(a => a.At).ToArray();
         HasShared = Adverts.Any(a => a.Network && a.Local);
         HasAdverts = Adverts.Count != 0;
+        AdvertSummary = $"{Adverts.Count(a => a.Network)} Beacon  ·  {Adverts.Count(a => a.Local)} local  ·  " +
+            $"{Adverts.Count(a => a.Network && a.Local)} shared" +
+            (localRoute is null ? "" : $"  ·  Saved outbound route  ·  {localRoute}");
         _binding = true;
         try { SelectedAdvert = Adverts.FirstOrDefault(a => a.Network) ?? Adverts.FirstOrDefault(); }
         finally { _binding = false; }
@@ -295,8 +266,8 @@ public sealed partial class BeaconViewModel : ViewModelBase
         Comparison = "";
         PacketInfo = advert.Hash;
         // Only fetch hashes already returned by Beacon. Never send private RX log identifiers.
-        var packet = advert.Network ? await ReadAsync("packet:" + _key + advert.Hash,
-            () => _service.GetPacketAsync(advert.Hash, _key, ct), ct) : null;
+        var packet = advert.Network ? await ReadAsync("packet:" + NodeKey + advert.Hash,
+            () => _service.GetPacketAsync(advert.Hash, NodeKey, ct), ct) : null;
         ct.ThrowIfCancellationRequested();
         var receptions = packet?.Receptions ?? [];
         var relays = receptions.SelectMany(r => r.Hops).ToLookup(h => h.Hash, StringComparer.OrdinalIgnoreCase);

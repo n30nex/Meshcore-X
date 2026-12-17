@@ -10,6 +10,7 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <Title>MeshCore-XCAN</Title>
+    <Title Condition="'$(MapLab)' == 'true'">MeshCore-XCAN Map Lab (test)</Title>
     <Product>$(Title)</Product>
     <AssemblyTitle>$(Title)</AssemblyTitle>
     <Description>MeshCore-XCAN for Windows</Description>
@@ -22,6 +23,7 @@
     <WebView2NeverCopyLoaderDllToOutputDirectory>true</WebView2NeverCopyLoaderDllToOutputDirectory>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="MC1.Windows.Screens" />
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
   <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">

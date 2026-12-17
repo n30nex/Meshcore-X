@@ -13,7 +13,13 @@ public sealed partial class ReceptionHop(string radioId, BeaconHop hop) : ViewMo
     public string Hint { get; } = hop.Confidence == "local"
         ? "Possible match in your contacts. Open this candidate’s Beacon history."
         : "Open this repeater’s Beacon history.";
-    public PropagationPoint Point { get; } = new(hop.Label, hop.Latitude, hop.Longitude);
+    public PropagationPoint Point { get; } = hop.Confidence == "local" ? new(hop.Label, null, null) { Hash = hop.Hash }
+        : new(hop.Label, hop.Latitude, hop.Longitude) { Hash = hop.Hash };
+    internal PropagationPoint? Candidate { get; } = hop.Confidence == "local" && hop.PublicKey is { Length: 64 } &&
+        new PropagationPoint(hop.Label, hop.Latitude, hop.Longitude) { Hash = hop.Hash } is { Located: true } estimate
+        ? estimate : null;
+    internal string? VerifiedKey { get; } = hop.Confidence == "high" && hop.PublicKey is { Length: 64 } key
+        ? key.ToUpperInvariant() : null;
 
     [RelayCommand]
     private Task Open() => Guard(async () =>
@@ -48,7 +54,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private readonly BeaconChannelSummary? _summary;
     private readonly string _radio;
     private readonly bool _outgoing;
-    private IReadOnlyList<(string Key, string Name)> _repeaters = [];
+    private IReadOnlyList<(string Key, string Name, double Latitude, double Longitude)> _repeaters = [];
     private IReadOnlyDictionary<string, BeaconObserverLocation> _locations = new Dictionary<string, BeaconObserverLocation>();
 
     public MessageReceptionViewModel(MessageItemViewModel item, BeaconChatLocal local, BeaconChannelSummary? summary, BeaconService service)
@@ -72,7 +78,9 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _total = "";
     [ObservableProperty] private IReadOnlyList<ReceptionRow> _paths = [];
-    [ObservableProperty] private IReadOnlyList<ReceptionRow> _timeline = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanCompare))]
+    private IReadOnlyList<ReceptionRow> _timeline = [];
+    public bool CanCompare => Timeline.Count >= 2;
 
     public async Task LoadAsync(CancellationToken ct)
     {
@@ -82,7 +90,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             if (_local.Receptions.Any(r => r.Hops.Count > 0))
                 _repeaters = await Task.Run(() => Core.Db.GetContacts(_radio)
                     .Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32)
-                    .Select(c => (c.PublicKeyHex, c.DisplayName)).ToArray(), ct);
+                    .Select(c => (c.PublicKeyHex, c.DisplayName, c.Latitude, c.Longitude)).ToArray(), ct);
             ct.ThrowIfCancellationRequested();
             Present([]);
             if (_service.Region.Length == 0)
@@ -163,8 +171,9 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
              !known[0].Key.Equals(matches[0].PublicKey, StringComparison.OrdinalIgnoreCase)))
             return new(hash, "Ambiguous", "ambiguous");
         if (matches.Length == 1) return matches[0];
-        // A sole local prefix is a useful lead, but cannot place a relay on the map by itself.
-        if (known.Length == 1) return new(hash, $"Possible · {known[0].Name}", "local", known[0].Key);
+        // Only the optional estimates layer may use this unconfirmed position.
+        if (known is [var candidate]) return new(hash, $"Possible · {candidate.Name}", "local",
+            candidate.Key, candidate.Latitude, candidate.Longitude);
         return new(hash, "Unknown", "none");
     }
 
@@ -181,6 +190,30 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             return new PropagationRoute(row.Receiver, row.At, [origin, .. row.Hops.Select(h => h.Point), end]);
         }).ToArray();
     }
+
+    [RelayCommand]
+    private Task Compare(ReceptionRow? selected) => Guard(async () =>
+    {
+        if (!CanCompare || Busy) return;
+        var vm = new PathComparisonViewModel(Timeline, BuildRoutes());
+        if (selected != null && vm.Choices.FirstOrDefault(c => ReferenceEquals(c.Row, selected)) is { } chosen)
+            vm.IndexB = chosen.Index;
+        var view = new Views.PathComparisonView { DataContext = vm };
+        await AppHost.Dialogs.ShowDialog(view, "Public · Compare two arrivals", 1020, 730);
+    }, "Could not compare paths");
+
+    [RelayCommand]
+    private Task InspectArrival(ReceptionRow? selected) => Guard(async () =>
+    {
+        if (selected == null) return;
+        var routes = BuildRoutes();
+        for (int i = 0; i < Timeline.Count; i++)
+            if (ReferenceEquals(Timeline[i], selected))
+            {
+                await Services.MapLabTools.InspectAsync([routes[i]]);
+                return;
+            }
+    });
 
     [RelayCommand]
     private Task Replay() => Guard(async () =>

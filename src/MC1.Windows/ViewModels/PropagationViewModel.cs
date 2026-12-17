@@ -9,6 +9,7 @@ public sealed record PropagationRoute(string Receiver, DateTimeOffset HeardAt, I
 
 public sealed record PropagationPoint(string Name, double? Latitude, double? Longitude)
 {
+    public string? Hash { get; init; }
     // The radio uses (0,0) when it has no position.
     internal bool Located => Latitude is >= -MapMath.MaxLatitude and <= MapMath.MaxLatitude &&
                              Longitude is >= -180 and <= 180 && (Latitude != 0 || Longitude != 0);
@@ -76,6 +77,8 @@ public sealed partial class PropagationViewModel : ObservableObject
     }
 
     public string Title { get; }
+    [RelayCommand]
+    private Task Inspect() => MapLabTools.InspectAsync(_index < 0 ? _routes : [_routes[_index], .. _routes.Where((_, i) => i != _index)]);
     public IReadOnlyList<PropagationEntry> Entries { get; }
     public bool HasRoutes => _routes.Length > 0;
     public double Duration => HasRoutes ? _ends[^1] : 1;

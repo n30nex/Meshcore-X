@@ -308,7 +308,11 @@ public sealed class SecretStore
 public static class AppPaths
 {
     // Keep the test build independent of both MeshCore and its earlier MeshCoreOne profile.
+#if XCAN_MAP_LAB
+    public const string ProfileName = "MeshCore-XCAN-MapLab";
+#else
     public const string ProfileName = "MeshCore-XCAN";
+#endif
     public static string Root { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProfileName);
     public static string LocalRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProfileName);
 

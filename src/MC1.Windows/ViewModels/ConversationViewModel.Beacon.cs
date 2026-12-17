@@ -24,6 +24,8 @@ public sealed partial class ConversationViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBeaconMatch))]
     private MessageItemViewModel? _latestBeaconMatch;
     public bool HasBeaconMatch => LatestBeaconMatch is not null;
+    private (MessageItemViewModel Item, BeaconChatLocal Packet)[] _localPairs = [];
+    [ObservableProperty] private bool _hasLocalPair;
     public string BeaconRegionLabel => _beacon.Region.Length == 0 ? "Choose region" : _beacon.Region;
 
     public bool IsBeaconChannel => !_retired && Kind == ConversationKind.Channel && BeaconChatLocal.IsPublic(Channel)
@@ -48,6 +50,8 @@ public sealed partial class ConversationViewModel
         _lastAttempt = _fetched = default;
         _networkError = null;
         LatestBeaconMatch = null;
+        _localPairs = [];
+        HasLocalPair = false;
         foreach (var item in Messages) item.ReceiverLabel = null;
         BeaconStatus = "Beacon · Checking local receptions…";
         OnPropertyChanged(nameof(BeaconRegionLabel));
@@ -99,6 +103,8 @@ public sealed partial class ConversationViewModel
         if (!IsBeaconChannel && Channel?.IsPublic == true)
         {
             LatestBeaconMatch = null;
+            _localPairs = [];
+            HasLocalPair = false;
             foreach (var item in Messages) item.ReceiverLabel = null;
         }
     }
@@ -169,6 +175,7 @@ public sealed partial class ConversationViewModel
     private void ShowBeaconMatches(IReadOnlyDictionary<string, BeaconChatLocal> local)
     {
         MessageItemViewModel? latest = null;
+        var pairs = new List<(MessageItemViewModel, BeaconChatLocal)>();
         int captured = 0, matched = 0;
         foreach (var item in Messages)
         {
@@ -178,15 +185,18 @@ public sealed partial class ConversationViewModel
                 continue;
             }
             captured++;
+            if (packet.Receptions.Count > 1) pairs.Add((item, packet));
             if (FindSummary(packet) is { } summary)
             {
                 item.ReceiverLabel = summary.ObserverCount == 1 ? "1 receiver" : $"{summary.ObserverCount} receivers";
                 if (latest is null || item.Time >= latest.Time) latest = item;
                 matched++;
             }
-            else item.ReceiverLabel = "Local paths";
+            else item.ReceiverLabel = packet.Receptions.Count > 1 ? $"Local paths · A/B ({packet.Receptions.Count})" : "Local paths";
         }
         LatestBeaconMatch = latest;
+        _localPairs = pairs.ToArray();
+        HasLocalPair = pairs.Count > 0;
         if (_beacon.Region.Length == 0)
         {
             BeaconStatus = "Local history only · Choose a region to compare Beacon reports";
@@ -211,6 +221,19 @@ public sealed partial class ConversationViewModel
         if (!_reports.TryGetValue(local.PacketHash, out var s)) return null;
         return local.Receptions.Any(r => Math.Abs((r.ReceivedAt - s.FirstHeard).TotalSeconds) <= 120) ? s : null;
     }
+
+    [RelayCommand]
+    private Task FindLocalPair() => Guard(async () =>
+    {
+        if (!_active || !_open || !IsBeaconChannel || Core.Messages.ScreenLocked) return;
+        var pairs = _localPairs.OrderByDescending(p => p.Item.Time).ToArray();
+        if (pairs.Length == 0) return;
+        var lookup = Core.Contacts.LookupPath();
+        // On demand only. Prefer two initial arrivals with adjacent, mappable relays.
+        // This ranks examples, and does not verify their identities or turn estimates on.
+        var best = await Task.Run(() => pairs.MaxBy(p => Services.MapLabTools.MapScore(p.Packet, lookup)));
+        await CompareBeacon(best.Item);
+    });
 
     [RelayCommand]
     private Task CompareBeacon(MessageItemViewModel? item) => Guard(async () =>

@@ -124,6 +124,27 @@ public sealed partial class LineOfSightViewModel : ToolPage
         BearingText = "";
     }
 
+    internal void CancelAnalysis()
+    {
+        _cts?.Cancel();
+        _cts = null;
+        IsBusy = false;
+        Status = null;
+        ClearResult();
+    }
+
+    // A route can include a private receiver. Selecting an edge must not initiate a lookup.
+    internal void SelectLink(PropagationPoint from, PropagationPoint to)
+    {
+        CancelAnalysis();
+        NameA = from.Name;
+        NameB = to.Name;
+        LatA = from.Location.Lat.ToString("F6", CultureInfo.InvariantCulture);
+        LonA = from.Location.Lon.ToString("F6", CultureInfo.InvariantCulture);
+        LatB = to.Location.Lat.ToString("F6", CultureInfo.InvariantCulture);
+        LonB = to.Location.Lon.ToString("F6", CultureInfo.InvariantCulture);
+    }
+
     public void SetPoints((double Lat, double Lon)? from, (double Lat, double Lon) to, string toLabel)
     {
         OnShown();
@@ -207,7 +228,7 @@ public sealed partial class LineOfSightViewModel : ToolPage
         try
         {
             var profile = (await Core.Tools.FetchElevationProfileAsync(la, loa, lb, lob, ct: cts.Token)).ToList();
-            if (cts.IsCancellationRequested) return;
+            if (cts.IsCancellationRequested || _cts != cts) return;
             _raw = profile;
             _rawFor = (la, loa, lb, lob);
             Core.Settings.Update(s => { s.LosHeightA = HeightA; s.LosHeightB = HeightB; s.LosRefractionK = RefractionK; });
@@ -220,6 +241,7 @@ public sealed partial class LineOfSightViewModel : ToolPage
         finally
         {
             if (_cts == cts) { IsBusy = false; _cts = null; }
+            cts.Dispose();
         }
     }
 

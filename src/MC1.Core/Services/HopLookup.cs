@@ -15,6 +15,7 @@ public sealed class HopLookup
     private IReadOnlyList<ContactRecord>? _contacts;
     private IReadOnlyList<DiscoveredNodeRecord>? _discovered;
     private readonly Dictionary<string, Match> _matches = new();
+    private readonly Dictionary<string, (string? Name, (double Lat, double Lon)? Position)> _relays = new();
     private readonly record struct Match(string? Name, (double Lat, double Lon)? Position, ContactRecord? Trace);
 
     internal HopLookup(AppDatabase db, string? radio) => (_db, _radio) = (db, radio);
@@ -22,6 +23,27 @@ public sealed class HopLookup
     public string? Name(byte[] hash) => Find(hash).Name;
     public (double Lat, double Lon)? Location(byte[] hash) => Find(hash).Position;
     public ContactRecord? TraceContact(byte[] hash) => Find(hash).Trace;
+
+    // A received flood route can only be attributed to repeaters. Unlike generic
+    // path display, a companion sharing a prefix is never a fallback position.
+    public (string? Name, (double Lat, double Lon)? Position) Repeater(byte[] hash)
+    {
+        if (_radio is null || hash.Length is < 1 or > 3) return default;
+        var key = Convert.ToHexString(hash);
+        if (_relays.TryGetValue(key, out var cached)) return cached;
+        _contacts ??= _db.GetContacts(_radio);
+        var matches = _contacts.Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32 &&
+                c.PublicKey.AsSpan().StartsWith(hash))
+            .Select(c => (Key: Convert.ToHexString(c.PublicKey), Name: c.DisplayName, c.Latitude, c.Longitude, c.HasLocation))
+            .Concat(Discovered.Where(d => d.ContactType == ContactType.Repeater && d.PublicKey.Length == 32 &&
+                    d.PublicKey.AsSpan().StartsWith(hash))
+                .Select(d => (Key: Convert.ToHexString(d.PublicKey), d.Name, d.Latitude, d.Longitude, d.HasLocation)))
+            .GroupBy(c => c.Key).Take(2).ToArray();
+        if (matches.Length != 1) return _relays[key] = default;
+        var node = matches[0].First();
+        var pos = matches[0].FirstOrDefault(n => n.HasLocation);
+        return _relays[key] = (node.Name, pos.HasLocation ? (pos.Latitude, pos.Longitude) : null);
+    }
 
     private Match Find(byte[] hash)
     {

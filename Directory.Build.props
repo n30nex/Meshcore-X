@@ -10,4 +10,8 @@
     <Authors>MeshCore contributors</Authors>
     <Product>MeshCore-XCAN</Product>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MapLab)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_MAP_LAB</DefineConstants>
+    <Product>MeshCore-XCAN Map Lab</Product>
+  </PropertyGroup>
 </Project>

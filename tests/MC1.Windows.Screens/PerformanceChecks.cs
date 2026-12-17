@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MC1.Core.Models;
 using MC1.Core.Services;
+using MC1.Windows.Services;
 using MC1.Windows.ViewModels;
 using MeshCore;
 
@@ -17,6 +18,7 @@ internal static class PerformanceChecks
         db.UpsertRadio(new RadioRecord { Id = radio, Name = "Demo", PublicKey = new byte[32] });
         db.UpsertChannel(new ChannelRecord { RadioId = radio, Idx = slot, Secret = ChannelSecrets.PublicChannelSecret });
         app.LoadOfflineRadio();
+        ComparisonChecks.Run();
         var messages = new List<MessageRecord>();
         for (var i = 0; i < 200; i++)
         {
@@ -103,7 +105,42 @@ internal static class PerformanceChecks
         Check(ambiguous.Name([0xAB]) is null && ambiguous.Location([0xAB]) is null &&
             ambiguous.TraceContact([0xAB, 2])?.Name == "Hill", "Colliding hop prefixes");
         CheckPlayback();
+        CheckInspection(app, radio);
         Console.WriteLine("Chat, RX and replay checks passed.");
+    }
+
+    private static void CheckInspection(MeshApp app, string radio)
+    {
+        ContactRecord Node(byte first, byte second, double lat, ContactType type = ContactType.Repeater) => new()
+        {
+            RadioId = radio, Type = (int)type, PublicKey = [first, second, .. new byte[30]],
+            Latitude = lat, Longitude = -122, Name = $"Station {second}"
+        };
+        var contacts = new[] { Node(0xAA, 1, 49), Node(0xAA, 2, 50), Node(0xBB, 3, 50) };
+        foreach (var node in contacts) app.Db.UpsertContact(node);
+        app.Db.UpsertContact(Node(0xCC, 4, 51, ContactType.Chat));
+        var lookup = app.Contacts.LookupPath();
+        Check(lookup.Repeater([0xCC]).Position == null && lookup.Repeater([0xAA]).Position == null,
+            "Companions and colliding short keys cannot locate a flood relay");
+        var record = new RxLogRecord { PathLength = 2, PathNodes = [0xAA, 0xBB], RouteType = (int)RouteType.Flood };
+        var routes = MapLabTools.FromLog([record, record,
+            new() { PathLength = 1, PathNodes = [0xBB], RouteType = (int)RouteType.Direct },
+            new() { PathLength = 2, PathNodes = [0xBB] },
+            new() { PathLength = 0x42, PathNodes = [0xAA, 1, 0xBB, 3] }], lookup, (51, -123));
+        Check(routes.Count == 2 && routes[1].Points[0].Hash == "AA01", "Distinct, valid, variable-width flood routes");
+        BeaconChatLocal pair = new("test", [new(default, ["AA01", "BB03"], null, null),
+            new(default, ["AA01", "CC", "BB03"], null, null)], 0);
+        Check(MapLabTools.MapScore(pair, lookup) == 1, "Find a usable path without counting gaps");
+        var first = routes[0].Points;
+        var evidence = PathInspectorViewModel.Describe(first[0], 1, contacts, []);
+        Check(evidence.Unplaced && !evidence.CanInspect && evidence.Detail.Contains("2 local candidates"),
+            "Show the collision instead of picking a key");
+        Check(PathInspectorViewModel.Describe(first[1], 2, contacts, []).Repeater == contacts[2], "Unique candidate");
+        Check(PathInspectorViewModel.AdjacentLinks(routes[1].Points).Count == 2 &&
+            PathInspectorViewModel.AdjacentLinks(first).Single().Index == 2, "Terrain on adjacent positions only");
+        Check(PathInspectorViewModel.AdjacentLinks([first[1], first[0], first[2]]).Count == 0,
+            "Never bridge an unlocated relay");
+        Check(PathInspectorViewModel.AdjacentLinks([first[1], first[1]]).Count == 0, "No zero-length analysis");
     }
 
     private static void CheckPlayback()

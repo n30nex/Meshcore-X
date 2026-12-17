@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:ctl="using:MC1.Windows.Controls"
+             x:Class="MC1.Windows.Views.PathInspectorView"
+             x:DataType="vm:PathInspectorViewModel">
+  <Grid Margin="18" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+    <TextBlock Classes="h2" Text="Hops &amp; terrain" />
+    <TextBlock Grid.Row="1" IsVisible="{Binding !HasRoutes}" TextWrapping="Wrap"
+               Text="No relay paths in the last 256 RX packets. Try a message with recorded receptions or select a saved route on the map." />
+    <ComboBox Grid.Row="1" IsVisible="{Binding HasRoutes}" HorizontalAlignment="Stretch"
+              ItemsSource="{Binding Choices}" SelectedIndex="{Binding RouteIndex, Mode=TwoWay}" />
+    <ScrollViewer Grid.Row="2" IsVisible="{Binding HasRoutes}" HorizontalScrollBarVisibility="Auto">
+      <Grid ColumnDefinitions="2*,3*" ColumnSpacing="16" MinWidth="705" Width="{Binding $parent[ScrollViewer].Bounds.Width}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontWeight="SemiBold" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Short hashes are clues. A local match alone cannot confirm a relay's identity." />
+          <ItemsControl ItemsSource="{Binding Hops}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:HopEvidence">
+                <Border Classes="card" Padding="12" Margin="0,0,0,7">
+                  <StackPanel Spacing="5">
+                    <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Classes="secondary" />
+                    <Button Content="Check candidate on Beacon" Classes="link" IsVisible="{Binding CanInspect}"
+                            Command="{Binding $parent[UserControl].((vm:PathInspectorViewModel)DataContext).InspectCommand}" CommandParameter="{Binding Repeater}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="10">
+          <TextBlock Classes="h3" Text="Terrain by link" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Only adjacent positions at least 10 m apart can be analysed. Gaps stay open. Local relay positions are estimates." />
+          <Border Classes="card" Padding="16" IsVisible="{Binding !HasLinks}">
+            <TextBlock TextWrapping="Wrap" Text="This path has no eligible links. Select another reception to check terrain." />
+          </Border>
+          <StackPanel Spacing="9" IsVisible="{Binding HasLinks}">
+            <ComboBox ItemsSource="{Binding Links}" SelectedItem="{Binding SelectedLink, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Start height (m)" />
+                <NumericUpDown Value="{Binding Terrain.HeightA}" Minimum="0" Maximum="500" Increment="1" FormatString="0.#" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Text="End height (m)" />
+                <NumericUpDown Value="{Binding Terrain.HeightB}" Minimum="0" Maximum="500" Increment="1" FormatString="0.#" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="4">
+                <TextBlock Text="Radio (MHz)" />
+                <NumericUpDown Value="{Binding Terrain.FrequencyMHz}" Minimum="1" Maximum="10000" Increment="0.1" FormatString="0.###" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Checking terrain sends sample coordinates along this link to Open-Meteo. The estimate excludes buildings and foliage." />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Check terrain" Classes="accent" Command="{Binding Terrain.AnalyzeCommand}" IsEnabled="{Binding !Terrain.IsBusy}" />
+              <ProgressBar Width="88" IsIndeterminate="True" IsVisible="{Binding Terrain.IsBusy}" />
+            </StackPanel>
+            <TextBlock Text="{Binding Terrain.Status}" TextWrapping="Wrap" />
+            <StackPanel Spacing="6" IsVisible="{Binding Terrain.HasResult}">
+              <TextBlock Classes="h3" Text="{Binding Terrain.Verdict}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Terrain.ClearanceText}" TextWrapping="Wrap" />
+              <Border Classes="card" Padding="6" Height="215">
+                <ctl:TerrainProfile Profile="{Binding Terrain.Profile}" HeightA="{Binding Terrain.HeightA}" HeightB="{Binding Terrain.HeightB}"
+                                    FrequencyMHz="{Binding Terrain.FrequencyMHz}" RefractionK="{Binding Terrain.RefractionK}"
+                                    Metric="{Binding Terrain.Metric}" LabelA="{Binding Terrain.NameA}" LabelB="{Binding Terrain.NameB}" />
+              </Border>
+              <WrapPanel>
+                <TextBlock Margin="0,0,14,0" Text="{Binding Terrain.FsplText, StringFormat='Free space  {0}'}" />
+                <TextBlock Margin="0,0,14,0" Text="{Binding Terrain.DiffractionText, StringFormat='Diffraction  {0}'}" />
+                <TextBlock Text="{Binding Terrain.TotalLossText, StringFormat='Total  {0}'}" />
+              </WrapPanel>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

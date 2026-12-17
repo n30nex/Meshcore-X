@@ -23,6 +23,9 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+#if XCAN_MAP_LAB
+            Name = "MeshCore-XCAN · Map Lab (test)";
+#endif
             _core = new MeshApp();
             AppHost.Core = _core;
             _core.Log.DebugEnabled = _core.Settings.Current.DebugLogging;
