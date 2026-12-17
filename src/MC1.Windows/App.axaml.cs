@@ -47,7 +47,8 @@ public partial class App : Application
             // The window first, without its data: with the start-up animation, its dark first frame shows straight
             // away while the pages are built behind it, and the animation starts once they're ready (so it doesn't
             // stutter while MeshCore sets itself up).
-            _window = new MainWindow();
+            // A zero unread count won't fire UnreadChanged. Show the correct profile title immediately.
+            _window = new MainWindow { Title = Name };
             dialogs.Owner = _window;
             desktop.MainWindow = _window;
             AppHost.ActivateWindow = ActivateMainWindow;
@@ -132,6 +133,7 @@ public partial class App : Application
     {
         foreach (var icon in TrayIcon.GetIcons(this) ?? [])
         {
+            icon.ToolTipText = Name;
             if (icon.Menu is null) continue;
             foreach (var item in icon.Menu.Items.OfType<NativeMenuItem>())
             {
