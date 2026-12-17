@@ -1338,7 +1338,7 @@
  "Select a contact to see details.": "Sélectionnez un contact pour voir ses détails.",
  "Select a conversation to start messaging.": "Sélectionnez une conversation pour commencer à échanger.",
  "Select at least one item.": "Sélectionnez au moins un élément.",
- "Select the IATA code your local mesh uses. This filters repeaters and Public chat reports from live.meshcore.ca. Your radio settings stay the same.": "Sélectionnez le code IATA de votre réseau maillé local pour filtrer les répéteurs et les rapports du canal Public de live.meshcore.ca. Les réglages de votre radio restent inchangés.",
+ "Select the IATA code your local mesh uses. This filters repeaters and reports for Public and hashtag channels from live.meshcore.ca. Your radio settings stay the same.": "Sélectionnez le code IATA de votre réseau maillé local pour filtrer les répéteurs et les rapports du canal Public et des canaux à mot-clic de live.meshcore.ca. Les réglages de votre radio restent inchangés.",
  "Send": "Envoyer",
  "Send (Enter)": "Envoyer (Enter)",
  "Send a reboot request to this sensor?": "Envoyer une demande de redémarrage à ce capteur ?",

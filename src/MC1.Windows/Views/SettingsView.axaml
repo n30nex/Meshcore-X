@@ -103,7 +103,7 @@
         <StackPanel Classes="page" IsVisible="{Binding IsGeneral}">
           <TextBlock Classes="h2" Text="{l:T 'General'}" />
           <Border Classes="group" Margin="0,0,0,12">
-            <ctl:SettingRow Title="Beacon region" Hint="Canadian IATA region for repeaters and Public chat on live.meshcore.ca" WrapWidth="420">
+            <ctl:SettingRow Title="Beacon region" Hint="Canadian IATA region for repeaters, Public and hashtag channels on live.meshcore.ca" WrapWidth="420">
               <Button Content="{Binding RegionLabel}" Command="{Binding ChangeRegionCommand}" ToolTip.Tip="Choose your region or turn Beacon off" />
             </ctl:SettingRow>
           </Border>

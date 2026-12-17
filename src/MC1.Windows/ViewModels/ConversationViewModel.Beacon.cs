@@ -28,13 +28,15 @@ public sealed partial class ConversationViewModel
     [ObservableProperty] private bool _hasLocalPair;
     public string BeaconRegionLabel => _beacon.Region.Length == 0 ? "Choose region" : _beacon.Region;
 
-    public bool IsBeaconChannel => !_retired && Kind == ConversationKind.Channel && BeaconChatLocal.IsPublic(Channel)
+    // RefreshHeader validates the channel once, rather than hashing its name for every bubble.
+    private bool _beaconEligible;
+    public bool IsBeaconChannel => !_retired && _beaconEligible && Kind == ConversationKind.Channel
         && Channel?.RadioId == Core.RadioId;
     private bool CanScanBeacon => _active && _open && IsBeaconChannel &&
         Core.Messages.AppIsForeground && !Core.Messages.ScreenLocked;
 
     // A chat stays active behind Settings. Invalidate its last region immediately, even
-    // if the window is in the background, and only resume HTTP once Public is visible.
+    // if the window is in the background, and only resume HTTP once the chat is visible.
     private void OnBeaconSettingsChanged() => Ui(() =>
     {
         if (_active && IsBeaconChannel && _beacon.Region != BeaconViewModel.CurrentRegion) ScheduleBeacon();
@@ -44,8 +46,14 @@ public sealed partial class ConversationViewModel
     {
         var region = BeaconViewModel.CurrentRegion;
         if (region == _beacon.Region) return;
-        _beaconPending?.Cancel();
         _beacon = new BeaconService(region);
+        ClearBeaconResults();
+        OnPropertyChanged(nameof(BeaconRegionLabel));
+    }
+
+    private void ClearBeaconResults()
+    {
+        _beaconPending?.Cancel();
         _reports = new Dictionary<string, BeaconChannelSummary>();
         _lastAttempt = _fetched = default;
         _networkError = null;
@@ -54,7 +62,6 @@ public sealed partial class ConversationViewModel
         HasLocalPair = false;
         foreach (var item in Messages) item.ReceiverLabel = null;
         BeaconStatus = "Beacon · Checking local receptions…";
-        OnPropertyChanged(nameof(BeaconRegionLabel));
     }
 
     private void ScheduleBeacon()
@@ -99,13 +106,8 @@ public sealed partial class ConversationViewModel
         {
             Core.Settings.Changed -= OnBeaconSettingsChanged;
             _watchingRegion = false;
-        }
-        if (!IsBeaconChannel && Channel?.IsPublic == true)
-        {
-            LatestBeaconMatch = null;
-            _localPairs = [];
-            HasLocalPair = false;
-            foreach (var item in Messages) item.ReceiverLabel = null;
+            // A same-key rename can make a hashtag ineligible without replacing this view.
+            ClearBeaconResults();
         }
     }
 
@@ -205,8 +207,8 @@ public sealed partial class ConversationViewModel
         if (captured == 0)
         {
             BeaconStatus = Core.Settings.Current.RxLogEnabled
-                ? "Beacon · No matching Public RX packets in this view"
-                : "Beacon · Enable RX logging to capture Public packets";
+                ? "Beacon · No matching RX packets in this chat"
+                : "Beacon · Enable RX logging to capture channel packets";
             return;
         }
         var state = _networkError is null ? "" : _networkError +
@@ -246,7 +248,7 @@ public sealed partial class ConversationViewModel
             !Messages.Contains(item) || item.Record?.WireTimestamp != message.WireTimestamp || Core.Messages.ScreenLocked) return;
         if (local is null)
         {
-            await AppHost.Dialogs.ShowInfo("No matched packet", "This message has no unique, verified Public packet in this radio’s RX log. An outgoing message needs a captured echo. Older entries may have expired.");
+            await AppHost.Dialogs.ShowInfo("No matched packet", "This message has no unique, verified packet for this channel in your radio’s RX log. An outgoing message needs a captured echo. Older entries may have expired.");
             return;
         }
         SyncBeaconRegion();

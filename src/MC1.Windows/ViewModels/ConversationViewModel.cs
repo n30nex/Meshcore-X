@@ -192,7 +192,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (!_active) return;
         switch (c.Kind)
         {
-            case DataKind.RxLog when Channel?.IsPublic == true:
+            case DataKind.RxLog when IsBeaconChannel:
                 Ui(ScheduleBeacon);
                 break;
             case DataKind.Messages when c.Key == Key || c.Key is null:
@@ -244,6 +244,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                     return;
                 }
                 Channel = current;
+                _beaconEligible = BeaconChatLocal.IsEligible(Channel);
                 OnPropertyChanged(nameof(IsBeaconChannel));
                 Title = Channel!.DisplayName;
                 Subtitle = (Channel.IsPublic ? L.T("Public channel") : Channel.IsHashtag ? L.T("Hashtag channel") : L.T("Private channel")) + " · " + L.F("slot {0}", Channel.Idx)

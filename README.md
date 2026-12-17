@@ -2,9 +2,11 @@
 
 ![A radio tower above a Canadian lake at sunset](src/MC1.Windows/Assets/XcanHorizon.png)
 
-A Canadian community edition of MeshCore-X for Windows x64. Choose a local IATA region, browse repeaters without a radio and compare Public chat receptions with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
+A Canadian community edition of MeshCore-X for Windows x64. Choose a local IATA region, browse repeaters without a radio and compare receptions in Public and standard hashtag channels with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
 [Download Windows x64](https://github.com/n30nex/Meshcore-X/releases/latest/download/MeshCore-XCAN-x64.zip) · [Release and SHA-256](https://github.com/n30nex/Meshcore-X/releases/latest) · [Getting started and privacy](XCAN.md) · [Canadaverse](https://canadaverse.org/meshcore-xcan/)
+
+**Hashtag support** is available in this source build. The published 1.3.0-xcan.1 build shows Beacon chat details in Public only.
 
 ![First-launch region picker](docs/images/xcan-region.png)
 
