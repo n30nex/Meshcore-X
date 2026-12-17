@@ -58,6 +58,13 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
+        <Button DockPanel.Dock="Bottom" Classes="row" Margin="6,3,6,6" Padding="10,6"
+                IsVisible="{Binding HasArchivedDms}" Command="{Binding OpenArchivedDmsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Classes="small" Data="{StaticResource Icon.EmailOutline}" Foreground="{DynamicResource App.TextSecondary}" />
+            <TextBlock Text="{l:T 'Archived DMs'}" Classes="secondary" FontSize="13" />
+          </StackPanel>
+        </Button>
         <Grid>
           <ListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}">
             <ListBox.Styles>

@@ -127,6 +127,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     private void Unhook()
     {
+        _active = false;
+        StopBeacon();
         if (_handler is not null) Core.DataChanged -= _handler;
         ChatThemes.Changed -= OnThemesChanged;
     }
@@ -134,6 +136,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public void SetOpen(bool open)
     {
         _open = open;
+        if (open) ScheduleBeacon();
+        else StopBeacon();
         // A chat marked unread while on screen doesn't count as seen until it is opened again.
         Core.Messages.SetConversationOpen(Key, open && _active && !_unreadHeld);
         // Coming back to the chat (window restored, page shown): place the "New messages" line above what arrived
@@ -188,6 +192,9 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (!_active) return;
         switch (c.Kind)
         {
+            case DataKind.RxLog when Channel?.IsPublic == true:
+                Ui(ScheduleBeacon);
+                break;
             case DataKind.Messages when c.Key == Key || c.Key is null:
             case DataKind.RoomMessages when Room is not null && c.Key == Room.Id:
             case DataKind.Reactions:
@@ -195,7 +202,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 _reload.Trigger();
                 break;
             case DataKind.Contacts or DataKind.Channels or DataKind.Sessions or DataKind.Radio:
-                Ui(RefreshHeader);
+                Ui(() => { RefreshHeader(); ScheduleBeacon(); });
                 break;
             case DataKind.Conversations:
                 // E.g. the radio's message backlog finished syncing: unread messages here get their "New messages" line.
@@ -211,6 +218,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     private void RefreshHeader()
     {
+        if (_retired) return;
         switch (Kind)
         {
             case ConversationKind.Direct:
@@ -227,7 +235,16 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 Banner = Contact.ContactType == ContactType.Repeater ? L.T("Repeaters don't accept messages. Use Manage to administer this node.") : null;
                 break;
             case ConversationKind.Channel:
-                Channel = Core.RadioId is { } rid ? Core.Db.GetChannel(rid, Channel!.Idx) ?? Channel : Channel;
+                var previous = Channel!;
+                var current = !_active ? previous : Core.RadioId is { } rid ? Core.Db.GetChannel(rid, previous.Idx) : null;
+                if (current is null || current.RadioId != previous.RadioId || current.Id != previous.Id ||
+                    !current.Secret.AsSpan().SequenceEqual(previous.Secret))
+                {
+                    _main.Chats.RebindChannel(this, current);
+                    return;
+                }
+                Channel = current;
+                OnPropertyChanged(nameof(IsBeaconChannel));
                 Title = Channel!.DisplayName;
                 Subtitle = (Channel.IsPublic ? L.T("Public channel") : Channel.IsHashtag ? L.T("Hashtag channel") : L.T("Private channel")) + " · " + L.F("slot {0}", Channel.Idx)
                            + (Channel.FloodScope is { } fs ? " · " + L.F("scope {0}", fs == "all" ? L.T("all regions") : fs.Replace("region:", "")) : "");
@@ -236,7 +253,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 IconKey = Channel.IsPublic ? "Icon.Earth" : Channel.IsHashtag ? "Icon.Pound" : "Icon.Lock";
                 Emoji = null;
                 AvatarIcon = IconKey;
-                CanPost = true;
+                CanPost = Channel.Secret.Any(b => b != 0);
+                Banner = CanPost ? null : "History only. Connect your radio and sync channels to restore this channel’s key.";
                 break;
             case ConversationKind.Room:
                 Room = Core.Db.GetRemoteSession(Room!.Id) ?? Room;
@@ -268,6 +286,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     public void LoadMessages()
     {
+        if (_retired || (Channel is { } activeChannel && activeChannel.RadioId != Core.RadioId)) return;
         var unread = Core.Messages.UnreadCount(Key);
         // Make sure every unread message is loaded so the "New messages" line can sit above the first of them.
         if (unread > 0) _limit = Math.Min(Math.Max(_limit, unread + 30), 5000);
@@ -323,6 +342,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
         foreach (var i in items) i.ShowNewDivider = _dividerId is not null && i.Id == _dividerId;
         HasNewDivider = items.Any(i => i.ShowNewDivider);
         var appended = Merge(items);
+        if (LatestBeaconMatch is { } latest && !Messages.Contains(latest)) LatestBeaconMatch = null;
+        ScheduleBeacon();
         IsEmpty = Messages.Count == 0;
         // The backlog the radio kept while the app was closed stays unread until it has all arrived.
         if (unread > 0 && IsViewing && !Core.IsInitialSyncRunning)
@@ -509,7 +530,12 @@ public sealed partial class ConversationViewModel : ViewModelBase
         switch (Kind)
         {
             case ConversationKind.Direct when Contact is not null: Core.Db.SetContactDraft(Contact.Id, d); break;
-            case ConversationKind.Channel when Channel is not null: Core.Db.SetChannelDraft(Channel.RadioId, Channel.Idx, d); break;
+            case ConversationKind.Channel when Channel is not null:
+                // A radio sync can replace a slot before this view's delayed save runs.
+                if (Core.Db.GetChannel(Channel.RadioId, Channel.Idx) is not { } current ||
+                    current.Id != Channel.Id || !current.Secret.AsSpan().SequenceEqual(Channel.Secret)) return;
+                Core.Db.SetChannelDraft(Channel.RadioId, Channel.Idx, d);
+                break;
             case ConversationKind.Room when Room is not null: Core.Rooms.SaveDraft(Room, d); break;
             default: return;
         }

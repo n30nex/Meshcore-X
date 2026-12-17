@@ -44,7 +44,8 @@ public sealed partial class BeaconViewModel : ViewModelBase
     }
 
     public bool IsBrowser => _contact is null;
-    public Avalonia.Thickness Inset => new(IsBrowser ? 20 : 0);
+    public bool Standalone { get; init; }
+    public Avalonia.Thickness Inset => new(IsBrowser || Standalone ? 20 : 0);
     public static async Task BrowseAsync()
     {
         var vm = new BeaconViewModel();

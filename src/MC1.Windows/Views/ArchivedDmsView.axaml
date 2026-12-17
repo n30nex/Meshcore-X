@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MC1.Windows.Localization"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.ArchivedDmsView"
+             x:DataType="vm:ArchivedDmsViewModel">
+  <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+    <TextBlock Classes="hint" Text="{l:T 'These read-only messages are grouped by their original contact ID. The contacts are missing from this radio.'}" />
+    <ComboBox Grid.Row="1" ItemsSource="{Binding Threads}" SelectedItem="{Binding Selected}"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ArchivedDmThread">
+          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <ListBox Grid.Row="2" Classes="plain" ItemsSource="{Binding Selected.Messages}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ArchivedDmLine">
+          <StackPanel Spacing="3">
+            <TextBlock Classes="caption" Text="{Binding Detail}" />
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Button Grid.Row="3" Content="{l:T 'Close'}" Command="{Binding DismissCommand}" HorizontalAlignment="Right" />
+  </Grid>
+</UserControl>
