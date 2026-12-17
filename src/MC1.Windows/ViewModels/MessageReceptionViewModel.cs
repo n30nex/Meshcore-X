@@ -1,0 +1,182 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MC1.Core.Models;
+using MC1.Core.Services;
+using MeshCore;
+
+namespace MC1.Windows.ViewModels;
+
+public sealed partial class ReceptionHop(string radioId, BeaconHop hop) : ViewModelBase
+{
+    public string Label { get; } = $"{hop.Label} [{hop.Hash}]";
+    public bool CanOpen { get; } = hop.PublicKey is { Length: 64 } && hop.Confidence is "high" or "local";
+    public string Hint { get; } = hop.Confidence == "local"
+        ? "Possible match in your contacts. Open this candidate’s Beacon history."
+        : "Open this repeater’s Beacon history.";
+    public PropagationPoint Point { get; } = new(hop.Label, hop.Latitude, hop.Longitude);
+
+    [RelayCommand]
+    private Task Open() => Guard(async () =>
+    {
+        if (!CanOpen || !await BeaconViewModel.EnsureRegionAsync()) return;
+        var key = Convert.FromHexString(hop.PublicKey!);
+        // An external repeater can be inspected without adding it to the radio or database.
+        var contact = Core.Db.GetContactByKey(radioId, key) ?? new ContactRecord
+        {
+            RadioId = radioId, PublicKey = key, Name = hop.Label, Type = (int)ContactType.Repeater
+        };
+        var vm = new BeaconViewModel(contact) { Standalone = true };
+        var load = vm.RefreshCommand.ExecuteAsync(null);
+        try { await AppHost.Dialogs.ShowDialog(vm, $"{contact.DisplayName} · {contact.ShortKey} · Beacon", 745, 680); }
+        finally { vm.Cancel(); await load; }
+    }, "Could not open repeater");
+}
+
+public sealed record ReceptionRow(string Receiver, string? ObserverId, DateTimeOffset At, string Signal,
+    IReadOnlyList<ReceptionHop> Hops, string Delay)
+{
+    public string Clock => At.LocalDateTime.ToString("HH:mm:ss.fff");
+    public string HopCount => Hops.Count switch { 0 => "Direct", 1 => "1 hop", _ => $"{Hops.Count} hops" };
+    public string Via => Hops.Count == 0 ? "Direct" : $"Via {Hops[^1].Label}";
+    public bool Local => ObserverId is null;
+}
+
+public sealed partial class MessageReceptionViewModel : ViewModelBase
+{
+    private readonly BeaconService _service;
+    private readonly BeaconChatLocal _local;
+    private readonly BeaconChannelSummary? _summary;
+    private readonly string _radio;
+    private readonly bool _outgoing;
+    private IReadOnlyList<ContactRecord> _repeaters = [];
+    private IReadOnlyDictionary<string, BeaconObserverLocation> _locations = new Dictionary<string, BeaconObserverLocation>();
+
+    public MessageReceptionViewModel(MessageItemViewModel item, BeaconChatLocal local, BeaconChannelSummary? summary, BeaconService service)
+    {
+        _local = local;
+        _summary = summary;
+        _service = service;
+        _radio = item.Record!.RadioId;
+        _outgoing = item.IsOutgoing;
+        Origin = item.IsOutgoing ? "Me" : item.SenderDisplay;
+        var scope = service.Region.Length > 0 ? $"Public · {service.Region}" : "Public";
+        Caption = $"{scope}   /   {item.Time.LocalDateTime:MMM d, HH:mm:ss}   /   {local.PacketHash}";
+        Body = item.Body;
+        Present([]);
+    }
+
+    public string Origin { get; }
+    public string Caption { get; }
+    public string Body { get; }
+    [ObservableProperty] private bool _busy;
+    [ObservableProperty] private string _status = "";
+    [ObservableProperty] private string _total = "";
+    [ObservableProperty] private IReadOnlyList<ReceptionRow> _paths = [];
+    [ObservableProperty] private IReadOnlyList<ReceptionRow> _timeline = [];
+
+    public async Task LoadAsync(CancellationToken ct)
+    {
+        Busy = true;
+        try
+        {
+            _repeaters = await Task.Run(() => Core.Db.GetContacts(_radio)
+                .Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32).ToArray(), ct);
+            ct.ThrowIfCancellationRequested();
+            Present([]);
+            if (_service.Region.Length == 0)
+            {
+                Status = "Local history only. Choose a Beacon region in Public chat to compare reports.";
+                return;
+            }
+            if (_summary is null || !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase))
+            {
+                Status = $"Local history only. No matching packet in the current {_service.Region} sample.";
+                return;
+            }
+
+            Status = "Loading Beacon paths…";
+            var packet = await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);
+            ct.ThrowIfCancellationRequested();
+            if (packet?.Receptions is not { Count: > 0 } receipts)
+            {
+                Status = "Beacon has no verified paths available for this packet. Showing local history.";
+                return;
+            }
+            Present(receipts);
+            Status = "Loading receiver locations…";
+            try { _locations = await _service.GetObserverLocationsAsync(receipts.Select(r => r.Iata), ct); }
+            catch (BeaconException) { Status = "Receiver positions unavailable. Replay still shows the recorded paths."; return; }
+            Status = "Receiver counts include reporting stations across all regions. They don’t indicate who read the message.";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (BeaconException e) { Status = e.Message + " Showing local history."; }
+        catch (Exception) { Status = "Some details couldn’t be loaded. Showing available paths."; }
+        finally { Busy = false; }
+    }
+
+    private void Present(IReadOnlyList<BeaconReception> receipts)
+    {
+        var first = _local.Receptions.Select(r => r.ReceivedAt).Concat(receipts.Select(r => r.HeardAt)).Min();
+        var relays = receipts.SelectMany(r => r.Hops).ToLookup(h => h.Hash, StringComparer.OrdinalIgnoreCase);
+        var rows = new List<ReceptionRow>();
+        foreach (var r in _local.Receptions)
+            Add(_outgoing ? "My radio · echo" : "My radio", null, r.ReceivedAt, r.Snr, r.Rssi,
+                r.Hops.Select(hash => ResolveLocal(hash, relays[hash])));
+        foreach (var r in receipts)
+            Add(string.IsNullOrEmpty(r.Iata) ? r.ObserverName : $"{r.ObserverName} · {r.Iata}",
+                r.ObserverId, r.HeardAt, r.Snr, r.Rssi, r.Hops);
+
+        Paths = rows.OrderByDescending(r => r.Local).ThenBy(r => r.At).ToArray();
+        Timeline = rows.OrderBy(r => r.At).ToArray();
+        var receivers = receipts.Select(r => r.ObserverId).Distinct().Count();
+        var localCount = _local.Receptions.Count;
+        Total = $"{localCount} local reception{(localCount == 1 ? "" : "s")}" +
+            (receivers == 0 ? "" : $"    ·    {receivers} Beacon receiver{(receivers == 1 ? "" : "s")}    ·    {rows.Count} arrivals");
+
+        void Add(string receiver, string? id, DateTimeOffset time, double? snr, double? rssi, IEnumerable<BeaconHop> hops)
+        {
+            var signal = string.Join("   ", new[] { snr is null ? "" : $"SNR {snr:0.##} dB",
+                rssi is null ? "" : $"RSSI {rssi:0} dBm" }.Where(s => s.Length != 0));
+            var delta = time - first;
+            var delay = delta == TimeSpan.Zero ? "First" : delta.TotalSeconds < 1 ?
+                $"+{delta.TotalMilliseconds:0} ms" : $"+{delta.TotalSeconds:0.###} s";
+            rows.Add(new(receiver, id, time, signal, hops.Select(h => new ReceptionHop(_radio, h)).ToArray(), delay));
+        }
+    }
+
+    private BeaconHop ResolveLocal(string hash, IEnumerable<BeaconHop> remote)
+    {
+        var known = _repeaters.Where(c => c.PublicKeyHex.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var matches = remote.Where(h => h.Confidence == "high" && h.PublicKey is not null)
+            .DistinctBy(h => h.PublicKey).ToArray();
+        if (known.Length > 1 || matches.Length > 1 || remote.Any(h => h.Confidence == "ambiguous") ||
+            (known.Length == 1 && matches.Length == 1 &&
+             !known[0].PublicKeyHex.Equals(matches[0].PublicKey, StringComparison.OrdinalIgnoreCase)))
+            return new(hash, "Ambiguous", "ambiguous");
+        if (matches.Length == 1) return matches[0];
+        // A sole local prefix is a useful lead, but cannot place a relay on the map by itself.
+        if (known.Length == 1) return new(hash, $"Possible · {known[0].DisplayName}", "local", known[0].PublicKeyHex);
+        return new(hash, "Unknown", "none");
+    }
+
+    public IReadOnlyList<PropagationRoute> BuildRoutes()
+    {
+        var self = _radio == Core.RadioId ? Core.SelfInfo : null;
+        // Public text carries a display name, not the sender’s verified identity or GPS fix.
+        var origin = new PropagationPoint(Origin, _outgoing ? self?.Latitude : null, _outgoing ? self?.Longitude : null);
+        return Timeline.Select(row =>
+        {
+            var location = row.ObserverId is null ? null : _locations.GetValueOrDefault(row.ObserverId);
+            var end = new PropagationPoint(row.Receiver, row.Local ? self?.Latitude : location?.Latitude,
+                row.Local ? self?.Longitude : location?.Longitude);
+            return new PropagationRoute(row.Receiver, row.At, [origin, .. row.Hops.Select(h => h.Point), end]);
+        }).ToArray();
+    }
+
+    [RelayCommand]
+    private Task Replay() => Guard(async () =>
+    {
+        var map = new PropagationViewModel($"{Origin}   ·   {Caption}", BuildRoutes());
+        await AppHost.Dialogs.ShowDialog(map, "Message propagation", 980, 690);
+    }, "Could not replay paths");
+}

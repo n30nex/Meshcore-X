@@ -6,6 +6,39 @@
     <Setter Property="Background" Value="{DynamicResource App.Background}" />
   </Style>
 
+  <Style Selector="Border.spectrum">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+        <GradientStop Color="#0065D1FF" Offset="0"/>
+        <GradientStop Color="#65D1FF" Offset="0.25"/>
+        <GradientStop Color="#B2F678" Offset="0.74"/>
+        <GradientStop Color="#00B2F678" Offset="1"/>
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <Style Selector="Button.xcan">
+    <Setter Property="Background" Value="#B2F678"/>
+    <Setter Property="Foreground" Value="#0E1D15"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="Padding" Value="16,8"/>
+  </Style>
+  <Style Selector="Button.xcan:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#C7FF9B"/>
+    <Setter Property="Foreground" Value="#0E1D15"/>
+  </Style>
+  <Style Selector="Button.xcan:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#94D75A"/>
+    <Setter Property="Foreground" Value="#0E1D15"/>
+  </Style>
+  <Style Selector="ListBox.navrail ListBoxItem:selected PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}"/>
+  </Style>
+  <Style Selector="ListBox.navrail ListBoxItem:selected TextBlock.navlabel">
+    <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
   <!-- Typography -->
   <Style Selector="TextBlock.h1">
     <Setter Property="FontSize" Value="24" />
@@ -278,7 +311,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource App.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter">

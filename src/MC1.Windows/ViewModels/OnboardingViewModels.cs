@@ -62,6 +62,8 @@ public sealed partial class GuideDot : ObservableObject
 /// </summary>
 public sealed partial class WelcomeGuideViewModel : ViewModelBase
 {
+    [RelayCommand] private Task BrowseBeacon() => BeaconViewModel.BrowseAsync();
+
     private readonly List<GuideStep> _steps = [];
 
     private readonly bool _includeConnect, _connectOnly;
@@ -88,7 +90,7 @@ public sealed partial class WelcomeGuideViewModel : ViewModelBase
             _steps.Add(new(L.T("Choose your language"),
                 L.T("Pick the language for MeshCore's menus, buttons and messages."),
                 "Icon.Translate", IsLanguage: true));
-            _steps.Add(new(L.T("Welcome to MeshCore"),
+            _steps.Add(new(L.T("Welcome to MeshCore-XCAN"),
                 L.T("Send messages without internet or cell service. Your MeshCore radio talks to other radios over LoRa, and repeaters pass messages along so they reach further."),
                 null, IsLogo: true));
             _steps.Add(new(L.T("Chats and channels"),
@@ -97,8 +99,8 @@ public sealed partial class WelcomeGuideViewModel : ViewModelBase
             _steps.Add(new(L.T("Contacts and the map"),
                 L.T("Radios you hear show up in Contacts, and the ones that share a position appear on the Map. The Tools help you trace paths, check line of sight and manage your repeaters."),
                 "Icon.MapOutline"));
-            _steps.Add(new(L.T("Always within reach"),
-                L.T("Close the window and MeshCore keeps running in the notification area, so messages still arrive. New messages and the radio's battery can also show on the lock screen."),
+            _steps.Add(new(L.T("Your radio and Beacon"),
+                L.T("You can browse regional repeaters without connecting a radio. To use your own companion, disconnect it from other apps first. You can change the Beacon region in Settings."),
                 "Icon.BellOutline", HasToggles: true));
         }
         if (_includeConnect || _connectOnly)

@@ -27,7 +27,7 @@ public partial class App : Application
             AppHost.Core = _core;
             _core.Log.DebugEnabled = _core.Settings.Current.DebugLogging;
             _core.Log.PruneOldFiles();
-            _core.Log.Info("App", $"MeshCore for Windows {typeof(App).Assembly.GetName().Version} starting ({System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})");
+            _core.Log.Info("App", $"MeshCore-XCAN {typeof(App).Assembly.GetName().Version} starting ({System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})");
             AppHost.ApplyTheme = ApplyTheme;
             ApplyTheme(_core.Settings.Current.Theme);
             L.SetLanguage(L.Resolve(_core.Settings.Current.Language));
@@ -37,10 +37,9 @@ public partial class App : Application
 
             var dialogs = new DialogService();
             AppHost.Dialogs = dialogs;
-            var inApp = new InAppNotifier();
-            _core.Notifier = inApp;
+            _core.Notifier = new InAppNotifier();
 #if WINDOWS
-            Platform.Windows.WindowsPlatform.Initialize(_core, inApp);
+            Platform.Windows.WindowsPlatform.Initialize(_core);
 #endif
             // The window first, without its data: with the start-up animation, its dark first frame shows straight
             // away while the pages are built behind it, and the animation starts once they're ready (so it doesn't
@@ -194,9 +193,6 @@ public partial class App : Application
             }
         }
         catch { /* shutting down anyway */ }
-#if WINDOWS
-        Platform.Windows.WindowsPlatform.Shutdown();
-#endif
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.Shutdown();
     }
 

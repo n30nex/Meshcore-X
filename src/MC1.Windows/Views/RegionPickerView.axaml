@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MC1.Windows.Localization"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:core="clr-namespace:MC1.Core.Services;assembly=MC1.Core"
+             x:Class="MC1.Windows.Views.RegionPickerView"
+             x:DataType="vm:RegionPickerViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox.regions ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="MinHeight" Value="39"/>
+      <Setter Property="Margin" Value="3,1"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+    <Style Selector="ListBox.regions ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource App.Selection}"/>
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Background="{DynamicResource App.Surface}">
+      <Grid Height="148" ClipToBounds="True" Background="#080E12">
+        <Image Source="/Assets/XcanHorizon.png" Stretch="UniformToFill"/>
+        <StackPanel VerticalAlignment="Center" Margin="26,0" Spacing="5">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Image Source="/Assets/Xcan.png" Width="24" Height="24"/>
+            <TextBlock VerticalAlignment="Center" Foreground="#71DFED" FontSize="12" LetterSpacing="2" FontWeight="SemiBold" Text="CANADAVERSE"/>
+          </StackPanel>
+          <TextBlock FontSize="33" FontWeight="Bold" Foreground="#F1FFF9" Text="MeshCore-XCAN"/>
+          <TextBlock Foreground="#C9E4E9" FontSize="13" Text="{l:T 'Canadian mesh radio companion'}"/>
+        </StackPanel>
+        <Border Height="2" VerticalAlignment="Bottom" Classes="spectrum"/>
+      </Grid>
+      <StackPanel Margin="24,18,24,20" Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="h1" FontSize="21" Text="{l:T 'Choose your Beacon region'}" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Source}" VerticalAlignment="Center"/>
+        </Grid>
+        <TextBlock Classes="secondary" TextWrapping="Wrap" FontSize="13"
+                   Text="{l:T 'Select the IATA code your local mesh uses. This filters repeaters and Public chat reports from live.meshcore.ca. Your radio settings stay the same.'}"/>
+        <TextBox Text="{Binding Search, Mode=TwoWay}" Watermark="{l:T 'Search by city, province code or IATA'}"
+                 AutomationProperties.Name="{l:T 'Find a Canadian region'}" MaxLength="80" MinHeight="36" VerticalContentAlignment="Center"/>
+        <Border CornerRadius="8" ClipToBounds="True" Height="174" Background="{DynamicResource App.SurfaceAlt}"
+                BorderBrush="{DynamicResource App.Border}" BorderThickness="1">
+          <Panel>
+            <ListBox Classes="regions" Background="Transparent" ItemsSource="{Binding Regions}" AutoScrollToSelectedItem="True"
+                     SelectedItem="{Binding Selected, Mode=TwoWay}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{l:T 'Canadian regions'}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="core:BeaconRegion">
+                  <Grid ColumnDefinitions="64,*,Auto" VerticalAlignment="Center">
+                    <TextBlock Classes="mono" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Xcan.Cyan}" Text="{Binding Code}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Province}" Classes="caption" Margin="10,0,5,0" VerticalAlignment="Center"/>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{l:T 'No matches. Try another city or code.'}" IsVisible="{Binding NoMatches}" VerticalAlignment="Center" HorizontalAlignment="Center" Classes="secondary"/>
+          </Panel>
+        </Border>
+        <Grid ColumnDefinitions="Auto,*" Margin="0,2">
+          <Button Command="{Binding SuggestCommand}" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <PathIcon Classes="small" Data="{StaticResource Icon.Target}" Foreground="{DynamicResource Xcan.Cyan}"/>
+              <TextBlock Text="{l:T 'Suggest by IP'}"/>
+            </StackPanel>
+          </Button>
+          <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Classes="caption" TextWrapping="Wrap"
+                     Text="{l:T 'Optional. Selecting this button shares your public IP with ipwho.is for an approximate location. XCAN saves only the region you confirm.'}"/>
+        </Grid>
+        <TextBlock Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   Foreground="{DynamicResource Xcan.Cyan}" TextWrapping="Wrap" FontSize="13"/>
+        <Border Height="1" Background="{DynamicResource App.Border}" Margin="0,3"/>
+        <WrapPanel HorizontalAlignment="Right">
+          <Button Classes="link" Command="{Binding DisableCommand}" IsVisible="{Binding CanDisable}" Margin="0,0,22,0"
+                  Content="{l:T 'Turn off Beacon'}" HorizontalAlignment="Left" VerticalAlignment="Center" MinHeight="36"/>
+          <Button Command="{Binding CancelCommand}" Content="{Binding CancelLabel}" Margin="0,0,10,0" MinHeight="36"/>
+          <Button Classes="xcan" Command="{Binding SaveCommand}" Content="{Binding SaveLabel}"
+                  MinHeight="36" MinWidth="125" HorizontalContentAlignment="Center"/>
+        </WrapPanel>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -58,6 +58,13 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
+        <Button DockPanel.Dock="Bottom" Classes="row" Margin="6,3,6,6" Padding="10,6"
+                IsVisible="{Binding HasArchivedDms}" Command="{Binding OpenArchivedDmsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Classes="small" Data="{StaticResource Icon.EmailOutline}" Foreground="{DynamicResource App.TextSecondary}" />
+            <TextBlock Text="{l:T 'Archived DMs'}" Classes="secondary" FontSize="13" />
+          </StackPanel>
+        </Button>
         <Grid>
           <ListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}">
             <ListBox.Styles>
@@ -144,11 +151,27 @@
     <!-- Active conversation -->
     <Panel Grid.Column="1">
       <ContentControl Content="{Binding Active}" />
-      <StackPanel IsVisible="{Binding Active, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
-        <Image Source="/Assets/AppIcon256.png" Width="96" Height="96" Opacity="0.85" />
-        <TextBlock Text="MeshCore" Classes="h2" HorizontalAlignment="Center" />
-        <TextBlock Classes="secondary" Text="{l:T 'Select a conversation to start messaging.'}" HorizontalAlignment="Center" />
-      </StackPanel>
+      <Border IsVisible="{Binding Active, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" Margin="18"
+              MaxWidth="750" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource App.Border}"
+              Background="{DynamicResource App.Surface}" ClipToBounds="True">
+        <StackPanel>
+          <Grid Height="188" Background="#080E12" ClipToBounds="True">
+            <Image Source="/Assets/XcanHorizon.png" Stretch="UniformToFill"/>
+            <Border Background="#75000D14" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="0,8,8,0" Padding="20,12">
+              <StackPanel Spacing="4">
+                <TextBlock Text="CANADAVERSE" Foreground="#71DFED" FontSize="11" LetterSpacing="2" FontWeight="Bold"/>
+                <TextBlock Text="MeshCore-XCAN" FontSize="26" FontWeight="Bold" Foreground="#EFFFF7"/>
+              </StackPanel>
+            </Border>
+            <Border VerticalAlignment="Bottom" Height="2" Classes="spectrum"/>
+          </Grid>
+          <StackPanel Margin="20,16" Spacing="14">
+            <TextBlock Text="{l:T 'Select a conversation to start messaging.'}" IsVisible="{Binding !IsEmpty}" TextWrapping="Wrap"/>
+            <TextBlock Text="{l:T 'Explore nearby repeaters before you connect a radio.'}" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap"/>
+            <Button Content="{l:T 'Browse regional repeaters'}" Classes="xcan" Command="{Binding BrowseRegionCommand}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
     </Panel>
   </Grid>
 </UserControl>

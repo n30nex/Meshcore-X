@@ -62,6 +62,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [ObservableProperty] private int? _hopCount;
     /// <summary>How many times a received channel message was heard (chip with the ear, like iOS).</summary>
     [ObservableProperty] private int _heardCount;
+    [ObservableProperty] private string? _receiverLabel;
     [ObservableProperty] private string? _linkTitle;
     [ObservableProperty] private string? _linkHost;
     [ObservableProperty] private Bitmap? _linkImage;

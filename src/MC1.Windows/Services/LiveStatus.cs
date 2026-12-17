@@ -60,7 +60,7 @@ public static class LiveStatusHub
     }
 
     /// <summary>Pipe the widget connects to; one per Windows user.</summary>
-    public static string PipeName => "MeshCore.Status." + Environment.UserName;
+    public static string PipeName => MC1.Core.Services.AppPaths.ProfileName + ".Status." + Environment.UserName;
 
     /// <summary>
     /// Serves the status pipe: each client (the widget) gets the current status as one line of JSON right away, then

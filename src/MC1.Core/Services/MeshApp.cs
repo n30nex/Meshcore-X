@@ -61,7 +61,7 @@ public sealed partial class MeshApp : IAsyncDisposable
         PendingConfig = new PendingConfigService(this);
         TextRules = new TextRulesService(this);
         DataChanged += RevokeRemoteCliWhenBlocked;
-        Log.Info("App", $"MeshCore for Windows started. Data folder: {AppPaths.Root}");
+        Log.Info("App", $"MeshCore-XCAN started. Data folder: {AppPaths.Root}");
     }
 
     public AppLog Log { get; }

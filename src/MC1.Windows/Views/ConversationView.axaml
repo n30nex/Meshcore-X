@@ -78,6 +78,27 @@
       </Grid>
     </Border>
 
+    <Border DockPanel.Dock="Top" IsVisible="{Binding IsBeaconChannel}" Background="{DynamicResource App.Surface}"
+            BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1" Padding="16,5">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <Button Classes="link" Command="{Binding ChooseBeaconRegionCommand}" ToolTip.Tip="Change Beacon region"
+                AutomationProperties.Name="Change Beacon region" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" Foreground="{DynamicResource App.Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding BeaconRegionLabel}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <TextBlock Grid.Column="1" Classes="hint" Text="{Binding BeaconStatus}" TextWrapping="NoWrap"
+                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BeaconStatus}" VerticalAlignment="Center" Margin="8,0" />
+        <Button Grid.Column="2" Classes="link" IsVisible="{Binding HasBeaconMatch}" Content="Latest match"
+                ToolTip.Tip="Compare the newest matched message in this chat" Command="{Binding CompareBeaconCommand}"
+                CommandParameter="{Binding LatestBeaconMatch}" />
+        <Button Grid.Column="3" Classes="icon" IsEnabled="{Binding !BeaconBusy}" ToolTip.Tip="Refresh Beacon"
+                AutomationProperties.Name="Refresh Beacon" Command="{Binding RefreshBeaconCommand}">
+          <PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" />
+        </Button>
+      </Grid>
+    </Border>
     <!-- Banner -->
     <Border DockPanel.Dock="Top" Classes="banner" Margin="16,4,16,0" IsVisible="{Binding Banner, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <Grid ColumnDefinitions="Auto,*,Auto">
@@ -291,6 +312,9 @@
                         <MenuItem Header="{l:T 'Send again'}" Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanResend}">
                           <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
                         </MenuItem>
+                        <MenuItem Header="Beacon paths and timing" Command="{Binding Conversation.CompareBeaconCommand}" CommandParameter="{Binding}" IsVisible="{Binding Conversation.IsBeaconChannel}">
+                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem Header="{l:T 'Details (path, repeats, SNR)'}" Command="{Binding Conversation.ShowDetailsCommand}" CommandParameter="{Binding}">
                           <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.InformationOutline}" /></MenuItem.Icon>
                         </MenuItem>
@@ -377,6 +401,16 @@
                           </StackPanel>
                         </StackPanel>
                       </Border>
+                      <Button Command="{Binding Conversation.CompareBeaconCommand}" CommandParameter="{Binding}"
+                              IsVisible="{Binding ReceiverLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}"
+                              Padding="9,3" MinHeight="24" CornerRadius="12" Margin="0,1,0,3"
+                              ToolTip.Tip="Compare this Public packet’s recorded paths, receiver times and propagation map.">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <PathIcon Classes="small" Width="13" Height="13" Data="{StaticResource Icon.Broadcast}" Foreground="{DynamicResource App.Accent}" />
+                          <TextBlock Text="{Binding ReceiverLabel}" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                      </Button>
                       <!-- Reactions -->
                       <ItemsControl ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}" Margin="6,0"
                                     HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">

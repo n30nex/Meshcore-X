@@ -17,7 +17,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
     {
         _main = main;
         Load();
-        Version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0.0";
+        Version = typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion.Split('+')[0] ?? "MeshCore-XCAN";
+        Action regionChanged = () => Ui(() => OnPropertyChanged(nameof(RegionLabel)));
+        Core.Settings.Changed += regionChanged;
+        Track(() => Core.Settings.Changed -= regionChanged);
         _selectedCategory = Categories[0];
         main.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainWindowViewModel.NavCollapsed)) OnPropertyChanged(nameof(CompactSidebar)); };
         OnStatus(() => Ui(RefreshRadioState));
@@ -106,6 +110,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public BlocksFiltersViewModel Filters => _filters ??= new BlocksFiltersViewModel();
     private BlocksFiltersViewModel? _filters;
     public string Version { get; }
+    public string RegionLabel => RegionPickerViewModel.CurrentLabel;
+    [RelayCommand] private Task ChangeRegion() => RegionPickerViewModel.ChooseAsync();
     public string DataFolder => AppPaths.Root;
 
     /// <summary>The theme picked, as shown (one of <see cref="Themes"/>); <see cref="ThemeValue"/> is what's stored.</summary>
@@ -359,7 +365,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(TileCacheSize) or nameof(Message) or nameof(DefaultAppearance) or nameof(HasDefaultAppearance)
+        if (_loading || e.PropertyName is nameof(RegionLabel) or nameof(TileCacheSize) or nameof(Message) or nameof(DefaultAppearance) or nameof(HasDefaultAppearance)
             or nameof(ChatToCustomize) or nameof(CustomizedSummary) or nameof(SelectedCategory) or nameof(CompactSidebar) or nameof(NoCustomizedChats)
             or nameof(StartWithWindows) or nameof(CanTransfer) or nameof(CanRestore) or nameof(PendingSummary) or nameof(DmAttemptsHint) or nameof(PathFallbackHint) or nameof(HasPendingRadioWrite) or nameof(CanApplyPending)
             or nameof(LockScreenStatus) or nameof(HasWidget) or nameof(RadioSummary) or nameof(RadioSummaryTitle) or nameof(HasRadioSummary)

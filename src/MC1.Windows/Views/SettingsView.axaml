@@ -102,6 +102,11 @@
         <!-- General -->
         <StackPanel Classes="page" IsVisible="{Binding IsGeneral}">
           <TextBlock Classes="h2" Text="{l:T 'General'}" />
+          <Border Classes="group" Margin="0,0,0,12">
+            <ctl:SettingRow Title="Beacon region" Hint="Canadian IATA region for repeaters and Public chat on live.meshcore.ca" WrapWidth="420">
+              <Button Content="{Binding RegionLabel}" Command="{Binding ChangeRegionCommand}" ToolTip.Tip="Choose your region or turn Beacon off" />
+            </ctl:SettingRow>
+          </Border>
           <!-- The radio, as it's set up right now (read from the radio) -->
           <Border Classes="group" Margin="0,0,0,12" IsVisible="{Binding HasRadioSummary}">
             <ctl:SettingRow Title="{Binding RadioSummaryTitle}" Hint="{Binding RadioSummary}" WrapWidth="560">
@@ -133,10 +138,10 @@
           <TextBlock Classes="groupname" Text="{l:T 'Startup'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow Title="{l:T 'Start MeshCore when Windows starts'}" Hint="{l:T 'When you sign in to Windows'}" IsEnabled="{Binding CanAutoStart}">
+              <ctl:SettingRow Title="{l:T 'Start MeshCore when Windows starts'}" Hint="{l:T 'When you sign in to Windows'}" IsVisible="{Binding CanAutoStart}">
                 <ToggleSwitch IsChecked="{Binding StartWithWindows}" />
               </ctl:SettingRow>
-              <ctl:SettingRow Title="{l:T 'Start in the notification area'}" Hint="{l:T 'Stays out of the way; messages still arrive'}" IsEnabled="{Binding StartWithWindows}">
+              <ctl:SettingRow Title="{l:T 'Start in the notification area'}" Hint="{l:T 'Stays out of the way; messages still arrive'}" IsVisible="{Binding CanAutoStart}" IsEnabled="{Binding StartWithWindows}">
                 <ToggleSwitch IsChecked="{Binding StartMinimized}" />
               </ctl:SettingRow>
               <ctl:SettingRow Title="{l:T 'Connect to the last radio on start'}"><ToggleSwitch IsChecked="{Binding ConnectOnLaunch}" /></ctl:SettingRow>
@@ -270,7 +275,7 @@
           <TextBlock Classes="h2" Text="{l:T 'Notifications'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow Title="{l:T 'Windows notifications'}" Hint="{l:T 'With quick reply'}"><ToggleSwitch IsChecked="{Binding NotificationsEnabled}" /></ctl:SettingRow>
+              <ctl:SettingRow Title="{l:T 'In-app notifications'}" Hint="{l:T 'Shown only inside MeshCore-XCAN'}"><ToggleSwitch IsChecked="{Binding NotificationsEnabled}" /></ctl:SettingRow>
               <ctl:SettingRow Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
@@ -282,12 +287,11 @@
               <ctl:SettingRow Title="{l:T 'Room posts'}"><ToggleSwitch IsChecked="{Binding NotifyRoomMessages}" /></ctl:SettingRow>
               <ctl:SettingRow Title="{l:T 'New nodes'}"><ToggleSwitch IsChecked="{Binding NotifyNewContacts}" /></ctl:SettingRow>
               <ctl:SettingRow Title="{l:T 'Low radio battery'}"><ToggleSwitch IsChecked="{Binding NotifyLowBattery}" /></ctl:SettingRow>
-              <ctl:SettingRow Title="{l:T 'Sound'}"><ToggleSwitch IsChecked="{Binding NotificationSound}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
           <Button Content="{l:T 'Send a test notification'}" Command="{Binding TestNotificationCommand}" Margin="0,8,0,0" IsEnabled="{Binding NotificationsEnabled}" />
-          <TextBlock Classes="groupname" Text="{l:T 'Lock screen'}" />
-          <Border Classes="group">
+          <TextBlock Classes="groupname" Text="{l:T 'Lock screen'}" IsVisible="{Binding HasWidget}" />
+          <Border Classes="group" IsVisible="{Binding HasWidget}">
             <StackPanel>
               <ctl:SettingRow Title="{l:T 'Status on the lock screen'}" Hint="{l:T 'New messages and radio battery while the PC is locked'}" WrapWidth="560">
                 <ToggleSwitch IsChecked="{Binding LockScreenStatus}" />
@@ -371,14 +375,14 @@
           <TextBlock Classes="h2" Text="{l:T 'About'}" />
           <Border Classes="group" Padding="16,14">
             <Grid ColumnDefinitions="Auto,*">
-              <Image Source="/Assets/AppIcon256.png" Width="56" Height="56" VerticalAlignment="Top" />
+              <Image Source="/Assets/Xcan.png" Width="56" Height="56" VerticalAlignment="Top" />
               <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3">
-                <TextBlock Text="{l:T 'MeshCore for Windows'}" FontWeight="SemiBold" FontSize="16" />
+                <TextBlock Text="MeshCore-XCAN" FontWeight="SemiBold" FontSize="16" />
                 <TextBlock Text="{Binding Version, StringFormat={l:T 'Version {0}'}}" Classes="caption" />
                 <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.'}" />
                 <WrapPanel Margin="0,4,0,0">
                   <Button Classes="link" Content="meshcore.io" ToolTip.Tip="{l:T 'The official MeshCore website'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://meshcore.io" Margin="0,0,16,0" />
-                  <Button Classes="link" Content="Source code" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Yandi9/Meshcore-X" Margin="0,0,16,0" />
+                  <Button Classes="link" Content="XCAN source" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/n30nex/Meshcore-X/tree/codex/meshcore-xcan" Margin="0,0,16,0" />
                   <Button Classes="link" Content="{l:T 'MeshCore on GitHub'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/meshcore-dev/MeshCore" />
                 </WrapPanel>
               </StackPanel>
@@ -400,6 +404,8 @@
           </Border>
 
           <TextBlock Classes="groupname" Text="{l:T 'Credits'}" />
+          <Button Classes="link" Content="Canadaverse · MeshCore-XCAN" Command="{Binding OpenUrlCommand}" CommandParameter="https://canadaverse.org/" />
+          <Button Classes="link" Content="MeshCore-X · YndreW" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Yandi9/Meshcore-X" />
           <Button Classes="link" Content="MeshCore One — Avi0n and contributors" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Avi0n/MeshCoreOne" />
           <TextBlock Classes="hint" Text="Desktop adaptation: YndreW" TextWrapping="Wrap" />
           <Border Classes="group" Padding="16,12">

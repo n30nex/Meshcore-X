@@ -92,7 +92,9 @@ public partial class MainWindow : Window
         card.Classes.Add("overlaycard");
         var backdrop = new Border
         {
-            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(150, 6, 10, 20)),
+            Background = new Avalonia.Media.SolidColorBrush(viewModel is RegionPickerViewModel
+                ? Avalonia.Media.Color.FromArgb(234, 5, 14, 19)
+                : Avalonia.Media.Color.FromArgb(150, 6, 10, 20)),
             ZIndex = 9_000,
             Child = card,
         };

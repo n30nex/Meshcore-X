@@ -4,16 +4,16 @@
     <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
     <RootNamespace>MC1.Windows</RootNamespace>
     <AssemblyName>MeshCoreOne</AssemblyName>
-    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\Xcan.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Title>MeshCore</Title>
-    <Product>MeshCore</Product>
-    <AssemblyTitle>MeshCore</AssemblyTitle>
-    <Description>MeshCore for Windows</Description>
-    <Company>MeshCore</Company>
+    <Title>MeshCore-XCAN</Title>
+    <Product>$(Title)</Product>
+    <AssemblyTitle>$(Title)</AssemblyTitle>
+    <Description>MeshCore-XCAN for Windows</Description>
+    <Company>Canadaverse</Company>
     <Copyright>GPL-3.0</Copyright>
   </PropertyGroup>
   <PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">

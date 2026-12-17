@@ -56,6 +56,7 @@
                         IsChecked="{Binding IsDiscoverSegment, Mode=OneWay}" Command="{Binding ShowDiscoverCommand}" Margin="3,0,0,0" />
         </Grid>
 
+        <Button DockPanel.Dock="Top" Classes="link" Content="{Binding BrowseBeaconLabel}" Margin="14,0,14,6" Command="{Binding BrowseBeaconCommand}" />
         <!-- Contacts segment -->
         <DockPanel IsVisible="{Binding IsContactsSegment}">
           <TextBox DockPanel.Dock="Top" Watermark="{l:T 'Search name or key'}" Text="{Binding Search}" Margin="14,0,14,4">

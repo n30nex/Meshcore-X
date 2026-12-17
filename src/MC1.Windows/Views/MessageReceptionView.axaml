@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.MessageReceptionView"
+             x:DataType="vm:MessageReceptionViewModel">
+  <Grid Margin="20,16" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="4" Margin="0,0,12,0">
+        <TextBlock Text="{Binding Caption}" Classes="hint" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Text="{Binding Origin}" Classes="h2" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="accent" VerticalAlignment="Center"
+              Command="{Binding ReplayCommand}" IsEnabled="{Binding !Busy}" Content="Replay map"/>
+    </Grid>
+    <TextBlock Grid.Row="1" Text="{Binding Body}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Margin="0,6,0,14"/>
+    <Border Grid.Row="2" Classes="group" Padding="12,9">
+      <StackPanel Spacing="4">
+        <TextBlock FontWeight="SemiBold" Text="{Binding Total}" TextWrapping="Wrap"/>
+        <TextBlock Classes="hint" Text="{Binding Status}" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
+    <ProgressBar Grid.Row="3" Height="3" IsVisible="{Binding Busy}" IsIndeterminate="True"/>
+    <TabControl Grid.Row="4" Margin="0,6,0,0">
+      <TabItem Header="Compare paths">
+        <Grid RowDefinitions="Auto,*">
+          <TextBlock Classes="hint" Margin="0,3,0,10" TextWrapping="Wrap"
+                     Text="Your radio is listed first. Select a repeater to inspect its adverts. ‘Possible’ means only a local prefix matches."/>
+          <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Paths}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReceptionRow">
+                  <Border Classes="card" Padding="12,9" Margin="0,0,4,8">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" IsVisible="{Binding Local}"
+                                  Foreground="{DynamicResource App.Accent}" Margin="0,0,7,0"/>
+                        <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Receiver}" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
+                          <TextBlock Classes="hint" Text="{Binding Clock}"/>
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Delay}" Foreground="{DynamicResource App.Accent}"/>
+                        </StackPanel>
+                      </Grid>
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Classes="hint" Text="{Binding HopCount}"/>
+                        <TextBlock Classes="hint" Text="{Binding Signal}"/>
+                      </StackPanel>
+                      <ItemsControl ItemsSource="{Binding Hops}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ReceptionHop">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,8,4" Spacing="5">
+                              <TextBlock Classes="hint" Text="→" VerticalAlignment="Center"/>
+                              <Button IsVisible="{Binding CanOpen}" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Hint}"
+                                      Padding="9,4" MinHeight="28" CornerRadius="8">
+                                <TextBlock MaxWidth="315" TextTrimming="CharacterEllipsis" Text="{Binding Label}" FontSize="13"/>
+                              </Button>
+                              <TextBlock IsVisible="{Binding !CanOpen}" VerticalAlignment="Center" MaxWidth="315" FontSize="13"
+                                         TextWrapping="Wrap" Text="{Binding Label}" Foreground="{DynamicResource App.TextSecondary}"/>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Timeline">
+        <Grid RowDefinitions="Auto,*">
+          <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,3,0,10"
+                     Text="Offsets are relative to the first recorded reception. Receiver clocks may differ."/>
+          <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Timeline}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReceptionRow">
+                  <Border BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1" Padding="3,11">
+                    <Grid ColumnDefinitions="100,22,*,Auto">
+                      <StackPanel Spacing="3">
+                        <TextBlock Text="{Binding Delay}" Foreground="{DynamicResource App.Accent}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Clock}" Classes="hint"/>
+                      </StackPanel>
+                      <Ellipse Grid.Column="1" Width="8" Height="8" Fill="{DynamicResource App.Accent}" VerticalAlignment="Center"/>
+                      <StackPanel Grid.Column="2" Spacing="3" Margin="8,0">
+                        <TextBlock Text="{Binding Receiver}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Via}" Classes="hint" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="3" Spacing="3" HorizontalAlignment="Right">
+                        <TextBlock Text="{Binding HopCount}" HorizontalAlignment="Right"/>
+                        <TextBlock Text="{Binding Signal}" Classes="hint"/>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+    </TabControl>
+    <TextBlock Grid.Row="5" Text="Times are local. Signal readings are for each receiver’s final hop." Classes="hint" Margin="0,10,0,0"/>
+  </Grid>
+</UserControl>

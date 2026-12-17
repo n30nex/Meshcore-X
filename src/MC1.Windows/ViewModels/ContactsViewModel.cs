@@ -46,6 +46,12 @@ public sealed class DiscoveredRow
 
 public sealed partial class ContactsViewModel : ViewModelBase
 {
+    [RelayCommand] private Task BrowseBeacon() => BeaconViewModel.BrowseAsync();
+    private string _region = BeaconViewModel.CurrentRegion;
+    public string BrowseBeaconLabel => _region.Length > 0 ? $"Browse Beacon · {_region}" : "Browse Beacon";
+
+    partial void OnDetailChanging(ContactDetailViewModel? value) => Detail?.Beacon.Cancel();
+
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
     private List<ContactRecord> _contacts = new();
@@ -57,6 +63,16 @@ public sealed partial class ContactsViewModel : ViewModelBase
         _isRadioReady = Core.IsReady;
         _reload = new Debouncer(TimeSpan.FromMilliseconds(200), Reload);
         OnData(c => { if (c.Kind is DataKind.Contacts or DataKind.Discovered or DataKind.Radio) _reload.Trigger(); });
+        Action onSettings = () => Ui(() =>
+        {
+            var region = BeaconViewModel.CurrentRegion;
+            if (region == _region) return;
+            _region = region;
+            OnPropertyChanged(nameof(BrowseBeaconLabel));
+            Detail?.Beacon.UpdateRegion();
+        });
+        Core.Settings.Changed += onSettings;
+        Track(() => Core.Settings.Changed -= onSettings);
         // The favourite switch needs the radio (the change is confirmed by it).
         OnStatus(() => Ui(() =>
         {
@@ -323,10 +339,12 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
     {
         _main = main;
         Contact = contact;
+        Beacon = new BeaconViewModel(contact);
         Refresh();
     }
 
     public ContactRecord Contact { get; private set; }
+    public BeaconViewModel Beacon { get; }
     public ObservableCollection<DetailRow> Info { get; } = new();
     public ObservableCollection<DetailRow> Telemetry { get; } = new();
 

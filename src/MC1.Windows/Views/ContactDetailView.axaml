@@ -106,6 +106,7 @@
         </StackPanel>
       </Border>
 
+      <ContentControl Content="{Binding Beacon}" HorizontalContentAlignment="Stretch" Margin="0,8,0,0" />
       <TextBlock Classes="section" Text="{l:T 'DETAILS'}" />
       <Border Classes="group">
         <ItemsControl ItemsSource="{Binding Info}">

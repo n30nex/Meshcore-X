@@ -41,6 +41,8 @@ public sealed record RecentConnectionRow(ConnectionTarget Target, ConnectionTarg
 
 public sealed partial class ConnectViewModel : ViewModelBase
 {
+    [RelayCommand] private Task BrowseBeacon() => BeaconViewModel.BrowseAsync();
+
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _connectCts;
 
