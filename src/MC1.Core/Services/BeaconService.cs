@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace MC1.Core.Services;
 
 public sealed record BeaconNode(string Id, string PublicKey, string Name, DateTimeOffset LastSeen,
-    DateTimeOffset? YkfLastHeard, int KnownNeighborCount, string? Scope, bool Stale);
+    DateTimeOffset? RegionLastHeard, int KnownNeighborCount, string? Scope, bool Stale);
 public sealed record BeaconAdvert(string PacketHash, DateTimeOffset HeardAt);
 public sealed record BeaconPacket(string PacketHash, string PublicKey, IReadOnlyList<BeaconReception> Receptions);
 public sealed record BeaconReception(string ObserverId, string ObserverName, string Iata, DateTimeOffset HeardAt,
@@ -17,9 +17,10 @@ public sealed record BeaconChannelSummary(string PacketHash, int ObserverCount,
 public sealed class BeaconException(string message) : Exception(message) { }
 
 /// <summary>Read-only Beacon lookups. Only public identifiers go on the wire. No message bodies are mapped.</summary>
-public sealed partial class BeaconService(HttpClient? http = null)
+public sealed partial class BeaconService(string? region = null, HttpClient? http = null)
 {
-    private const string Api = "https://canadaverse.org/beacon-dev/api/v1/";
+    private const string Api = "https://live.meshcore.ca/api/v1/";
+    public string Region { get; } = BeaconRegion.NormalizeCode(region);
     private const int AdvertType = 4;
     private const int ChannelTextType = 5;
     private static readonly HttpClient Shared = new(new HttpClientHandler
@@ -32,15 +33,16 @@ public sealed partial class BeaconService(HttpClient? http = null)
         ValidateKey(publicKey);
         var nodes = await GetAsync<Page<Node>>($"nodes?pubkey={publicKey.ToLowerInvariant()}", ct).ConfigureAwait(false);
         return nodes?.Items?.FirstOrDefault(n => n is not null &&
-            publicKey.Equals(n.PublicKey, StringComparison.OrdinalIgnoreCase))?.ToModel();
+            publicKey.Equals(n.PublicKey, StringComparison.OrdinalIgnoreCase))?.ToModel(Region);
     }
 
     public async Task<IReadOnlyList<BeaconNode>> GetRepeatersAsync(CancellationToken ct = default)
     {
-        var nodes = await GetAsync<Page<Node>>("nodes?iata=YKF&type=2&limit=50&sort=lastSeen&order=desc", ct)
+        var nodes = await GetAsync<Page<Node>>($"nodes?iata={Region}&type=2&limit=50&sort=lastSeen&order=desc", ct)
             .ConfigureAwait(false);
         return (nodes?.Items ?? []).OfType<Node>().Where(n => n.NodeType == 2)
-            .Select(n => n.ToModel()).OfType<BeaconNode>().OrderByDescending(n => n.YkfLastHeard)
+            .Select(n => n.ToModel(Region)).OfType<BeaconNode>().Where(n => n.RegionLastHeard is not null)
+            .OrderByDescending(n => n.RegionLastHeard)
             .DistinctBy(n => n.PublicKey).Take(50).ToArray();
     }
 
@@ -91,6 +93,9 @@ public sealed partial class BeaconService(HttpClient? http = null)
 
     private async Task<T?> GetAsync<T>(string route, CancellationToken ct) where T : class
     {
+        // Do not accidentally request a global feed or contact details before region setup.
+        if (Region.Length == 0 && route != "iatas")
+            throw new BeaconException("Choose a Canadian Beacon region first.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         var token = timeout.Token;
@@ -136,12 +141,12 @@ public sealed partial class BeaconService(HttpClient? http = null)
     private sealed record Node(string? Id, string? PublicKey, string? Name, int NodeType, long LastSeen,
         Area?[]? Iatas, int KnownNeighborCount, string? DefaultScope, bool Stale)
     {
-        public BeaconNode? ToModel()
+        public BeaconNode? ToModel(string region)
         {
             if (!Guid.TryParseExact(Id, "D", out var id) || !Hex(PublicKey, 64) || !ValidTime(LastSeen)) return null;
             var key = PublicKey!.ToUpperInvariant();
             var local = (Iatas ?? []).OfType<Area>()
-                .Where(a => string.Equals(a.Iata, "YKF", StringComparison.OrdinalIgnoreCase) && ValidTime(a.LastHeard))
+                .Where(a => string.Equals(a.Iata, region, StringComparison.OrdinalIgnoreCase) && ValidTime(a.LastHeard))
                 .Select(a => (DateTimeOffset?)TimeOf(a.LastHeard)).Max();
             return new BeaconNode(id.ToString("D"), key, Clean(Name) ?? key[..12], TimeOf(LastSeen),
                 local, KnownNeighborCount, Clean(DefaultScope), Stale);

@@ -11,11 +11,10 @@ using Avalonia.Threading;
 namespace MC1.Windows.Controls;
 
 /// <summary>
-/// The start-up animation, drawn over the main window when MeshCore starts:
+/// The MeshCore-XCAN start-up animation, drawn over the main window.
 /// 1. the MESHCORE wordmark builds up letter by letter out of blocks (blocky, matrix-style), each letter then
 ///    snapping to its real shape;
-/// 2. the outline ("frame") of the logo appears, radio-wave rays fly in from all sides and hit it, and every hit
-///    charges it up — the logo fills in from the bottom like a battery;
+/// 2. the XCAN caption appears and radio waves charge the maple leaf badge from the bottom;
 /// 3. fully charged, it flashes and sends a ripple out.
 /// About 2.8 seconds; a click or any key skips it.
 /// </summary>
@@ -40,14 +39,15 @@ public sealed class StartupSplash : Control, ICustomHitTest
     // Where the rays come from (degrees, 0 = right, 270 = up): the sides and above, alternating, so none crosses the word.
     internal static readonly double[] RayAngles = [205, 335, 252, 290, 180, 0, 228, 312];
 
-    private static readonly Color Deep = Color.Parse("#0A1120");
-    private static readonly Color Navy = Color.Parse("#141C30");
-    private static readonly Color Wave = Color.Parse("#6FA2FF");
-    private static readonly Color Spark = Color.Parse("#B9D3FF");
-    private static readonly Color Accent = Color.Parse("#2463EB");
-    private static readonly Color Block = Color.Parse("#EEF3FF");
+    private static readonly Color Deep = Color.Parse("#060C11");
+    private static readonly Color Navy = Color.Parse("#0B1D26");
+    private static readonly Color Wave = Color.Parse("#24E4F5");
+    private static readonly Color Spark = Color.Parse("#BCFC65");
+    private static readonly Color Accent = Color.Parse("#00ADBF");
+    private static readonly Color Block = Color.Parse("#F1FFF9");
 
-    private static Bitmap? _tile, _glyph;
+    private static Bitmap? _badge;
+    private static FormattedText? _caption;
     private static Bitmap[]? _letters;
     private static WordLayout? _word;
 
@@ -189,8 +189,10 @@ public sealed class StartupSplash : Control, ICustomHitTest
 
     private static void EnsureAssets()
     {
-        _tile ??= new Bitmap(Open("SplashTile.png"));
-        _glyph ??= new Bitmap(Open("SplashGlyph.png"));
+        _badge ??= new Bitmap(Open("Xcan.png"));
+        _caption ??= new FormattedText("XCAN", System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: FontWeight.Bold),
+            40, new SolidColorBrush(Spark));
         _letters ??= Enumerable.Range(0, 8).Select(i => new Bitmap(Open($"SplashL{i}.png"))).ToArray();
         _word ??= WordLayout.Load();
     }
@@ -211,13 +213,6 @@ public sealed class StartupSplash : Control, ICustomHitTest
         Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(c.X, c.Y);
 
     private static double HitTime(int ray, int front) => FirstHit + ray * HitStagger + front * FrontSpacing;
-
-    /// <summary>Distance from the logo's centre to its (rounded) edge in a direction.</summary>
-    private static double EdgeDistance(double angle, double half)
-    {
-        var square = half / Math.Max(Math.Abs(Math.Cos(angle)), Math.Abs(Math.Sin(angle)));
-        return Math.Min(square, half * 1.18);
-    }
 
     private static void DrawArc(DrawingContext context, Pen pen, Point center, double radius, double midAngle, double halfSweep)
     {
@@ -255,17 +250,17 @@ public sealed class StartupSplash : Control, ICustomHitTest
             GradientStops = { new GradientStop(Deep, 0), new GradientStop(Navy, 1) },
         }, new Rect(0, 0, w, h));
 
-        // Layout: logo above the wordmark, the pair centred.
+        // Keep the badge, wordmark and XCAN caption centred as one unit.
         var logo = Math.Clamp(Math.Min(w, h) * 0.21, 96, 168);
         var textHeight = logo * 0.40;
         var scale = textHeight / word.Height;
         var textWidth = word.Width * scale;
         var gap = logo * 0.30;
-        var groupTop = (h - (logo + gap + textHeight)) / 2;
+        var captionHeight = logo * 0.40;
+        var groupTop = (h - (logo + gap + textHeight + captionHeight)) / 2;
         var center = new Point(w / 2, groupTop + logo / 2);
         var half = logo / 2;
         var logoRect = new Rect(center.X - half, center.Y - half, logo, logo);
-        var corner = logo * 0.22;
         var zoom = 1 + fade * 0.06;
         using var zoomed = context.PushTransform(Around(new Point(w / 2, h / 2), zoom));
 
@@ -275,7 +270,7 @@ public sealed class StartupSplash : Control, ICustomHitTest
                 charge += EaseOutCubic(Progress(t, HitTime(r, f), ChargeEase));
         charge /= RayCount * FrontsPerRay;
 
-        // Soft blue glow behind the logo, growing with the charge.
+        // Soft cyan glow behind the logo, growing with the charge.
         var glow = Progress(t, FrameStart, FrameDuration) * 0.35 + charge * 0.65;
         if (glow > 0)
         {
@@ -289,21 +284,38 @@ public sealed class StartupSplash : Control, ICustomHitTest
         DrawWord(context, word, t, scale, textWidth, textHeight, groupTop + logo + gap, w, h);
         if (t < FrameStart) return;
 
+        var frameIn = EaseOutCubic(Progress(t, FrameStart, FrameDuration));
+        var caption = _caption!;
+        var labelCenter = new Point(center.X, groupTop + logo + gap + textHeight + captionHeight * 0.6);
+        using (context.PushOpacity(frameIn))
+        using (context.PushTransform(Around(labelCenter, captionHeight * 0.78 / caption.Height)))
+        {
+            context.DrawText(caption, new Point(labelCenter.X - caption.Width / 2, labelCenter.Y - caption.Height / 2));
+            // The two antenna traces grow with each received wave.
+            var trace = new Pen(Solid(Wave, 0.75), 2);
+            foreach (var sign in new[] { -1, 1 })
+            {
+                var start = labelCenter + new Vector(sign * (caption.Width / 2 + 16), 0);
+                var end = start + new Vector(sign * (24 + 72 * charge), 0);
+                context.DrawLine(trace, start, end);
+                context.DrawEllipse(trace.Brush, null, end, 3, 3);
+            }
+        }
+
         var pop = Progress(t, FullyCharged, 260);
         var popScale = 1 + Math.Sin(Math.PI * pop) * 0.06;
         using (context.PushTransform(Around(center, popScale)))
         {
             // The frame: the logo's outline drawn around, with a ghost of the mark inside.
-            var frameIn = EaseOutCubic(Progress(t, FrameStart, FrameDuration));
-            var framePath = new RectangleGeometry(logoRect, corner, corner);
-            var perimeter = 4 * (logo - 2 * corner) + 2 * Math.PI * corner;
+            var framePath = new EllipseGeometry(logoRect);
+            var perimeter = Math.PI * logo;
             const double frameThickness = 2;
             var frameColor = Mix(Wave, Colors.White, charge * 0.6);
             var dash = new DashStyle([Math.Max(0.01, perimeter * frameIn / frameThickness), perimeter / frameThickness], 0);
             using (context.PushOpacity(0.35 + 0.65 * Math.Max(charge, frameIn * 0.6)))
                 context.DrawGeometry(null, new Pen(new SolidColorBrush(frameColor), frameThickness, dash, PenLineCap.Round), framePath);
             using (context.PushOpacity(0.12 * frameIn * (1 - charge)))
-                context.DrawImage(_glyph!, new Rect(_glyph!.Size), logoRect);
+                context.DrawImage(_badge!, new Rect(_badge!.Size), logoRect);
 
             // Charging: the logo fills in from the bottom, with a bright, rippling level line.
             if (charge > 0)
@@ -313,8 +325,7 @@ public sealed class StartupSplash : Control, ICustomHitTest
                 {
                     using (context.PushClip(new Rect(logoRect.X, level, logo, logoRect.Bottom - level)))
                     {
-                        context.DrawImage(_tile!, new Rect(_tile!.Size), logoRect);
-                        context.DrawImage(_glyph!, new Rect(_glyph!.Size), logoRect);
+                        context.DrawImage(_badge!, new Rect(_badge!.Size), logoRect);
                     }
                     if (charge < 0.999)
                     {
@@ -339,8 +350,7 @@ public sealed class StartupSplash : Control, ICustomHitTest
             for (var r = 0; r < RayCount; r++)
             {
                 var angle = RayAngles[r] * Math.PI / 180;
-                var edge = EdgeDistance(angle, half);
-                var at = new Point(center.X + Math.Cos(angle) * edge, center.Y + Math.Sin(angle) * edge);
+                var at = new Point(center.X + Math.Cos(angle) * half, center.Y + Math.Sin(angle) * half);
                 for (var f = 0; f < FrontsPerRay; f++)
                 {
                     var spark = Progress(t, HitTime(r, f), 220);
@@ -365,7 +375,6 @@ public sealed class StartupSplash : Control, ICustomHitTest
         {
             var angle = RayAngles[r] * Math.PI / 180;
             var dir = new Vector(Math.Cos(angle), Math.Sin(angle));
-            var edge = EdgeDistance(angle, half);
             var start = Math.Max(logo * 2.4, Math.Min(w, h) * 0.46);
             var source = center + dir * (start + logo * 0.6);
             for (var f = 0; f < FrontsPerRay; f++)
@@ -373,7 +382,7 @@ public sealed class StartupSplash : Control, ICustomHitTest
                 var hit = HitTime(r, f);
                 var u = Progress(t, hit - RayTravel, RayTravel);
                 if (u is <= 0 or >= 1) continue;
-                var distance = start + (edge - start) * EaseInQuad(u);   // accelerates into the frame
+                var distance = start + (half - start) * EaseInQuad(u);   // accelerates into the frame
                 var radius = start + logo * 0.6 - distance;
                 var halfSweep = Math.Min(1.0, logo * 0.2 / radius);
                 var alpha = Math.Min(1, u * 3) * (0.55 + 0.45 * u);
@@ -388,10 +397,9 @@ public sealed class StartupSplash : Control, ICustomHitTest
             var u = Progress(t, RippleStart + k * RippleStagger, RippleDuration);
             if (u is <= 0 or >= 1) continue;
             var s = 1 + EaseOutCubic(u) * 1.25;
-            var rect = new Rect(center.X - half * s, center.Y - half * s, logo * s, logo * s);
             var alpha = Math.Pow(1 - u, 1.5);
-            context.DrawRectangle(null, new Pen(Solid(Wave, alpha * 0.2), 9), rect, corner * s, corner * s);
-            context.DrawRectangle(null, new Pen(Solid(Spark, alpha * 0.9), 2 * (1 - u) + 1), rect, corner * s, corner * s);
+            context.DrawEllipse(null, new Pen(Solid(Wave, alpha * 0.2), 9), center, half * s, half * s);
+            context.DrawEllipse(null, new Pen(Solid(Spark, alpha * 0.9), 2 * (1 - u) + 1), center, half * s, half * s);
         }
     }
 

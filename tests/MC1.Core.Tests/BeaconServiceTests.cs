@@ -21,7 +21,7 @@ public class BeaconServiceTests
             ct.ThrowIfCancellationRequested();
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Null(request.Content);
-            Assert.StartsWith("https://canadaverse.org/beacon-dev/api/v1/", request.RequestUri!.AbsoluteUri);
+            Assert.StartsWith("https://live.meshcore.ca/api/v1/", request.RequestUri!.AbsoluteUri);
             Routes.Add(request.RequestUri.PathAndQuery);
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
         }
@@ -39,12 +39,12 @@ public class BeaconServiceTests
     {
         var handler = new Handler(JsonSerializer.Serialize(new { items = new[] { Node(OtherKey), Node(Key) } }));
         using var http = new HttpClient(handler);
-        var service = new BeaconService(http);
+        var service = new BeaconService("YKF", http);
         var node = await service.GetNodeAsync(Key);
         Assert.NotNull(node);
         Assert.Equal(Key, node.PublicKey);
         Assert.Equal(2000, node.LastSeen.ToUnixTimeMilliseconds());
-        Assert.Equal(1000, node.YkfLastHeard!.Value.ToUnixTimeMilliseconds());
+        Assert.Equal(1000, node.RegionLastHeard!.Value.ToUnixTimeMilliseconds());
         Assert.Equal(6, node.KnownNeighborCount);
         Assert.EndsWith("/nodes?pubkey=" + Key.ToLowerInvariant(), Assert.Single(handler.Routes));
         Assert.Null(await service.GetNodeAsync(new string('C', 64)));
@@ -55,7 +55,7 @@ public class BeaconServiceTests
     {
         var handler = new Handler(JsonSerializer.Serialize(new { items = new[] { Node(Key), Node(OtherKey, 1), Node(Key) } }));
         using var http = new HttpClient(handler);
-        Assert.Equal(Key, Assert.Single(await new BeaconService(http).GetRepeatersAsync()).PublicKey);
+        Assert.Equal(Key, Assert.Single(await new BeaconService("YKF", http).GetRepeatersAsync()).PublicKey);
         var route = Assert.Single(handler.Routes);
         Assert.Contains("iata=YKF", route);
         Assert.Contains("type=2", route);
@@ -67,7 +67,7 @@ public class BeaconServiceTests
     {
         var handler = new Handler("{}");
         using var http = new HttpClient(handler);
-        var service = new BeaconService(http);
+        var service = new BeaconService("YKF", http);
         await Assert.ThrowsAsync<BeaconException>(() => service.GetNodeAsync(Key[..8]));
         await Assert.ThrowsAsync<BeaconException>(() => service.GetAdvertsAsync("../packets"));
         await Assert.ThrowsAsync<BeaconException>(() => service.GetPacketAsync(Hash[..15] + "G", Key));
@@ -88,7 +88,7 @@ public class BeaconServiceTests
             ]}
             """);
         using var http = new HttpClient(handler);
-        var history = await new BeaconService(http).GetAdvertsAsync(Id);
+        var history = await new BeaconService("YKF", http).GetAdvertsAsync(Id);
         Assert.Contains($"/nodes/{Id}/observations?", Assert.Single(handler.Routes));
         Assert.Equal(new[] { Hash, "AAAAAAAAAAAAAAAA" }, history.Select(a => a.PacketHash));
         Assert.Equal(300, history[0].HeardAt.ToUnixTimeMilliseconds());
@@ -115,7 +115,7 @@ public class BeaconServiceTests
             }
         }));
         using var http = new HttpClient(handler);
-        var packet = await new BeaconService(http).GetPacketAsync(Hash, Key);
+        var packet = await new BeaconService("YKF", http).GetPacketAsync(Hash, Key);
         Assert.NotNull(packet);
         var rows = packet.Receptions;
         Assert.Equal(5, rows.Count);
@@ -143,7 +143,7 @@ public class BeaconServiceTests
         {
             packetHash, header = new { payloadType }, originPubkey = sameKey ? Key : OtherKey, observations = Array.Empty<object>()
         })));
-        Assert.Null(await new BeaconService(http).GetPacketAsync(Hash, Key));
+        Assert.Null(await new BeaconService("YKF", http).GetPacketAsync(Hash, Key));
     }
 
     [Theory]
@@ -153,7 +153,7 @@ public class BeaconServiceTests
     public async Task MalformedOrUnavailableResponseIsSafeForDisplay(HttpStatusCode status)
     {
         using var http = new HttpClient(new Handler("sensitive-response-text", status));
-        var error = await Assert.ThrowsAsync<BeaconException>(() => new BeaconService(http).GetNodeAsync(Key));
+        var error = await Assert.ThrowsAsync<BeaconException>(() => new BeaconService("YKF", http).GetNodeAsync(Key));
         Assert.DoesNotContain("sensitive-response-text", error.Message);
         Assert.DoesNotContain(Key, error.Message);
     }
@@ -162,7 +162,7 @@ public class BeaconServiceTests
     public async Task MissingPacketAndCallerCancellationAreDifferentOutcomes()
     {
         using var http = new HttpClient(new Handler("missing", HttpStatusCode.NotFound));
-        var service = new BeaconService(http);
+        var service = new BeaconService("YKF", http);
         Assert.Null(await service.GetPacketAsync(Hash, Key));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             service.GetPacketAsync(Hash, Key, new CancellationToken(canceled: true)));

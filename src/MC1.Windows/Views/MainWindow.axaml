@@ -4,8 +4,8 @@
         xmlns:views="using:MC1.Windows.Views"
         x:Class="MC1.Windows.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="MeshCore · MX4 Beacon"
-        Icon="/Assets/AppIcon.ico"
+        Title="MeshCore-XCAN"
+        Icon="/Assets/Xcan.ico"
         Width="1280" Height="820" MinWidth="720" MinHeight="540"
         WindowStartupLocation="CenterScreen">
   <!-- The shell (rebuilt when the language changes); overlays and the start-up animation are added on top. -->

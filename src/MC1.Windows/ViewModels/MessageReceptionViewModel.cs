@@ -18,7 +18,7 @@ public sealed partial class ReceptionHop(string radioId, BeaconHop hop) : ViewMo
     [RelayCommand]
     private Task Open() => Guard(async () =>
     {
-        if (!CanOpen) return;
+        if (!CanOpen || !await BeaconViewModel.EnsureRegionAsync()) return;
         var key = Convert.FromHexString(hop.PublicKey!);
         // An external repeater can be inspected without adding it to the radio or database.
         var contact = Core.Db.GetContactByKey(radioId, key) ?? new ContactRecord
@@ -59,7 +59,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         _radio = item.Record!.RadioId;
         _outgoing = item.IsOutgoing;
         Origin = item.IsOutgoing ? "Me" : item.SenderDisplay;
-        Caption = $"Public   /   {item.Time.LocalDateTime:MMM d, HH:mm:ss}   /   {local.PacketHash}";
+        var scope = service.Region.Length > 0 ? $"Public · {service.Region}" : "Public";
+        Caption = $"{scope}   /   {item.Time.LocalDateTime:MMM d, HH:mm:ss}   /   {local.PacketHash}";
         Body = item.Body;
         Present([]);
     }
@@ -82,9 +83,14 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
                 .Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32).ToArray(), ct);
             ct.ThrowIfCancellationRequested();
             Present([]);
+            if (_service.Region.Length == 0)
+            {
+                Status = "Local history only. Choose a Beacon region in Public chat to compare reports.";
+                return;
+            }
             if (_summary is null || !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase))
             {
-                Status = "Local history only. No matching packet in the current YKF sample.";
+                Status = $"Local history only. No matching packet in the current {_service.Region} sample.";
                 return;
             }
 

@@ -46,7 +46,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _statusRefresh = new Debouncer(TimeSpan.FromMilliseconds(80), RefreshStatus);
         OnStatus(_statusRefresh.Trigger);
         OnData(c => { if (c.Kind is DataKind.Radio or DataKind.Conversations) _statusRefresh.Trigger(); });
-        Action settingsChanged = () => Ui(SyncCoreScope);
+        Action settingsChanged = () => Ui(() =>
+        {
+            SyncCoreScope();
+            OnPropertyChanged(nameof(RegionLabel));
+        });
         Core.Settings.Changed += settingsChanged;
         Track(() => Core.Settings.Changed -= settingsChanged);
         SyncCoreScope();
@@ -59,6 +63,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public ToolsViewModel Tools { get; }
     public RadioViewModel Radio { get; }
     public SettingsViewModel Settings { get; }
+    public string RegionLabel => RegionPickerViewModel.CurrentLabel;
+    [RelayCommand] private Task ChangeRegion() => RegionPickerViewModel.ChooseAsync();
+    [RelayCommand] private Task BrowseRegion() => BeaconViewModel.BrowseAsync();
     /// <summary>The sidebar's pages; CoreScope is there only while a CoreScope link is saved.</summary>
     public ObservableCollection<NavItem> NavItems { get; }
 
@@ -336,6 +343,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _firstRunStarted = true;
         var store = Core.Settings;
         var showGuide = store.IsFirstRun ? store.Current.WelcomeGuideShown != true : store.Current.WelcomeGuideShown == false;
+        if (!store.Current.BeaconRegionPrompted && string.IsNullOrEmpty(store.Current.BeaconRegion))
+        {
+            if (showGuide) store.Update(s => s.WelcomeGuideShown ??= false);
+            await RegionPickerViewModel.ChooseAsync(firstRun: true);
+        }
         var knowsRadio = Core.Db.GetRadios().Count > 0 || Core.IsConnected;
         _radioSetupPending = !knowsRadio && !store.Current.RadioSetupShown;
         if (!showGuide && knowsRadio) return;

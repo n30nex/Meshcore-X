@@ -1,0 +1,45 @@
+name: MeshCore-XCAN Windows x64
+
+on:
+  push:
+    branches: [codex/meshcore-xcan]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test the radio protocol
+        run: dotnet test tests/MeshCore.Tests -c Release
+      - name: Test the app and Beacon integration
+        run: dotnet test tests/MC1.Core.Tests -c Release
+      - name: Build self-contained executable
+        run: ./publish.ps1 -Runtimes win-x64
+      - name: Package and verify
+        run: ./packaging/xcan.ps1
+
+      - name: Upload the verified ZIP and its checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MeshCore-XCAN-win-x64
+          path: |
+            dist/MeshCore-XCAN-x64.zip
+            dist/MeshCore-XCAN-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0

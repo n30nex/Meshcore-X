@@ -6,7 +6,8 @@ namespace MC1.Windows.ViewModels;
 
 public sealed partial class ConversationViewModel
 {
-    private readonly BeaconService _beacon = new();
+    private BeaconService _beacon = new(Core.Settings.Current.BeaconRegion);
+    private bool _watchingRegion;
     private IReadOnlyDictionary<string, BeaconChannelSummary> _reports =
         new Dictionary<string, BeaconChannelSummary>();
     private DateTimeOffset _fetched;
@@ -22,14 +23,46 @@ public sealed partial class ConversationViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBeaconMatch))]
     private MessageItemViewModel? _latestBeaconMatch;
     public bool HasBeaconMatch => LatestBeaconMatch is not null;
+    public string BeaconRegionLabel => _beacon.Region.Length == 0 ? "Choose region" : _beacon.Region;
 
     public bool IsBeaconChannel => !_retired && Kind == ConversationKind.Channel && BeaconChatLocal.IsPublic(Channel)
         && Channel?.RadioId == Core.RadioId;
     private bool CanScanBeacon => _active && _open && IsBeaconChannel &&
         Core.Messages.AppIsForeground && !Core.Messages.ScreenLocked;
 
+    // A chat stays active behind Settings. Invalidate its last region immediately, even
+    // if the window is in the background, and only resume HTTP once Public is visible.
+    private void OnBeaconSettingsChanged() => Ui(() =>
+    {
+        if (_active && IsBeaconChannel && _beacon.Region != BeaconViewModel.CurrentRegion) ScheduleBeacon();
+    });
+
+    private void SyncBeaconRegion()
+    {
+        var region = BeaconViewModel.CurrentRegion;
+        if (region == _beacon.Region) return;
+        _beaconPending?.Cancel();
+        _beacon = new BeaconService(region);
+        _reports = new Dictionary<string, BeaconChannelSummary>();
+        _lastAttempt = _fetched = default;
+        _networkError = null;
+        LatestBeaconMatch = null;
+        foreach (var item in Messages) item.ReceiverLabel = null;
+        BeaconStatus = "Beacon · Checking local receptions…";
+        OnPropertyChanged(nameof(BeaconRegionLabel));
+    }
+
     private void ScheduleBeacon()
     {
+        if (_active && IsBeaconChannel)
+        {
+            SyncBeaconRegion();
+            if (!_watchingRegion)
+            {
+                Core.Settings.Changed += OnBeaconSettingsChanged;
+                _watchingRegion = true;
+            }
+        }
         if (!CanScanBeacon)
         {
             StopBeacon();
@@ -50,6 +83,11 @@ public sealed partial class ConversationViewModel
         _beaconTimer?.Stop();
         _beaconPending?.Cancel();
         _rescan = false;
+        if (_watchingRegion && (!_active || !IsBeaconChannel))
+        {
+            Core.Settings.Changed -= OnBeaconSettingsChanged;
+            _watchingRegion = false;
+        }
         if (!IsBeaconChannel && Channel?.IsPublic == true)
         {
             LatestBeaconMatch = null;
@@ -57,7 +95,20 @@ public sealed partial class ConversationViewModel
         }
     }
 
-    [RelayCommand] private Task RefreshBeacon() => ScanBeaconAsync(true);
+    [RelayCommand]
+    private async Task ChooseBeaconRegion()
+    {
+        if (_active && _open && IsBeaconChannel && !Core.Messages.ScreenLocked)
+            await RegionPickerViewModel.ChooseAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshBeacon()
+    {
+        if (!CanScanBeacon) return;
+        if (_beacon.Region.Length == 0) await ChooseBeaconRegion();
+        else await ScanBeaconAsync(true);
+    }
 
     private async Task ScanBeaconAsync(bool force)
     {
@@ -74,12 +125,13 @@ public sealed partial class ConversationViewModel
             if (!CanScanBeacon) return;
             // Show local paths and cached receiver counts before waiting for any network traffic.
             ShowBeaconMatches(local);
-            if (local.Count > 0 && (force || DateTimeOffset.UtcNow - _lastAttempt > TimeSpan.FromSeconds(75)))
+            if (_beacon.Region.Length > 0 && local.Count > 0 &&
+                (force || DateTimeOffset.UtcNow - _lastAttempt > TimeSpan.FromSeconds(75)))
             {
-                BeaconStatus = "Beacon · Checking recent YKF reports…";
+                BeaconStatus = "Checking recent Beacon reports…";
                 try
                 {
-                    var summaries = await _beacon.GetChannelIndexAsync(ct);
+                    var summaries = await _beacon.GetChannelIndexAsync(ct, incremental: !force);
                     ct.ThrowIfCancellationRequested();
                     _reports = summaries;
                     _lastAttempt = _fetched = DateTimeOffset.UtcNow;
@@ -125,6 +177,11 @@ public sealed partial class ConversationViewModel
             else item.ReceiverLabel = "Local paths";
         }
         LatestBeaconMatch = latest;
+        if (_beacon.Region.Length == 0)
+        {
+            BeaconStatus = "Local history only · Choose a region to compare Beacon reports";
+            return;
+        }
         if (captured == 0)
         {
             BeaconStatus = Core.Settings.Current.RxLogEnabled
@@ -134,7 +191,7 @@ public sealed partial class ConversationViewModel
         }
         var state = _networkError is null ? "" : _networkError +
             (_fetched == default ? " " : $" Cached {_fetched.LocalDateTime:HH:mm}. ");
-        BeaconStatus = $"{state}YKF · {matched} of {captured} captures matched · up to 48 h";
+        BeaconStatus = $"{state}{matched} of {captured} captures matched · up to 48 h";
     }
 
     // An index match needs the authenticated group packet hash and a nearby reception.
@@ -159,6 +216,7 @@ public sealed partial class ConversationViewModel
             await AppHost.Dialogs.ShowInfo("No matched packet", "This message has no unique, verified Public packet in this radio’s RX log. An outgoing message needs a captured echo. Older entries may have expired.");
             return;
         }
+        SyncBeaconRegion();
         var vm = new MessageReceptionViewModel(item, local, FindSummary(local), _beacon);
         using var lifetime = new CancellationTokenSource();
         var loading = vm.LoadAsync(lifetime.Token);

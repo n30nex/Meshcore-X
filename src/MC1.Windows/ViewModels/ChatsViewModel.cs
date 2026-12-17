@@ -49,6 +49,7 @@ public sealed partial class ChatsViewModel : ViewModelBase
     private readonly Debouncer _reload;
     private List<ConversationListItem> _all = new();
     private bool _visible = true;
+    [RelayCommand] private Task BrowseRegion() => BeaconViewModel.BrowseAsync();
 
     public ChatsViewModel(MainWindowViewModel main)
     {

@@ -81,7 +81,13 @@
     <Border DockPanel.Dock="Top" IsVisible="{Binding IsBeaconChannel}" Background="{DynamicResource App.Surface}"
             BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1" Padding="16,5">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-        <PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" Foreground="{DynamicResource App.Accent}" VerticalAlignment="Center" />
+        <Button Classes="link" Command="{Binding ChooseBeaconRegionCommand}" ToolTip.Tip="Change Beacon region"
+                AutomationProperties.Name="Change Beacon region" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" Foreground="{DynamicResource App.Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding BeaconRegionLabel}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
         <TextBlock Grid.Column="1" Classes="hint" Text="{Binding BeaconStatus}" TextWrapping="NoWrap"
                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BeaconStatus}" VerticalAlignment="Center" Margin="8,0" />
         <Button Grid.Column="2" Classes="link" IsVisible="{Binding HasBeaconMatch}" Content="Latest match"

@@ -27,7 +27,7 @@ public partial class App : Application
             AppHost.Core = _core;
             _core.Log.DebugEnabled = _core.Settings.Current.DebugLogging;
             _core.Log.PruneOldFiles();
-            _core.Log.Info("App", $"MeshCore for Windows {typeof(App).Assembly.GetName().Version} starting ({System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})");
+            _core.Log.Info("App", $"MeshCore-XCAN {typeof(App).Assembly.GetName().Version} starting ({System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})");
             AppHost.ApplyTheme = ApplyTheme;
             ApplyTheme(_core.Settings.Current.Theme);
             L.SetLanguage(L.Resolve(_core.Settings.Current.Language));

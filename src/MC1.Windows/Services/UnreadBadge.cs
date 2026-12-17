@@ -25,7 +25,7 @@ public static class UnreadBadge
         var enabled = AppHost.Core?.Settings.Current.ShowUnreadOnTaskbar ?? true;
         var shown = enabled ? unread : 0;
         var window = (app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        var title = app.Name ?? "MeshCore · MX4 Beacon";
+        var title = app.Name ?? "MeshCore-XCAN";
         if (window is not null) window.Title = unread > 0 ? $"{title} ({unread})" : title;
         if (TrayIcon.GetIcons(app) is { Count: > 0 } icons)
         {
@@ -52,7 +52,7 @@ public static class UnreadBadge
     /// <summary>App icon with a red count bubble in the top-right corner.</summary>
     private static WindowIcon RenderTrayIcon(int count)
     {
-        _baseIcon ??= new Bitmap(AssetLoader.Open(new Uri("avares://MeshCoreOne/Assets/AppIcon256.png")));
+        _baseIcon ??= new Bitmap(AssetLoader.Open(new Uri("avares://MeshCoreOne/Assets/Xcan.png")));
         const int size = 64;
         using var rtb = new RenderTargetBitmap(new PixelSize(size, size), new Vector(96, 96));
         using (var ctx = rtb.CreateDrawingContext())

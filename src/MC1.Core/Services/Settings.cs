@@ -23,11 +23,15 @@ public sealed record ConnectionTarget(ConnectionKind Kind, string Address, strin
 /// <summary>User preferences persisted as JSON under the current AppPaths root.</summary>
 public sealed class AppSettings
 {
+    // Beacon filters only. The companion's radio preset and flood scope are independent.
+    public string? BeaconRegion { get; set; }
+    public bool BeaconRegionPrompted { get; set; }
+
     // Connection
     public ConnectionTarget? LastConnection { get; set; }
     public List<ConnectionTarget> RecentConnections { get; set; } = [];
     public bool AutoReconnect { get; set; } = true;
-    // Test builds should never grab the companion from another running client on launch.
+    // Let the user decide when to connect their companion.
     public bool ConnectOnLaunch { get; set; }
     public string BluetoothPin { get; set; } = "123456";
     /// <summary>Radio id → its Bluetooth and WiFi links, so either can be used (switch, reconnect). Empty in older settings.</summary>
@@ -36,7 +40,7 @@ public sealed class AppSettings
     // Appearance
     /// <summary>The app's language ("es", "zh-Hans", …); null follows Windows' display language.</summary>
     public string? Language { get; set; }
-    public string Theme { get; set; } = "System";
+    public string Theme { get; set; } = "Dark";
     public string AccentColor { get; set; } = "#2F80ED";
     public double FontScale { get; set; } = 1.0;
     public bool CompactChatList { get; set; }
@@ -135,7 +139,7 @@ public sealed class AppSettings
     public bool RadioSetupShown { get; set; }
 
     /// <summary>Play the start-up animation when MeshCore starts (not when the window is reopened from the tray).</summary>
-    public bool StartupAnimation { get; set; } = true;
+    public bool StartupAnimation { get; set; }
     /// <summary>Sound effects with the start-up animation.</summary>
     public bool StartupSound { get; set; }
 
@@ -282,7 +286,7 @@ public sealed class SecretStore
     private static byte[] Unprotect(byte[] data) =>
         OperatingSystem.IsWindows() ? ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser) : data;
 
-    private static readonly byte[] Entropy = "MeshCore.MX4Beacon.Windows.v1"u8.ToArray();
+    private static readonly byte[] Entropy = "MeshCore.XCAN.Windows.v1"u8.ToArray();
 
     public string? GetPassword(byte[] nodeKey)
     {
@@ -304,7 +308,7 @@ public sealed class SecretStore
 public static class AppPaths
 {
     // Keep the test build independent of both MeshCore and its earlier MeshCoreOne profile.
-    public const string ProfileName = "MeshCore-MX4-Beacon";
+    public const string ProfileName = "MeshCore-XCAN";
     public static string Root { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProfileName);
     public static string LocalRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProfileName);
 

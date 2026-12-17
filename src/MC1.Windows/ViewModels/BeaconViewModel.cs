@@ -21,7 +21,7 @@ public sealed record PathRow(string Receiver, string Signal, string Details, str
 /// <summary>Opt-in contact panel and radio-independent regional browser. No radio commands or uploads.</summary>
 public sealed partial class BeaconViewModel : ViewModelBase
 {
-    private readonly BeaconService _service;
+    private BeaconService _service;
     private readonly ContactRecord? _contact;
     private CancellationTokenSource? _pending;
     private bool _binding;
@@ -40,19 +40,42 @@ public sealed partial class BeaconViewModel : ViewModelBase
     public BeaconViewModel(ContactRecord? contact = null, BeaconService? service = null)
     {
         _contact = contact;
-        _service = service ?? new BeaconService();
+        _service = service ?? new BeaconService(Core.Settings.Current.BeaconRegion);
     }
 
+    internal static string CurrentRegion => BeaconRegion.NormalizeCode(Core.Settings.Current.BeaconRegion);
+    internal static async Task<bool> EnsureRegionAsync() =>
+        CurrentRegion.Length > 0 || (await RegionPickerViewModel.ChooseAsync() && CurrentRegion.Length > 0);
+
+    // The selected contact can stay open while the user changes region in Settings.
+    // Forget any previous comparison and wait for a fresh, explicit public-key lookup.
+    internal void UpdateRegion()
+    {
+        var region = CurrentRegion;
+        if (region == _service.Region) return;
+        Cancel();
+        _service = new BeaconService(region);
+        ResetNode();
+        Opened = false;
+        Notice = Updated = _listNotice = _nodeNotice = "";
+        RegionHeard = LocalHeard = NetworkHeard = "—";
+        OnPropertyChanged(nameof(RegionLabel));
+        OnPropertyChanged(nameof(BrowserHint));
+    }
+
+    public string RegionLabel => $"{_service.Region} region";
+    public string BrowserHint => $"Recent {_service.Region} repeaters · live.meshcore.ca";
     public bool IsBrowser => _contact is null;
     public bool Standalone { get; init; }
     public Avalonia.Thickness Inset => new(IsBrowser || Standalone ? 20 : 0);
     public static async Task BrowseAsync()
     {
+        if (!await EnsureRegionAsync()) return;
         var vm = new BeaconViewModel();
         try
         {
             var start = vm.RefreshCommand.ExecuteAsync(null);
-            await AppHost.Dialogs.ShowDialog(vm, "Beacon · YKF repeaters", 800, 720);
+            await AppHost.Dialogs.ShowDialog(vm, $"Beacon · {vm._service.Region} repeaters", 800, 720);
             vm.Cancel();
             await start;
         }
@@ -67,7 +90,7 @@ public sealed partial class BeaconViewModel : ViewModelBase
     [ObservableProperty] private string _notice = "";
     [ObservableProperty] private string _summary = "";
     [ObservableProperty] private string _localHeard = "—";
-    [ObservableProperty] private string _ykfHeard = "—";
+    [ObservableProperty] private string _regionHeard = "—";
     [ObservableProperty] private string _networkHeard = "—";
     [ObservableProperty] private string _updated = "";
     [ObservableProperty] private string _comparison = "";
@@ -106,7 +129,17 @@ public sealed partial class BeaconViewModel : ViewModelBase
     [RelayCommand] private void Latest() => SelectedAdvert = Adverts.FirstOrDefault(a => a.Network) ?? Adverts.FirstOrDefault();
 
     [RelayCommand]
-    private Task Refresh() => RunAsync(async ct =>
+    private async Task Refresh()
+    {
+        if (_service.Region.Length == 0)
+        {
+            if (!await EnsureRegionAsync()) return;
+            UpdateRegion();
+        }
+        await RunAsync(LoadAsync);
+    }
+
+    private async Task LoadAsync(CancellationToken ct)
     {
         Opened = true;
         Notice = _listNotice = _nodeNotice = "";
@@ -120,12 +153,12 @@ public sealed partial class BeaconViewModel : ViewModelBase
             return;
         }
 
-        var list = await ReadAsync("YKF", () => _service.GetRepeatersAsync(ct), ct);
+        var list = await ReadAsync("repeaters", () => _service.GetRepeatersAsync(ct), ct);
         if (list is not { Count: > 0 })
         {
             ResetNode();
             Repeaters = [];
-            if (Notice.Length == 0) Notice = "No YKF repeaters returned. Try refreshing later.";
+            if (Notice.Length == 0) Notice = $"No recent repeaters reported in {_service.Region}. Try another region in Settings.";
             return;
         }
         var priorKey = SelectedNode?.Node.PublicKey;
@@ -138,7 +171,7 @@ public sealed partial class BeaconViewModel : ViewModelBase
         }
         finally { _binding = false; }
         await LoadNodeAsync(SelectedNode.Node, SelectedNode.Node.PublicKey, ct);
-    });
+    }
 
     private async Task RunAsync(Func<CancellationToken, Task> work)
     {
@@ -160,6 +193,8 @@ public sealed partial class BeaconViewModel : ViewModelBase
 
     private async Task<T?> ReadAsync<T>(string key, Func<Task<T>> read, CancellationToken ct) where T : class?
     {
+        // A full node key can appear in several regions with different last-heard times.
+        key = _service.Region + ":" + key;
         try
         {
             var value = await read();
@@ -194,6 +229,7 @@ public sealed partial class BeaconViewModel : ViewModelBase
         Comparison = PacketInfo = Summary = _localNotice = "";
         _known = [];
         _local = [];
+        _allPaths = [];
     }
 
     private async Task LoadNodeAsync(BeaconNode? node, string key, CancellationToken ct)
@@ -221,11 +257,11 @@ public sealed partial class BeaconViewModel : ViewModelBase
             }
             catch (Microsoft.Data.Sqlite.SqliteException) { _localNotice = "Local RX log unavailable."; }
         }
-        else _localNotice = "Connect a radio to compare against this test profile’s RX log.";
+        else _localNotice = "Connect a radio to compare against your RX log.";
         if (radio is not null && !Core.Settings.Current.RxLogEnabled) _localNotice = "RX logging is off. Only previously logged adverts can match.";
         var localTime = _local.FirstOrDefault()?.ReceivedAt;
         LocalHeard = localTime is { } t ? Age(t) : radio is null ? "No radio" : "No entry";
-        YkfHeard = node?.YkfLastHeard is { } y ? Age(y) : "—";
+        RegionHeard = node?.RegionLastHeard is { } heard ? Age(heard) : "—";
         NetworkHeard = node is null ? "—" : Age(node.LastSeen);
         Summary = node is null ? "Local adverts only" :
             $"{node.Name}  ·  {node.KnownNeighborCount} known neighbours" +

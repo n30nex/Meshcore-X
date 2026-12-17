@@ -4,17 +4,31 @@ namespace MC1.Core.Services;
 
 public sealed partial class BeaconService
 {
+    // One service belongs to one region. Only retain public packet summaries, never local messages.
+    private sealed record Snapshot(DateTimeOffset CheckedAt, IReadOnlyDictionary<string, BeaconChannelSummary> Packets);
+    private volatile Snapshot? _snapshot;
+
     /// <summary>
-    /// Recent channel-text packets reported in YKF. Counts and packet times are network-wide.
+    /// Recent channel-text packets reported in the selected region. Counts and times are network-wide.
     /// A miss in this bounded sample says nothing about whether the message was delivered.
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, BeaconChannelSummary>> GetChannelIndexAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<string, BeaconChannelSummary>> GetChannelIndexAsync(
+        CancellationToken ct = default, bool incremental = false)
     {
         var index = new Dictionary<string, BeaconChannelSummary>(StringComparer.OrdinalIgnoreCase);
         var now = DateTimeOffset.UtcNow;
-        var since = now.AddHours(-48).ToUnixTimeMilliseconds();
+        var cutoff = now.AddHours(-48);
+        var since = cutoff.ToUnixTimeMilliseconds();
+        // Revisit the last few minutes to pick up late observers without rereading two days
+        // of traffic every time the foreground chat refreshes. A manual refresh starts over.
+        if (incremental && _snapshot is { } prior && prior.CheckedAt <= now && prior.CheckedAt > now.AddMinutes(-30))
+        {
+            since = prior.CheckedAt.AddMinutes(-5).ToUnixTimeMilliseconds();
+            foreach (var item in prior.Packets.Values)
+                if (item.FirstHeard >= cutoff) index[item.PacketHash] = item;
+        }
         var until = now.ToUnixTimeMilliseconds();
-        var route = $"packets?iata=YKF&payloadType={ChannelTextType}&limit=200&since={since}&until={until}";
+        var route = $"packets?iata={Region}&payloadType={ChannelTextType}&limit=200&since={since}&until={until}";
         await foreach (var row in ReadPagesAsync<PacketSummary>(route, 8, ct).ConfigureAwait(false))
         {
             if (row.PayloadType != ChannelTextType || !Hex(row.PacketHash, 16) || row.ObservationCount < 1 ||
@@ -36,11 +50,16 @@ public sealed partial class BeaconService
             }
             index[hash] = new BeaconChannelSummary(hash, count, first, last);
         }
+        ct.ThrowIfCancellationRequested();
+        if (index.Count > 1600)
+            index = index.Values.OrderByDescending(p => p.FirstHeard).Take(1600)
+                .ToDictionary(p => p.PacketHash, StringComparer.OrdinalIgnoreCase);
+        _snapshot = new(now, index);
         return index;
     }
 
     public Task<IReadOnlyDictionary<string, BeaconObserverLocation>> GetObserverLocationsAsync(CancellationToken ct = default)
-        => GetObserverLocationsAsync(["YKF"], ct);
+        => GetObserverLocationsAsync([Region], ct);
 
     /// <summary>Observer positions come from the matching advertised node, never from a name or partial key.</summary>
     public async Task<IReadOnlyDictionary<string, BeaconObserverLocation>> GetObserverLocationsAsync(

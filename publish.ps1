@@ -10,6 +10,6 @@ foreach ($rid in $Runtimes) {
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -p:PublishReadyToRunComposite=false -p:DebugType=none -o $out
     if ($LASTEXITCODE -ne 0) { throw "publish failed for $rid" }
     $arch = $rid.Replace("win-", "")
-    Copy-Item "$out\MeshCoreOne.exe" "$root\dist\MeshCore-MX4-Beacon-$arch.exe" -Force
-    Write-Host "dist\MeshCore-MX4-Beacon-$arch.exe"
+    Copy-Item "$out\MeshCoreOne.exe" "$root\dist\MeshCore-XCAN-$arch.exe" -Force
+    Write-Host "dist\MeshCore-XCAN-$arch.exe"
 }

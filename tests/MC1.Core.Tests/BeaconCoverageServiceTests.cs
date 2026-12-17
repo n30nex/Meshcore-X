@@ -20,7 +20,7 @@ public class BeaconCoverageServiceTests
             ct.ThrowIfCancellationRequested();
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Null(request.Content);
-            Assert.StartsWith("https://canadaverse.org/beacon-dev/api/v1/", request.RequestUri!.AbsoluteUri);
+            Assert.StartsWith("https://live.meshcore.ca/api/v1/", request.RequestUri!.AbsoluteUri);
             var page = pages[Routes.Count];
             Routes.Add(request.RequestUri.PathAndQuery);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -46,7 +46,7 @@ public class BeaconCoverageServiceTests
             }
         });
         using var http = new HttpClient(handler);
-        var packet = await new BeaconService(http).GetChannelPacketAsync(Hash, 0x0A);
+        var packet = await new BeaconService("YKF", http).GetChannelPacketAsync(Hash, 0x0A);
         Assert.NotNull(packet);
         Assert.Equal(Hash, packet.PacketHash);
         Assert.Empty(packet.PublicKey);
@@ -57,7 +57,7 @@ public class BeaconCoverageServiceTests
         var metadata = JsonSerializer.Serialize(packet);
         Assert.DoesNotContain("skip-", metadata);
         Assert.DoesNotContain("not-a-contact", metadata);
-        Assert.Equal("/beacon-dev/api/v1/packets/" + Hash.ToLowerInvariant(), Assert.Single(handler.Routes));
+        Assert.Equal("/api/v1/packets/" + Hash.ToLowerInvariant(), Assert.Single(handler.Routes));
     }
 
     [Theory]
@@ -70,7 +70,7 @@ public class BeaconCoverageServiceTests
     public async Task UnrelatedChannelOrPacketNeverMatches(string packetHash, int payloadType, string? channelHash)
     {
         using var http = new HttpClient(new Handler(new { packetHash, channelHash, header = new { payloadType } }));
-        Assert.Null(await new BeaconService(http).GetChannelPacketAsync(Hash, 0x0A));
+        Assert.Null(await new BeaconService("YKF", http).GetChannelPacketAsync(Hash, 0x0A));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class BeaconCoverageServiceTests
                     } }
             }
         }));
-        var packet = await new BeaconService(http).GetChannelPacketAsync(Hash, 0xff);
+        var packet = await new BeaconService("YKF", http).GetChannelPacketAsync(Hash, 0xff);
         var hops = Assert.Single(packet!.Receptions).Hops;
         Assert.Equal(7, hops.Count);
         Assert.All(hops.Take(6), h => Assert.Null(h.PublicKey));
@@ -119,7 +119,7 @@ public class BeaconCoverageServiceTests
                 }, hasMore = true, nextPageCursor = "a+b/c=", nextCursor = t },
             new { items = new[] { Row(Hash, 5, 4, t, t + 120) }, hasMore = true, nextPageCursor = "a+b/c=" });
         using var http = new HttpClient(handler);
-        var index = await new BeaconService(http).GetChannelIndexAsync();
+        var index = await new BeaconService("YKF", http).GetChannelIndexAsync();
         Assert.Single(index);
         var match = index[Hash.ToLowerInvariant()];
         Assert.Equal(4, match.ObserverCount);
@@ -136,6 +136,26 @@ public class BeaconCoverageServiceTests
     }
 
     [Fact]
+    public async Task AutoRefreshOverlapsRecentPacketsWithinOneRegionAndManualRefreshResets()
+    {
+        var now = DateTimeOffset.UtcNow;
+        object Page(string hash, int minutes) => new { items = new[] { new { packetHash = hash,
+            payloadType = 5, observationCount = 2, firstHeardAt = now.AddMinutes(minutes).ToUnixTimeMilliseconds(),
+            lastHeardAt = now.AddMinutes(minutes).ToUnixTimeMilliseconds() } } };
+        var handler = new Handler(Page(Hash, -90), Page("AAAAAAAAAAAAAAAA", -1),
+            Page("BBBBBBBBBBBBBBBB", -60), Page("CCCCCCCCCCCCCCCC", -120));
+        using var client = new HttpClient(handler);
+        var service = new BeaconService("YYZ", client);
+        Assert.Single(await service.GetChannelIndexAsync(incremental: true));
+        Assert.Equal(2, (await service.GetChannelIndexAsync(incremental: true)).Count);
+        var after = long.Parse(handler.Routes[1].Split("since=")[1].Split('&')[0]);
+        Assert.InRange(after, now.AddMinutes(-6).ToUnixTimeMilliseconds(), now.ToUnixTimeMilliseconds());
+        Assert.Single(await service.GetChannelIndexAsync());
+        Assert.Single(await new BeaconService("YVR", client).GetChannelIndexAsync(incremental: true));
+        Assert.Contains("iata=YVR", handler.Routes[3]);
+    }
+
+    [Fact]
     public async Task IndexStopsAfterEightPagesAndSupportsLegacyNumericCursor()
     {
         var t = DateTimeOffset.UtcNow.AddMinutes(-3).ToUnixTimeMilliseconds();
@@ -145,7 +165,7 @@ public class BeaconCoverageServiceTests
             hasMore = true, nextCursor = t - i
         }).ToArray());
         using var http = new HttpClient(handler);
-        var index = await new BeaconService(http).GetChannelIndexAsync();
+        var index = await new BeaconService("YKF", http).GetChannelIndexAsync();
         Assert.Equal(8, handler.Routes.Count);
         Assert.EndsWith("&cursor=" + (t - 1), handler.Routes[1]);
         Assert.True(index[Hash].FirstHeard <= index[Hash].LastHeard);
@@ -167,7 +187,7 @@ public class BeaconCoverageServiceTests
             }
         });
         using var http = new HttpClient(handler);
-        var service = new BeaconService(http);
+        var service = new BeaconService("YKF", http);
         Assert.Empty(await service.GetObserverLocationsAsync(["ABC&more=1"]));
         var locations = await service.GetObserverLocationsAsync(["ykf", "YKF", "", "YOW", "ABC&more=1"]);
         Assert.Contains("nodes?iatas=YKF,YOW&limit=1000", Assert.Single(handler.Routes));
