@@ -35,7 +35,9 @@ public sealed class MeshPicWindow : Window
     private readonly DispatcherTimer _settle;
     private readonly DispatcherTimer _clipboardPoll;
     private readonly TextBox _manual;
+#if WINDOWS
     private bool _pageLoaded;
+#endif
     private string? _clipboardAtStart;
     private bool _clipboardPrimed;
     private string? _link;
@@ -217,7 +219,9 @@ public sealed class MeshPicWindow : Window
             switch (type)
             {
                 case "scan":
+#if WINDOWS
                     _pageLoaded = true;
+#endif
                     foreach (var link in Strings(root, "input").SelectMany(MeshPicLinks.Find)) Observe(link, FromInput);
                     foreach (var link in Strings(root, "text").SelectMany(MeshPicLinks.Find)) Observe(link, FromText);
                     foreach (var link in Strings(root, "href").SelectMany(MeshPicLinks.Find)) Observe(link, FromHref);

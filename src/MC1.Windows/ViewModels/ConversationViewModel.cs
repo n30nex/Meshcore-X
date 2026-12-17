@@ -289,31 +289,38 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (_retired || (Channel is { } activeChannel && activeChannel.RadioId != Core.RadioId)) return;
         var unread = Core.Messages.UnreadCount(Key);
         // Make sure every unread message is loaded so the "New messages" line can sit above the first of them.
-        if (unread > 0) _limit = Math.Min(Math.Max(_limit, unread + 30), 5000);
-        var items = new List<MessageItemViewModel>();
+        if (unread > 0) _limit = Math.Max(_limit, Math.Min(unread + 30, 5000));
+        // The same rows arrive on every receipt, reaction and message. Reuse their
+        // bubbles so we don't tokenize text or start image/URL loads a second time.
+        var shown = Messages.ToDictionary(m => m.Id);
+        var items = new List<MessageItemViewModel>(Messages.Count);
+        void AddMessages(IReadOnlyList<MessageRecord> records)
+        {
+            CanLoadOlder = records.Count >= _limit;
+            foreach (var record in records)
+                items.Add(MessageItemViewModel.From(record, this, shown.GetValueOrDefault(record.Id)));
+        }
         switch (Kind)
         {
             case ConversationKind.Direct:
-                var dms = Core.Db.GetDirectMessages(Contact!.Id, _limit);
-                CanLoadOlder = dms.Count >= _limit;
-                items.AddRange(dms.Select(m => MessageItemViewModel.From(m, this)));
+                AddMessages(Core.Db.GetDirectMessages(Contact!.Id, _limit));
                 break;
             case ConversationKind.Channel when Core.RadioId is { } rid:
-                var cms = Core.Db.GetChannelMessages(rid, Channel!.Idx, _limit);
-                CanLoadOlder = cms.Count >= _limit;
-                items.AddRange(cms.Select(m => MessageItemViewModel.From(m, this)));
+                AddMessages(Core.Db.GetChannelMessages(rid, Channel!.Idx, _limit));
                 break;
             case ConversationKind.Room:
                 var rms = Core.Db.GetRoomMessages(Room!.Id, _limit);
                 CanLoadOlder = rms.Count >= _limit;
-                items.AddRange(rms.Select(m => MessageItemViewModel.From(m, this)));
+                foreach (var record in rms)
+                    items.Add(MessageItemViewModel.From(record, this, shown.GetValueOrDefault(record.Id)));
                 break;
         }
-        // Day separators and sender grouping.
+        // Group the final window, including any earlier bubbles retained across a page boundary.
+        var appended = Merge(items);
         DateTime? lastDay = null;
         string? lastSender = null;
         DateTimeOffset lastTime = DateTimeOffset.MinValue;
-        foreach (var i in items)
+        foreach (var i in Messages)
         {
             var day = i.Time.LocalDateTime.Date;
             i.DayHeader = lastDay != day ? Formatters.DayHeader(i.Time) : null;
@@ -339,9 +346,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
             }
             _dividerStillUnseen = true;
         }
-        foreach (var i in items) i.ShowNewDivider = _dividerId is not null && i.Id == _dividerId;
-        HasNewDivider = items.Any(i => i.ShowNewDivider);
-        var appended = Merge(items);
+        foreach (var i in Messages) i.ShowNewDivider = _dividerId is not null && i.Id == _dividerId;
+        HasNewDivider = Messages.Any(i => i.ShowNewDivider);
         if (LatestBeaconMatch is { } latest && !Messages.Contains(latest)) LatestBeaconMatch = null;
         ScheduleBeacon();
         IsEmpty = Messages.Count == 0;
@@ -364,39 +370,37 @@ public sealed partial class ConversationViewModel : ViewModelBase
         // Messages deleted: take their bubbles out and keep the rest (and the scroll position) as they are.
         if (items.Count < Messages.Count && items.Count > 0 && IsSubsequence(items, Messages))
         {
-            var keep = items.Select(i => i.Id).ToHashSet();
+            var keep = items.ToHashSet();
             for (var k = Messages.Count - 1; k >= 0; k--)
-                if (!keep.Contains(Messages[k].Id)) Messages.RemoveAt(k);
-            for (var k = 0; k < Messages.Count; k++) Messages[k].UpdateFrom(items[k]);
+                if (!keep.Contains(Messages[k])) Messages.RemoveAt(k);
             return false;
         }
         // A busy chat (more messages than one page): each new message moves the page of newest messages on by one, so
         // the page starts further down the list on screen. Keep the bubbles already shown (the older ones stay
         // visible) and just add the new ones — rebuilding them all made new messages take a couple of seconds to appear.
-        if (items.Count > 0 && Messages.Count > 0 && Messages[0].Id != items[0].Id)
+        if (items.Count > 0 && Messages.Count > 0 && Messages[0] != items[0])
         {
-            var start = -1;
-            for (var k = 1; k < Messages.Count; k++)
-                if (Messages[k].Id == items[0].Id) { start = k; break; }
+            var start = Messages.IndexOf(items[0]);
             var overlap = start > 0 ? Messages.Count - start : 0;
-            if (start > 0 && overlap <= items.Count && Enumerable.Range(0, overlap).All(k => Messages[start + k].Id == items[k].Id))
+            if (start > 0 && overlap <= items.Count && Enumerable.Range(0, overlap).All(k => Messages[start + k] == items[k]))
             {
-                for (var k = 0; k < overlap; k++) Messages[start + k].UpdateFrom(items[k]);
                 var added = false;
                 for (var k = overlap; k < items.Count; k++) { Messages.Add(items[k]); added = true; }
+                // Bound automatic growth on an unattended public channel. Respect
+                // a larger window if the user explicitly loaded older history.
+                var limit = Math.Max(_limit, 5000);
+                while (Messages.Count > limit) Messages.RemoveAt(0);
                 // Load as many as are shown from now on, so the next change lines up from the first message.
-                _limit = Math.Min(Math.Max(_limit, Messages.Count), 5000);
+                _limit = Math.Max(_limit, Messages.Count);
                 return added;
             }
         }
-        var sameIds = Messages.Count <= items.Count && Messages.Select(m => m.Id).SequenceEqual(items.Take(Messages.Count).Select(m => m.Id));
-        if (!sameIds)
+        if (Messages.Count > items.Count || !Messages.SequenceEqual(items.Take(Messages.Count)))
         {
             Messages.Clear();
             foreach (var i in items) Messages.Add(i);
             return true;
         }
-        for (var k = 0; k < Messages.Count; k++) Messages[k].UpdateFrom(items[k]);
         var appended = false;
         for (var k = Messages.Count; k < items.Count; k++) { Messages.Add(items[k]); appended = true; }
         return appended;
@@ -406,7 +410,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         var j = 0;
         for (var k = 0; k < shown.Count && j < items.Count; k++)
-            if (shown[k].Id == items[j].Id) j++;
+            if (shown[k] == items[j]) j++;
         return j == items.Count;
     }
 
@@ -414,7 +418,6 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private void LoadOlder()
     {
         _limit += PageSize;
-        Messages.Clear();
         LoadMessages();
     }
 

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -32,7 +31,12 @@ public sealed partial class LinkPreviewService
     private const int InlineImageBytes = 8 * 1024 * 1024;
 
     private readonly SafeWebFetcher _web = new(userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) MeshCore/1.0");
-    private readonly ConcurrentDictionary<string, Task<InlineImageResult>> _images = new();
+    // Keep active downloads shared, but do not root every decoded image ever
+    // viewed for the lifetime of the app. The disk cache outlives this window.
+    private const long ImageBudget = 48L * 1024 * 1024;
+    private readonly Dictionary<(string Url, int Width), Task<InlineImageResult>> _images = new();
+    private readonly Queue<((string Url, int Width) Key, long Bytes)> _completed = new();
+    private long _decodedBytes;
     private readonly SemaphoreSlim _gate = new(4, 4);
 
     private LinkPreviewService() { }
@@ -109,11 +113,40 @@ public sealed partial class LinkPreviewService
     /// <summary>Like <see cref="LoadImageAsync"/>, also telling when the link is a web page rather than a picture.</summary>
     public Task<InlineImageResult> LoadInlineImageAsync(string url, int decodeWidth)
     {
-        var key = url + "|" + decodeWidth;
-        var task = _images.GetOrAdd(key, _ => Task.Run(() => LoadImageCore(url, decodeWidth)));
-        // A page (or a failure) may be worth another try later; only pictures stay cached in memory.
-        _ = task.ContinueWith(t => { if (t.IsFaulted || t.Result.Image is null) _images.TryRemove(key, out _); }, TaskScheduler.Default);
-        return task;
+        var key = (url, decodeWidth);
+        lock (_images)
+        {
+            if (_images.TryGetValue(key, out var pending)) return pending;
+            var task = Task.Run(() => LoadImageCore(url, decodeWidth));
+            _images.Add(key, task);
+            _ = TrackImageAsync(key, task);
+            return task;
+        }
+    }
+
+    private async Task TrackImageAsync((string Url, int Width) key, Task<InlineImageResult> task)
+    {
+        Bitmap? image = null;
+        try { image = (await task.ConfigureAwait(false)).Image; }
+        catch { /* The original task still delivers the error to its callers. */ }
+        lock (_images)
+        {
+            if (image is null)
+            {
+                _images.Remove(key);
+                return;
+            }
+            var bytes = 4L * image.PixelSize.Width * image.PixelSize.Height;
+            _completed.Enqueue((key, bytes));
+            _decodedBytes += bytes;
+            while (_decodedBytes > ImageBudget || _completed.Count > 96)
+            {
+                var oldest = _completed.Dequeue();
+                // An on-screen bubble may still reference this bitmap.
+                _images.Remove(oldest.Key);
+                _decodedBytes -= oldest.Bytes;
+            }
+        }
     }
 
     private async Task<InlineImageResult> LoadImageCore(string url, int decodeWidth)
