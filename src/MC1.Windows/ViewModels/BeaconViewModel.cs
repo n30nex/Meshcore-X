@@ -299,10 +299,18 @@ public sealed partial class BeaconViewModel : ViewModelBase
             () => _service.GetPacketAsync(advert.Hash, _key, ct), ct) : null;
         ct.ThrowIfCancellationRequested();
         var receptions = packet?.Receptions ?? [];
+        var relays = receptions.SelectMany(r => r.Hops).ToLookup(h => h.Hash, StringComparer.OrdinalIgnoreCase);
+        var resolved = new Dictionary<string, BeaconHop>(StringComparer.OrdinalIgnoreCase);
+        BeaconHop LocalHop(string hash)
+        {
+            if (!resolved.TryGetValue(hash, out var hop))
+                resolved[hash] = hop = ResolveLocal(hash, relays[hash]);
+            return hop;
+        }
         var rows = new List<PathRow>();
         foreach (var local in _local.Where(x => x.PacketHash.Equals(advert.Hash, StringComparison.OrdinalIgnoreCase)))
         {
-            var hops = local.Hops.Select(h => ResolveLocal(h, receptions)).ToList();
+            var hops = local.Hops.Select(LocalHop).ToList();
             rows.Add(Row("My radio", local.ReceivedAt, local.Snr, local.Rssi, hops, true));
         }
         foreach (var rx in receptions)
@@ -321,10 +329,10 @@ public sealed partial class BeaconViewModel : ViewModelBase
         PacketInfo = $"Advert {advert.Hash}  ·  {rows.Count} path{(rows.Count == 1 ? "" : "s")}";
     }
 
-    private BeaconHop ResolveLocal(string hash, IReadOnlyList<BeaconReception> receptions)
+    private BeaconHop ResolveLocal(string hash, IEnumerable<BeaconHop> matching)
     {
-        var remote = receptions.SelectMany(r => r.Hops).Where(h => h.Hash == hash).Distinct().ToArray();
-        var names = _known.Where(n => n.Key.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var remote = matching.Distinct().ToArray();
+        var names = _known.Where(n => n.Key.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
         if (remote.FirstOrDefault(h => h.Confidence == "ambiguous") is { } ambiguous) return ambiguous;
         if (names.Length > 1 || remote.Count(h => h.Confidence == "high") > 1)
             return new(hash, "Ambiguous", "ambiguous");

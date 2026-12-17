@@ -16,6 +16,7 @@ public sealed partial class ConversationViewModel
     private Debouncer? _beaconDelay;
     private CancellationTokenSource? _beaconPending;
     private bool _rescan;
+    private bool _refreshQueued;
     private Avalonia.Threading.DispatcherTimer? _beaconTimer;
 
     [ObservableProperty] private bool _beaconBusy;
@@ -70,6 +71,12 @@ public sealed partial class ConversationViewModel
         }
         _beaconDelay ??= new Debouncer(TimeSpan.FromMilliseconds(400), () => _ = ScanBeaconAsync(false));
         _beaconDelay.Trigger();
+        // Local RX changes already schedule a scan. Poll only for network updates.
+        if (_beacon.Region.Length == 0)
+        {
+            _beaconTimer?.Stop();
+            return;
+        }
         if (_beaconTimer is null)
         {
             _beaconTimer = new() { Interval = TimeSpan.FromSeconds(90) };
@@ -83,6 +90,7 @@ public sealed partial class ConversationViewModel
         _beaconTimer?.Stop();
         _beaconPending?.Cancel();
         _rescan = false;
+        _refreshQueued = false;
         if (_watchingRegion && (!_active || !IsBeaconChannel))
         {
             Core.Settings.Changed -= OnBeaconSettingsChanged;
@@ -113,14 +121,16 @@ public sealed partial class ConversationViewModel
     private async Task ScanBeaconAsync(bool force)
     {
         if (!CanScanBeacon || Channel is not { } channel) return;
-        if (BeaconBusy) { _rescan = true; return; }
+        if (BeaconBusy) { _rescan = true; _refreshQueued |= force; return; }
+        force |= _refreshQueued;
+        _refreshQueued = false;
         using var pending = _beaconPending = new CancellationTokenSource();
         var ct = pending.Token;
         BeaconBusy = true;
         try
         {
             var batch = Messages.Select(m => m.Record).OfType<MC1.Core.Models.MessageRecord>().ToArray();
-            var local = await Task.Run(() => Core.Db.GetBeaconChatIndex(channel.RadioId, channel.Idx, batch), ct);
+            var local = await Task.Run(() => Core.Db.GetBeaconChatIndex(channel.RadioId, channel.Idx, batch, ct), ct);
             ct.ThrowIfCancellationRequested();
             if (!CanScanBeacon) return;
             // Show local paths and cached receiver counts before waiting for any network traffic.

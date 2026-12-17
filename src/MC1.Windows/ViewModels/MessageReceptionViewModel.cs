@@ -48,7 +48,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private readonly BeaconChannelSummary? _summary;
     private readonly string _radio;
     private readonly bool _outgoing;
-    private IReadOnlyList<ContactRecord> _repeaters = [];
+    private IReadOnlyList<(string Key, string Name)> _repeaters = [];
     private IReadOnlyDictionary<string, BeaconObserverLocation> _locations = new Dictionary<string, BeaconObserverLocation>();
 
     public MessageReceptionViewModel(MessageItemViewModel item, BeaconChatLocal local, BeaconChannelSummary? summary, BeaconService service)
@@ -79,8 +79,10 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         Busy = true;
         try
         {
-            _repeaters = await Task.Run(() => Core.Db.GetContacts(_radio)
-                .Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32).ToArray(), ct);
+            if (_local.Receptions.Any(r => r.Hops.Count > 0))
+                _repeaters = await Task.Run(() => Core.Db.GetContacts(_radio)
+                    .Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32)
+                    .Select(c => (c.PublicKeyHex, c.DisplayName)).ToArray(), ct);
             ct.ThrowIfCancellationRequested();
             Present([]);
             if (_service.Region.Length == 0)
@@ -118,10 +120,17 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     {
         var first = _local.Receptions.Select(r => r.ReceivedAt).Concat(receipts.Select(r => r.HeardAt)).Min();
         var relays = receipts.SelectMany(r => r.Hops).ToLookup(h => h.Hash, StringComparer.OrdinalIgnoreCase);
+        var resolved = new Dictionary<string, BeaconHop>(StringComparer.OrdinalIgnoreCase);
+        BeaconHop LocalHop(string hash)
+        {
+            if (!resolved.TryGetValue(hash, out var hop))
+                resolved[hash] = hop = ResolveLocal(hash, relays[hash]);
+            return hop;
+        }
         var rows = new List<ReceptionRow>();
         foreach (var r in _local.Receptions)
             Add(_outgoing ? "My radio · echo" : "My radio", null, r.ReceivedAt, r.Snr, r.Rssi,
-                r.Hops.Select(hash => ResolveLocal(hash, relays[hash])));
+                r.Hops.Select(LocalHop));
         foreach (var r in receipts)
             Add(string.IsNullOrEmpty(r.Iata) ? r.ObserverName : $"{r.ObserverName} · {r.Iata}",
                 r.ObserverId, r.HeardAt, r.Snr, r.Rssi, r.Hops);
@@ -146,16 +155,16 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
 
     private BeaconHop ResolveLocal(string hash, IEnumerable<BeaconHop> remote)
     {
-        var known = _repeaters.Where(c => c.PublicKeyHex.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var known = _repeaters.Where(c => c.Key.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
         var matches = remote.Where(h => h.Confidence == "high" && h.PublicKey is not null)
-            .DistinctBy(h => h.PublicKey).ToArray();
+            .DistinctBy(h => h.PublicKey).Take(2).ToArray();
         if (known.Length > 1 || matches.Length > 1 || remote.Any(h => h.Confidence == "ambiguous") ||
             (known.Length == 1 && matches.Length == 1 &&
-             !known[0].PublicKeyHex.Equals(matches[0].PublicKey, StringComparison.OrdinalIgnoreCase)))
+             !known[0].Key.Equals(matches[0].PublicKey, StringComparison.OrdinalIgnoreCase)))
             return new(hash, "Ambiguous", "ambiguous");
         if (matches.Length == 1) return matches[0];
         // A sole local prefix is a useful lead, but cannot place a relay on the map by itself.
-        if (known.Length == 1) return new(hash, $"Possible · {known[0].DisplayName}", "local", known[0].PublicKeyHex);
+        if (known.Length == 1) return new(hash, $"Possible · {known[0].Name}", "local", known[0].Key);
         return new(hash, "Unknown", "none");
     }
 
