@@ -73,6 +73,7 @@ public sealed partial class ChatsViewModel : ViewModelBase
     [ObservableProperty] private ConversationListItem? _selected;
     [ObservableProperty] private ConversationViewModel? _active;
     [ObservableProperty] private bool _isEmpty = true;
+    [ObservableProperty] private bool _hasArchivedDms;
     [ObservableProperty] private int _totalUnread;
     [ObservableProperty] private string _unreadSummary = "";
     [ObservableProperty] private string _emptyTitle = "";
@@ -104,6 +105,22 @@ public sealed partial class ChatsViewModel : ViewModelBase
         Active?.SetOpen(visible);
     }
 
+    // The chat list key only includes the slot number. A new radio needs a fresh conversation,
+    // and a removed or repurposed slot must not inherit the previous channel's open view.
+    internal void RebindChannel(ConversationViewModel previous, ChannelRecord? current)
+    {
+        if (Active != previous || previous.Channel is not { } channel) return;
+        previous.Deactivate();
+        Active = current is not null && current.Secret.AsSpan().SequenceEqual(channel.Secret)
+            ? ConversationViewModel.Create(previous.Key, _main) : null;
+        if (Active is not null) Active.Activate(_visible);
+        else
+        {
+            Selected = null;
+            if (Core.Settings.Current.LastConversation is not null) Core.Settings.Update(s => s.LastConversation = null);
+        }
+    }
+
     /// <summary>The open chat's row was clicked again: a chat marked unread while open counts as opened now.</summary>
     public void ReopenActive(string key)
     {
@@ -126,11 +143,13 @@ public sealed partial class ChatsViewModel : ViewModelBase
         var radioId = Core.RadioId;
         if (radioId is null)
         {
+            HasArchivedDms = false;
             _all = new();
             ApplyFilter();
             return;
         }
         var db = Core.Db;
+        HasArchivedDms = db.HasArchivedDms(radioId);
         var last = db.GetLastMessages(radioId);
         var list = new List<ConversationListItem>();
         foreach (var c in db.GetContacts(radioId))
@@ -368,6 +387,16 @@ public sealed partial class ChatsViewModel : ViewModelBase
     [RelayCommand]
     private async Task CustomizeAppearance(ConversationListItem item) =>
         await AppHost.Dialogs.ShowDialog(new ChatAppearanceViewModel(item.Key, L.F("Appearance · {0}", item.Title)), L.T("Chat appearance"), 860, 700);
+
+    [RelayCommand]
+    private Task OpenArchivedDms() => Guard(async () =>
+    {
+        if (Core.RadioId is not { } radioId) return;
+        var rows = await Task.Run(() => Core.Db.GetArchivedDms(radioId));
+        if (Core.RadioId != radioId) return;
+        if (rows.Count == 0) { HasArchivedDms = false; return; }
+        await AppHost.Dialogs.ShowDialog(new ArchivedDmsViewModel(rows), L.T("Archived DMs"), 640, 600);
+    });
 
     [RelayCommand]
     private void MarkAllRead()

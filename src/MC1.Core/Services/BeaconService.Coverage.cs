@@ -1,0 +1,96 @@
+using System.Runtime.CompilerServices;
+
+namespace MC1.Core.Services;
+
+public sealed partial class BeaconService
+{
+    /// <summary>
+    /// Recent channel-text packets reported in YKF. Counts and packet times are network-wide.
+    /// A miss in this bounded sample says nothing about whether the message was delivered.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, BeaconChannelSummary>> GetChannelIndexAsync(CancellationToken ct = default)
+    {
+        var index = new Dictionary<string, BeaconChannelSummary>(StringComparer.OrdinalIgnoreCase);
+        var now = DateTimeOffset.UtcNow;
+        var since = now.AddHours(-48).ToUnixTimeMilliseconds();
+        var until = now.ToUnixTimeMilliseconds();
+        var route = $"packets?iata=YKF&payloadType={ChannelTextType}&limit=200&since={since}&until={until}";
+        await foreach (var row in ReadPagesAsync<PacketSummary>(route, 8, ct).ConfigureAwait(false))
+        {
+            if (row.PayloadType != ChannelTextType || !Hex(row.PacketHash, 16) || row.ObservationCount < 1 ||
+                row.FirstHeardAt < since || row.FirstHeardAt > until || !ValidTime(row.LastHeardAt)) continue;
+
+            // Beacon counts one retained observation per (packet hash, observer ID). A repeated
+            // row on a moving page is another snapshot of the same count and must never be summed.
+            var hash = row.PacketHash!.ToUpperInvariant();
+            var first = TimeOf(row.FirstHeardAt);
+            var last = TimeOf(row.LastHeardAt);
+            // The server's two clocks occasionally put lastHeardAt earlier than firstHeardAt.
+            if (last < first) (first, last) = (last, first);
+            var count = row.ObservationCount;
+            if (index.TryGetValue(hash, out var previous))
+            {
+                count = Math.Max(count, previous.ObserverCount);
+                if (previous.FirstHeard < first) first = previous.FirstHeard;
+                if (previous.LastHeard > last) last = previous.LastHeard;
+            }
+            index[hash] = new BeaconChannelSummary(hash, count, first, last);
+        }
+        return index;
+    }
+
+    public Task<IReadOnlyDictionary<string, BeaconObserverLocation>> GetObserverLocationsAsync(CancellationToken ct = default)
+        => GetObserverLocationsAsync(["YKF"], ct);
+
+    /// <summary>Observer positions come from the matching advertised node, never from a name or partial key.</summary>
+    public async Task<IReadOnlyDictionary<string, BeaconObserverLocation>> GetObserverLocationsAsync(
+        IEnumerable<string> iatas, CancellationToken ct = default)
+    {
+        var locations = new Dictionary<string, BeaconObserverLocation>(StringComparer.OrdinalIgnoreCase);
+        var areas = iatas.Where(a => a is { Length: 3 } && a.All(char.IsAsciiLetter))
+            .Select(a => a.ToUpperInvariant()).Distinct().Take(8).ToArray();
+        if (areas.Length == 0) return locations;
+
+        // The observer directory lacks coordinates. Batch node summaries for the requested areas
+        // instead of doing a separate pair of observer and node requests for every receiver.
+        var route = $"nodes?iatas={string.Join(',', areas)}&limit=1000&sort=lastSeen&order=desc";
+        await foreach (var row in ReadPagesAsync<ObserverNode>(route, 3, ct).ConfigureAwait(false))
+        {
+            if (!row.IsObserver || !Guid.TryParseExact(row.ObserverId, "D", out var id) || id == Guid.Empty ||
+                !ValidPosition(row.Lat, row.Lng)) continue;
+            var key = id.ToString("D");
+            locations.TryAdd(key, new BeaconObserverLocation(key, row.Lat!.Value, row.Lng!.Value));
+        }
+        return locations;
+    }
+
+    private static bool ValidPosition(double? lat, double? lon) =>
+        lat is >= -90 and <= 90 && lon is >= -180 and <= 180 && (lat != 0 || lon != 0);
+
+    private async IAsyncEnumerable<T> ReadPagesAsync<T>(string route, int maxPages,
+        [EnumeratorCancellation] CancellationToken ct) where T : class
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var cursor = "";
+        for (var n = 0; n < maxPages; n++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var page = await GetAsync<Page<T>>(route + cursor, ct).ConfigureAwait(false);
+            if (page?.Items is null) throw new BeaconException("Beacon did not return a list.");
+            foreach (var item in page.Items)
+                if (item is not null) yield return item;
+            if (!page.HasMore || page.Items.Length == 0) yield break;
+            // Opaque page cursors keep entries with the same millisecond timestamp distinct.
+            if (page.NextPageCursor is { Length: > 0 and <= 512 } token)
+                cursor = "&pageCursor=" + Uri.EscapeDataString(token);
+            else if (page.NextCursor is > 0)
+                cursor = $"&cursor={page.NextCursor}";
+            else yield break;
+            if (!seen.Add(cursor)) yield break;
+        }
+    }
+
+    private sealed record PacketSummary(string? PacketHash, int PayloadType, int ObservationCount,
+        long FirstHeardAt, long LastHeardAt);
+    private sealed record ObserverNode(string? ObserverId, bool IsObserver, double? Lat, double? Lng);
+}

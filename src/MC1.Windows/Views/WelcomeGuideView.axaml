@@ -57,7 +57,7 @@
           <Grid ColumnDefinitions="*,Auto" Margin="14,10">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{l:T 'In-app notifications'}" />
-              <TextBlock Text="{l:T 'Shown only inside Beacon Test'}" Classes="caption" />
+              <TextBlock Text="{l:T 'Shown only inside MX4 Beacon'}" Classes="caption" />
             </StackPanel>
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding Notifications}" OnContent="" OffContent="" />
           </Grid>

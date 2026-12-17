@@ -9,14 +9,19 @@ public sealed record BeaconAdvert(string PacketHash, DateTimeOffset HeardAt);
 public sealed record BeaconPacket(string PacketHash, string PublicKey, IReadOnlyList<BeaconReception> Receptions);
 public sealed record BeaconReception(string ObserverId, string ObserverName, string Iata, DateTimeOffset HeardAt,
     double? Rssi, double? Snr, int HashSize, string PathHex, IReadOnlyList<BeaconHop> Hops);
-public sealed record BeaconHop(string Hash, string Label, string Confidence);
+public sealed record BeaconHop(string Hash, string Label, string Confidence,
+    string? PublicKey = null, double? Latitude = null, double? Longitude = null);
+public sealed record BeaconObserverLocation(string ObserverId, double Latitude, double Longitude);
+public sealed record BeaconChannelSummary(string PacketHash, int ObserverCount,
+    DateTimeOffset FirstHeard, DateTimeOffset LastHeard);
 public sealed class BeaconException(string message) : Exception(message) { }
 
 /// <summary>Read-only Beacon lookups. Only public identifiers go on the wire. No message bodies are mapped.</summary>
-public sealed class BeaconService(HttpClient? http = null)
+public sealed partial class BeaconService(HttpClient? http = null)
 {
     private const string Api = "https://canadaverse.org/beacon-dev/api/v1/";
     private const int AdvertType = 4;
+    private const int ChannelTextType = 5;
     private static readonly HttpClient Shared = new(new HttpClientHandler
     {
         AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All
@@ -53,17 +58,35 @@ public sealed class BeaconService(HttpClient? http = null)
     public async Task<BeaconPacket?> GetPacketAsync(string packetHash, string expectedPublicKey, CancellationToken ct = default)
     {
         ValidateKey(expectedPublicKey);
-        if (!Hex(packetHash, 16)) throw new BeaconException("Invalid Beacon packet hash.");
-        var packet = await GetAsync<Packet>($"packets/{packetHash.ToLowerInvariant()}", ct).ConfigureAwait(false);
-        if (packet?.Header?.PayloadType != AdvertType ||
-            !packetHash.Equals(packet.PacketHash, StringComparison.OrdinalIgnoreCase) ||
-            !expectedPublicKey.Equals(packet.OriginPubkey, StringComparison.OrdinalIgnoreCase)) return null;
+        var packet = await ReadPacketAsync(packetHash, AdvertType, ct).ConfigureAwait(false);
+        if (packet is null || !expectedPublicKey.Equals(packet.OriginPubkey, StringComparison.OrdinalIgnoreCase)) return null;
+        return ToPacket(packet, packetHash, expectedPublicKey);
+    }
 
+    /// <summary>Matches a captured group text packet, which has no authenticated sender public key.</summary>
+    public async Task<BeaconPacket?> GetChannelPacketAsync(string hash, byte channelHash, CancellationToken ct = default)
+    {
+        var packet = await ReadPacketAsync(hash, ChannelTextType, ct).ConfigureAwait(false);
+        if (packet is null || !string.Equals(packet.ChannelHash, channelHash.ToString("X2"), StringComparison.OrdinalIgnoreCase))
+            return null;
+        return ToPacket(packet, hash, string.Empty);
+    }
+
+    private async Task<Packet?> ReadPacketAsync(string hash, int payloadType, CancellationToken ct)
+    {
+        if (!Hex(hash, 16)) throw new BeaconException("Invalid Beacon packet hash.");
+        var packet = await GetAsync<Packet>($"packets/{hash.ToLowerInvariant()}", ct).ConfigureAwait(false);
+        return packet?.Header?.PayloadType == payloadType && hash.Equals(packet.PacketHash, StringComparison.OrdinalIgnoreCase)
+            ? packet : null;
+    }
+
+    private static BeaconPacket ToPacket(Packet packet, string packetHash, string publicKey)
+    {
         // A receiver can report through several brokers. Keep its first hearing of each distinct path.
         var receptions = (packet.Observations ?? []).OfType<Reception>()
             .Select(r => r.ToModel()).OfType<BeaconReception>().OrderBy(r => r.HeardAt)
             .DistinctBy(r => (r.ObserverId, r.HashSize, r.PathHex)).ToArray();
-        return new BeaconPacket(packetHash.ToUpperInvariant(), expectedPublicKey.ToUpperInvariant(), receptions);
+        return new BeaconPacket(packetHash.ToUpperInvariant(), publicKey.ToUpperInvariant(), receptions);
     }
 
     private async Task<T?> GetAsync<T>(string route, CancellationToken ct) where T : class
@@ -108,7 +131,7 @@ public sealed class BeaconService(HttpClient? http = null)
         new string(value.Trim().Where(c => !char.IsControl(c)).Take(80).ToArray());
 
     // Deliberately narrow projections of the public API. Raw and parsed packet payloads are skipped.
-    private sealed record Page<T>(T?[]? Items) where T : class;
+    private sealed record Page<T>(T?[]? Items, bool HasMore, string? NextPageCursor, long? NextCursor) where T : class;
     private sealed record Area(string? Iata, long LastHeard);
     private sealed record Node(string? Id, string? PublicKey, string? Name, int NodeType, long LastSeen,
         Area?[]? Iatas, int KnownNeighborCount, string? DefaultScope, bool Stale)
@@ -127,7 +150,8 @@ public sealed class BeaconService(HttpClient? http = null)
 
     private sealed record Observation(string? PacketHash, int PayloadType, long HeardAt);
     private sealed record Header(int PayloadType);
-    private sealed record Packet(string? PacketHash, string? OriginPubkey, Header? Header, Reception?[]? Observations);
+    private sealed record Packet(string? PacketHash, string? OriginPubkey, string? ChannelHash,
+        Header? Header, Reception?[]? Observations);
     private sealed record PathLength(int HashSize, int HopCount);
     private sealed record Reception(string? ObserverId, string? ObserverName, string? Iata, long HeardAt,
         double? Rssi, double? Snr, PathLength? PathLength, string? PathBytes, ResolvedHop?[]? ResolvedPath)
@@ -152,18 +176,28 @@ public sealed class BeaconService(HttpClient? http = null)
     }
 
     private sealed record ResolvedHop(string? Confidence, Candidate?[]? Nodes);
-    private sealed record Candidate(string? Name, string? PublicKey);
+    private sealed record Candidate(string? Name, string? PublicKey, double? Latitude, double? Longitude);
 
     private static BeaconHop Resolve(string hash, ResolvedHop? hop)
     {
+        static string Label(Candidate n, string fallback) =>
+            Clean(n.Name) ?? n.PublicKey?[..Math.Min(n.PublicKey.Length, 12)] ?? fallback;
+
         var candidates = (hop?.Nodes ?? []).OfType<Candidate>()
             .Where(n => n.PublicKey is null || n.PublicKey.StartsWith(hash, StringComparison.OrdinalIgnoreCase))
-            .Select(n => Clean(n.Name) ?? n.PublicKey?[..Math.Min(n.PublicKey.Length, 12)] ?? hash).ToArray();
-        if (hop?.Confidence == "high" && candidates.Length == 1)
-            return new BeaconHop(hash, candidates[0], "high");
+            .ToArray();
+        // Never turn a prefix, or one remaining candidate from an ambiguous result, into a clickable identity.
+        if (hop?.Confidence == "high" && hop.Nodes?.Length == 1 && candidates.Length == 1)
+        {
+            var node = candidates[0];
+            var key = Hex(node.PublicKey, 64) ? node.PublicKey!.ToUpperInvariant() : null;
+            var located = key is not null && ValidPosition(node.Latitude, node.Longitude);
+            return new BeaconHop(hash, Label(node, hash), "high", key,
+                located ? node.Latitude : null, located ? node.Longitude : null);
+        }
         if (hop?.Confidence == "ambiguous" || candidates.Length > 1)
         {
-            var names = string.Join(" / ", candidates.Take(3));
+            var names = string.Join(" / ", candidates.Take(3).Select(n => Label(n, hash)));
             if (candidates.Length > 3) names += $" +{candidates.Length - 3}";
             return new BeaconHop(hash, names.Length == 0 ? "Ambiguous" : $"Ambiguous · {names}", "ambiguous");
         }

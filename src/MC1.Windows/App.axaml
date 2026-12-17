@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:MC1.Windows"
              x:Class="MC1.Windows.App"
-             Name="MeshCore · Beacon Test"
+             Name="MeshCore · MX4 Beacon"
              RequestedThemeVariant="Default">
   <Application.Resources>
     <ResourceDictionary>
@@ -78,10 +78,10 @@
 
   <TrayIcon.Icons>
     <TrayIcons>
-      <TrayIcon Icon="/Assets/AppIcon.ico" ToolTipText="MeshCore · Beacon Test" Clicked="TrayIcon_OnClicked">
+      <TrayIcon Icon="/Assets/AppIcon.ico" ToolTipText="MeshCore · MX4 Beacon" Clicked="TrayIcon_OnClicked">
         <TrayIcon.Menu>
           <NativeMenu>
-            <NativeMenuItem Header="Open MeshCore · Beacon Test" Click="TrayOpen_OnClick" />
+            <NativeMenuItem Header="Open MeshCore · MX4 Beacon" Click="TrayOpen_OnClick" />
             <NativeMenuItemSeparator />
             <NativeMenuItem Header="Quit" Click="TrayQuit_OnClick" />
           </NativeMenu>

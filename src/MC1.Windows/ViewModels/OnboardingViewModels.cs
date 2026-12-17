@@ -90,7 +90,7 @@ public sealed partial class WelcomeGuideViewModel : ViewModelBase
             _steps.Add(new(L.T("Choose your language"),
                 L.T("Pick the language for MeshCore's menus, buttons and messages."),
                 "Icon.Translate", IsLanguage: true));
-            _steps.Add(new(L.T("Welcome to MeshCore · Beacon Test"),
+            _steps.Add(new(L.T("Welcome to MeshCore · MX4 Beacon"),
                 L.T("Send messages without internet or cell service. Your MeshCore radio talks to other radios over LoRa, and repeaters pass messages along so they reach further."),
                 null, IsLogo: true));
             _steps.Add(new(L.T("Chats and channels"),
@@ -100,7 +100,7 @@ public sealed partial class WelcomeGuideViewModel : ViewModelBase
                 L.T("Radios you hear show up in Contacts, and the ones that share a position appear on the Map. The Tools help you trace paths, check line of sight and manage your repeaters."),
                 "Icon.MapOutline"));
             _steps.Add(new(L.T("A separate test profile"),
-                L.T("Beacon Test has its own settings and message history. Browse YKF without a radio, or disconnect your usual client before connecting the same radio here. Closing this window exits by default."),
+                L.T("MX4 Beacon has its own settings and message history. Browse YKF without a radio, or disconnect your usual client before connecting the same radio here. Closing this window exits by default."),
                 "Icon.BellOutline", HasToggles: true));
         }
         if (_includeConnect || _connectOnly)

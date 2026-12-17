@@ -270,7 +270,7 @@
           <TextBlock Classes="h2" Text="{l:T 'Notifications'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow Title="{l:T 'In-app notifications'}" Hint="{l:T 'Shown only inside Beacon Test'}"><ToggleSwitch IsChecked="{Binding NotificationsEnabled}" /></ctl:SettingRow>
+              <ctl:SettingRow Title="{l:T 'In-app notifications'}" Hint="{l:T 'Shown only inside MX4 Beacon'}"><ToggleSwitch IsChecked="{Binding NotificationsEnabled}" /></ctl:SettingRow>
               <ctl:SettingRow Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
             </StackPanel>
           </Border>

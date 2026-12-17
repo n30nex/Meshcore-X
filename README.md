@@ -1,4 +1,4 @@
-> **Beacon Test branch** · See [the test guide](BEACON-TEST.md) for the isolated Windows build, YKF repeater browser, and contact path comparison. The original project information and releases follow below.
+> **MX4 Beacon** · See [the Windows test guide](BEACON-TEST.md) for Public message paths, reception timelines, map replay and the YKF repeater browser. The original project information and releases follow below.
 
 <p align="center">
   <picture>

@@ -282,7 +282,7 @@ public sealed class SecretStore
     private static byte[] Unprotect(byte[] data) =>
         OperatingSystem.IsWindows() ? ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser) : data;
 
-    private static readonly byte[] Entropy = "MeshCore.BeaconTest.Windows.v1"u8.ToArray();
+    private static readonly byte[] Entropy = "MeshCore.MX4Beacon.Windows.v1"u8.ToArray();
 
     public string? GetPassword(byte[] nodeKey)
     {
@@ -304,7 +304,7 @@ public sealed class SecretStore
 public static class AppPaths
 {
     // Keep the test build independent of both MeshCore and its earlier MeshCoreOne profile.
-    public const string ProfileName = "MeshCore-Beacon-Test";
+    public const string ProfileName = "MeshCore-MX4-Beacon";
     public static string Root { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProfileName);
     public static string LocalRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProfileName);
 
