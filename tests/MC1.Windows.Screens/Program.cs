@@ -12,6 +12,18 @@ using MC1.Windows.Services.VectorTiles;
 using MC1.Windows.ViewModels;
 using MC1.Windows.Views;
 
+if (args is ["--check-performance"])
+{
+    var profile = Directory.CreateTempSubdirectory("xcan-check-");
+    try { PerformanceChecks.RunAsync(profile.FullName).GetAwaiter().GetResult(); }
+    finally
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        profile.Delete(recursive: true);
+    }
+    return;
+}
+
 // Renders every page of the app against the simulated radio and saves PNG screenshots.
 var outDir = args.Length > 0 ? args[0] : Path.Combine(Environment.CurrentDirectory, "screens");
 var theme = args.Length > 1 ? args[1] : "Light";
