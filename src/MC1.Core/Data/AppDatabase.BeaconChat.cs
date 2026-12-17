@@ -12,7 +12,7 @@ public sealed partial class AppDatabase
             ? GetBeaconChatIndex(message.RadioId, idx, [message]).GetValueOrDefault(message.Id)
             : null;
 
-    /// <summary>Match a displayed batch against the RX log. Only uniquely identified Public packets are returned.</summary>
+    /// <summary>Return uniquely identified Public and standard hashtag packets from the RX log.</summary>
     public IReadOnlyDictionary<string, BeaconChatLocal> GetBeaconChatIndex(
         string radioId, int channelIndex, IEnumerable<MessageRecord> messages, CancellationToken ct = default)
     {
@@ -25,6 +25,12 @@ public sealed partial class AppDatabase
             (m.SenderTimestamp ?? m.Timestamp) is >= 0 and <= uint.MaxValue);
 
         using var c = Open();
+        var channel = c.QuerySingleOrDefault<ChannelRecord>(
+            "SELECT Name, Secret FROM Channels WHERE RadioId = @radioId AND Idx = @channelIndex",
+            new { radioId, channelIndex });
+        if (channel is null || !BeaconChatLocal.IsEligible(channel)) return result;
+
+        // Pin each batch to the name and key we checked, even if a radio sync reuses the slot.
         // Keep parameter lists bounded when scrolling through large histories. IX_RxLog_Channel
         // covers the radio, slot and original (possibly clock-corrected in the UI) sender times.
         foreach (var batch in eligible.Chunk(500))
@@ -33,14 +39,15 @@ public sealed partial class AppDatabase
             var rows = c.Query<RxLogRecord>("""
                 SELECT r.Id, r.ReceivedAt, r.SenderTimestamp, r.PacketPayload, r.PathLength, r.PathNodes, r.Snr, r.Rssi
                 FROM RxLog r JOIN Channels c ON c.RadioId = r.RadioId AND c.Idx = r.ChannelIndex
-                WHERE r.RadioId = @radioId AND r.ChannelIndex = @channelIndex AND c.Secret = @publicKey
+                WHERE r.RadioId = @radioId AND r.ChannelIndex = @channelIndex
+                  AND c.Name = @Name AND c.Secret = @Secret
                   AND r.SenderTimestamp IN @timestamps AND r.PayloadType = @groupText
                   AND r.PathLength IS NOT NULL AND r.PathNodes IS NOT NULL
                   AND r.ReceivedAt BETWEEN 0 AND @maxTime
                 ORDER BY r.ReceivedAt, r.rowid
                 """, new
                 {
-                    radioId, channelIndex, publicKey = ChannelSecrets.PublicChannelSecret,
+                    radioId, channelIndex, channel.Name, channel.Secret,
                     timestamps = batch.Select(m => (long)m.WireTimestamp).Distinct().ToArray(),
                     groupText = (int)PayloadType.GroupText, maxTime = Time.ToMs(DateTimeOffset.MaxValue)
                 }, buffered: false);
@@ -50,7 +57,7 @@ public sealed partial class AppDatabase
                 SELECT MessageId, RxLogEntryId FROM MessageRepeats
                 WHERE MessageId IN @ids AND RxLogEntryId IS NOT NULL
                 """, new { ids = batch.Select(m => m.Id).ToArray() }, buffered: false);
-            BeaconChatLocal.MatchBatch(batch, rows, ReadLinks, result, ct);
+            BeaconChatLocal.MatchBatch(channel.Secret, batch, rows, ReadLinks, result, ct);
         }
         return result;
     }

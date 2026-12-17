@@ -23,11 +23,12 @@ public sealed class BeaconChatLocalTests
 
     private static RxLogRecord Packet(string body = "Alice: Hello", uint stamp = Stamp, byte[]? key = null)
     {
-        var encrypted = ChannelCrypto.Encrypt(stamp, 0, body, key ?? ChannelSecrets.PublicChannelSecret);
+        var secret = key ?? ChannelSecrets.PublicChannelSecret;
+        var encrypted = ChannelCrypto.Encrypt(stamp, 0, body, secret);
         return new RxLogRecord
         {
             RadioId = Radio, ChannelIndex = Slot, SenderTimestamp = stamp, ReceivedAt = Stamp * 1000L,
-            PayloadType = (int)PayloadType.GroupText, PacketPayload = [0x11, .. encrypted],
+            PayloadType = (int)PayloadType.GroupText, PacketPayload = [ChannelCrypto.ChannelHash(secret), .. encrypted],
             PacketHash = "local-only", DecryptStatus = (int)DecryptStatus.Success, DecodedText = body
         };
     }
@@ -86,7 +87,9 @@ public sealed class BeaconChatLocalTests
         Assert.False(BeaconChatLocal.IsPublic(null));
         db.UpsertChannel(channel);
         // Simulate an earlier private packet with the same single-byte channel identifier.
-        db.SaveRxLog(Packet(key: new byte[16]));
+        var unrelated = Packet(key: new byte[16]);
+        unrelated.PacketPayload[0] = 0x11;
+        db.SaveRxLog(unrelated);
         Assert.Null(db.GetBeaconChatLocal(message));
         db.SaveRxLog(Packet());
         Assert.NotNull(db.GetBeaconChatLocal(message));
@@ -102,6 +105,92 @@ public sealed class BeaconChatLocalTests
         Assert.Empty(db.GetBeaconChatIndex(Radio, Slot, [message]));
         message.ChannelIndex = null;
         Assert.Null(db.GetBeaconChatLocal(message));
+    }
+
+    [Fact]
+    public async Task HashtagMatchesIncomingRepeatsAndOutgoingEchoesWithItsOwnChannelHash()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        var channel = Public();
+        channel.Name = "#ykf";
+        channel.Secret = ChannelSecrets.HashSecret("#ykf");
+        channel.Idx = 2;
+        Assert.True(BeaconChatLocal.IsEligible(channel));
+        Assert.False(channel.IsPublic);
+        db.UpsertChannel(channel);
+
+        var incoming = Message();
+        var own = Message("Me", "Checking in");
+        own.Direction = (int)MessageDirection.Outgoing;
+        own.ChannelIndex = incoming.ChannelIndex = channel.Idx;
+        var first = Packet(key: channel.Secret);
+        first.ChannelIndex = channel.Idx;
+        var second = Packet(key: channel.Secret);
+        second.ChannelIndex = channel.Idx;
+        second.ReceivedAt += 400;
+        second.PathLength = PathEncoding.Encode(1, 1);
+        second.PathNodes = [0xAB];
+        db.SaveRxLog(first);
+        db.SaveRxLog(second);
+        var local = Assert.Single(db.GetBeaconChatIndex(Radio, 2, [incoming, own])).Value;
+        Assert.Equal(ChannelCrypto.ChannelHash(channel.Secret), local.ChannelHash);
+        Assert.NotEqual((byte)0x11, local.ChannelHash);
+        Assert.Equal(2, local.Receptions.Count);
+        Assert.Equal("AB", Assert.Single(local.Receptions[1].Hops));
+        Assert.NotEqual("390C9B9F78AB6E60", local.PacketHash);
+        Assert.Null(db.GetBeaconChatLocal(own));
+        var echo = Packet("Me: Checking in", key: channel.Secret);
+        echo.ChannelIndex = channel.Idx;
+        db.SaveRxLog(echo);
+        Assert.NotEqual(local.PacketHash, db.GetBeaconChatLocal(own)!.PacketHash);
+    }
+
+    [Fact]
+    public async Task HashtagUsesCurrentNameAndKeyEvenWithSlotReuseAndMatchingLabels()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        var channel = Public();
+        var message = Message();
+        db.SaveRxLog(Packet());
+        channel.Name = "#YKF";
+        channel.Secret = ChannelSecrets.HashSecret("#ykf");
+        db.UpsertChannel(channel);
+        var other = Packet(key: ChannelSecrets.HashSecret("#test"));
+        other.PacketPayload[0] = ChannelCrypto.ChannelHash(channel.Secret);
+        db.SaveRxLog(other);
+        Assert.Null(db.GetBeaconChatLocal(message));
+        db.SaveRxLog(Packet(key: channel.Secret));
+        Assert.Single(db.GetBeaconChatLocal(message)!.Receptions);
+        channel.Name = "#test";
+        db.UpsertChannel(channel);
+        Assert.Null(db.GetBeaconChatLocal(message));
+        channel.Secret = ChannelSecrets.HashSecret("#test");
+        db.UpsertChannel(channel);
+        Assert.Null(db.GetBeaconChatLocal(message));
+        db.SaveRxLog(Packet(key: channel.Secret));
+        Assert.Single(db.GetBeaconChatLocal(message)!.Receptions);
+    }
+
+    [Theory]
+    [InlineData("#ykf", "private")]
+    [InlineData("#ykf", "#other")]
+    [InlineData("ykf", "#ykf")]
+    [InlineData("#", "#")]
+    [InlineData("#bad name", "#bad name")]
+    [InlineData("#-test", "#-test")]
+    public async Task EvenAuthenticPrivateOrMalformedChannelPacketsAreExcluded(string name, string passphrase)
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        var channel = Public();
+        channel.Name = name;
+        channel.Secret = ChannelSecrets.HashSecret(passphrase);
+        db.UpsertChannel(channel);
+        db.SaveRxLog(Packet(key: channel.Secret));
+        Assert.False(BeaconChatLocal.IsEligible(channel));
+        Assert.Null(db.GetBeaconChatLocal(Message()));
     }
 
     [Fact]

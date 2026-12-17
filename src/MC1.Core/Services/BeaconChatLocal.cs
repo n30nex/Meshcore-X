@@ -8,13 +8,18 @@ namespace MC1.Core.Services;
 public sealed record BeaconChatReception(
     DateTimeOffset ReceivedAt, IReadOnlyList<string> Hops, double? Snr, int? Rssi);
 
-/// <summary>Local evidence for one Public group packet. No sender or message content leaves the matcher.</summary>
+/// <summary>Local evidence for one Public or hashtag packet. No sender, text or key leaves the matcher.</summary>
 public sealed record BeaconChatLocal(
     string PacketHash, IReadOnlyList<BeaconChatReception> Receptions, byte ChannelHash)
 {
-    private static readonly byte PublicHash = ChannelCrypto.ChannelHash(ChannelSecrets.PublicChannelSecret);
-
     public static bool IsPublic(ChannelRecord? channel) => channel?.IsPublic == true;
+
+    // A private channel can have a hashtag for a display name. Only allow the
+    // standard name-derived key used when joining a hashtag in the app.
+    public static bool IsEligible(ChannelRecord? channel) =>
+        IsPublic(channel) || (channel is { IsHashtag: true } &&
+            HashtagUtilities.IsValidHashtagName(channel.Name[1..]) &&
+            channel.Secret.AsSpan().SequenceEqual(HashtagUtilities.HashtagChannel(channel.Name).Secret));
 
     private readonly record struct MessageKey(uint Timestamp, int TextType, string? Sender, string Text);
     private sealed record Packet(MessageKey Key, string Hash);
@@ -30,12 +35,12 @@ public sealed record BeaconChatLocal(
             return hash.ToHashCode();
         });
 
-    private static Packet? ReadPacket(byte[] payload)
+    private static Packet? ReadPacket(byte[] payload, byte[] secret, byte channelHash)
     {
         // A channel slot can be reused and the one-byte channel hash can collide.
-        // Require the actual packet to authenticate and decode with the well-known Public key.
-        if (payload.Length < 1 + ChannelCrypto.MacSize + 16 || payload[0] != PublicHash ||
-            ChannelCrypto.Decrypt(payload[1..], ChannelSecrets.PublicChannelSecret) is not ChannelCrypto.DecryptResult.Success decoded)
+        // Authenticate the full packet with the current channel's verified key.
+        if (payload.Length < 1 + ChannelCrypto.MacSize + 16 || payload[0] != channelHash ||
+            ChannelCrypto.Decrypt(payload[1..], secret) is not ChannelCrypto.DecryptResult.Success decoded)
             return null;
 
         var (sender, text) = ChannelMessageFormat.Parse(decoded.Text);
@@ -45,9 +50,10 @@ public sealed record BeaconChatLocal(
         return new Packet(key, hash);
     }
 
-    internal static void MatchBatch(IEnumerable<MessageRecord> messages, IEnumerable<RxLogRecord> rows,
+    internal static void MatchBatch(byte[] secret, IEnumerable<MessageRecord> messages, IEnumerable<RxLogRecord> rows,
         Func<IEnumerable<MessageRepeatRecord>> readLinks, Dictionary<string, BeaconChatLocal> result, CancellationToken ct)
     {
+        var channelHash = ChannelCrypto.ChannelHash(secret);
         var decoded = new Dictionary<byte[], Packet?>(PayloadComparer);
         var packets = new Dictionary<MessageKey, List<Candidate>>();
         foreach (var row in rows)
@@ -57,7 +63,7 @@ public sealed record BeaconChatLocal(
                 PathEncoding.Decode((byte)row.PathLength) is not { } path || path.ByteLength != row.PathNodes.Length)
                 continue;
             if (!decoded.TryGetValue(row.PacketPayload, out var packet))
-                decoded[row.PacketPayload] = packet = ReadPacket(row.PacketPayload);
+                decoded[row.PacketPayload] = packet = ReadPacket(row.PacketPayload, secret, channelHash);
             // Path, sender time and signal are per reception, even on a cache hit.
             if (packet is null || packet.Key.Timestamp != row.SenderTimestamp) continue;
             if (!packets.TryGetValue(packet.Key, out var matches))
@@ -83,7 +89,7 @@ public sealed record BeaconChatLocal(
                 hash = linked[0];
                 matches = matches.FindAll(p => p.Hash == hash);
             }
-            result[message.Id] = new BeaconChatLocal(hash, matches.Select(p => p.Reception).ToArray(), PublicHash);
+            result[message.Id] = new BeaconChatLocal(hash, matches.Select(p => p.Reception).ToArray(), channelHash);
         }
     }
 }

@@ -1,6 +1,8 @@
 # MeshCore-XCAN for Windows
 
-**Windows x64 · 1.3.0-xcan.1**
+**Windows x64 · Hashtag channel test build**
+
+This source build adds Beacon chat details for standard hashtag channels. The published 1.3.0-xcan.1 download has these controls in Public only.
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
@@ -24,11 +26,11 @@ Décompressez le fichier ZIP et lancez **MeshCore-XCAN-x64.exe**. Choisissez la 
 
 La suggestion par IP est facultative. Elle envoie une requête à **ipwho.is**, qui voit votre adresse IP publique. Seul le code régional confirmé est enregistré par XCAN. Vous pouvez aussi choisir votre région manuellement ou ignorer cette étape.
 
-Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Dans **Public**, choisissez **Find A/B** puis **A/B map** pour comparer deux réceptions du même message.
+Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Dans cette version d’essai, ouvrez **Public** ou un canal à mot-clic comme **#ykf**, puis choisissez **Find A/B** et **A/B map** pour comparer deux réceptions du même message.
 
-## Compare a Public message
+## Compare messages in Public and hashtag channels
 
-Keep RX logging enabled. In **Chats → Public**, select a receiver count or **Latest match**. **Local paths** opens a recorded packet even when the network has no match. Named relays open a read-only view of their adverts. **Possible** marks a local prefix match. Unresolved relays have no assigned position.
+Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hashtag channel such as **#ykf**, **#test** or **#sstv**. Select a receiver count or **Latest match**. **Local paths** opens a recorded packet even when the network has no match. Named relays open a read-only view of their adverts. **Possible** marks a local prefix match. Unresolved relays have no assigned position.
 
 - **Compare paths** shows your radio first. Signal readings are for the final hop at each receiver.
 - **Timeline** orders arrivals by the reporting clocks. Differences between clocks can affect that order.
@@ -36,7 +38,7 @@ Keep RX logging enabled. In **Chats → Public**, select a receiver count or **L
 - **Find A/B** favours loaded messages with multiple local arrivals and adjacent repeater positions. Choose **A/B map** or **Compare as B**. Solid blue and dashed orange distinguish the paths. Verified shared links appear in green. Local estimates are optional and never count as verified matches.
 - **Preview Discord PNG** creates a diagram with temporary relay numbers. It omits positions, station names, keys, exact timestamps and chat text. You can include a rounded arrival difference. Check whether the hop pattern is recognizable before sharing. The app saves the PNG locally.
 
-The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies the Public packet locally and matches a packet hash and nearby reception time. Outgoing messages need a recorded echo. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
+XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf** leaves that setting unchanged. The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies each packet locally using the current channel key and matches a packet hash and nearby reception time. Messages need a matching RX capture, including an echo for outgoing messages. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
 
 ## Map tools
 
@@ -51,7 +53,8 @@ The app checks up to 1,600 channel packets from the last 48 hours in your region
 
 ## Privacy and network access
 
-- Opening the picker requests [the Canadian directory](https://live.meshcore.ca/api/v1/iatas). The public Beacon API is `https://live.meshcore.ca/api/v1/`. The foreground Public conversation checks its packet index periodically when relevant local receptions exist. Manual refresh fetches a fresh sample.
+- Opening the picker requests [the Canadian directory](https://live.meshcore.ca/api/v1/iatas). The public Beacon API is `https://live.meshcore.ca/api/v1/`. An open Public or standard hashtag chat checks the regional packet index periodically when relevant local receptions exist. Manual refresh fetches a fresh sample.
+- A hashtag channel must use the standard key derived from its name. XCAN excludes channels with custom keys even when their names start with `#`. Beacon matching does not send the channel name.
 - Contact or repeater lookups use a public key. Packet requests use IDs already published by Beacon. These features never upload your message text, RX database, contact list or channel secrets. Private channels and direct messages are excluded from Beacon matching.
 - **Suggest by IP** sends a request to [ipwho.is](https://ipwhois.io/privacy) only when you press it. The provider sees your public IP. XCAN compares the approximate location with available Canadian region centres locally. A VPN or mobile connection can make the suggestion inaccurate. No region is applied without your confirmation. The IP and estimated coordinates are not saved by XCAN.
 - Map tiles may be requested for the displayed area. **Check terrain** sends sampled coordinates along the selected link to Open-Meteo. Other optional services, such as link previews, are separate from Beacon.

@@ -43,6 +43,8 @@ internal static class PerformanceChecks
         }
 
         var chat = ConversationViewModel.Create("ch:1", null!)!;
+        Check(chat.IsBeaconChannel, "Public Beacon controls");
+        CheckHashtagChat(app, radio);
         var first = chat.Messages[0];
         var last = chat.Messages[^1];
         int changes = 0;
@@ -80,6 +82,7 @@ internal static class PerformanceChecks
             Direction = (int)MessageDirection.Outgoing, Status = (int)MessageStatus.Sending, Timestamp = 1700000200 };
         db.SaveMessage(direct);
         var dm = ConversationViewModel.Create("dm:contact", null!)!;
+        Check(!dm.IsBeaconChannel, "Direct messages stay out of Beacon");
         var outgoing = dm.Messages.Single();
         direct.Status = (int)MessageStatus.Failed;
         db.SaveMessage(direct);
@@ -89,6 +92,7 @@ internal static class PerformanceChecks
         db.UpsertRemoteSession(new() { Id = "room", RadioId = radio, Name = "Test", IsRoom = true });
         db.SaveRoomMessage(new() { SessionId = "room", Timestamp = 1700000200, AuthorName = "Alice", Text = "Room" });
         var room = ConversationViewModel.Create("room:room", null!)!;
+        Check(!room.IsBeaconChannel, "Room messages stay out of Beacon");
         var post = room.Messages.Single();
         room.LoadMessages();
         Check(room.Messages.Single() == post && post.Body == "Room", "Room refresh");
@@ -107,6 +111,34 @@ internal static class PerformanceChecks
         CheckPlayback();
         CheckInspection(app, radio);
         Console.WriteLine("Chat, RX and replay checks passed.");
+    }
+
+    private static void CheckHashtagChat(MeshApp app, string radio)
+    {
+        const uint stamp = 1700000000;
+        var channel = new ChannelRecord { RadioId = radio, Idx = 2, Name = "#ykf", Secret = ChannelSecrets.HashSecret("#ykf") };
+        app.Db.UpsertChannel(channel);
+        var message = new MessageRecord { RadioId = radio, ChannelIndex = 2, SenderName = "Alice", Text = "Test",
+            Timestamp = stamp, SortDate = stamp * 1000L, IsRead = true };
+        app.Db.SaveMessage(message);
+        var body = ChannelCrypto.Encrypt(stamp, 0, "Alice: Test", channel.Secret);
+        for (byte i = 1; i <= 2; i++)
+            app.Db.SaveRxLog(new RxLogRecord
+            {
+                RadioId = radio, ChannelIndex = 2, SenderTimestamp = stamp, ReceivedAt = stamp * 1000L + i,
+                PayloadType = (int)PayloadType.GroupText, PacketPayload = [ChannelCrypto.ChannelHash(channel.Secret), .. body],
+                PathLength = 1, PathNodes = [i]
+            });
+        var chat = ConversationViewModel.Create("ch:2", null!)!;
+        Check(chat.IsBeaconChannel, "Hashtag Beacon controls");
+        var vm = new MessageReceptionViewModel(chat.Messages.Single(), app.Db.GetBeaconChatLocal(message)!,
+            null, new BeaconService("YKF"));
+        Check(vm.Caption.StartsWith("#ykf · YKF", StringComparison.Ordinal) && vm.CanCompare &&
+            vm.BuildRoutes().Count == 2, "Hashtag reception details and A/B routes");
+
+        channel.Secret = new byte[16];
+        app.Db.UpsertChannel(channel);
+        Check(!ConversationViewModel.Create("ch:2", null!)!.IsBeaconChannel, "Custom-key hashtags stay out of Beacon");
     }
 
     private static void CheckInspection(MeshApp app, string radio)

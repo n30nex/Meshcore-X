@@ -37,7 +37,7 @@
           <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Source}" VerticalAlignment="Center"/>
         </Grid>
         <TextBlock Classes="secondary" TextWrapping="Wrap" FontSize="13"
-                   Text="{l:T 'Select the IATA code your local mesh uses. This filters repeaters and Public chat reports from live.meshcore.ca. Your radio settings stay the same.'}"/>
+                   Text="{l:T 'Select the IATA code your local mesh uses. This filters repeaters and reports for Public and hashtag channels from live.meshcore.ca. Your radio settings stay the same.'}"/>
         <TextBox Text="{Binding Search, Mode=TwoWay}" Watermark="{l:T 'Search by city, province code or IATA'}"
                  AutomationProperties.Name="{l:T 'Find a Canadian region'}" MaxLength="80" MinHeight="36" VerticalContentAlignment="Center"/>
         <Border CornerRadius="8" ClipToBounds="True" Height="174" Background="{DynamicResource App.SurfaceAlt}"

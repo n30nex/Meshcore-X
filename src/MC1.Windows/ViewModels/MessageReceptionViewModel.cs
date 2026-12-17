@@ -53,6 +53,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private readonly BeaconChatLocal _local;
     private readonly BeaconChannelSummary? _summary;
     private readonly string _radio;
+    private readonly string _channelName;
     private readonly bool _outgoing;
     private LocalRelay[] _repeaters = [];
     private IReadOnlyDictionary<string, BeaconObserverLocation> _locations = new Dictionary<string, BeaconObserverLocation>();
@@ -65,7 +66,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         _radio = item.Record!.RadioId;
         _outgoing = item.IsOutgoing;
         Origin = item.IsOutgoing ? "Me" : item.SenderDisplay;
-        var scope = service.Region.Length > 0 ? $"Public · {service.Region}" : "Public";
+        _channelName = item.Conversation.Channel?.DisplayName ?? "Channel";
+        var scope = service.Region.Length > 0 ? $"{_channelName} · {service.Region}" : _channelName;
         Caption = $"{scope}   /   {item.Time.LocalDateTime:MMM d, HH:mm:ss}   /   {local.PacketHash}";
         Body = item.Body;
         Present([]);
@@ -94,7 +96,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             Present([]);
             if (_service.Region.Length == 0)
             {
-                Status = "Local history only. Choose a Beacon region in Public chat to compare reports.";
+                Status = "Local history only. Choose a Beacon region in this chat to compare reports.";
                 return;
             }
             if (_summary is null || !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase))
@@ -180,7 +182,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     public IReadOnlyList<PropagationRoute> BuildRoutes()
     {
         var self = _radio == Core.RadioId ? Core.SelfInfo : null;
-        // Public text carries a display name, not the sender’s verified identity or GPS fix.
+        // Channel text carries a display name without a verified sender identity or GPS fix.
         var origin = new PropagationPoint(Origin, _outgoing ? self?.Latitude : null, _outgoing ? self?.Longitude : null);
         return Timeline.Select(row =>
         {
@@ -199,7 +201,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         if (selected != null && vm.Choices.FirstOrDefault(c => ReferenceEquals(c.Row, selected)) is { } chosen)
             vm.IndexB = chosen.Index;
         var view = new Views.PathComparisonView { DataContext = vm };
-        await AppHost.Dialogs.ShowDialog(view, "Public · Compare two arrivals", 1020, 730);
+        await AppHost.Dialogs.ShowDialog(view, $"{_channelName} · Compare two arrivals", 1020, 730);
     }, "Could not compare paths");
 
     [RelayCommand]

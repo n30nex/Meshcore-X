@@ -408,7 +408,7 @@
                               IsVisible="{Binding ReceiverLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                               HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}"
                               Padding="9,3" MinHeight="24" CornerRadius="12" Margin="0,1,0,3"
-                              ToolTip.Tip="Compare this Public packet’s recorded paths, receiver times and propagation map.">
+                              ToolTip.Tip="Compare this packet’s recorded paths, receiver times and propagation map.">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <PathIcon Classes="small" Width="13" Height="13" Data="{StaticResource Icon.Broadcast}" Foreground="{DynamicResource App.Accent}" />
                           <TextBlock Text="{Binding ReceiverLabel}" FontSize="12" FontWeight="SemiBold" />
