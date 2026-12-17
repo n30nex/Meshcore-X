@@ -46,12 +46,13 @@ public static class PacketParser
     {
         if (data.Length == 0) return new MeshEvent.ParseFailure(data, "Empty packet");
         var first = data[0];
-        if (!Enum.IsDefined(typeof(ResponseCode), first))
+        if (!Enum.IsDefined((ResponseCode)first))
             return new MeshEvent.ParseFailure(data, $"Unknown response code: 0x{first:X2}");
         var code = (ResponseCode)first;
-        var p = data.From(1);
         try
         {
+            if (code == ResponseCode.LogData) return Parsers.ParseLogData(data.AsSpan(1));
+            var p = data.From(1);
             return code switch
             {
                 ResponseCode.Ok => p.Length >= 4 ? new MeshEvent.Ok(p.ReadUInt32LE(0)) : new MeshEvent.Ok(null),
@@ -127,14 +128,13 @@ public static class PacketParser
                 ResponseCode.RawData => p.Length >= PacketSize.RawDataMinimum
                     ? new MeshEvent.RawData(new RawDataInfo(Bytes.SnrFromByte(p[0]), (sbyte)p[1], p.From(3)))
                     : Fail(p, $"RawData too short: {p.Length} bytes, need 3"),
-                ResponseCode.LogData => Parsers.ParseLogData(p),
                 ResponseCode.TraceData => Parsers.ParseTraceData(p),
                 _ => Fail(p, $"Unhandled response code {code}"),
             };
         }
         catch (Exception ex) when (ex is IndexOutOfRangeException or ArgumentException)
         {
-            return Fail(p, $"Malformed {code} frame: {ex.Message}");
+            return Fail(data.From(1), $"Malformed {code} frame: {ex.Message}");
         }
     }
 
@@ -230,14 +230,16 @@ public static class Parsers
         var o = 0;
         var pk = d.Slice(o, 32); o += 32;
         var typeByte = d[o++];
-        var type = Enum.IsDefined(typeof(ContactType), typeByte) ? (ContactType)typeByte : ContactType.Chat;
+        var type = Enum.IsDefined((ContactType)typeByte) ? (ContactType)typeByte : ContactType.Chat;
         var flags = (ContactFlags)d[o++];
         var pathLen = d[o++];
-        if (pathLen != 0xFF && PathEncoding.Decode(pathLen) is null) return null;
-        var actual = pathLen == 0xFF ? 0 : PathEncoding.Decode(pathLen)!.Value.ByteLength;
-        var pathField = d.Slice(o, 64); o += 64;
-        var path = actual > 0 ? pathField.Prefix(actual) : [];
-        var name = d.Slice(o, 32).TrimAtNull().DecodeLongestValidUtf8Prefix().TrimControl(); o += 32;
+        var decoded = PathEncoding.Decode(pathLen);
+        if (pathLen != PathEncoding.FloodSentinel && decoded is null) return null;
+        var actual = Math.Min(decoded?.ByteLength ?? 0, PathEncoding.MaxPathBytes);
+        var path = d.Slice(o, actual); o += PathEncoding.MaxPathBytes;
+        var nameField = d.AsSpan(o, 32); o += 32;
+        var end = nameField.IndexOf((byte)0);
+        var name = Bytes.DecodeLongestValidUtf8Prefix(end < 0 ? nameField : nameField[..end]).TrimControl();
         var lastAdvert = Bytes.FromEpoch(d.ReadUInt32LE(o)); o += 4;
         var lat = d.ReadInt32LE(o) / 1_000_000.0; o += 4;
         var lon = d.ReadInt32LE(o) / 1_000_000.0; o += 4;
@@ -283,8 +285,7 @@ public static class Parsers
             if (d.Length < o + 4) return PacketParser.Fail(d, $"ContactMessage signature truncated: {d.Length} < {o + 4}");
             sig = d.Slice(o, 4); o += 4;
         }
-        var textBytes = d.From(o);
-        var text = textBytes.TryDecodeUtf8() ?? textBytes.DecodeUtf8Lossy();
+        var text = System.Text.Encoding.UTF8.GetString(d.AsSpan(o));
         return new MeshEvent.ContactMessageReceived(new ContactMessage(prefix, pathLen, txtType, ts, sig, text, snr));
     }
 
@@ -299,8 +300,7 @@ public static class Parsers
         var pathLen = d[o++];
         var txtType = d[o++];
         var ts = Bytes.FromEpoch(d.ReadUInt32LE(o)); o += 4;
-        var textBytes = d.From(o);
-        var text = textBytes.TryDecodeUtf8() ?? textBytes.DecodeUtf8Lossy();
+        var text = System.Text.Encoding.UTF8.GetString(d.AsSpan(o));
         return new MeshEvent.ChannelMessageReceived(new ChannelMessage(idx, pathLen, txtType, ts, text, snr));
     }
 
@@ -537,18 +537,20 @@ public static class Parsers
         return new MeshEvent.TraceData(new TraceInfo(tag, auth, flags, (byte)pathLength, nodes));
     }
 
-    public static MeshEvent ParseLogData(byte[] d)
+    public static MeshEvent ParseLogData(byte[] d) => ParseLogData(d.AsSpan());
+
+    internal static MeshEvent ParseLogData(ReadOnlySpan<byte> d)
     {
         if (d.Length >= 2)
         {
             var snr = Bytes.SnrFromByte(d[0]);
             int rssi = (sbyte)d[1];
-            var payload = d.From(2);
+            var payload = d[2..].ToArray();
             if (RxLogParser.Parse(snr, rssi, payload) is { } parsed) return new MeshEvent.RxLogData(parsed);
             return new MeshEvent.LogData(new LogDataInfo(snr, rssi, payload));
         }
-        if (RxLogParser.Parse(null, null, d) is { } p2) return new MeshEvent.RxLogData(p2);
-        return new MeshEvent.LogData(new LogDataInfo(null, null, d));
+        // A one-byte fragment cannot contain both the header and path length.
+        return new MeshEvent.LogData(new LogDataInfo(null, null, d.ToArray()));
     }
 
     // Binary-response payload parsers

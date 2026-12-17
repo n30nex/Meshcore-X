@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
@@ -9,8 +10,8 @@ public static class Bytes
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    public static string ToHex(this ReadOnlySpan<byte> data) => Convert.ToHexString(data).ToLowerInvariant();
-    public static string ToHex(this byte[] data) => Convert.ToHexString(data).ToLowerInvariant();
+    public static string ToHex(this ReadOnlySpan<byte> data) => Convert.ToHexStringLower(data);
+    public static string ToHex(this byte[] data) => Convert.ToHexStringLower(data);
     public static string ToHexUpper(this byte[] data) => Convert.ToHexString(data);
 
     public static byte[]? FromHex(string? hex)
@@ -69,18 +70,17 @@ public static class Bytes
     public static string Utf8Prefix(this string s, int maxBytes)
     {
         if (maxBytes <= 0 || string.IsNullOrEmpty(s)) return "";
-        var sb = new StringBuilder();
-        var count = 0;
-        var e = StringInfo.GetTextElementEnumerator(s);
-        while (e.MoveNext())
+        if (s.Length <= maxBytes && Encoding.UTF8.GetByteCount(s) <= maxBytes) return s;
+        var remaining = s.AsSpan();
+        while (!remaining.IsEmpty && maxBytes > 0)
         {
-            var el = (string)e.Current;
-            var n = Encoding.UTF8.GetByteCount(el);
-            if (count + n > maxBytes) break;
-            count += n;
-            sb.Append(el);
+            var len = StringInfo.GetNextTextElementLength(remaining);
+            var bytes = Encoding.UTF8.GetByteCount(remaining[..len]);
+            if (bytes > maxBytes) break;
+            maxBytes -= bytes;
+            remaining = remaining[len..];
         }
-        return sb.ToString();
+        return s[..(s.Length - remaining.Length)];
     }
 
     public static byte[] Utf8PaddedOrTruncated(this string s, int length) =>
@@ -89,14 +89,17 @@ public static class Bytes
     public static int Utf8Length(this string s) => Encoding.UTF8.GetByteCount(s);
 
     /// <summary>Decodes UTF-8, falling back to the longest valid prefix (firmware truncates byte-wise).</summary>
-    public static string DecodeLongestValidUtf8Prefix(this byte[] data)
+    public static string DecodeLongestValidUtf8Prefix(this byte[] data) =>
+        DecodeLongestValidUtf8Prefix(data.AsSpan());
+
+    internal static string DecodeLongestValidUtf8Prefix(ReadOnlySpan<byte> data)
     {
-        for (var len = data.Length; len >= 1; len--)
-        {
-            try { return StrictUtf8.GetString(data, 0, len); }
-            catch (DecoderFallbackException) { }
-        }
-        return "";
+        // Firmware may cut a multi-byte rune short or leave invalid bytes in
+        // the name field. Stop at the first error without retrying each suffix.
+        var length = 0;
+        while (length < data.Length && Rune.DecodeFromUtf8(data[length..], out _, out var count) == OperationStatus.Done)
+            length += count;
+        return Encoding.UTF8.GetString(data[..length]);
     }
 
     public static string? TryDecodeUtf8(this byte[] data)
@@ -148,10 +151,10 @@ public sealed class ByteWriter
 
     public ByteWriter U8(byte v) { _bytes.Add(v); return this; }
     public ByteWriter I8(sbyte v) { _bytes.Add(unchecked((byte)v)); return this; }
-    public ByteWriter U16(ushort v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteUInt16LittleEndian(b, v); _bytes.AddRange(b.ToArray()); return this; }
-    public ByteWriter U32(uint v) { Span<byte> b = stackalloc byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(b, v); _bytes.AddRange(b.ToArray()); return this; }
-    public ByteWriter I32(int v) { Span<byte> b = stackalloc byte[4]; BinaryPrimitives.WriteInt32LittleEndian(b, v); _bytes.AddRange(b.ToArray()); return this; }
-    public ByteWriter Raw(ReadOnlySpan<byte> v) { _bytes.AddRange(v.ToArray()); return this; }
+    public ByteWriter U16(ushort v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteUInt16LittleEndian(b, v); return Raw(b); }
+    public ByteWriter U32(uint v) { Span<byte> b = stackalloc byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(b, v); return Raw(b); }
+    public ByteWriter I32(int v) => U32(unchecked((uint)v));
+    public ByteWriter Raw(ReadOnlySpan<byte> v) { _bytes.AddRange(v); return this; }
     public ByteWriter Utf8(string s) { _bytes.AddRange(Encoding.UTF8.GetBytes(s)); return this; }
     public int Count => _bytes.Count;
     public byte[] ToArray() => _bytes.ToArray();

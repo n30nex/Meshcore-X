@@ -1194,7 +1194,7 @@ public class ProtocolPortTests
         var reader = t.Received;
         await Assert.ThrowsAsync<TransportException>(() => t.SendAsync([0x14]));
         Assert.False(t.IsConnected);
-        Assert.True(reader.Completion.Wait(TimeSpan.FromSeconds(2)));
+        await reader.Completion.WaitAsync(TimeSpan.FromSeconds(2));
         await Task.Delay(100);
         Assert.Equal(1, notified);
         Assert.NotNull(t.DisconnectedAt);
@@ -1202,15 +1202,15 @@ public class ProtocolPortTests
     }
 
     [Fact]
-    public void SerializerCountsWaiters()
+    public async Task SerializerCountsWaiters()
     {
         var gate = new RequestResponseSerializer();
-        gate.AcquireAsync().Wait();
+        await gate.AcquireAsync();
         Assert.True(gate.IsHeld);
         var waiting = gate.AcquireAsync();
         Assert.Equal(1, gate.WaiterCount);
         gate.Release();
-        Assert.True(waiting.Wait(TimeSpan.FromSeconds(1)));
+        await waiting.WaitAsync(TimeSpan.FromSeconds(1));
         Assert.Equal(0, gate.WaiterCount);
         gate.Release();
         Assert.False(gate.IsHeld);

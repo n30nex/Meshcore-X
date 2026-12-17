@@ -83,8 +83,13 @@ public sealed record ParsedRxLogData(
 {
     public string PacketHash { get; } = ComputePacketHash(PacketPayload);
 
-    public static string ComputePacketHash(byte[] packetPayload) =>
-        Convert.ToHexString(SHA256.HashData(packetPayload), 0, 8).ToLowerInvariant();
+    public static string ComputePacketHash(byte[] packetPayload)
+    {
+        ArgumentNullException.ThrowIfNull(packetPayload);
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(packetPayload, hash);
+        return Convert.ToHexStringLower(hash[..8]);
+    }
 }
 
 public static class RxLogParser

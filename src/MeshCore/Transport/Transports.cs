@@ -1,5 +1,6 @@
 using System.IO.Ports;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Threading.Channels;
 
 namespace MeshCore;
@@ -49,21 +50,32 @@ public sealed class FrameDecoder(byte delimiter = FrameCodec.InboundDelimiter, i
 
     public IReadOnlyList<byte[]> Decode(ReadOnlySpan<byte> data)
     {
-        _buffer.AddRange(data.ToArray());
-        var frames = new List<byte[]>();
-        while (true)
+        // Read complete frames straight from the transport. Only a split frame
+        // needs to be joined to the next read, and only its suffix is retained.
+        var buffered = _buffer.Count != 0;
+        if (buffered)
         {
-            var start = _buffer.IndexOf(delimiter);
-            if (start < 0) { _buffer.Clear(); break; }
-            if (start > 0) _buffer.RemoveRange(0, start);
-            if (_buffer.Count < FrameCodec.HeaderSize) break;
-            var len = _buffer[1] | (_buffer[2] << 8);
-            if (len > maxFrame) { _buffer.RemoveAt(0); continue; } // resync on garbage
-            if (_buffer.Count < FrameCodec.HeaderSize + len) break;
-            frames.Add(_buffer.GetRange(FrameCodec.HeaderSize, len).ToArray());
-            _buffer.RemoveRange(0, FrameCodec.HeaderSize + len);
+            _buffer.AddRange(data);
+            data = CollectionsMarshal.AsSpan(_buffer);
         }
-        return frames;
+
+        List<byte[]>? frames = null;
+        while (!data.IsEmpty)
+        {
+            var start = data.IndexOf(delimiter);
+            if (start < 0) { data = default; break; }
+            data = data[start..];
+            if (data.Length < FrameCodec.HeaderSize) break;
+            var len = data[1] | (data[2] << 8);
+            if (len > maxFrame) { data = data[1..]; continue; } // resync on garbage
+            if (data.Length < FrameCodec.HeaderSize + len) break;
+            (frames ??= []).Add(data.Slice(FrameCodec.HeaderSize, len).ToArray());
+            data = data[(FrameCodec.HeaderSize + len)..];
+        }
+
+        if (buffered) _buffer.RemoveRange(0, _buffer.Count - data.Length);
+        else if (!data.IsEmpty) _buffer.AddRange(data);
+        return frames is null ? Array.Empty<byte[]>() : frames;
     }
 
     public void Reset() => _buffer.Clear();
