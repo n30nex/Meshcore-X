@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using MC1.Core.Maps;
@@ -31,16 +30,34 @@ public sealed class TileService
         new("Topo", "Topographic", "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)", 17, ["a", "b", "c"], 0),
     ];
 
-    public static MapLayerInfo Layer(string? id) => Layers.FirstOrDefault(l => l.Id == id) ?? Layers[0];
+    public static MapLayerInfo Layer(string? id)
+    {
+        for (int i = 0; i < Layers.Count; i++)
+            if (Layers[i].Id == id) return Layers[i];
+        return Layers[0];
+    }
+
+    // Avoid formatting a path for every cached tile on each redraw. Capture the
+    // language with the request so a language change cannot pollute a different cache.
+    private readonly record struct TileKey(string LayerId, string Language, int Z, int X, int Y)
+    {
+        public static TileKey For(string layer, int z, int x, int y) =>
+            new(layer, Layer(layer).IsVector ? MapLabelLocalizer.NameLanguage(L.Code) : "", z, x, y);
+
+        public string Folder => Language is "" or MapLabelLocalizer.DefaultLanguageCode ? LayerId : $"{LayerId}-{Language}";
+        public string PathOnDisk => Path.Combine(AppPaths.TileCache, Folder, Z.ToString(), X.ToString(), Y + ".tile");
+    }
 
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _gate = new(6, 6);
-    private readonly ConcurrentDictionary<string, Task> _inflight = new();
-    private readonly Dictionary<string, LinkedListNode<(string Key, Bitmap Bitmap)>> _memory = new();
-    private readonly LinkedList<(string Key, Bitmap Bitmap)> _lru = new();
+    private readonly HashSet<TileKey> _inflight = new();
+    private readonly Dictionary<TileKey, LinkedListNode<(TileKey Key, Bitmap Bitmap)>> _memory = new();
+    private readonly LinkedList<(TileKey Key, Bitmap Bitmap)> _lru = new();
     private readonly object _lock = new();
     private const int MemoryCapacity = 400;
-    private readonly ConcurrentDictionary<string, DateTime> _failed = new();
+    private const int FailureCapacity = MemoryCapacity * 4;
+    private readonly HashSet<TileKey> _failed = new();
+    private readonly Queue<(TileKey Key, long RetryAt)> _cooldowns = new();
 
     private TileService()
     {
@@ -57,16 +74,7 @@ public sealed class TileService
     /// The cache folder of a layer's map images. The vector map draws its place names in the app's language, so its
     /// images are kept per language ("Dark-es"); the vector data they're drawn from is shared.
     /// </summary>
-    public static string CacheLayer(string layer)
-    {
-        if (Layer(layer) is not { IsVector: true } l) return layer;
-        var lang = MapLabelLocalizer.NameLanguage(L.Code);
-        return lang == MapLabelLocalizer.DefaultLanguageCode ? l.Id : $"{l.Id}-{lang}";
-    }
-
-    private static string Key(string layer, int z, int x, int y) => $"{CacheLayer(layer)}/{z}/{x}/{y}";
-
-    private static string CachePath(string layer, int z, int x, int y) => Path.Combine(AppPaths.TileCache, CacheLayer(layer), z.ToString(), x.ToString(), y + ".tile");
+    public static string CacheLayer(string layer) => TileKey.For(layer, 0, 0, 0).Folder;
 
     /// <summary>Writes a cache file through a temporary file, so an interrupted write never leaves half a tile behind.</summary>
     internal static async Task WriteAtomicAsync(string path, byte[] bytes, CancellationToken ct)
@@ -94,7 +102,7 @@ public sealed class TileService
     /// <summary>Returns the tile if it is in memory; otherwise starts loading it and returns null.</summary>
     public Bitmap? GetTile(string layer, int z, int x, int y)
     {
-        var key = Key(layer, z, x, y);
+        var key = TileKey.For(layer, z, x, y);
         lock (_lock)
         {
             if (_memory.TryGetValue(key, out var node))
@@ -103,34 +111,42 @@ public sealed class TileService
                 _lru.AddFirst(node);
                 return node.Value.Bitmap;
             }
+            // Expire failures in arrival order, including places we panned away from.
+            var now = Environment.TickCount64;
+            while (_cooldowns.TryPeek(out var first) && now >= first.RetryAt)
+                _failed.Remove(_cooldowns.Dequeue().Key);
+            if (_failed.Contains(key) || !_inflight.Add(key)) return null;
         }
-        if (_failed.TryGetValue(key, out var when) && DateTime.UtcNow - when < TimeSpan.FromMinutes(2)) return null;
-        _inflight.GetOrAdd(key, _ => Task.Run(() => LoadAsync(layer, z, x, y, key)));
+        QueueLoad(key);
         return null;
     }
+
+    private void QueueLoad(TileKey key) => _ = Task.Run(() => LoadAsync(key));
 
     /// <summary>Returns a lower-zoom ancestor that is already in memory, used as a blurry placeholder.</summary>
     public (Bitmap Bitmap, int Dz, int Ox, int Oy)? GetFallback(string layer, int z, int x, int y)
     {
-        for (var dz = 1; dz <= 4 && z - dz >= 0; dz++)
+        var key = TileKey.For(layer, z, x, y);
+        lock (_lock)
         {
-            var px = x >> dz;
-            var py = y >> dz;
-            lock (_lock)
+            for (var dz = 1; dz <= 4 && z - dz >= 0; dz++)
             {
-                if (_memory.TryGetValue(Key(layer, z - dz, px, py), out var node))
+                var px = x >> dz;
+                var py = y >> dz;
+                if (_memory.TryGetValue(key with { Z = z - dz, X = px, Y = py }, out var node))
                     return (node.Value.Bitmap, dz, x - (px << dz), y - (py << dz));
             }
         }
         return null;
     }
 
-    private async Task LoadAsync(string layer, int z, int x, int y, string key)
+    private async Task LoadAsync(TileKey key)
     {
+        var loaded = false;
         try
         {
-            var bytes = await FetchBytesAsync(layer, z, x, y, OfflineOnly).ConfigureAwait(false);
-            if (bytes is null) { _failed[key] = DateTime.UtcNow; return; }
+            var bytes = await FetchBytesAsync(key, OfflineOnly).ConfigureAwait(false);
+            if (bytes is null) return;
             Bitmap bmp;
             try
             {
@@ -140,40 +156,49 @@ public sealed class TileService
             catch
             {
                 // A damaged cache file (e.g. from an older interrupted download): drop it so it's fetched again.
-                try { File.Delete(CachePath(layer, z, x, y)); } catch { /* in use */ }
+                try { File.Delete(key.PathOnDisk); } catch { /* in use */ }
                 throw;
             }
             lock (_lock)
             {
-                if (!_memory.ContainsKey(key))
+                var node = _lru.AddFirst((key, bmp));
+                _memory[key] = node;
+                loaded = true;
+                while (_lru.Count > MemoryCapacity)
                 {
-                    var node = _lru.AddFirst((key, bmp));
-                    _memory[key] = node;
-                    while (_lru.Count > MemoryCapacity)
-                    {
-                        var last = _lru.Last!;
-                        _lru.RemoveLast();
-                        _memory.Remove(last.Value.Key);
-                    }
+                    var last = _lru.Last!;
+                    _lru.RemoveLast();
+                    _memory.Remove(last.Value.Key);
                 }
             }
             Dispatcher.UIThread.Post(() => TileLoaded?.Invoke(), DispatcherPriority.Background);
         }
-        catch
+        catch { /* Missing or invalid tile. Retry after a cooldown. */ }
+        finally
         {
-            _failed[key] = DateTime.UtcNow;
+            lock (_lock)
+            {
+                _inflight.Remove(key);
+                if (!loaded)
+                {
+                    if (_cooldowns.Count >= FailureCapacity)
+                        _failed.Remove(_cooldowns.Dequeue().Key);
+                    _failed.Add(key);
+                    _cooldowns.Enqueue((key, Environment.TickCount64 + 120_000));
+                }
+            }
         }
-        finally { _inflight.TryRemove(key, out _); }
     }
 
-    private async Task<byte[]?> FetchBytesAsync(string layer, int z, int x, int y, bool offlineOnly, CancellationToken ct = default)
+    private async Task<byte[]?> FetchBytesAsync(TileKey key, bool offlineOnly, CancellationToken ct = default)
     {
-        var path = CachePath(layer, z, x, y);
+        var (layer, language, z, x, y) = key;
+        var path = key.PathOnDisk;
         if (File.Exists(path)) return await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
         if (Layer(layer) is { IsVector: true })
         {
             // Drawn here from vector tiles (cached separately), then kept like any other tile.
-            var png = await VectorTiles.OpenFreeMapSource.Dark.RenderTileAsync(z, x, y, offlineOnly, ct, L.Code).ConfigureAwait(false);
+            var png = await VectorTiles.OpenFreeMapSource.Dark.RenderTileAsync(z, x, y, offlineOnly, ct, language).ConfigureAwait(false);
             if (png is null) return null;
             await WriteAtomicAsync(path, png, ct).ConfigureAwait(false);
             return png;
@@ -211,9 +236,14 @@ public sealed class TileService
         {
             try
             {
-                var ok = info.IsVector
-                    ? await VectorTiles.OpenFreeMapSource.Dark.SaveVectorTileAsync(j.Z, j.X, j.Y, token).ConfigureAwait(false)
-                    : File.Exists(CachePath(layer, j.Z, j.X, j.Y)) || await FetchBytesAsync(layer, j.Z, j.X, j.Y, false, token).ConfigureAwait(false) is not null;
+                bool ok;
+                if (info.IsVector)
+                    ok = await VectorTiles.OpenFreeMapSource.Dark.SaveVectorTileAsync(j.Z, j.X, j.Y, token).ConfigureAwait(false);
+                else
+                {
+                    var key = TileKey.For(layer, j.Z, j.X, j.Y);
+                    ok = File.Exists(key.PathOnDisk) || await FetchBytesAsync(key, false, token).ConfigureAwait(false) is not null;
+                }
                 if (!ok) Interlocked.Increment(ref failed);
             }
             catch (OperationCanceledException) { throw; }
@@ -247,8 +277,7 @@ public sealed class TileService
 
     public void ClearCache()
     {
-        lock (_lock) { _memory.Clear(); _lru.Clear(); }
-        _failed.Clear();
+        lock (_lock) { _memory.Clear(); _lru.Clear(); _failed.Clear(); _cooldowns.Clear(); }
         VectorTiles.OpenFreeMapSource.Dark.Reset();
         try { if (Directory.Exists(AppPaths.TileCache)) Directory.Delete(AppPaths.TileCache, true); } catch { /* in use */ }
     }

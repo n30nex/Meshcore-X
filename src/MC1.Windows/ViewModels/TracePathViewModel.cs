@@ -108,6 +108,7 @@ public sealed partial class TracePathViewModel : ToolPage
         var widths = tokens.Select(t => t.Length).Distinct().ToList();
         if (widths.Count == 1 && widths[0] is 2 or 4 or 8 && widths[0] / 2 != HashSize && CanChangeHashMode)
             HashMode = widths[0] switch { 2 => 0, 4 => 1, _ => 2 };
+        var lookup = Core.Contacts.LookupPath();
         foreach (var t in tokens)
         {
             var bytes = Bytes.FromHex(t);
@@ -116,8 +117,8 @@ public sealed partial class TracePathViewModel : ToolPage
                 await AppHost.Dialogs.ShowError(L.T("Invalid hash"), L.F("\"{0}\" is not a {1}-byte hex code.", t, HashSize));
                 return;
             }
-            var contact = Core.Contacts.GetAll().FirstOrDefault(c => c.PublicKey.StartsWith(bytes) && c.ContactType is ContactType.Repeater or ContactType.Room);
-            Hops.Add(new TraceHopEntry(bytes, contact?.DisplayName ?? Core.Contacts.ResolveHopName(bytes) ?? t.ToUpperInvariant(), contact));
+            var contact = lookup.TraceContact(bytes);
+            Hops.Add(new TraceHopEntry(bytes, contact?.DisplayName ?? lookup.Name(bytes) ?? t.ToUpperInvariant(), contact));
         }
         UpdatePathText();
     }
@@ -160,11 +161,13 @@ public sealed partial class TracePathViewModel : ToolPage
         PathText = path.Length == 0 ? L.T("Add at least one repeater") : string.Join(" → ", new[] { L.T("You") }.Concat(PathEncoding.HopHexes(path, HashSize)).Append(RoundTrip ? L.T("You") : L.T("end")));
         // distance through known positions
         var pts = new List<(double Lat, double Lon)>();
+        var lookup = Core.Contacts.LookupPath();
         if (Core.SelfInfo is { } s && (s.Latitude != 0 || s.Longitude != 0)) pts.Add((s.Latitude, s.Longitude));
         foreach (var h in Hops)
         {
             if (h.Contact is { HasLocation: true } c) pts.Add((c.Latitude, c.Longitude));
-            else if (Core.Contacts.ResolveHopLocation(h.Hash) is { } loc) pts.Add(loc);
+            else if (lookup.Location(h.Hash) is { } loc) pts.Add(loc);
+            else { DistanceText = null; return; } // An unknown relay makes the full distance unknowable.
         }
         double total = 0;
         for (var i = 1; i < pts.Count; i++) total += RfCalculator.Distance(pts[i - 1].Lat, pts[i - 1].Lon, pts[i].Lat, pts[i].Lon);
@@ -285,11 +288,11 @@ public sealed partial class TracePathViewModel : ToolPage
         var mirrored = n >= 3 && n % 2 == 1 && Enumerable.Range(0, n / 2).All(i => hops[i].SequenceEqual(hops[n - 1 - i]));
         RoundTrip = mirrored;
         var outbound = mirrored ? hops.Take(n / 2 + 1).ToList() : hops;
-        var contacts = Core.Contacts.GetAll();
+        var lookup = Core.Contacts.LookupPath();
         foreach (var h in outbound)
         {
-            var c = contacts.FirstOrDefault(x => x.PublicKey.StartsWith(h) && x.ContactType is ContactType.Repeater or ContactType.Room);
-            Hops.Add(new TraceHopEntry(h, c?.DisplayName ?? Core.Contacts.ResolveHopName(h) ?? Convert.ToHexString(h), c));
+            var c = lookup.TraceContact(h);
+            Hops.Add(new TraceHopEntry(h, c?.DisplayName ?? lookup.Name(h) ?? Convert.ToHexString(h), c));
         }
         UpdatePathText();
         Status = L.F("Loaded \"{0}\"", p.Name) + (p.LastRunAt is { } at ? " · " + L.F("last run {0}", Formatters.AgoMs(at)) : "");

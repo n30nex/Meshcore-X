@@ -32,6 +32,9 @@ public sealed partial class PropagationViewModel : ObservableObject
 {
     private readonly PropagationRoute[] _routes;
     private readonly double[] _ends;
+    private readonly MapPolyline[] _trailLines;
+    private readonly int[] _trailCounts;
+    private PropagationStep? _activeStep;
     private double _position;
     private int _index = -1;
 
@@ -41,11 +44,19 @@ public sealed partial class PropagationViewModel : ObservableObject
         // Freeze each path as well as the list. A live feed may update the caller's collections during replay.
         _routes = routes.OrderBy(r => r.HeardAt).Select(r => r with { Points = r.Points.ToArray() }).ToArray();
         _ends = new double[_routes.Length];
+        _trailCounts = new int[_routes.Length];
+        var trailLines = new List<MapPolyline>();
+        var seen = new HashSet<((double, double), (double, double))>();
         var items = new List<PropagationEntry>();
         double elapsed = 0;
         for (var i = 0; i < _routes.Length; i++)
         {
             var route = _routes[i];
+            // Each earlier segment is drawn once in first-seen order. A prefix of this
+            // list represents the trail at any seek position, including backward scrubs.
+            _trailCounts[i] = trailLines.Count;
+            if (i < _routes.Length - 1)
+                AddSegments(route.Points, trailLines, seen);
             var delay = route.HeardAt - _routes[0].HeardAt;
             var gap = i == 0 ? TimeSpan.Zero : route.HeardAt - _routes[i - 1].HeardAt;
             // Keep near-simultaneous copies individually inspectable and compress long idle periods.
@@ -58,6 +69,7 @@ public sealed partial class PropagationViewModel : ObservableObject
             items.Add(new(route.Receiver, route.HeardAt.ToLocalTime().ToString("HH:mm:ss.fff"),
                 i == 0 ? "First" : delay.TotalSeconds < 1 ? $"+{delay.TotalMilliseconds:0} ms" : $"+{delay.TotalSeconds:0.###} s", summary));
         }
+        _trailLines = trailLines.ToArray();
         Entries = items;
         AllLocated = _routes.SelectMany(r => r.Points).Where(p => p.Located).DistinctBy(p => p.Location).ToArray();
         if (HasRoutes) Seek(0);
@@ -154,38 +166,46 @@ public sealed partial class PropagationViewModel : ObservableObject
             PreviousCommand.NotifyCanExecuteChanged();
             NextCommand.NotifyCanExecuteChanged();
         }
-        var active = (int)Math.Round(Progress * (Steps.Count - 1));
-        for (int i = 0; i < Steps.Count; i++) Steps[i].Active = i == active;
+        var active = Steps.Count == 0 ? null : Steps[(int)Math.Round(Progress * (Steps.Count - 1))];
+        if (_activeStep != active)
+        {
+            if (_activeStep is not null) _activeStep.Active = false;
+            _activeStep = active;
+            if (active is not null) active.Active = true;
+        }
         OnPropertyChanged(nameof(Position));
         if (!Playing) OnPropertyChanged(nameof(PlayText));
     }
 
     partial void OnTrailChanged(bool value) => BuildMap();
 
+    private static void AddSegments(IReadOnlyList<PropagationPoint> points, List<MapPolyline> lines,
+        HashSet<((double, double), (double, double))>? seen = null)
+    {
+        var active = seen is null;
+        for (var j = 1; j < points.Count; j++)
+        {
+            var a = points[j - 1];
+            var b = points[j];
+            if (!a.ConnectsTo(b)) continue; // Never bridge a missing relay.
+            if (seen is not null && !seen.Add((a.Location, b.Location))) continue;
+            lines.Add(new MapPolyline
+            {
+                Points = [a.Location, b.Location], Color = active ? "#2463EB" : "#8395AF",
+                Thickness = active ? 3.8 : 1.5, Dashed = !active
+            });
+        }
+    }
+
     private void BuildMap()
     {
         if (!HasLocations) { Lines = []; Markers = []; return; }
-        var lines = new List<MapPolyline>();
-        var drawn = new HashSet<((double, double), (double, double))>();
-        for (var i = Trail ? 0 : _index; i <= _index; i++)
-        {
-            var points = _routes[i].Points;
-            for (int j = 1; j < points.Count; j++)
-            {
-                var a = points[j - 1];
-                var b = points[j];
-                if (!a.ConnectsTo(b)) continue; // Never bridge a missing relay.
-                var active = i == _index;
-                if (!active && !drawn.Add((a.Location, b.Location))) continue;
-                lines.Add(new MapPolyline
-                {
-                    Points = [a.Location, b.Location], Color = active ? "#2463EB" : "#8395AF",
-                    Thickness = active ? 3.8 : 1.5, Dashed = !active
-                });
-            }
-        }
+        var prior = Trail ? _trailCounts[_index] : 0;
+        var lines = new List<MapPolyline>(prior + Points.Count);
+        lines.AddRange(_trailLines.AsSpan(0, prior));
+        AddSegments(Points, lines);
         Lines = lines;
-        var markers = new List<MapMarker>();
+        var markers = new List<MapMarker>(Points.Count);
         for (int i = 0; i < Points.Count; i++)
         {
             var point = Points[i];

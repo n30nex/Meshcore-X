@@ -1,0 +1,60 @@
+using MC1.Core.Data;
+using MC1.Core.Models;
+using MeshCore;
+
+namespace MC1.Core.Services;
+
+/// <summary>
+/// Resolve the hops of one route or message using at most one contacts read and
+/// one discovery read. A new operation gets a fresh lookup, even after a radio switch.
+/// </summary>
+public sealed class HopLookup
+{
+    private readonly AppDatabase _db;
+    private readonly string? _radio;
+    private IReadOnlyList<ContactRecord>? _contacts;
+    private IReadOnlyList<DiscoveredNodeRecord>? _discovered;
+    private readonly Dictionary<string, Match> _matches = new();
+    private readonly record struct Match(string? Name, (double Lat, double Lon)? Position, ContactRecord? Trace);
+
+    internal HopLookup(AppDatabase db, string? radio) => (_db, _radio) = (db, radio);
+
+    public string? Name(byte[] hash) => Find(hash).Name;
+    public (double Lat, double Lon)? Location(byte[] hash) => Find(hash).Position;
+    public ContactRecord? TraceContact(byte[] hash) => Find(hash).Trace;
+
+    private Match Find(byte[] hash)
+    {
+        if (_radio is null || hash.Length == 0) return default;
+        var key = Convert.ToHexString(hash);
+        if (!_matches.TryGetValue(key, out var result))
+            _matches[key] = result = Resolve(hash);
+        return result;
+    }
+
+    private Match Resolve(byte[] hash)
+    {
+        // Prefer repeaters. A short prefix can match more than one node of the
+        // same priority. Don't combine one node's name with another's location.
+        _contacts ??= _db.GetContacts(_radio!);
+        var contacts = _contacts.Where(c => c.PublicKey.StartsWith(hash)).ToArray();
+        var repeaters = contacts.Where(c => c.ContactType == ContactType.Repeater).Take(2).ToArray();
+        if (repeaters.Length > 0) contacts = repeaters;
+        if (contacts.Length > 1) return default;
+        if (contacts.Length == 1)
+        {
+            var c = contacts[0];
+            var trace = c.ContactType is ContactType.Repeater or ContactType.Room ? c : null;
+            if (c.HasLocation) return new(c.DisplayName, (c.Latitude, c.Longitude), trace);
+            var same = Discovered.FirstOrDefault(n => n.HasLocation && n.PublicKey.AsSpan().SequenceEqual(c.PublicKey));
+            return new(c.DisplayName, same is null ? null : (same.Latitude, same.Longitude), trace);
+        }
+
+        var nodes = Discovered.Where(n => n.PublicKey.StartsWith(hash)).Take(2).ToArray();
+        if (nodes.Length != 1) return default;
+        var node = nodes[0];
+        return new(node.Name, node.HasLocation ? (node.Latitude, node.Longitude) : null, null);
+    }
+
+    private IReadOnlyList<DiscoveredNodeRecord> Discovered => _discovered ??= _db.GetDiscoveredNodes(_radio!);
+}

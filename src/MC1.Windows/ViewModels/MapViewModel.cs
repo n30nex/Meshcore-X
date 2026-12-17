@@ -61,7 +61,7 @@ public sealed partial class MapViewModel : ViewModelBase
         LoadPendingDownload();
     }
 
-    public ObservableCollection<MapMarker> Markers { get; } = new();
+    [ObservableProperty] private IReadOnlyList<MapMarker> _markers = [];
     public ObservableCollection<MapPolyline> Lines { get; } = new();
     /// <summary>
     /// The map layers for the layer picker, with their names in the app's language. The <see cref="MapLayerInfo.Id"/> (what's
@@ -225,9 +225,9 @@ public sealed partial class MapViewModel : ViewModelBase
                 Tag = c,
             });
         }
-        var known = contacts.Select(c => c.PublicKeyHex).ToHashSet();
         if (ShowDiscovered)
         {
+            var known = contacts.Select(c => c.PublicKeyHex).ToHashSet();
             foreach (var d in Core.Contacts.GetDiscovered().Where(d => d.HasLocation && !known.Contains(d.PublicKeyHex)))
             {
                 unfiltered++;
@@ -256,8 +256,8 @@ public sealed partial class MapViewModel : ViewModelBase
             list.Add(dup ? new MapMarker { Id = pm.Id, Latitude = pm.Latitude, Longitude = pm.Longitude, Label = "", Kind = pm.Kind, Color = pm.Color, Badge = pm.Badge } : pm);
         }
         if (_pin is not null) list.Add(_pin);
-        Markers.Clear();
-        foreach (var m in list) Markers.Add(m);
+        // Publish the complete snapshot in one change, even on a large contact sync.
+        Markers = list;
         var located = list.Count(m => m.Kind is not (MapMarkerKind.Self or MapMarkerKind.Pin or MapMarkerKind.Hop));
         Summary = Filter.IsActive
             ? L.F("{0} of {1} nodes with location match the filters", located, unfiltered)
@@ -318,11 +318,21 @@ public sealed partial class MapViewModel : ViewModelBase
     {
         _pathMarkers = new();
         var points = new List<(double Lat, double Lon)>();
+        var segmentStart = 0;
+        Lines.Clear();
+        void FinishSegment()
+        {
+            // Never draw a direct link across an unlocated hop.
+            if (points.Count - segmentStart >= 2)
+                Lines.Add(new MapPolyline { Points = points.GetRange(segmentStart, points.Count - segmentStart), Color = "#7C3AED", Thickness = 3.5 });
+            segmentStart = points.Count;
+        }
         var unresolved = 0;
+        var lookup = Core.Contacts.LookupPath();
         for (var i = 0; i < hops.Count; i++)
         {
             var hash = hops[i];
-            if (Core.Contacts.ResolveHopLocation(hash) is { } loc)
+            if (lookup.Location(hash) is { } loc)
             {
                 points.Add(loc);
                 _pathMarkers.Add(new MapMarker
@@ -330,17 +340,20 @@ public sealed partial class MapViewModel : ViewModelBase
                     Id = $"hop:{i}",
                     Latitude = loc.Lat,
                     Longitude = loc.Lon,
-                    Label = Core.Contacts.ResolveHopName(hash) ?? Convert.ToHexString(hash),
+                    Label = lookup.Name(hash) ?? Convert.ToHexString(hash),
                     Kind = MapMarkerKind.Hop,
                     Color = "#7C3AED",
                     Badge = (i + 1).ToString(),
                 });
             }
-            else unresolved++;
+            else
+            {
+                unresolved++;
+                FinishSegment();
+            }
         }
         if (SelfLocation is { } me) points.Add(me);
-        Lines.Clear();
-        if (points.Count >= 2) Lines.Add(new MapPolyline { Points = points, Color = "#7C3AED", Thickness = 3.5 });
+        FinishSegment();
         HasPath = true;
         PathSummary = L.Plural(hops.Count, "{0} hop", "{0} hops") + (unresolved > 0 ? " · " + L.F("{0} without a known location", unresolved) : "");
         Reload();

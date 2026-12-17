@@ -68,8 +68,9 @@ public sealed class ToolsService
             if (done != tcs.Task) return new TraceRunResult(false, [], 0, L.T("No response (timed out)"), path, hashSize);
             var info = await tcs.Task.ConfigureAwait(false);
             var rtt = (int)(DateTime.UtcNow - started).TotalMilliseconds;
+            var lookup = _app.Contacts.LookupPath();
             var hops = info.Path.Select((n, i) => new TraceHopResult(n.HashBytes,
-                n.HashBytes is null ? (i == info.Path.Count - 1 ? L.T("Back to you") : L.T("Destination")) : (_app.Contacts.ResolveHopName(n.HashBytes) ?? Convert.ToHexString(n.HashBytes)),
+                n.HashBytes is null ? (i == info.Path.Count - 1 ? L.T("Back to you") : L.T("Destination")) : (lookup.Name(n.HashBytes) ?? Convert.ToHexString(n.HashBytes)),
                 n.Snr)).ToList();
             return new TraceRunResult(true, hops, rtt, null, path, hashSize);
         }

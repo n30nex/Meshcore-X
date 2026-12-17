@@ -308,25 +308,8 @@ public sealed class ContactService(MeshApp app)
 
     public IReadOnlyList<BlockedSenderRecord> BlockedSenders() => app.RadioId is { } id ? app.Db.GetBlockedSenders(id) : [];
 
-    /// <summary>Resolves a path hash (1–3 bytes) to a known repeater/contact name.</summary>
-    public string? ResolveHopName(byte[] hash)
-    {
-        if (app.RadioId is not { } id) return null;
-        var contacts = app.Db.GetContacts(id);
-        var matches = contacts.Where(c => c.PublicKey.StartsWith(hash)).ToList();
-        var repeater = matches.FirstOrDefault(c => c.ContactType == ContactType.Repeater) ?? matches.FirstOrDefault();
-        if (repeater is not null) return repeater.DisplayName;
-        var d = app.Db.GetDiscoveredNodes(id).FirstOrDefault(n => n.PublicKey.StartsWith(hash));
-        return d?.Name;
-    }
-
-    public (double Lat, double Lon)? ResolveHopLocation(byte[] hash)
-    {
-        if (app.RadioId is not { } id) return null;
-        var c = app.Db.GetContacts(id).Where(c => c.PublicKey.StartsWith(hash) && c.HasLocation)
-            .OrderByDescending(c => c.ContactType == ContactType.Repeater).FirstOrDefault();
-        if (c is not null) return (c.Latitude, c.Longitude);
-        var d = app.Db.GetDiscoveredNodes(id).FirstOrDefault(n => n.PublicKey.StartsWith(hash) && n.HasLocation);
-        return d is null ? null : (d.Latitude, d.Longitude);
-    }
+    /// <summary>One lookup per path or details dialog, scoped to this radio.</summary>
+    public HopLookup LookupPath() => new(app.Db, app.RadioId);
+    public string? ResolveHopName(byte[] hash) => LookupPath().Name(hash);
+    public (double Lat, double Lon)? ResolveHopLocation(byte[] hash) => LookupPath().Location(hash);
 }

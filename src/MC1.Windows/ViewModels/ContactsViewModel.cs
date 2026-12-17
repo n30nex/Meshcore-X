@@ -401,8 +401,9 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
         CanManage = c.ContactType is ContactType.Repeater or ContactType.Room or ContactType.Sensor;
         IsRoom = c.ContactType == ContactType.Room;
         HasLocation = c.HasLocation;
+        var lookup = Core.Contacts.LookupPath();
         RouteText = c.IsFloodRouted ? L.T("Flood (no known path)") : c.HopCount == 0 ? L.T("Direct (neighbour)") : L.Plural(c.HopCount, "{0} hop: {1}", "{0} hops: {1}",
-            string.Join(" → ", PathEncoding.HopHexes(c.OutPath, c.HashSize).Select(h => Core.Contacts.ResolveHopName(Convert.FromHexString(h)) is { } n ? $"{n} ({h})" : h)));
+            string.Join(" → ", PathEncoding.HopHexes(c.OutPath, c.HashSize).Select(h => lookup.Name(Convert.FromHexString(h)) is { } n ? $"{n} ({h})" : h)));
         _refreshing = true;
         NotificationLevel = (NotificationLevel)c.NotificationLevel;
         ShareTelemetryBase = c.ContactFlags.HasFlag(ContactFlags.TelemetryBase);

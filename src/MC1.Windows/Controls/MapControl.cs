@@ -26,6 +26,10 @@ public sealed class MapMarker
     /// <summary>Emoji from the node's name, drawn instead of the type icon.</summary>
     public string? Emoji { get; init; }
     public object? Tag { get; init; }
+
+    // Marker coordinates are immutable. Projection at zoom zero can be reused on every pan and zoom.
+    private (double X, double Y)? _world;
+    internal (double X, double Y) World => _world ??= MapMath.ToPixel(Latitude, Longitude, 0);
 }
 
 public sealed class MapPolyline
@@ -103,7 +107,7 @@ public sealed class MapControl : Control
     static MapControl()
     {
         AffectsRender<MapControl>(CenterLatitudeProperty, CenterLongitudeProperty, ZoomProperty, LayerIdProperty, SelectedMarkerProperty, ShowLabelsProperty, MarkersProperty, LinesProperty,
-            ShowSelectionProperty, SelectionInsetProperty, HighlightAreaProperty);
+            ShowSelectionProperty, SelectionInsetProperty, HighlightAreaProperty, IsInteractiveProperty, MetricProperty, ShowAttributionProperty);
         ClipToBoundsProperty.OverrideDefaultValue<MapControl>(true);
         FocusableProperty.OverrideDefaultValue<MapControl>(true);
     }
@@ -337,28 +341,42 @@ public sealed class MapControl : Control
         _ => "Icon.Account",
     };
 
-    private List<(MapMarker Marker, Point P)> VisibleMarkers()
+    private IEnumerable<(MapMarker Marker, Point P)> VisibleMarkers()
     {
-        var list = new List<(MapMarker, Point)>();
-        if (Markers is null) return list;
+        if (Markers is null) yield break;
+        var scale = Math.Pow(2, Zoom);
+        var (cx, cy) = CenterPx(Zoom);
+        var w = Bounds.Width;
+        var h = Bounds.Height;
         foreach (var obj in Markers)
         {
             if (obj is not MapMarker m) continue;
-            var p = ToScreen(m.Latitude, m.Longitude);
-            if (p.X < -40 || p.Y < -40 || p.X > Bounds.Width + 40 || p.Y > Bounds.Height + 40) continue;
-            list.Add((m, p));
+            var (x, y) = m.World;
+            var p = new Point(x * scale - cx + w / 2, y * scale - cy + h / 2);
+            if (p.X < -40 || p.Y < -40 || p.X > w + 40 || p.Y > h + 40) continue;
+            yield return (m, p);
         }
-        return list;
     }
 
     private void DrawMarkers(DrawingContext ctx, bool dark)
     {
-        var visible = VisibleMarkers();
+        var visible = VisibleMarkers().ToList();
         var small = !IsInteractive || Bounds.Width < 320;
         var radius = small ? 9.0 : 12.0;
         var labelled = ShowLabels && !small && (visible.Count < 60 || Zoom >= 11);
         var selected = SelectedMarker;
-        foreach (var (m, p) in visible.OrderBy(v => v.Marker == selected ? 1 : 0))
+        // Keep the selected marker on top without sorting all visible markers.
+        if (selected is not null)
+        {
+            var index = visible.FindIndex(v => v.Marker.Id == selected.Id);
+            if (index >= 0 && index != visible.Count - 1)
+            {
+                var last = visible[index];
+                visible.RemoveAt(index);
+                visible.Add(last);
+            }
+        }
+        foreach (var (m, p) in visible)
         {
             var color = Color.Parse(m.Color);
             var isSel = selected is not null && selected.Id == m.Id;
@@ -472,11 +490,13 @@ public sealed class MapControl : Control
     private MapMarker? HitTestMarker(Point p)
     {
         MapMarker? best = null;
-        var bestDist = 18.0;
+        var bestDistanceSquared = 18.0 * 18.0;
         foreach (var (m, sp) in VisibleMarkers())
         {
-            var d = Math.Sqrt(Math.Pow(sp.X - p.X, 2) + Math.Pow(sp.Y - p.Y, 2));
-            if (d < bestDist) { bestDist = d; best = m; }
+            var dx = sp.X - p.X;
+            var dy = sp.Y - p.Y;
+            var distanceSquared = dx * dx + dy * dy;
+            if (distanceSquared < bestDistanceSquared) { bestDistanceSquared = distanceSquared; best = m; }
         }
         return best;
     }
