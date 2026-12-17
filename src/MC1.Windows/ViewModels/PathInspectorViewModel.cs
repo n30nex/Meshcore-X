@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MC1.Core.Models;
+using MC1.Core.Services;
 using MC1.Core.Utilities;
 using MC1.Windows.Services;
 using MeshCore;
@@ -20,8 +21,7 @@ public sealed record TerrainLink(int Index, PropagationPoint A, PropagationPoint
 public sealed partial class PathInspectorViewModel : ViewModelBase
 {
     private readonly IReadOnlyList<PropagationRoute> _routes;
-    private readonly ContactRecord[] _repeaters;
-    private readonly DiscoveredNodeRecord[] _discovered;
+    private readonly LocalRelay[] _nodes;
     public LineOfSightViewModel Terrain { get; }
     public IReadOnlyList<string> Choices { get; }
     public bool HasRoutes => Choices.Count > 0;
@@ -37,8 +37,7 @@ public sealed partial class PathInspectorViewModel : ViewModelBase
     {
         Terrain = new(main);
         _routes = routes;
-        _repeaters = Core.Contacts.GetAll().Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32).ToArray();
-        _discovered = Core.Contacts.GetDiscovered().Where(d => d.Type == (int)ContactType.Repeater && d.PublicKey.Length == 32).ToArray();
+        _nodes = LocalRelay.Snapshot(Core.Contacts.GetAll(), Core.Contacts.GetDiscovered());
         Choices = routes.Select((r, i) => r.HeardAt == default ? r.Receiver :
             $"{i + 1:00}     {r.HeardAt.LocalDateTime:MMM d, HH:mm:ss.fff}     {LinkCount(AdjacentLinks(r.Points).Count)}     {r.Receiver}").ToArray();
         if (HasRoutes) RouteIndex = 0;
@@ -56,7 +55,7 @@ public sealed partial class PathInspectorViewModel : ViewModelBase
             return;
         }
         var points = _routes[value].Points;
-        Hops = points.Select((p, i) => Describe(p, i + 1, _repeaters, _discovered)).ToArray();
+        Hops = points.Select((p, i) => Describe(p, i + 1, _nodes)).ToArray();
         Links = AdjacentLinks(points);
         HasLinks = Links.Count > 0;
         SelectedLink = Links.FirstOrDefault();
@@ -79,30 +78,26 @@ public sealed partial class PathInspectorViewModel : ViewModelBase
         return result;
     }
 
-    internal static HopEvidence Describe(PropagationPoint point, int index,
-        IEnumerable<ContactRecord> contacts, IEnumerable<DiscoveredNodeRecord> discovered)
+    internal static HopEvidence Describe(PropagationPoint point, int index, IEnumerable<LocalRelay> nodes)
     {
         var heading = $"{index:00}    {point.Name}";
         var location = point.Located ? "Position available" : "Unplaced";
-        if (point.Hash is not { Length: 2 or 4 or 6 } hash || !hash.All(Uri.IsHexDigit))
+        if (point.Hash is not { Length: 2 or 4 or 6 or 8 } hash || !hash.All(Uri.IsHexDigit))
             return new(heading, location, !point.Located, null);
-        var prefix = Convert.FromHexString(hash);
-        var local = contacts.Where(c => c.PublicKey.AsSpan().StartsWith(prefix)).ToArray();
-        var names = local.Select(c => (Key: Convert.ToHexString(c.PublicKey), c.DisplayName, c.HasLocation))
-            .Concat(discovered.Where(d => d.PublicKey.AsSpan().StartsWith(prefix))
-                .Select(d => (Key: Convert.ToHexString(d.PublicKey), DisplayName: d.Name, d.HasLocation)))
-            .DistinctBy(c => c.Key).ToArray();
+        var names = nodes.Where(c => (point.Trace || c.Type == ContactType.Repeater) &&
+            c.Key.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).ToArray();
         var match = names.Length switch
         {
-            0 => "No local repeater matches",
+            0 => "No matching local node",
             1 => "One local candidate",
             _ => $"{names.Length} local candidates share this prefix"
         };
         var detail = $"{location}   ·   {match}";
         foreach (var c in names.Take(6))
-            detail += $"\n{c.DisplayName}   ·   {c.Key[..8]}" + (c.HasLocation ? "" : "   ·   no GPS");
+            detail += c.Blocked ? "\nUnavailable" : $"\n{c.Name}   ·   {c.Key[..8]}" + (c.Located ? "" : "   ·   no GPS");
         if (names.Length > 6) detail += $"\n+ {names.Length - 6} more candidates";
-        return new($"{heading}    [{hash}]", detail, !point.Located, names.Length == 1 ? local.FirstOrDefault() : null);
+        var contact = names is [{ Blocked: false, Contact: { ContactType: ContactType.Repeater } matchContact }] ? matchContact : null;
+        return new($"{heading}    [{hash}]", detail, !point.Located, contact);
     }
 
     partial void OnSelectedLinkChanged(TerrainLink? value)

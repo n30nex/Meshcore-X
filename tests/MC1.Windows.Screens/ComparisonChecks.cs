@@ -22,7 +22,8 @@ internal static class ComparisonChecks
         [
             new("Tower", "private-id", at, "SNR 3 dB   RSSI -78 dBm", [ridge, valley, unknown, hill], "First"),
             new("My radio", null, at.AddMilliseconds(153), "SNR -2 dB   RSSI -96 dBm", [ridge, valley, local], "+153 ms"),
-            new("My radio", null, at.AddSeconds(1), "", [], "+1 s")
+            new("My radio", null, at.AddSeconds(1), "", [], "+1 s"),
+            new("Tower", "private-id", at.AddSeconds(2), "", [ridge, valley, ridge, valley], "+2 s")
         ];
         PropagationRoute[] routes = rows.Select(r => new PropagationRoute(r.Receiver, r.At,
             [new("Sender", null, null), .. r.Hops.Select(h => h.Point),
@@ -55,5 +56,11 @@ internal static class ComparisonChecks
         vm.IndexA = 2;
         Check(vm.Pair.Diagram.A.Length == 0 && vm.Pair.Diagram.Shared == 0 && vm.Pair.Lines.Count == 1, "Direct and local copies");
         Check(vm.Pair.Markers.Count(m => m.Badge == "AB") == 1, "One receiving station, two arrivals");
+        vm.IndexB = 3;
+        Check(vm.Pair.Lines.Count == 3 && vm.Pair.Lines.All(l => l.Dashed),
+            "A loop on B alone draws repeated directed edges once without marking them shared");
+        vm.IndexA = 1;
+        Check(vm.Pair.Lines.Count == 3 && vm.Pair.Lines.Count(l => !l.Dashed) == 1,
+            "A repeated edge on B also traversed by A counts as one shared link");
     }
 }

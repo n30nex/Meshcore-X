@@ -11,7 +11,7 @@ public sealed partial class ReceptionHop(string radioId, BeaconHop hop) : ViewMo
     public string Label { get; } = $"{hop.Label} [{hop.Hash}]";
     public bool CanOpen { get; } = hop.PublicKey is { Length: 64 } && hop.Confidence is "high" or "local";
     public string Hint { get; } = hop.Confidence == "local"
-        ? "Possible match in your contacts. Open this candidate’s Beacon history."
+        ? "Possible local match. Open this candidate’s Beacon history."
         : "Open this repeater’s Beacon history.";
     public PropagationPoint Point { get; } = hop.Confidence == "local" ? new(hop.Label, null, null) { Hash = hop.Hash }
         : new(hop.Label, hop.Latitude, hop.Longitude) { Hash = hop.Hash };
@@ -54,7 +54,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private readonly BeaconChannelSummary? _summary;
     private readonly string _radio;
     private readonly bool _outgoing;
-    private IReadOnlyList<(string Key, string Name, double Latitude, double Longitude)> _repeaters = [];
+    private LocalRelay[] _repeaters = [];
     private IReadOnlyDictionary<string, BeaconObserverLocation> _locations = new Dictionary<string, BeaconObserverLocation>();
 
     public MessageReceptionViewModel(MessageItemViewModel item, BeaconChatLocal local, BeaconChannelSummary? summary, BeaconService service)
@@ -88,9 +88,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         try
         {
             if (_local.Receptions.Any(r => r.Hops.Count > 0))
-                _repeaters = await Task.Run(() => Core.Db.GetContacts(_radio)
-                    .Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32)
-                    .Select(c => (c.PublicKeyHex, c.DisplayName, c.Latitude, c.Longitude)).ToArray(), ct);
+                _repeaters = await Task.Run(() => LocalRelay.Snapshot(Core.Db.GetContacts(_radio), Core.Db.GetDiscoveredNodes(_radio))
+                    .Where(c => c.Type == ContactType.Repeater).ToArray(), ct);
             ct.ThrowIfCancellationRequested();
             Present([]);
             if (_service.Region.Length == 0)
@@ -132,7 +131,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         BeaconHop LocalHop(string hash)
         {
             if (!resolved.TryGetValue(hash, out var hop))
-                resolved[hash] = hop = ResolveLocal(hash, relays[hash]);
+                resolved[hash] = hop = ResolveLocal(hash, relays[hash], _repeaters);
             return hop;
         }
         var rows = new List<ReceptionRow>();
@@ -161,9 +160,10 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         }
     }
 
-    private BeaconHop ResolveLocal(string hash, IEnumerable<BeaconHop> remote)
+    internal static BeaconHop ResolveLocal(string hash, IEnumerable<BeaconHop> remote, IEnumerable<LocalRelay> repeaters)
     {
-        var known = _repeaters.Where(c => c.Key.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        var known = repeaters.Where(c => c.Key.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        if (known is [{ Blocked: true }]) return new(hash, "Unavailable", "none");
         var matches = remote.Where(h => h.Confidence == "high" && h.PublicKey is not null)
             .DistinctBy(h => h.PublicKey).Take(2).ToArray();
         if (known.Length > 1 || matches.Length > 1 || remote.Any(h => h.Confidence == "ambiguous") ||

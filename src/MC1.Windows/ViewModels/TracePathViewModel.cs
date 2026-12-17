@@ -318,7 +318,7 @@ public sealed partial class TracePathViewModel : ToolPage
     {
         if (Hops.Count == 0) return;
         _main.Navigate(Page.Map);
-        _main.Map.ShowPath(Hops.Select(h => h.Hash).ToList());
+        _main.Map.ShowPath(Hops.Select(h => h.Hash).ToList(), trace: true);
     }
 
     [RelayCommand]

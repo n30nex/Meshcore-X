@@ -10,6 +10,7 @@ public sealed record PropagationRoute(string Receiver, DateTimeOffset HeardAt, I
 public sealed record PropagationPoint(string Name, double? Latitude, double? Longitude)
 {
     public string? Hash { get; init; }
+    internal bool Trace { get; init; }
     // The radio uses (0,0) when it has no position.
     internal bool Located => Latitude is >= -MapMath.MaxLatitude and <= MapMath.MaxLatitude &&
                              Longitude is >= -180 and <= 180 && (Latitude != 0 || Longitude != 0);

@@ -2,7 +2,7 @@ name: MeshCore-XCAN Windows x64
 
 on:
   push:
-    branches: [codex/meshcore-xcan]
+    branches: [codex/meshcore-xcan, 'codex/xcan-release-*']
   pull_request:
     branches: [main]
 

@@ -1,6 +1,6 @@
 # MeshCore-XCAN map ideas
 
-These are design proposals. The current Windows preview already supports offline areas, four basemaps, last-heard and hop filters, trace paths, terrain profiles and Public packet replay.
+These are the original design proposals. See the [XCAN 1.3 user guide](../XCAN.md) for the shipped features, controls and limits.
 
 ## Start with two paths on one map
 

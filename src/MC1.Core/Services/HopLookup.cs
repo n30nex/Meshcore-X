@@ -4,6 +4,35 @@ using MeshCore;
 
 namespace MC1.Core.Services;
 
+/// <summary>One candidate per full key, including blocked keys for collision detection only.</summary>
+public sealed record LocalRelay(string Key, string Name, double Latitude, double Longitude,
+    ContactType Type, ContactRecord? Contact)
+{
+    public bool Blocked => Contact?.IsBlocked == true;
+    public bool Located => !Blocked && (Latitude != 0 || Longitude != 0);
+
+    public static LocalRelay[] Snapshot(IEnumerable<ContactRecord> contacts, IEnumerable<DiscoveredNodeRecord> discovered)
+    {
+        var byKey = new Dictionary<string, LocalRelay>();
+        foreach (var d in discovered.Where(n => n.PublicKey.Length == 32 && n.ContactType is ContactType.Repeater or ContactType.Room))
+        {
+            var key = Convert.ToHexString(d.PublicKey);
+            byKey[key] = new(key, d.Name, d.Latitude, d.Longitude, d.ContactType, null);
+        }
+        foreach (var c in contacts.Where(n => n.PublicKey.Length == 32))
+        {
+            var key = Convert.ToHexString(c.PublicKey);
+            byKey.TryGetValue(key, out var prior);
+            if (c.ContactType is not (ContactType.Repeater or ContactType.Room) && prior is null) continue;
+            var type = c.ContactType is ContactType.Repeater or ContactType.Room ? c.ContactType : prior!.Type;
+            byKey[key] = new(key, c.DisplayName,
+                c.HasLocation ? c.Latitude : prior?.Latitude ?? 0,
+                c.HasLocation ? c.Longitude : prior?.Longitude ?? 0, type, c);
+        }
+        return byKey.Values.ToArray();
+    }
+}
+
 /// <summary>
 /// Resolve the hops of one route or message using at most one contacts read and
 /// one discovery read. A new operation gets a fresh lookup, even after a radio switch.
@@ -15,7 +44,8 @@ public sealed class HopLookup
     private IReadOnlyList<ContactRecord>? _contacts;
     private IReadOnlyList<DiscoveredNodeRecord>? _discovered;
     private readonly Dictionary<string, Match> _matches = new();
-    private readonly Dictionary<string, (string? Name, (double Lat, double Lon)? Position)> _relays = new();
+    private LocalRelay[]? _nodes;
+    private readonly Dictionary<(string, bool), (string? Name, (double Lat, double Lon)? Position)> _relays = new();
     private readonly record struct Match(string? Name, (double Lat, double Lon)? Position, ContactRecord? Trace);
 
     internal HopLookup(AppDatabase db, string? radio) => (_db, _radio) = (db, radio);
@@ -26,23 +56,17 @@ public sealed class HopLookup
 
     // A received flood route can only be attributed to repeaters. Unlike generic
     // path display, a companion sharing a prefix is never a fallback position.
-    public (string? Name, (double Lat, double Lon)? Position) Repeater(byte[] hash)
+    public (string? Name, (double Lat, double Lon)? Position) Repeater(byte[] hash, bool trace = false)
     {
-        if (_radio is null || hash.Length is < 1 or > 3) return default;
+        if (_radio is null || hash.Length < 1 || hash.Length > (trace ? 4 : 3)) return default;
         var key = Convert.ToHexString(hash);
-        if (_relays.TryGetValue(key, out var cached)) return cached;
+        if (_relays.TryGetValue((key, trace), out var cached)) return cached;
         _contacts ??= _db.GetContacts(_radio);
-        var matches = _contacts.Where(c => c.ContactType == ContactType.Repeater && c.PublicKey.Length == 32 &&
-                c.PublicKey.AsSpan().StartsWith(hash))
-            .Select(c => (Key: Convert.ToHexString(c.PublicKey), Name: c.DisplayName, c.Latitude, c.Longitude, c.HasLocation))
-            .Concat(Discovered.Where(d => d.ContactType == ContactType.Repeater && d.PublicKey.Length == 32 &&
-                    d.PublicKey.AsSpan().StartsWith(hash))
-                .Select(d => (Key: Convert.ToHexString(d.PublicKey), d.Name, d.Latitude, d.Longitude, d.HasLocation)))
-            .GroupBy(c => c.Key).Take(2).ToArray();
-        if (matches.Length != 1) return _relays[key] = default;
-        var node = matches[0].First();
-        var pos = matches[0].FirstOrDefault(n => n.HasLocation);
-        return _relays[key] = (node.Name, pos.HasLocation ? (pos.Latitude, pos.Longitude) : null);
+        _nodes ??= LocalRelay.Snapshot(_contacts, Discovered);
+        var matches = _nodes.Where(c => (trace || c.Type == ContactType.Repeater) &&
+            c.Key.StartsWith(key, StringComparison.Ordinal)).Take(2).ToArray();
+        if (matches is not [{ Blocked: false } node]) return _relays[(key, trace)] = default;
+        return _relays[(key, trace)] = (node.Name, node.Located ? (node.Latitude, node.Longitude) : null);
     }
 
     private Match Find(byte[] hash)

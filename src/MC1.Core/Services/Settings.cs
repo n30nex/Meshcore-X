@@ -307,7 +307,7 @@ public sealed class SecretStore
 /// <summary>Standard per-user folders.</summary>
 public static class AppPaths
 {
-    // Keep the test build independent of both MeshCore and its earlier MeshCoreOne profile.
+    // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
 #if XCAN_MAP_LAB
     public const string ProfileName = "MeshCore-XCAN-MapLab";
 #else

@@ -66,6 +66,7 @@ public sealed class PathComparison
         void Plot(ArrivalChoice c, string side, string colour, int[] aliases)
         {
             var points = c.Route.Points;
+            var firstNewSegment = lines.Count;
             string Identity(int i) => i == 0 ? "TX" : i == points.Count - 1 ? $"RX:{c.Row.ObserverId}"
                 : c.Row.Hops[i - 1].VerifiedKey ?? $"{side}:{i}";
             for (int i = 0; i < points.Count; i++)
@@ -88,14 +89,20 @@ public sealed class PathComparison
                 var prev = points[i - 1];
                 // Require the same ordered identities AND coordinates. Never bridge missing steps.
                 var edge = (Identity(i - 1), Identity(i), prev.Location, p.Location);
-                var common = side == "B" && segments.ContainsKey(edge);
+                var common = segments.TryGetValue(edge, out var index);
+                // A loop can revisit an edge within this arrival. Only earlier arrivals count as shared.
+                if (common && index >= firstNewSegment) continue;
                 var line = new MapPolyline
                 {
                     Points = [prev.Location, p.Location], Thickness = common ? 5 : 4,
                     Color = common ? Green : colour, Dashed = side == "B" && !common
                 };
-                if (common) lines[segments[edge]] = line;
-                else if (segments.TryAdd(edge, lines.Count)) lines.Add(line);
+                if (common) lines[index] = line;
+                else
+                {
+                    segments.Add(edge, lines.Count);
+                    lines.Add(line);
+                }
             }
         }
     }

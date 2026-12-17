@@ -1,24 +1,30 @@
 # MeshCore-XCAN for Windows
 
-**Public preview · Windows x64 · 1.2.0-xcan.1**
+**Windows x64 · 1.3.0-xcan.1**
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
 ## Get started
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.2.0-xcan.1). This community preview is unsigned. You can compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
-2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. It starts with a separate empty profile and manual connection.
+1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.3.0-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.
 5. To use a companion, disconnect that radio from any other client first. Choose **Connect** and use Bluetooth LE, USB or Wi-Fi. Selecting a Beacon region leaves the radio preset, transmit settings and flood scope unchanged.
 
 The app remembers your choice. The top-right region button and **Settings → General → Beacon region** let you change it or turn Beacon off. **Skip for now** keeps it off until you choose a region. The picker uses a built-in directory when the live list is unavailable.
 
+## Upgrade from the XCAN preview
+
+Exit XCAN, back up the entire `%APPDATA%\MeshCore-XCAN` folder and extract the new ZIP into a fresh application folder. Open the new executable. It reuses the regular XCAN profile and adds database indexes automatically. Legacy MeshCore and Map Lab profiles stay separate. Keep the previous application folder and backup in case you need to roll back.
+
 ## Démarrage rapide
 
 Décompressez le fichier ZIP et lancez **MeshCore-XCAN-x64.exe**. Choisissez la région IATA de votre réseau local, puis confirmez votre choix. Le bouton en haut à droite permet de changer de région ou de désactiver Beacon. Ce choix ne modifie pas les réglages radio.
 
 La suggestion par IP est facultative. Elle envoie une requête à **ipwho.is**, qui voit votre adresse IP publique. Seul le code régional confirmé est enregistré par XCAN. Vous pouvez aussi choisir votre région manuellement ou ignorer cette étape.
+
+Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Dans **Public**, choisissez **Find A/B** puis **A/B map** pour comparer deux réceptions du même message.
 
 ## Compare a Public message
 
@@ -27,15 +33,28 @@ Keep RX logging enabled. In **Chats → Public**, select a receiver count or **L
 - **Compare paths** shows your radio first. Signal readings are for the final hop at each receiver.
 - **Timeline** orders arrivals by the reporting clocks. Differences between clocks can affect that order.
 - **Replay map** animates the recorded routes. Hop timing is illustrative. Switch to **Route list** for missing positions. Gaps stay unconnected on the map.
+- **Find A/B** favours loaded messages with multiple local arrivals and adjacent repeater positions. Choose **A/B map** or **Compare as B**. Solid blue and dashed orange distinguish the paths. Verified shared links appear in green. Local estimates are optional and never count as verified matches.
+- **Preview Discord PNG** creates a diagram with temporary relay numbers. It omits positions, station names, keys, exact timestamps and chat text. You can include a rounded arrival difference. Check whether the hop pattern is recognizable before sharing. The app saves the PNG locally.
 
 The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies the Public packet locally and matches a packet hash and nearby reception time. Outgoing messages need a recorded echo. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
+
+## Map tools
+
+| Tool | What to try |
+| --- | --- |
+| RX heatmap | Select 15 minutes, 1 hour, 24 hours or 7 days and refresh. End at the last RX to inspect an older log. **Relay links** shows directions, distinct packets and repeat counts for adjacent mapped flood relays. Density includes repeated receptions. |
+| Antenna A/B | Set two non-overlapping periods using local time. Compare the same final-hop stations, sample sizes, signal medians and ranges. Traffic, movement and logging gaps can affect the result. |
+| Regions | Browse up to 800 repeaters per IATA without changing your home region or radio. Filter recent reports or show unlocated repeaters. |
+| Repeater details | Select a repeater to compare regional hearing times, neighbour counts, adverts and local reception history when available. |
+| Hops & terrain | Open a route from the map or a reception. Inspect short IDs, local candidates and collisions. With no path selected, the map lists up to 40 distinct flood routes from the latest 256 RX entries. |
+| Check terrain | Pick two adjacent positions and set antenna heights and frequency. The elevation profile estimates Fresnel clearance and excludes buildings and vegetation. Unplaced points interrupt a route. |
 
 ## Privacy and network access
 
 - Opening the picker requests [the Canadian directory](https://live.meshcore.ca/api/v1/iatas). The public Beacon API is `https://live.meshcore.ca/api/v1/`. The foreground Public conversation checks its packet index periodically when relevant local receptions exist. Manual refresh fetches a fresh sample.
 - Contact or repeater lookups use a public key. Packet requests use IDs already published by Beacon. These features never upload your message text, RX database, contact list or channel secrets. Private channels and direct messages are excluded from Beacon matching.
 - **Suggest by IP** sends a request to [ipwho.is](https://ipwhois.io/privacy) only when you press it. The provider sees your public IP. XCAN compares the approximate location with available Canadian region centres locally. A VPN or mobile connection can make the suggestion inaccurate. No region is applied without your confirmation. The IP and estimated coordinates are not saved by XCAN.
-- Map tiles may be requested for the displayed area. Other optional services, such as link previews, are separate from Beacon.
+- Map tiles may be requested for the displayed area. **Check terrain** sends sampled coordinates along the selected link to Open-Meteo. Other optional services, such as link previews, are separate from Beacon.
 - Local history is in `%APPDATA%\MeshCore-XCAN`. WebView data uses `%LOCALAPPDATA%\MeshCore-XCAN`. The download contains no user data. To return to a previous client, disconnect and exit XCAN, then reconnect the radio in that client.
 
 ## Source and credits

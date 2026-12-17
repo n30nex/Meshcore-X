@@ -55,12 +55,12 @@ public static class MapLabTools
         return routes;
     }
 
-    internal static PropagationPoint Relay(HopLookup lookup, byte[] hash)
+    internal static PropagationPoint Relay(HopLookup lookup, byte[] hash, bool trace = false)
     {
-        var (name, position) = lookup.Repeater(hash);
+        var (name, position) = lookup.Repeater(hash, trace);
         return new(name ?? "Unknown relay", position?.Lat, position?.Lon)
         {
-            Hash = Convert.ToHexString(hash)
+            Hash = Convert.ToHexString(hash), Trace = trace
         };
     }
 }

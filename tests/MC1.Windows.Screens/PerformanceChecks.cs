@@ -132,10 +132,28 @@ internal static class PerformanceChecks
             new(default, ["AA01", "CC", "BB03"], null, null)], 0);
         Check(MapLabTools.MapScore(pair, lookup) == 1, "Find a usable path without counting gaps");
         var first = routes[0].Points;
-        var evidence = PathInspectorViewModel.Describe(first[0], 1, contacts, []);
+        var local = LocalRelay.Snapshot(contacts, []);
+        var evidence = PathInspectorViewModel.Describe(first[0], 1, local);
         Check(evidence.Unplaced && !evidence.CanInspect && evidence.Detail.Contains("2 local candidates"),
             "Show the collision instead of picking a key");
-        Check(PathInspectorViewModel.Describe(first[1], 2, contacts, []).Repeater == contacts[2], "Unique candidate");
+        Check(PathInspectorViewModel.Describe(first[1], 2, local).Repeater == contacts[2], "Unique candidate");
+        var blocked = Node(0xDD, 1, 45);
+        blocked.IsBlocked = true;
+        app.Db.UpsertContact(blocked);
+        var room = Node(0xEA, 1, 48, ContactType.Room);
+        app.Db.UpsertContact(room);
+        var mixed = LocalRelay.Snapshot([.. contacts, blocked, room], [
+            new() { PublicKey = contacts[2].PublicKey, Type = (int)ContactType.Repeater, Name = "Same node" },
+            new() { PublicKey = Node(0xBB, 5, 51).PublicKey, Type = (int)ContactType.Repeater, Name = "Other node" }]);
+        var remote = new BeaconHop("BB", "Relay", "high", Convert.ToHexString(contacts[2].PublicKey));
+        Check(MessageReceptionViewModel.ResolveLocal("BB", [remote], mixed).Confidence == "ambiguous" &&
+            MessageReceptionViewModel.ResolveLocal("BB03", [], mixed).Confidence == "local", "Preserve discovery collisions and merge duplicate full keys");
+        var updated = app.Contacts.LookupPath();
+        Check(updated.Repeater([0xDD]).Position == null &&
+            MessageReceptionViewModel.ResolveLocal("DD", [], mixed).Latitude == null, "Blocked stations stay unplaced");
+        var trace = MapLabTools.Relay(updated, [0xEA, 1, 0, 0], trace: true);
+        Check(trace.Located && !MapLabTools.Relay(updated, [0xEA, 1]).Located &&
+            PathInspectorViewModel.Describe(trace, 1, mixed).Detail.Contains("One local candidate"), "Four-byte room traces stay separate from flood paths");
         Check(PathInspectorViewModel.AdjacentLinks(routes[1].Points).Count == 2 &&
             PathInspectorViewModel.AdjacentLinks(first).Single().Index == 2, "Terrain on adjacent positions only");
         Check(PathInspectorViewModel.AdjacentLinks([first[1], first[0], first[2]]).Count == 0,

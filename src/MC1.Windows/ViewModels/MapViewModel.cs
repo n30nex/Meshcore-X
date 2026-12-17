@@ -317,7 +317,7 @@ public sealed partial class MapViewModel : ViewModelBase
     }
 
     /// <summary>Draws a route through the given repeater hashes (ending at this radio).</summary>
-    public void ShowPath(List<byte[]> hops)
+    public void ShowPath(List<byte[]> hops, bool trace = false)
     {
         _pathMarkers = new();
         var points = new List<(double Lat, double Lon)>();
@@ -332,7 +332,7 @@ public sealed partial class MapViewModel : ViewModelBase
         }
         var unresolved = 0;
         var lookup = Core.Contacts.LookupPath();
-        var relays = hops.Select(h => MapLabTools.Relay(lookup, h)).ToList();
+        var relays = hops.Select(h => MapLabTools.Relay(lookup, h, trace)).ToList();
         relays.Add(new("Local radio", SelfLocation?.Lat, SelfLocation?.Lon));
         _pathForInspection = new("Selected path", default, relays);
         for (var i = 0; i < hops.Count; i++)
