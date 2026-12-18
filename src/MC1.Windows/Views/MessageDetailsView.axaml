@@ -14,7 +14,7 @@
         <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:DetailRow">
-              <Grid ColumnDefinitions="150,*" MinHeight="30">
+              <Grid ToolTip.Tip="{Binding Hint}" ColumnDefinitions="150,*" MinHeight="30">
                 <TextBlock Text="{Binding Label}" Classes="secondary" VerticalAlignment="Center" />
                 <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" TextWrapping="Wrap" />
               </Grid>
@@ -24,7 +24,7 @@
       </Border>
       <StackPanel IsVisible="{Binding HasHops}">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="section" Text="{l:T 'PATH'}" />
+          <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Hops}" Classes="section" Text="{l:T 'PATH'}" />
           <Button Grid.Column="1" Classes="link" Content="{l:T 'Show on map'}" Command="{Binding ShowPathOnMapCommand}" IsVisible="{Binding CanShowPathOnMap}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
         </Grid>
         <Border Classes="group">
@@ -33,7 +33,7 @@
               <DataTemplate x:DataType="vm:PathHopRow">
                 <Grid ColumnDefinitions="Auto,*" MinHeight="34">
                   <Border Classes="chip" VerticalAlignment="Center" Margin="0,0,10,0">
-                    <TextBlock Text="{Binding Hash}" Classes="mono" FontSize="12" />
+                    <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.HopId}" Text="{Binding Hash}" Classes="mono" FontSize="12" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Name}" />
@@ -46,7 +46,7 @@
         </Border>
       </StackPanel>
       <StackPanel IsVisible="{Binding HasRepeats}">
-        <TextBlock Classes="section" Text="{l:T 'HEARD REPEATS'}" />
+        <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Repeats}" Classes="section" Text="{l:T 'HEARD REPEATS'}" />
         <Border Classes="group">
           <ItemsControl ItemsSource="{Binding Repeats}">
             <ItemsControl.ItemTemplate>

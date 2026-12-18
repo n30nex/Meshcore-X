@@ -25,6 +25,8 @@ public partial class App : Application
         {
 #if XCAN_MAP_LAB
             Name = "MeshCore-XCAN · Map Lab (test)";
+#elif XCAN_WORKSPACE_PREVIEW
+            Name = "MeshCore-XCAN · 1.4 Preview";
 #endif
             _core = new MeshApp();
             AppHost.Core = _core;
@@ -33,6 +35,7 @@ public partial class App : Application
             _core.Log.Info("App", $"MeshCore-XCAN {typeof(App).Assembly.GetName().Version} starting ({System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})");
             AppHost.ApplyTheme = ApplyTheme;
             ApplyTheme(_core.Settings.Current.Theme);
+            WorkspaceAccent.Attach(_core.Settings);
             L.SetLanguage(L.Resolve(_core.Settings.Current.Language));
             _core.Log.Info("App", $"Language: {L.Code} (Windows: {L.SystemUiCulture.Name})");
             AppHost.ChangeLanguage = ChangeLanguage;
@@ -49,6 +52,7 @@ public partial class App : Application
             // stutter while MeshCore sets itself up).
             // A zero unread count won't fire UnreadChanged. Show the correct profile title immediately.
             _window = new MainWindow { Title = Name };
+            _window.RestorePlacement();
             dialogs.Owner = _window;
             desktop.MainWindow = _window;
             AppHost.ActivateWindow = ActivateMainWindow;
@@ -68,8 +72,12 @@ public partial class App : Application
                 _core.Messages.AppIsForeground = true;
                 AppHost.Main?.OnWindowActivated();
             };
-            _window.Deactivated += (_, _) => _core.Messages.AppIsForeground = _window.WindowState != WindowState.Minimized && _window.IsVisible && _window.IsActive;
-            desktop.ShutdownRequested += (_, _) => _quitting = true;
+            _window.Deactivated += (_, _) =>
+            {
+                _core.Messages.AppIsForeground = _window.WindowState != WindowState.Minimized && _window.IsVisible && _window.IsActive;
+                AppHost.Main?.Search.Close();
+            };
+            desktop.ShutdownRequested += (_, _) => { _window.SavePlacement(); _quitting = true; };
             // Started by Windows at sign-in: stay in the notification area unless the user wants the window.
             var autoStarted = desktop.Args?.Contains("--autostart", StringComparer.OrdinalIgnoreCase) == true;
             if (autoStarted && _core.Settings.Current.StartMinimized)
@@ -191,6 +199,7 @@ public partial class App : Application
         _quitting = true;
         try
         {
+            _window?.SavePlacement();
             if (_core is not null)
             {
                 var dispose = _core.DisposeAsync().AsTask();

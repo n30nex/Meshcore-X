@@ -13,6 +13,7 @@ public partial class PathComparisonView : UserControl
     private PathComparisonViewModel? _vm;
     private bool _fitPending;
     private RenderTargetBitmap? _image;
+    internal bool StartWithPreview { get; init; }
 
     public PathComparisonView()
     {
@@ -25,6 +26,7 @@ public partial class PathComparisonView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         Bind(DataContext as PathComparisonViewModel);
+        if (StartWithPreview) ShowPreview();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -115,7 +117,9 @@ public partial class PathComparisonView : UserControl
         if (_vm != null && Preview.IsVisible) DrawDiagram(true);
     }
 
-    private void OpenPreview(object? sender, RoutedEventArgs e)
+    private void OpenPreview(object? sender, RoutedEventArgs e) => ShowPreview();
+
+    private void ShowPreview()
     {
         Delay.IsChecked = false;
         Comparison.IsVisible = false;

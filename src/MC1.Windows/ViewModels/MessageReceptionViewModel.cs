@@ -64,18 +64,23 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         _summary = summary;
         _service = service;
         _radio = item.Record!.RadioId;
+        Conversation = item.Conversation;
         _outgoing = item.IsOutgoing;
         Origin = item.IsOutgoing ? "Me" : item.SenderDisplay;
         _channelName = item.Conversation.Channel?.DisplayName ?? "Channel";
         var scope = service.Region.Length > 0 ? $"{_channelName} · {service.Region}" : _channelName;
-        Caption = $"{scope}   /   {item.Time.LocalDateTime:MMM d, HH:mm:ss}   /   {local.PacketHash}";
+        Caption = $"{scope}   ·   {item.Time.LocalDateTime:MMM d, HH:mm:ss}";
         Body = item.Body;
         Present([]);
     }
 
     public string Origin { get; }
+    public ConversationViewModel Conversation { get; }
     public string Caption { get; }
     public string Body { get; }
+    public string PacketHash => _local.PacketHash;
+    [ObservableProperty] private int _page;
+    [ObservableProperty] private PathComparisonViewModel? _comparison;
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _total = "";
@@ -83,6 +88,25 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanCompare))]
     private IReadOnlyList<ReceptionRow> _timeline = [];
     public bool CanCompare => Timeline.Count >= 2;
+
+    internal bool Matches(BeaconChatLocal packet, BeaconChannelSummary? summary) =>
+        _summary == summary && _local.PacketHash == packet.PacketHash && _local.ChannelHash == packet.ChannelHash &&
+        _local.Receptions.Count == packet.Receptions.Count && _local.Receptions.Zip(packet.Receptions).All(pair =>
+            pair.First.ReceivedAt == pair.Second.ReceivedAt && pair.First.Snr == pair.Second.Snr &&
+            pair.First.Rssi == pair.Second.Rssi && pair.First.Hops.SequenceEqual(pair.Second.Hops));
+
+    internal void RestorePair(PathComparisonViewModel previous)
+    {
+        if (Comparison is not { } current) return;
+        ArrivalChoice? Find(ArrivalChoice old) => current.Choices.FirstOrDefault(c =>
+            c.Row.ObserverId == old.Row.ObserverId && c.Row.At == old.Row.At &&
+            c.Row.Hops.Select(h => h.Point.Hash).SequenceEqual(old.Row.Hops.Select(h => h.Point.Hash)));
+        if (Find(previous.A) is { } a && Find(previous.B) is { } b && a.Index != b.Index)
+        {
+            current.IndexA = a.Index;
+            current.IndexB = b.Index;
+        }
+    }
 
     public async Task LoadAsync(CancellationToken ct)
     {
@@ -117,12 +141,17 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             Status = "Loading receiver locations…";
             try { _locations = await _service.GetObserverLocationsAsync(receipts.Select(r => r.Iata), ct); }
             catch (BeaconException) { Status = "Receiver positions unavailable. Replay still shows the recorded paths."; return; }
-            Status = "Receiver counts include reporting stations across all regions. They don’t indicate who read the message.";
+            Status = "Beacon counts reporting stations across all regions. They don’t indicate who read the message.";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (BeaconException e) { Status = e.Message + " Showing local history."; }
         catch (Exception) { Status = "Some details couldn’t be loaded. Showing available paths."; }
-        finally { Busy = false; }
+        finally
+        {
+            if (CanCompare && !ct.IsCancellationRequested)
+                Comparison = new PathComparisonViewModel(Timeline, BuildRoutes());
+            Busy = false;
+        }
     }
 
     private void Present(IReadOnlyList<BeaconReception> receipts)
@@ -194,14 +223,22 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private Task Compare(ReceptionRow? selected) => Guard(async () =>
+    private Task Compare(ReceptionRow? selected) => OpenComparison(selected, false);
+
+    [RelayCommand]
+    private Task Export() => OpenComparison(null, true);
+
+    [RelayCommand]
+    private Task Repeaters() => Guard(() => Services.MapLabTools.InspectAsync(BuildRoutes()));
+
+    private Task OpenComparison(ReceptionRow? selected, bool preview) => Guard(async () =>
     {
-        if (!CanCompare || Busy) return;
-        var vm = new PathComparisonViewModel(Timeline, BuildRoutes());
+        if (!CanCompare || Busy || Core.Messages.ScreenLocked || _radio != Core.RadioId) return;
+        var vm = Comparison ??= new PathComparisonViewModel(Timeline, BuildRoutes());
         if (selected != null && vm.Choices.FirstOrDefault(c => ReferenceEquals(c.Row, selected)) is { } chosen)
             vm.IndexB = chosen.Index;
-        var view = new Views.PathComparisonView { DataContext = vm };
-        await AppHost.Dialogs.ShowDialog(view, $"{_channelName} · Compare two arrivals", 1020, 730);
+        var view = new Views.PathComparisonView { DataContext = vm, StartWithPreview = preview };
+        await AppHost.Dialogs.ShowDialog(view, $"{_channelName} · Compare paths", 1020, 730);
     }, "Could not compare paths");
 
     [RelayCommand]

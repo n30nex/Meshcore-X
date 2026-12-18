@@ -60,7 +60,8 @@
                 <StackPanel Spacing="5">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="{Binding Receiver}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="1" Text="{Binding Signal}" Classes="caption" VerticalAlignment="Center" MaxWidth="184" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Text="{Binding Signal}" Classes="caption" VerticalAlignment="Center" MaxWidth="184" TextWrapping="Wrap"
+                               ToolTip.Tip="SNR measures signal above noise in dB. RSSI measures received power in dBm. Each value is local to that receiver."/>
                   </Grid>
                   <SelectableTextBlock Text="{Binding Route}" TextWrapping="Wrap" />
                   <TextBlock Classes="hint" Text="{Binding Details}" />

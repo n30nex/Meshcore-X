@@ -135,10 +135,13 @@ internal static class PerformanceChecks
             null, new BeaconService("YKF"));
         Check(vm.Caption.StartsWith("#ykf · YKF", StringComparison.Ordinal) && vm.CanCompare &&
             vm.BuildRoutes().Count == 2, "Hashtag reception details and A/B routes");
+        ChatInspectorChecks.Run(app, chat);
 
         channel.Secret = new byte[16];
         app.Db.UpsertChannel(channel);
-        Check(!ConversationViewModel.Create("ch:2", null!)!.IsBeaconChannel, "Custom-key hashtags stay out of Beacon");
+        var privateChat = ConversationViewModel.Create("ch:2", null!)!;
+        Check(!privateChat.IsBeaconChannel, "Custom-key hashtags stay out of Beacon");
+        ChatInspectorChecks.Excluded(app, privateChat);
     }
 
     private static void CheckInspection(MeshApp app, string radio)

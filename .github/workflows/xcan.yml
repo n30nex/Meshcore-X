@@ -33,6 +33,8 @@ jobs:
         run: dotnet test tests/MC1.Core.Tests -c Release
       - name: Check chat refresh, packet matching and route replay offline
         run: dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-performance
+      - name: Exercise the workspace with simulated traffic and no network requests
+        run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark workspace
       - name: Build self-contained executable
         run: ./publish.ps1 -Runtimes win-x64
       - name: Package and verify

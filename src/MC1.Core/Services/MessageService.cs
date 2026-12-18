@@ -123,7 +123,7 @@ public sealed class MessageService
             if (!IsSeenOnArrival(DmKey(contact.Id))) _app.Db.IncrementContactUnread(contact.Id, mention);
             else _app.Db.ClearContactUnread(contact.Id);
             var s = _app.Settings.Current;
-            if (s.NotificationsEnabled && s.NotifyDirectMessages && !contact.IsMuted && !IsConversationOpen(DmKey(contact.Id)))
+            if (s.AllowsDirectAlert(contact) && !IsConversationOpen(DmKey(contact.Id)))
                 _app.Notifier.ShowMessage(contact.DisplayName, Mecp.MecpCatalog.DisplayText(text), DmKey(contact.Id), allowReply: true);
         }
         _app.Notify(DataKind.Messages, DmKey(contact.Id), msg.Id);
@@ -177,9 +177,7 @@ public sealed class MessageService
         var key = ChannelKey(m.ChannelIndex);
         if (!IsSeenOnArrival(key)) _app.Db.IncrementChannelUnread(radioId, m.ChannelIndex, mention);
         var s = _app.Settings.Current;
-        var level = (NotificationLevel)(channel?.NotificationLevel ?? 0);
-        if (channel is not null && s.NotificationsEnabled && s.NotifyChannelMessages && !IsConversationOpen(key) &&
-            (level == NotificationLevel.All || (level == NotificationLevel.MentionsOnly && mention)))
+        if (channel is not null && s.AllowsChannelAlert(channel, mention) && !IsConversationOpen(key))
             _app.Notifier.ShowMessage($"{channel.DisplayName}", sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}", key, allowReply: true);
         _app.Notify(DataKind.Messages, key, msg.Id);
         _app.Notify(DataKind.Conversations);

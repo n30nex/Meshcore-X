@@ -22,7 +22,7 @@ public sealed class ContactService(MeshApp app)
         {
             app.Log.Info("Contacts", $"Discovered new node: {node.Name} ({node.ContactType})");
             var s = app.Settings.Current;
-            if (s.NotificationsEnabled && s.NotifyNewContacts)
+            if (s.AllowsAlerts() && s.NotifyNewContacts)
                 app.Notifier.ShowInfo(L.T("New node discovered"), $"{node.Name} ({TypeName(node.ContactType)})", "discover");
         }
     }

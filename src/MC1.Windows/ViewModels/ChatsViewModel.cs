@@ -40,8 +40,11 @@ public sealed partial class ConversationListItem : ObservableObject
     public bool ShowIcon => Kind != ChatFilter.Direct;
 }
 
-/// <summary>A heading in the chat list ("Pinned", "Chats"), shown when some of the listed chats are pinned.</summary>
-public sealed record ChatSectionHeader(string Title);
+public sealed record ChatSectionHeader(ChatFilter Group, string Title, int Count, int Unread, bool Expanded)
+{
+    public bool HasUnread => Unread > 0;
+    public string AccessibleName => $"{Title}, {Count} chats, {Unread} unread, {(Expanded ? "expanded" : "collapsed")}";
+}
 
 public sealed partial class ChatsViewModel : ViewModelBase
 {
@@ -64,7 +67,11 @@ public sealed partial class ChatsViewModel : ViewModelBase
 
     /// <summary>The chats shown (after search and filter), in list order.</summary>
     public ObservableCollection<ConversationListItem> Conversations { get; } = new();
-    /// <summary>What the list shows: <see cref="Conversations"/> with "Pinned" and "Chats" headings when some are pinned.</summary>
+    // The All group is for pins, which appear once even in a filtered list.
+    private readonly HashSet<ChatFilter> _collapsed = [];
+    private readonly HashSet<ChatFilter> _collapsedResults = [];
+    private HashSet<ChatFilter> Collapsed => Search.Length == 0 ? _collapsed : _collapsedResults;
+    private static ChatFilter GroupOf(ConversationListItem row) => row.IsPinned ? ChatFilter.All : row.Kind;
     public ObservableCollection<object> ListRows { get; } = new();
     /// <summary>Every conversation regardless of the current search/filter.</summary>
     public IReadOnlyList<ConversationListItem> AllItems => _all;
@@ -85,8 +92,23 @@ public sealed partial class ChatsViewModel : ViewModelBase
 
     public IReadOnlyList<ChatFilter> Filters { get; } = Enum.GetValues<ChatFilter>();
 
-    partial void OnSearchChanged(string value) => ApplyFilter();
-    partial void OnFilterChanged(ChatFilter value) => ApplyFilter();
+    partial void OnSearchChanged(string value)
+    {
+        _collapsedResults.Clear();
+        ApplyFilter();
+    }
+    partial void OnFilterChanged(ChatFilter value)
+    {
+        if (value != ChatFilter.All) _collapsed.Remove(value);
+        ApplyFilter();
+    }
+
+    [RelayCommand]
+    private void ToggleSection(ChatSectionHeader header)
+    {
+        if (!Collapsed.Remove(header.Group)) Collapsed.Add(header.Group);
+        ApplyFilter();
+    }
 
     private bool _rebuilding;
 
@@ -135,8 +157,17 @@ public sealed partial class ChatsViewModel : ViewModelBase
         if (item is null) return;
         Filter = ChatFilter.All;
         Search = "";
+        if (_collapsed.Remove(GroupOf(item))) ApplyFilter();
         Selected = Conversations.FirstOrDefault(c => c.Key == key) ?? item;
         ReopenActive(key);
+    }
+
+    public void OpenSearchResult(string key, string? messageId)
+    {
+        OpenByKeyForce(key);
+        if (Active is not { } chat || chat.Key != key) return;
+        ReopenActive(key);
+        if (messageId != null) chat.RevealMessage(messageId);
     }
 
     public void Reload()
@@ -270,24 +301,28 @@ public sealed partial class ChatsViewModel : ViewModelBase
         {
             Conversations.Clear();
             ListRows.Clear();
-            var anyPinned = items.Any(i => i.IsPinned);
-            var othersHeaded = false;
-            if (anyPinned) ListRows.Add(new ChatSectionHeader(L.T("Pinned")));
-            foreach (var i in items)
+            var groups = items.ToLookup(GroupOf);
+            foreach (var kind in new[] { ChatFilter.All, ChatFilter.Channels, ChatFilter.Direct, ChatFilter.Rooms })
             {
-                if (anyPinned && !i.IsPinned && !othersHeaded)
+                if (!groups.Contains(kind)) continue;
+                var group = groups[kind];
+                var title = kind switch
                 {
-                    ListRows.Add(new ChatSectionHeader(L.T("Chats")));
-                    othersHeaded = true;
-                }
-                Conversations.Add(i);
-                ListRows.Add(i);
+                    ChatFilter.All => L.T("Pinned"),
+                    ChatFilter.Channels => L.T("Channels"),
+                    ChatFilter.Direct => L.T("Direct"),
+                    _ => L.T("Rooms"),
+                };
+                var expanded = !Collapsed.Contains(kind);
+                ListRows.Add(new ChatSectionHeader(kind, title, group.Count(), group.Where(c => !c.IsMuted).Sum(c => c.Unread), expanded));
+                if (!expanded) continue;
+                foreach (var row in group) { Conversations.Add(row); ListRows.Add(row); }
             }
             // Keep the active conversation without recreating it.
             Selected = selectedKey is null ? null : Conversations.FirstOrDefault(c => c.Key == selectedKey);
         }
         finally { _rebuilding = false; }
-        IsEmpty = Conversations.Count == 0;
+        IsEmpty = items.Count == 0;
         UpdateEmptyState();
     }
 
@@ -513,7 +548,8 @@ public sealed partial class ChatsViewModel
     {
         Reload();
         var item = _all.FirstOrDefault(c => c.Key == key);
-        if (item is null && key.StartsWith("dm:") && Core.Db.GetContact(key[3..]) is { } c)
+        if (item is null && key.StartsWith("dm:") && Core.Db.GetContact(key[3..]) is { IsBlocked: false } c &&
+            c.RadioId == Core.RadioId)
         {
             item = new ConversationListItem
             {
@@ -526,6 +562,7 @@ public sealed partial class ChatsViewModel
         if (item is null) return;
         Filter = ChatFilter.All;
         Search = "";
+        _collapsed.Remove(GroupOf(item));
         ApplyFilter();
         Selected = Conversations.FirstOrDefault(x => x.Key == key);
         _main.Navigate(Page.Chats);

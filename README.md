@@ -8,6 +8,8 @@ A Canadian community edition of MeshCore-X for Windows x64. Choose a local IATA 
 
 **New in 1.3.1** — Open a standard hashtag channel such as **#ykf** and select a receiver count to compare paths, check arrival times or replay the routes. Keep RX logging enabled. XCAN also uses your existing captures and keeps your selected Beacon region.
 
+**1.4 workspace preview** is in development. This branch adds a Home dashboard, a reception inspector beside chat, Ctrl+K search, a layered map, local signal history and notification rules. See the [preview guide](XCAN.md#14-workspace-preview) for the separate test profile and build instructions. The public download above remains the stable version.
+
 ![First-launch region picker](docs/images/xcan-region.png)
 
 **Map tools** — Compare two arrivals of the same channel message on a map. Inspect unknown relays, check terrain between adjacent nodes and save a redacted diagram for Discord. Use the RX heatmap to explore recent links, compare antenna test periods or browse regional repeaters and their advert history.

@@ -1,0 +1,139 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MC1.Core.Models;
+using MC1.Core.Services;
+using MC1.Windows.Controls;
+using MC1.Windows.Services;
+
+namespace MC1.Windows.ViewModels;
+
+public sealed record HomeRepeater(ActivityStation Station, int Count, string Heard, double Share);
+
+public sealed partial class HomeViewModel : ViewModelBase
+{
+    public MainWindowViewModel Main { get; }
+    public MapRegionFeed Regional => Main.Map.Regional;
+    private readonly MapActivityFeed _feed;
+    private bool _usingDailyActivity;
+
+    public HomeViewModel(MainWindowViewModel main)
+    {
+        Main = main;
+        _feed = new MapActivityFeed(messages: true, Update);
+    }
+
+    [ObservableProperty] private string _received = "—";
+    [ObservableProperty] private string _sent = "—";
+    [ObservableProperty] private string _heard = "—";
+    [ObservableProperty] private string _status = "";
+    [ObservableProperty] private IReadOnlyList<HomeRepeater> _stations = [];
+    [ObservableProperty] private IReadOnlyList<MapRoute> _routes = [];
+    [ObservableProperty] private IReadOnlyList<MapMarker> _markers = [];
+    [ObservableProperty] private IReadOnlyList<MapPolyline> _lines = [];
+    [ObservableProperty] private double _latitude;
+    [ObservableProperty] private double _longitude;
+    [ObservableProperty] private double _zoom = 4;
+    [ObservableProperty] private bool _showMap;
+    [ObservableProperty] private string _mapNote = "";
+    public bool Metric => Core.Settings.Current.UseMetricUnits;
+
+    public void Activate()
+    {
+        OnPropertyChanged(nameof(Metric));
+        Update(null, "Loading local history…");
+        Regional.Start();
+        _feed.Start();
+    }
+
+    public void Deactivate()
+    {
+        _feed.Stop();
+        Regional.Stop();
+    }
+
+    private void Update(MapSnapshot? data, string notice)
+    {
+        if (data is null)
+        {
+            Received = Sent = Heard = "—";
+            Status = notice;
+            Routes = [];
+            Stations = [];
+            Markers = [];
+            Lines = [];
+            ShowMap = false;
+            MapNote = notice;
+            return;
+        }
+        var report = data.Activity;
+        var repeaters = report.Rows.Where(r => r.Station.IsRepeater).ToArray();
+        Heard = repeaters.Length.ToString("N0");
+        Received = data.Messages.Rx.ToString("N0");
+        Sent = data.Messages.Tx.ToString("N0");
+        Status = $"{report.A.Counts.Total:N0} RX captures · Updated {Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime:t}";
+        Stations = repeaters.Take(5).Select(r => new HomeRepeater(r.Station, r.A!.Total,
+            Formatters.AgoMs(r.A.LastMs), 100d * r.A.Total / repeaters[0].A!.Total)).ToArray();
+        Routes = data.Routes.Take(5).ToArray();
+
+        var live = data.LiveStations.ToArray();
+        var lines = data.LiveRoutes.Take(8).SelectMany(r => r.Segments("#058C95", thickness: 2)).ToArray();
+        _usingDailyActivity = live.Length == 0 && lines.Length == 0;
+        var rows = !_usingDailyActivity ? live : report.Rows.Where(r => r.Station.Located).ToArray();
+        var markers = rows.Select(r => new MapMarker
+        {
+            Id = r.Station.Key, Latitude = r.Station.Lat, Longitude = r.Station.Lon,
+            Label = r.Station.Name, Kind = r.Station.IsRepeater ? MapMarkerKind.Repeater : MapMarkerKind.Chat,
+            Color = live.Length > 0 ? "#007E85" : "#64748B"
+        }).ToList();
+        if (Core.SelfInfo is { } s && (s.Latitude != 0 || s.Longitude != 0))
+            markers.Add(new MapMarker { Id = "self", Kind = MapMarkerKind.Self, Latitude = s.Latitude, Longitude = s.Longitude, Label = s.Name });
+        var points = markers.Select(m => (Lat: m.Latitude, Lon: m.Longitude)).Concat(lines.SelectMany(l => l.Points)).ToArray();
+        var hasActivity = rows.Length > 0 || lines.Length > 0;
+        ShowMap = Core.Settings.Current.ShowMapPreviews && hasActivity;
+        MapNote = !Core.Settings.Current.ShowMapPreviews ? "Map previews are off in Settings."
+            : !hasActivity ? "A map appears here when your RX log includes a station with a known position."
+            : live.Length > 0 || lines.Length > 0 ? "Last 15 min · Recent paths and stations"
+            : "Last 24 h · No mapped activity in the last 15 min";
+        if (!ShowMap) return;
+        var north = points.Max(p => p.Lat);
+        var south = points.Min(p => p.Lat);
+        var east = points.Max(p => p.Lon);
+        var west = points.Min(p => p.Lon);
+        Longitude = (west + east) / 2;
+        Latitude = (north + south) / 2;
+        Zoom = Math.Min(12, MapMath.FitZoom(north, south, west, east, 280, 190, 24));
+        Lines = lines;
+        Markers = markers;
+    }
+
+    [RelayCommand] private void OpenChats() => Main.Navigate(Page.Chats);
+    [RelayCommand] private void OpenRadio() => Main.Navigate(Page.Radio);
+    [RelayCommand] private void OpenMap() => Main.Navigate(Page.Map);
+    [RelayCommand] private void ViewActivity()
+    {
+        Main.Navigate(Page.Map);
+        Main.Map.ShowLive = true;
+        if (ShowMap)
+        {
+            if (_usingDailyActivity) Main.Map.ShowHeat = true;
+            Main.Map.FitPoints(Markers.Select(m => (m.Latitude, m.Longitude)).Concat(Lines.SelectMany(l => l.Points)).ToArray());
+        }
+    }
+
+    [RelayCommand]
+    private void OpenRepeater(HomeRepeater repeater)
+    {
+        var s = repeater.Station;
+        if (!s.Located) return;
+        Main.Navigate(Page.Map);
+        Main.Map.CenterOn(s.Lat, s.Lon, 12, s.Name);
+    }
+
+    [RelayCommand]
+    private void OpenRoute(MapRoute route)
+    {
+        Main.Navigate(Page.Map);
+        Main.Map.ShowPath(route.Route.Points.Where(p => p.Hash != null)
+            .Select(p => Convert.FromHexString(p.Hash!)).ToList());
+    }
+}

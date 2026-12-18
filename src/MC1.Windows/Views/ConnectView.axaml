@@ -64,7 +64,7 @@
                     <TextBlock Text="{Binding AddressText}" Classes="caption mono" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <TextBlock Text="{Binding Signal}" Classes="caption" HorizontalAlignment="Right" />
+                    <TextBlock ToolTip.Tip="Bluetooth signal strength between your PC and the radio. A value closer to zero indicates a stronger Bluetooth link." Text="{Binding Signal}" Classes="caption" HorizontalAlignment="Right" />
                     <TextBlock Text="{l:T 'Paired'}" Classes="tertiary" IsVisible="{Binding IsPaired}" HorizontalAlignment="Right" />
                   </StackPanel>
                 </Grid>

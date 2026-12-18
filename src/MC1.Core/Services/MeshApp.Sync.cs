@@ -163,6 +163,7 @@ public sealed partial class MeshApp
             SetSync(new SyncProgress("Channels", 0, 0));
             await Channels.SyncAsync(ct).ConfigureAwait(false);
             session.RequestMessageDrain();
+            LastSyncRadioId = RadioId;
             LastSyncAt = DateTimeOffset.Now;
         }
         catch (Exception ex) when (ex is not OperationCanceledException && session.IsRunning)

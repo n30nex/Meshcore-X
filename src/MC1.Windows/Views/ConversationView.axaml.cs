@@ -14,13 +14,29 @@ public partial class ConversationView : UserControl
 {
     private ConversationViewModel? _vm;
     private bool _stickToBottom = true;
+    private int _newMessages;
+    private MessageItemViewModel? _anchor;
+    private int _scrollRequest;
+    private bool _placingMessage;
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMinutes(1) };
 
     public ConversationView()
     {
         InitializeComponent();
+        _clock.Tick += (_, _) =>
+        {
+            if (_vm == null || !IsEffectivelyVisible) return;
+            foreach (var message in _vm.Messages) message.RefreshTime();
+        };
+        AttachedToVisualTree += (_, _) => _clock.Start();
+        DetachedFromVisualTree += (_, _) => _clock.Stop();
+        Workspace.SizeChanged += (_, _) => ArrangeInspector();
+        InspectorSplitter.DragCompleted += (_, _) => RememberPanelWidth();
+        InspectorSplitter.KeyUp += (_, e) => { if (e.Key is Key.Left or Key.Right) RememberPanelWidth(); };
         Composer.AddHandler(KeyDownEvent, Composer_OnKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Scroller.ScrollChanged += (_, e) =>
         {
+            if (_placingMessage) return;
             var distance = Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y;
             // Content grew (new message laid out, picture loaded) while following the end: keep following it.
             if (_stickToBottom && e.OffsetDelta.Y == 0 && (e.ExtentDelta.Y > 0 || e.ViewportDelta.Y != 0))
@@ -29,9 +45,10 @@ public partial class ConversationView : UserControl
                 return;
             }
             _stickToBottom = distance < 80;
-            JumpButton.IsVisible = distance > 400;
+            if (_stickToBottom) _newMessages = 0;
+            UpdateJump(distance);
         };
-        Scroller.SizeChanged += (_, _) => { if (_stickToBottom) ScrollToEnd(); };
+        Scroller.SizeChanged += (_, _) => { if (_stickToBottom && !_placingMessage) ScrollToEnd(); };
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -42,17 +59,24 @@ public partial class ConversationView : UserControl
             _vm.MessagesAppended -= OnMessagesAppended;
             _vm.FocusComposerRequested -= FocusComposer;
             _vm.DividerPlaced -= ScrollToDivider;
+            _vm.RevealRequested -= Reveal;
             _vm.PropertyChanged -= OnVmPropertyChanged;
         }
         _vm = DataContext as ConversationViewModel;
+        _newMessages = 0;
+        _anchor = null;
+        ArrangeInspector();
+        UpdateJump(0);
         ApplyAppearance();
         if (_vm is null) return;
         _vm.PropertyChanged += OnVmPropertyChanged;
         _vm.MessagesAppended += OnMessagesAppended;
         _vm.FocusComposerRequested += FocusComposer;
         _vm.DividerPlaced += ScrollToDivider;
+        _vm.RevealRequested += Reveal;
         _stickToBottom = true;
-        if (_vm.HasNewDivider) ScrollToDivider();
+        if (_vm.SearchMatch is { } match) Reveal(match);
+        else if (_vm.HasNewDivider) ScrollToDivider();
         else ScrollToEnd();
         Dispatcher.UIThread.Post(FocusComposer, DispatcherPriority.Background);
     }
@@ -60,6 +84,82 @@ public partial class ConversationView : UserControl
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs pe)
     {
         if (pe.PropertyName == nameof(ConversationViewModel.Appearance)) ApplyAppearance();
+        if (pe.PropertyName is nameof(ConversationViewModel.InspectedMessage) or nameof(ConversationViewModel.ReceptionPanelWidth))
+            ArrangeInspector();
+    }
+
+    private void RememberPanelWidth()
+    {
+        var width = Math.Round(Workspace.ColumnDefinitions[2].Width.Value);
+        if (width >= 330 && width != AppHost.Core.Settings.Current.ReceptionPanelWidth)
+            AppHost.Core.Settings.Update(s => s.ReceptionPanelWidth = width);
+    }
+
+    private void ArrangeInspector()
+    {
+        var selected = _vm?.InspectedMessage;
+        var anchor = selected ?? _anchor;
+        var newSelection = selected != null && selected != _anchor;
+        var position = anchor == null ? null : MessageContainer(anchor)?.TranslatePoint(default, Scroller);
+        _anchor = selected;
+        var dockRight = selected != null && Workspace.Bounds.Width >= 730;
+        var below = selected != null && !dockRight;
+        var changingDock = below != (Grid.GetRow(Inspector) == 1);
+        var pane = Workspace.ColumnDefinitions[2];
+        pane.MinWidth = dockRight ? 330 : 0;
+        pane.MaxWidth = dockRight ? Math.Min(620, Workspace.Bounds.Width - 400) : 0;
+        pane.Width = new GridLength(dockRight ? Math.Clamp(_vm!.ReceptionPanelWidth, pane.MinWidth, pane.MaxWidth) : 0);
+        Workspace.ColumnDefinitions[1].Width = new GridLength(dockRight ? 5 : 0);
+        Workspace.RowDefinitions[1].Height = new GridLength(below ? Math.Max(0, Math.Min(Workspace.Bounds.Height * .46, Workspace.Bounds.Height - 245)) : 0);
+        InspectorSplitter.IsVisible = dockRight;
+        Grid.SetColumn(Inspector, below ? 0 : 2);
+        Grid.SetRow(Inspector, below ? 1 : 0);
+        // Rewrapping hundreds of earlier messages moves the selected one in the document.
+        // Preserve its viewport position unless a header shortcut selected a distant row.
+        if (anchor == null || position == null) return;
+        var y = position.Value.Y;
+        var visible = y >= -40 && y < Scroller.Viewport.Height;
+        if (!newSelection && !changingDock && (!visible || _stickToBottom)) return;
+        _stickToBottom = false;
+        PlaceMessage(anchor, visible ? Math.Max(0, y) : 30);
+    }
+
+    private Control? MessageContainer(MessageItemViewModel message)
+    {
+        var index = _vm?.Messages.IndexOf(message) ?? -1;
+        return index < 0 ? null : MessageList.ContainerFromIndex(index);
+    }
+
+    private void Reveal(MessageItemViewModel message)
+    {
+        _stickToBottom = false;
+        PlaceMessage(message, 40);
+    }
+
+    private void PlaceMessage(MessageItemViewModel message, double y)
+    {
+        int request = ++_scrollRequest;
+        _placingMessage = true;
+        void Place()
+        {
+            if (request != _scrollRequest) return;
+            if (Scroller.Content is not Visual content || MessageContainer(message) is not { } row) return;
+            if (row.Bounds.Height > Scroller.Viewport.Height)
+                row = row.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("bubble")) ?? row;
+            if (row.TranslatePoint(default, content) is not { } point) return;
+            var max = Math.Max(0, Scroller.Extent.Height - Scroller.Viewport.Height);
+            var top = Math.Min(y, Math.Max(0, Scroller.Viewport.Height - row.Bounds.Height - 6));
+            var target = Math.Clamp(point.Y - top, 0, max);
+            Scroller.Offset = new Vector(Scroller.Offset.X, target);
+            _stickToBottom = target >= max - 1;
+            UpdateJump(max - target);
+        }
+        Dispatcher.UIThread.Post(Place, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() =>
+        {
+            Place();
+            if (request == _scrollRequest) _placingMessage = false;
+        }, DispatcherPriority.ContextIdle);
     }
 
     /// <summary>Scrolls so the "New messages" line sits near the top (or to the end if everything new fits).</summary>
@@ -67,7 +167,7 @@ public partial class ConversationView : UserControl
     {
         void Go()
         {
-            if (_vm is null) return;
+            if (_vm is null || _vm.SearchMatch != null) return;
             var index = -1;
             for (var i = 0; i < _vm.Messages.Count; i++)
                 if (_vm.Messages[i].ShowNewDivider) { index = i; break; }
@@ -82,7 +182,7 @@ public partial class ConversationView : UserControl
             var target = Math.Clamp(p.Value.Y - 56, 0, max);
             Scroller.Offset = new Vector(Scroller.Offset.X, target);
             _stickToBottom = target >= max - 1;
-            JumpButton.IsVisible = max - target > 400;
+            UpdateJump(max - target);
         }
         Dispatcher.UIThread.Post(Go, DispatcherPriority.Background);
         Dispatcher.UIThread.Post(Go, DispatcherPriority.ContextIdle);
@@ -164,16 +264,35 @@ public partial class ConversationView : UserControl
         Styles.Add(st);
     }
 
-    private void OnMessagesAppended(bool outgoing)
+    private void UpdateJump(double distance)
+    {
+        JumpButton.IsVisible = distance > 120 || _newMessages > 0;
+        var compact = Scroller.Viewport.Height < 190;
+        var label = _newMessages > 0 ? L.Plural(_newMessages, "{0} new message", "{0} new messages") : L.T("Jump to latest");
+        JumpText.IsVisible = !compact || _newMessages > 0;
+        JumpText.Text = compact ? _newMessages.ToString() : label;
+        Avalonia.Automation.AutomationProperties.SetName(JumpButton, label);
+        ToolTip.SetTip(JumpButton, label);
+    }
+
+    private void OnMessagesAppended(bool outgoing, int arriving)
     {
         if (outgoing || _stickToBottom) ScrollToEnd();
-        else JumpButton.IsVisible = true;
+        else
+        {
+            _newMessages += arriving;
+            UpdateJump(Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y);
+        }
     }
 
     private void ScrollToEnd()
     {
-        Dispatcher.UIThread.Post(() => Scroller.ScrollToEnd(), DispatcherPriority.Background);
-        Dispatcher.UIThread.Post(() => Scroller.ScrollToEnd(), DispatcherPriority.ContextIdle);
+        _scrollRequest++;
+        _placingMessage = false;
+        _stickToBottom = true;
+        void End() { if (_stickToBottom) Scroller.ScrollToEnd(); }
+        Dispatcher.UIThread.Post(End, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(End, DispatcherPriority.ContextIdle);
     }
 
     private void FocusComposer()
@@ -214,14 +333,30 @@ public partial class ConversationView : UserControl
         {
             if (_vm.ShowMentions) _vm.ShowMentions = false;
             else if (_vm.ReplyingTo is not null) _vm.CancelReplyCommand.Execute(null);
+            else return;
+            e.Handled = true;
         }
     }
 
     private void JumpButton_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        _stickToBottom = true;
+        _newMessages = 0;
+        _vm?.ClearSearchMatch();
         ScrollToEnd();
         JumpButton.IsVisible = false;
+    }
+
+    private void Bubble_OnTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is not Border { DataContext: MessageItemViewModel item } || !item.Conversation.IsBeaconChannel) return;
+        // Let text selection, links, embedded maps and the reception button keep their own gestures.
+        for (var source = e.Source as Visual; source is not null && source != sender; source = source.GetVisualParent())
+        {
+            if (source is Button or Controls.MapControl or Border { Cursor: not null }) return;
+            if (source is Controls.MessageText text && (text.SelectionEnd != text.SelectionStart ||
+                item.Tokens.Any(t => t.Kind != MC1.Core.Utilities.LinkDetector.TokenKind.Text))) return;
+        }
+        item.Conversation.CompareBeaconCommand.Execute(item);
     }
 
     private static T? FindContext<T>(StyledElement? start) where T : class

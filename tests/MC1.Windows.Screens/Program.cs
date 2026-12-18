@@ -63,6 +63,14 @@ AppBuilder.Configure<App>()
 
 void Pump(int ms)
 {
+    if (only is ["workspace"])
+    {
+        // Run the dispatcher including timers used by the live feed and local RX matcher.
+        using var timeout = new CancellationTokenSource(ms);
+        Dispatcher.UIThread.MainLoop(timeout.Token);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        return;
+    }
     var until = DateTime.UtcNow.AddMilliseconds(ms);
     while (DateTime.UtcNow < until)
     {
@@ -88,12 +96,20 @@ AppHost.ApplyTheme = t => Application.Current!.RequestedThemeVariant = t == "Dar
 AppHost.ApplyTheme(theme);
 AppHost.Widget = new PreviewWidget();
 core.Settings.Update(s => { s.ShowLinkPreviews = false; s.ShowInlineImages = false; });
+WorkspaceAccent.Attach(core.Settings);
+var workspaceCheck = only is ["workspace"];
+if (workspaceCheck)
+{
+    TileService.Instance.OfflineOnly = true;
+    WorkspaceChecks.Seed(core);
+}
 
 // MC1_LANG=es renders everything in that language.
 if (Environment.GetEnvironmentVariable("MC1_LANG") is { Length: > 0 } lang) L.SetLanguage(lang);
 var vm = new MainWindowViewModel();
 AppHost.Main = vm;
 var win = new MainWindow { DataContext = vm, Width = 1280, Height = 820 };
+if (workspaceCheck) win.RestorePlacement();
 AppHost.ChangeLanguage = s => win.SwitchLanguage(s);
 dialogs.Owner = win;
 win.Show();
@@ -119,13 +135,27 @@ void ReportOverflow(string name)
 
 void Shot(string name)
 {
-    if (only is not null && !only.Contains(name)) return;
+    if (!workspaceCheck && only is not null && !only.Contains(name)) return;
     Pump(700);
     if (Environment.GetEnvironmentVariable("MC1_OVERFLOW") == "1") ReportOverflow(name);
     var frame = win.CaptureRenderedFrame();
     var path = Path.Combine(outDir, $"{name}-{theme.ToLowerInvariant()}.png");
     frame?.Save(path);
     Console.WriteLine("saved " + path);
+}
+
+if (workspaceCheck)
+{
+    try { WorkspaceChecks.Run(win, vm, Pump, Shot); }
+    finally
+    {
+        ViewModelBase.DetachAll();
+        win.Close();
+        Await(core.DisposeAsync().AsTask());
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Directory.Delete(root, recursive: true);
+    }
+    return;
 }
 
 // The start-up animation, frame by frame (made into a preview GIF by the build script).

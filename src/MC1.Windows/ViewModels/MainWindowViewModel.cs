@@ -8,7 +8,7 @@ using MC1.Windows.Services;
 
 namespace MC1.Windows.ViewModels;
 
-public enum Page { Chats, Contacts, Map, Tools, Radio, Settings, CoreScope }
+public enum Page { Chats, Contacts, Map, Tools, Radio, Settings, CoreScope, Home }
 
 public sealed partial class NavItem(Page page, string label, string iconKey) : ObservableObject
 {
@@ -31,8 +31,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Tools = new ToolsViewModel(this);
         Radio = new RadioViewModel(this);
         Settings = new SettingsViewModel(this);
+        Home = new HomeViewModel(this);
+        Search = new WorkspaceSearchViewModel(this);
         NavItems =
         new ObservableCollection<NavItem>([
+            new(Page.Home, L.T("Home"), "Icon.HomeOutline"),
             new(Page.Chats, L.T("Chats"), "Icon.ChatOutline"),
             new(Page.Contacts, L.T("Contacts"), "Icon.AccountMultipleOutline"),
             new(Page.Map, L.T("Map"), "Icon.MapOutline"),
@@ -40,9 +43,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             new(Page.Radio, L.T("Radio"), "Icon.RadioTower"),
             new(Page.Settings, L.T("Settings"), "Icon.CogOutline"),
         ]);
-        _selectedNav = NavItems[0];
+        _selectedNav = NavItems.First(n => n.Page == Page.Chats);
         _navCollapsed = Core.Settings.Current.NavCollapsed;
         _currentPage = Chats;
+        if (Core.Settings.Current.StartOnHome) Navigate(Page.Home);
+        Track(() => { Home.Deactivate(); Map.OnHidden(); Contacts.HideInspector(); Search.Close(); });
         _statusRefresh = new Debouncer(TimeSpan.FromMilliseconds(80), RefreshStatus);
         OnStatus(_statusRefresh.Trigger);
         OnData(c => { if (c.Kind is DataKind.Radio or DataKind.Conversations) _statusRefresh.Trigger(); });
@@ -50,13 +55,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             SyncCoreScope();
             OnPropertyChanged(nameof(RegionLabel));
+            RefreshHealth();
+            UpdateBatteryText();
         });
         Core.Settings.Changed += settingsChanged;
         Track(() => Core.Settings.Changed -= settingsChanged);
         SyncCoreScope();
         RefreshStatus();
+        var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        clock.Tick += (_, _) => RefreshHealth();
+        clock.Start();
+        Track(clock.Stop);
     }
 
+    public WorkspaceSearchViewModel Search { get; }
+    public HomeViewModel Home { get; }
     public ChatsViewModel Chats { get; }
     public ContactsViewModel Contacts { get; }
     public MapViewModel Map { get; }
@@ -161,8 +174,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedNavChanged(NavItem value)
     {
+        if (CurrentPage == Home) Home.Deactivate();
+        if (CurrentPage == Map) Map.OnHidden();
+        if (CurrentPage == Contacts) Contacts.HideInspector();
+        Search.Close();
         CurrentPage = value.Page switch
         {
+            Page.Home => Home,
             Page.Chats => Chats,
             Page.Contacts => Contacts,
             Page.Map => Map,
@@ -173,6 +191,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         };
         if (CurrentPage is CoreScopeViewModel shown) CoreScopePage = shown;
         Chats.SetVisible(value.Page == Page.Chats);
+        if (value.Page == Page.Home) Home.Activate();
         if (value.Page == Page.Map) Map.OnShown();
         if (value.Page == Page.Contacts) Contacts.Reload();
         if (value.Page == Page.Radio) Radio.OnShown();
@@ -234,7 +253,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         HasBattery = pct is not null && c.IsConnected;
         if (pct is { } p && c.Battery is { } b)
         {
-            BatteryText = $"{p}% · {b.Level / 1000.0:0.00} V";
+            UpdateBatteryText();
             BatteryIcon = p switch { >= 88 => "Icon.Battery", >= 63 => "Icon.Battery70", >= 38 => "Icon.Battery50", >= 13 => "Icon.Battery20", _ => "Icon.BatteryAlert" };
         }
         ContactsFull = c.ContactsFull;
@@ -254,11 +273,58 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             _pendingOffered = true;
             Dispatcher.UIThread.Post(() => _ = OfferPendingWriteAsync(), DispatcherPriority.Background);
         }
-        NavItems[0].Badge = UnreadTotal;
+        NavItems.First(n => n.Page == Page.Chats).Badge = UnreadTotal;
+        RefreshHealth();
         NavItems.First(n => n.Page == Page.Radio).Alert = c.Status is LinkStatus.Failed or LinkStatus.Reconnecting || ContactsFull;
     }
 
     private static readonly TimeSpan MessageSyncLabelDelay = TimeSpan.FromMilliseconds(500);
+
+    [ObservableProperty] private string _batteryHint = "";
+    [ObservableProperty] private string _syncAge = "";
+    [ObservableProperty] private string _syncHint = "";
+    [ObservableProperty] private string _beaconHealth = "";
+    [ObservableProperty] private string _beaconHint = "";
+    [ObservableProperty] private bool _beaconError;
+    [ObservableProperty] private bool _canReconnect;
+    [ObservableProperty] private string _reconnectHint = "";
+
+    private void UpdateBatteryText()
+    {
+        if (Core.BatteryPercent is not { } p || Core.Battery is not { } b) return;
+        var voltage = $"{b.Level / 1000.0:0.00} V";
+        BatteryText = Core.Settings.Current.AdvancedMode ? $"{p}% · {voltage}" : $"{p}%";
+        BatteryHint = $"Estimated radio battery · {p}% remaining · measured voltage {voltage}";
+    }
+
+    private void RefreshHealth()
+    {
+        var region = BeaconViewModel.CurrentRegion;
+        var health = BeaconService.StatusFor(region);
+        BeaconError = health?.Available == false;
+        BeaconHealth = region.Length == 0 ? "Beacon off" : health is null ? $"{region} · idle"
+            : BeaconError ? $"{region} · failed" : $"{region} · {Formatters.Ago(health.CheckedAt)}";
+        BeaconHint = region.Length == 0 ? "Choose a region to enable Beacon."
+            : health is null ? $"No Beacon lookups for {region} this session."
+            : $"Beacon · {region} · last request {(BeaconError ? "failed" : "succeeded")} {health.CheckedAt.LocalDateTime:g}" +
+                (BeaconError && health.LastSuccess is { } ok ? $"\nLast successful response {ok.LocalDateTime:g}" : "");
+        var synced = Core.LastSyncRadioId == Core.RadioId ? Core.LastSyncAt : null;
+        var failed = Core.SyncFailedAt.HasValue && Core.IsConnected;
+        SyncAge = failed ? "Sync failed" : synced is { } at ? $"Sync {Formatters.Ago(at)}" : "No sync yet";
+        SyncHint = failed ? Core.SyncFailure ?? "Radio sync failed"
+            : synced is { } time ? $"Last radio sync this session · {time.LocalDateTime:g}" : "No radio sync this session";
+        var target = Core.ReconnectTarget;
+        CanReconnect = Core.Status is LinkStatus.Disconnected or LinkStatus.Failed && target is not null;
+        ReconnectHint = target is null ? "" : $"Reconnect to {target.Describe()}";
+        if (CurrentPage == Contacts) Contacts.UpdateTimes();
+    }
+
+    [RelayCommand]
+    private async Task Reconnect()
+    {
+        if (Core.Status is LinkStatus.Disconnected or LinkStatus.Failed && Core.ReconnectTarget is { } target)
+            await Guard(() => Core.ConnectAsync(target), L.T("Reconnect"));
+    }
     private static readonly TimeSpan ReadyShown = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan SyncFailedShown = TimeSpan.FromSeconds(7);
 
@@ -373,6 +439,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Ui(() =>
         {
             var t = new ToastItem(title, body, onClick);
+            // A burst of messages after a sync must leave the composer accessible.
+            while (Toasts.Count >= 2) Toasts.RemoveAt(0);
             Toasts.Add(t);
             _ = Task.Delay(5000).ContinueWith(_ => Ui(() => Toasts.Remove(t)));
         });
@@ -383,8 +451,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         Ui(() =>
         {
-            Navigate(Page.Chats);
             Chats.OpenByKey(key);
+            Navigate(Page.Chats);
             AppHost.ActivateWindow?.Invoke();
         });
     }
@@ -395,7 +463,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Core.LoadOfflineRadio();
         Chats.Reload();
         // Reopen the chat that was on screen last time; messages that arrived since get a "New messages" line.
-        if (s.LastConversation?.Split('|', 2) is [var rid, var key] && rid == Core.RadioId && SelectedNav.Page == Page.Chats)
+        if (s.LastConversation?.Split('|', 2) is [var rid, var key] && rid == Core.RadioId && SelectedNav.Page is Page.Chats or Page.Home)
             Chats.OpenByKey(key);
         if (s.ConnectOnLaunch && s.LastConnection is { } last)
         {

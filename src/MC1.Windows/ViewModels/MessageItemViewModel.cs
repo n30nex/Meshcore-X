@@ -14,6 +14,12 @@ public sealed record ReactionChip(string Emoji, int Count)
     public string Text => Count > 1 ? $"{Emoji} {Count}" : Emoji;
 }
 
+public sealed record ReceptionBadge(string Label, string Hint, bool Matched = false, bool LocalOnly = false)
+{
+    public static readonly ReceptionBadge Checking = new("Checking…", "Looking for this packet in the local RX log.");
+    public string AccessibleName => $"{Label}. {Hint} Open reception details.";
+}
+
 public sealed partial class MessageItemViewModel : ObservableObject
 {
     private static readonly Regex ReplyRegex = new(@"^@\[([^\]]+)\]\n>(.*)\n", RegexOptions.Compiled);
@@ -37,7 +43,12 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public DateTimeOffset Time { get; private set; }
     /// <summary>When this PC received the message (backlog from the radio can arrive long after it was sent).</summary>
     public long ReceivedAt => Record?.CreatedAt ?? RoomRecord?.CreatedAt ?? 0;
-    public string TimeText => Formatters.Clock(Time);
+    [ObservableProperty] private string _timeText = "";
+    public string ExactTime => Time.ToLocalTime().ToString("dddd, MMM d, yyyy · HH:mm:ss zzz", L.DateCulture);
+    internal void RefreshTime()
+    {
+        if (DateTimeOffset.UtcNow - Time < TimeSpan.FromDays(31)) TimeText = Formatters.Ago(Time);
+    }
     public bool IsMention { get; private set; }
     public string? MapUri { get; private set; }
     public string? FirstUrl { get; private set; }
@@ -62,7 +73,22 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [ObservableProperty] private int? _hopCount;
     /// <summary>How many times a received channel message was heard (chip with the ear, like iOS).</summary>
     [ObservableProperty] private int _heardCount;
-    [ObservableProperty] private string? _receiverLabel;
+    [ObservableProperty] private bool _isHighlighted;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReceiverLabel))]
+    private ReceptionBadge _receptionBadge = ReceptionBadge.Checking;
+    public string? ReceiverLabel => ReceptionBadge.Matched || ReceptionBadge.LocalOnly ? ReceptionBadge.Label : null;
+
+    internal void SetMissingReception(bool logging)
+    {
+        ReceptionBadge = (logging, IsOutgoing, IsFailed, IsPending) switch
+        {
+            (_, true, true, _) => new("No RX", "The send failed. Only a verified echo in your RX log can show a return path."),
+            (_, true, _, true) => new("Pending", "Waiting for the radio to send this message and capture its echo."),
+            (false, _, _, _) => new("RX off", "No matching packet was recorded. Turn on RX logging in Settings for future receptions."),
+            (_, true, _, _) => new("No echo", "No verified echo in your RX log. A repeat count alone cannot identify a packet. An echo may arrive later."),
+            _ => new("No RX", "No unique verified packet in your RX log. The capture may be missing, expired or ambiguous.")
+        };
+    }
     [ObservableProperty] private string? _linkTitle;
     [ObservableProperty] private string? _linkHost;
     [ObservableProperty] private Bitmap? _linkImage;
@@ -157,7 +183,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
         SenderKey = m.IsOutgoing ? "self" : m.SenderName ?? m.ContactId ?? "";
         SenderColor = Formatters.ColorFor(SenderKey);
         CanShowSender = m.ChannelIndex is not null && !m.IsOutgoing;
-        Time = m.Date;
+        SetTime(m.Date);
         IsMention = m.ContainsSelfMention && !m.IsOutgoing;
         var status = m.MessageStatus;
         IsFailed = m.IsOutgoing && status == MessageStatus.Failed;
@@ -214,7 +240,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
         SenderKey = Convert.ToHexString(m.AuthorKeyPrefix);
         SenderColor = Formatters.ColorFor(SenderKey);
         CanShowSender = !m.IsFromSelf;
-        Time = DateTimeOffset.FromUnixTimeSeconds(m.Timestamp);
+        SetTime(DateTimeOffset.FromUnixTimeSeconds(m.Timestamp));
         var status = m.MessageStatus;
         IsFailed = m.IsFromSelf && status == MessageStatus.Failed;
         IsPending = m.IsFromSelf && status is MessageStatus.Pending or MessageStatus.Sending;
@@ -228,6 +254,14 @@ public sealed partial class MessageItemViewModel : ObservableObject
             _ => ("", ""),
         };
         if (wasResendable != CanResend) OnPropertyChanged(nameof(CanResend));
+    }
+
+    private void SetTime(DateTimeOffset value)
+    {
+        if (Time == value) return;
+        Time = value;
+        TimeText = Formatters.Ago(value);
+        OnPropertyChanged(nameof(ExactTime));
     }
 
     /// <summary>

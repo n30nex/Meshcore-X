@@ -42,10 +42,10 @@
           <Grid DockPanel.Dock="Top" ColumnDefinitions="88,96,100,58,46,46,*" Margin="12,8,12,6">
             <TextBlock Classes="caption" Text="{l:T 'Time'}" />
             <TextBlock Grid.Column="1" Classes="caption" Text="{l:T 'Type'}" />
-            <TextBlock Grid.Column="2" Classes="caption" Text="{l:T 'Route'}" />
-            <TextBlock Grid.Column="3" Classes="caption" Text="{l:T 'Hops'}" />
-            <TextBlock Grid.Column="4" Classes="caption" Text="SNR" />
-            <TextBlock Grid.Column="5" Classes="caption" Text="RSSI" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Route}" Grid.Column="2" Classes="caption" Text="{l:T 'Route'}" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Hops}" Grid.Column="3" Classes="caption" Text="{l:T 'Hops'}" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Snr}" Grid.Column="4" Classes="caption" Text="SNR" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Rssi}" Grid.Column="5" Classes="caption" Text="RSSI" />
             <TextBlock Grid.Column="6" Classes="caption" Text="{l:T 'Content'}" />
           </Grid>
           <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Background="Transparent">
@@ -57,10 +57,10 @@
                 <Grid ColumnDefinitions="88,96,100,58,46,46,*">
                   <TextBlock Text="{Binding Time}" Classes="mono" FontSize="12" />
                   <TextBlock Grid.Column="1" Text="{Binding Type}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding TypeColor, Converter={x:Static conv:HexBrushConverter.Instance}}" />
-                  <TextBlock Grid.Column="2" Text="{Binding Route}" FontSize="12" />
-                  <TextBlock Grid.Column="3" Text="{Binding Hops}" FontSize="12" />
-                  <TextBlock Grid.Column="4" Text="{Binding Snr}" FontSize="12" />
-                  <TextBlock Grid.Column="5" Text="{Binding Rssi}" FontSize="12" />
+                  <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Route}" Grid.Column="2" Text="{Binding Route}" FontSize="12" />
+                  <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Hops}" Grid.Column="3" Text="{Binding Hops}" FontSize="12" />
+                  <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Snr}" Grid.Column="4" Text="{Binding Snr}" FontSize="12" />
+                  <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Rssi}" Grid.Column="5" Text="{Binding Rssi}" FontSize="12" />
                   <TextBlock Grid.Column="6" Text="{Binding Summary}" FontSize="12" TextTrimming="CharacterEllipsis" />
                 </Grid>
               </DataTemplate>

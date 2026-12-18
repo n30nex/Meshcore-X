@@ -1,12 +1,33 @@
 # MeshCore-XCAN for Windows
 
-**Windows x64 · 1.3.1-xcan.1**
+**Windows x64 · 1.4 workspace preview · stable release 1.3.1**
 
 **New in 1.3.1** — Standard hashtag channels such as **#ykf** now show the same Beacon receiver counts, timelines and path maps as Public. XCAN checks existing RX captures when you open the chat.
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
-## Get started
+## 1.4 workspace preview
+
+The executable built with `-p:WorkspacePreview=true` uses `%APPDATA%\MeshCore-XCAN-WorkspacePreview` and a separate activation pipe. It starts empty, with no personal data or paired radio settings. Your regular XCAN installation keeps its own profile. Disconnect your companion from other clients before connecting it here. To go back, disconnect the preview and exit it, then use your previous app.
+
+To build this preview from source with the .NET 10 SDK, run the following in the repository root.
+
+```powershell
+dotnet publish src/MC1.Windows/MC1.Windows.csproj -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:WorkspacePreview=true -o preview
+```
+
+- **Home** opens by default. See traffic totals, active final-hop repeaters, routes and the local activity map. The totals cover the last 24 hours. Choose **Settings → General → Open Home on startup** to start in Chats instead. **Ctrl+0** opens Home. The existing Ctrl+1 through Ctrl+6 shortcuts are unchanged.
+- **Connect → Demo → Start demo radio** lets you try the interface with simulated activity while another installation uses your hardware.
+- **Ctrl+K** searches pages, settings, contacts, known repeaters, channels, rooms and up to 5,000 recent messages per visible conversation. Use the arrow keys and Enter to jump to a result. Esc clears the search. Typing does not query Beacon.
+- **Chats** groups pinned chats, channels, direct messages and rooms. Click a group heading to collapse it. Select a reception badge to switch the inspector between messages. Choose **Paths**, **Compare** or **Timeline**. In small windows the panel moves below chat. Right-click a message for replay, relay inspection or diagram export when enough data is available.
+- **Contacts** shows the latest three incoming advert paths and up to 24 SNR readings from the last 50 local receptions over seven days. Select **Load Beacon** to check the public record. An unresolved relay is marked with a question mark.
+- **Map** combines 24-hour RX heat, recent live traffic, two selected routes and regional Beacon repeaters. **Fit layers** frames the visible data. Compare two receptions of the same message from Chats when you need an exact packet match.
+- **Settings → Workspace** controls Advanced mode, text size, spacing, compact layout, sidebar and accent colour. Resize panels by dragging their divider. The app remembers window size, position and map view. **Settings → Notifications** includes per-channel levels, mentions, favourite contacts and quiet hours in local time.
+- The **status bar** shows your radio, battery, latest sync in this session and most recent Beacon response. Hover for details. Reconnect uses the selected radio’s last saved connection. Connect lets you pick a different one.
+
+Home and the regional map layer can fetch a regional repeater sample while open, with a five-minute refresh interval. The activity map follows the map preview preference. Local contact history and search stay on this PC. The network and privacy notes below apply to the preview too.
+
+## Get started with the stable release
 
 1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.3.1-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.

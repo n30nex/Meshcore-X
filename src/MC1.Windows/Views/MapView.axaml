@@ -24,14 +24,16 @@
   <Panel>
     <ctl:MapControl x:Name="Map"
                     CenterLatitude="{Binding CenterLatitude}" CenterLongitude="{Binding CenterLongitude}" Zoom="{Binding Zoom}"
-                    LayerId="{Binding LayerId}" Markers="{Binding Markers}" Lines="{Binding Lines}"
+                    LayerId="{Binding LayerId}" Markers="{Binding Markers}" Lines="{Binding DisplayLines}" HeatPoints="{Binding HeatPoints}"
                     SelectedMarker="{Binding SelectedMarker}" ShowLabels="{Binding ShowLabels}" Metric="{Binding Metric}"
                     ShowSelection="{Binding ShowSelection}" SelectionInset="40,40,424,40" HighlightArea="{Binding DownloadArea}" />
 
-    <!-- Top-left: search, layers, filters -->
-    <Border Classes="card" Padding="10" Margin="14" HorizontalAlignment="Left" VerticalAlignment="Top" BoxShadow="0 4 14 0 #22000000" Width="300">
+    <!-- Keep every tool accessible even with a short window or enlarged text. -->
+    <Border Classes="card" Padding="10" Margin="14,14,14,40" HorizontalAlignment="Left" VerticalAlignment="Top" BoxShadow="0 4 14 0 #22000000" Width="310"
+            IsVisible="{Binding !IsDownloadPanelOpen}">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="*,Auto">
+        <Grid ColumnDefinitions="*,Auto,Auto">
           <TextBox x:Name="SearchBox" Watermark="{l:T 'Find a node'}" Text="{Binding Search}">
             <TextBox.InnerLeftContent>
               <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
@@ -40,7 +42,15 @@
           <Button Grid.Column="1" Classes="icon" Margin="4,0,0,0" Command="{Binding RunSearchCommand}" ToolTip.Tip="{l:T 'Go'}">
             <PathIcon Classes="small" Data="{StaticResource Icon.ChevronRight}" />
           </Button>
+          <Button Grid.Column="2" Classes="link" Command="{Binding ToggleLayersCommand}" ToolTip.Tip="Show or hide map layers and tools">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="Layers" />
+              <PathIcon Classes="small" IsVisible="{Binding LayersOpen}" Data="{StaticResource Icon.ChevronUp}" />
+              <PathIcon Classes="small" IsVisible="{Binding !LayersOpen}" Data="{StaticResource Icon.ChevronDown}" />
+            </StackPanel>
+          </Button>
         </Grid>
+        <StackPanel Spacing="7" IsVisible="{Binding LayersOpen}">
         <ComboBox ItemsSource="{Binding Layers}" SelectedValue="{Binding LayerId}" SelectedValueBinding="{Binding Id, DataType=svc:MapLayerInfo}" HorizontalAlignment="Stretch">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="svc:MapLayerInfo">
@@ -51,11 +61,63 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="h3" Text="Activity" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="link" Content="Fit layers" IsVisible="{Binding CanFitLayers}" Command="{Binding FitLayersCommand}" />
+        </Grid>
+        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="4">
+          <CheckBox Content="RX heat" IsChecked="{Binding ShowHeat}" ToolTip.Tip="Local RX density over the last 24 hours, including repeats" />
+          <CheckBox Grid.Column="1" Content="Live RX" IsChecked="{Binding ShowLive}" ToolTip.Tip="Stations and up to 12 recent flood paths in the last 15 minutes" />
+          <CheckBox Grid.Row="1" Content="Compare paths" IsChecked="{Binding ShowComparison}" />
+          <CheckBox Grid.Row="1" Grid.Column="1" Content="Beacon" IsChecked="{Binding ShowRegional}" ToolTip.Tip="Public repeaters in your selected IATA region" />
+        </Grid>
+        <TextBlock Classes="caption" Text="{Binding ActivitySummary}" TextWrapping="Wrap"
+                   IsVisible="{Binding ActivitySummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding ShowHeat}">
+          <TextBlock Classes="caption" Text="Fewer RX"/>
+          <Border Grid.Column="1" Height="6" CornerRadius="3">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Color="#03C6FF" Offset="0" />
+                <GradientStop Color="#FEE333" Offset="0.6" />
+                <GradientStop Color="#FF371E" Offset="1" />
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
+          <TextBlock Grid.Column="2" Classes="caption" Text="More RX"/>
+        </Grid>
+        <StackPanel Spacing="6" IsVisible="{Binding ShowComparison}">
+          <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="8" RowSpacing="4" IsVisible="{Binding !!RouteChoices.Count}">
+            <TextBlock Text="A" FontWeight="Bold" Foreground="#418DEB" VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding RouteChoices}" SelectedItem="{Binding RouteA}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding RouteA.Detail}">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="svc:MapRoute">
+                <TextBlock Text="{Binding Label}" MaxWidth="228" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+              </DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Grid.Row="1" Text="B" FontWeight="Bold" Foreground="#E47526" VerticalAlignment="Center"/>
+            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding RouteChoices}" SelectedItem="{Binding RouteB}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding RouteB.Detail}">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="svc:MapRoute">
+                <TextBlock Text="{Binding Label}" MaxWidth="228" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+              </DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <TextBlock Classes="caption" Text="{Binding ComparisonSummary}" TextWrapping="Wrap" />
+          <Button Classes="link" Content="Inspect selected paths" IsVisible="{Binding !!RouteChoices.Count}" Command="{Binding InspectComparisonCommand}"/>
+        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="{Binding ShowRegional}">
+          <TextBlock Text="{Binding Regional.Region}" FontWeight="SemiBold" Foreground="{DynamicResource Xcan.Cyan}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Regional.Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Classes="icon" Command="{Binding Regional.RefreshCommand}" IsVisible="{Binding Regional.Enabled}"
+                  IsEnabled="{Binding !Regional.Busy}" ToolTip.Tip="Refresh Beacon repeaters">
+            <PathIcon Classes="small" Data="{StaticResource Icon.Refresh}"/>
+          </Button>
+        </Grid>
+        <Separator/>
         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
           <Button Classes="mapTool" Command="{Binding HeatmapCommand}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.MapMarkerRadius}" />
-              <TextBlock Text="RX heatmap" />
+              <TextBlock Text="RX history" />
             </StackPanel>
           </Button>
           <Button Grid.Column="1" Classes="mapTool" Command="{Binding AntennasCommand}">
@@ -78,6 +140,7 @@
             </StackPanel>
           </Button>
         </Grid>
+        <Separator/>
         <WrapPanel>
           <CheckBox Content="{l:T 'Companions'}" IsChecked="{Binding ShowChat}" Margin="0,0,10,0" />
           <CheckBox Content="{l:T 'Repeaters'}" IsChecked="{Binding ShowRepeaters}" Margin="0,0,10,0" />
@@ -95,7 +158,9 @@
             </StackPanel>
           </Button>
         </Grid>
+        </StackPanel>
       </StackPanel>
+      </ScrollViewer>
     </Border>
 
     <!-- Top-right: map controls -->
@@ -197,7 +262,7 @@
     </StackPanel>
 
     <!-- Selection card -->
-    <Border Classes="card" Margin="14,14,14,52" Width="340" HorizontalAlignment="Left" VerticalAlignment="Bottom" BoxShadow="0 4 14 0 #22000000"
+    <Border Classes="card" Margin="14,14,14,52" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom" BoxShadow="0 4 14 0 #22000000"
             IsVisible="{Binding HasSelection}">
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,Auto">

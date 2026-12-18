@@ -46,7 +46,7 @@
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding KeyText}" Classes="caption mono" VerticalAlignment="Center" />
                   </StackPanel>
-                  <TextBlock Text="{Binding Signal}" Classes="caption" />
+                  <TextBlock ToolTip.Tip="First SNR is how well your radio heard the reply. The second is how well the other node heard you. RSSI is the strength of the reply." Text="{Binding Signal}" Classes="caption" />
                 </StackPanel>
                 <Panel Grid.Column="2" VerticalAlignment="Center">
                   <Button Content="{l:T 'Add contact'}" IsVisible="{Binding !IsKnown}" IsEnabled="{Binding !Added}"

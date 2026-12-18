@@ -1,0 +1,154 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using MC1.Core.Models;
+using MC1.Core.Services;
+using MC1.Windows;
+using MC1.Windows.ViewModels;
+using MC1.Windows.Views;
+using MeshCore;
+
+internal static class WorkspaceChecks
+{
+    private const string Radio = "demo";
+
+    public static void Seed(MeshApp core)
+    {
+        core.Settings.Update(s =>
+        {
+            s.ConnectOnLaunch = false;
+            s.ShowMapPreviews = true;
+            s.StartOnHome = true;
+            s.BeaconRegion = null;
+            s.BeaconRegionPrompted = true;
+        });
+        var db = core.Db;
+        db.UpsertRadio(new() { Id = Radio, Name = "Maple Base", PublicKey = new byte[32], MaxContacts = 240 });
+        db.UpsertChannel(new() { RadioId = Radio, Name = "#ykf", Idx = 2, Secret = ChannelSecrets.HashSecret("#ykf") });
+        db.UpsertChannel(new() { RadioId = Radio, Name = "Public", Idx = 0, Secret = ChannelSecrets.PublicChannelSecret });
+        var now = DateTimeOffset.UtcNow.AddMinutes(-3);
+        byte[] relayKey = [0x42, .. new byte[31]];
+        db.UpsertContact(new() { Id = "relay", RadioId = Radio, Name = "Cedar Hill", Type = (int)ContactType.Repeater,
+            PublicKey = relayKey, LastHeard = now.ToUnixTimeMilliseconds(), Latitude = 43.46, Longitude = -80.51 });
+        db.UpsertContact(new() { Id = "trail", RadioId = Radio, Name = "Pine Ridge", Type = (int)ContactType.Repeater,
+            PublicKey = [0x34, ..new byte[31]], LastHeard = now.AddMinutes(-4).ToUnixTimeMilliseconds(), Latitude = 43.49, Longitude = -80.53 });
+        for (int i = 0; i < 18; i++)
+            db.SaveRxLog(new()
+            {
+                RadioId = Radio, ReceivedAt = now.AddMinutes(-i * 15).ToUnixTimeMilliseconds(), PayloadType = (int)PayloadType.Advert,
+                PacketPayload = [..relayKey, (byte)i], RouteType = (int)RouteType.Flood, PathLength = i % 2, PathNodes = i % 2 == 0 ? [] : [0x34],
+                Snr = -4 + i * 7 % 18, Rssi = -103 + i
+            });
+        var secret = ChannelSecrets.HashSecret("#ykf");
+        int index = 0;
+        foreach (var text in new[] { "Morning from the trail.", "How is the signal near the river?", "I can hear you from Waterloo.", "Good copy from the park." })
+        {
+            var stamp = (uint)now.AddMinutes(index++ - 4).ToUnixTimeSeconds();
+            var sender = index % 2 == 0 ? "Blue Heron" : "Lake Station";
+            db.SaveMessage(new() { RadioId = Radio, Id = $"m{index}", ChannelIndex = 2, Text = text, SenderName = sender,
+                Timestamp = stamp, SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, PathLength = 1, Snr = 4, IsRead = true });
+            var body = ChannelCrypto.Encrypt(stamp, 0, sender + ": " + text, secret);
+            for (int j = 0; j < index % 2 + 1; j++)
+                db.SaveRxLog(new() { RadioId = Radio, ChannelIndex = 2, SenderTimestamp = stamp, ReceivedAt = stamp * 1000L + j * 100,
+                    PayloadType = (int)PayloadType.GroupText, PacketPayload = [ChannelCrypto.ChannelHash(secret), ..body], PathLength = 1,
+                    RouteType = (int)RouteType.Flood, PathNodes = [j == 0 ? (byte)0x42 : (byte)0x34], Snr = 6 - j, Rssi = -97 + j });
+        }
+        core.LoadOfflineRadio();
+        core.Messages.AppIsForeground = true;
+    }
+
+    public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<string> capture)
+    {
+        void Check(bool ok, string name)
+        {
+            if (!ok) throw new InvalidOperationException(name);
+            Console.WriteLine("PASS " + name);
+        }
+        void Until(Func<bool> ready, string check)
+        {
+            var end = DateTime.UtcNow.AddSeconds(8);
+            while (!ready() && DateTime.UtcNow < end) pump(35);
+            Check(ready(), check);
+        }
+        void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPress(key, modifiers, PhysicalKey.None, null);
+            window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+            pump(100);
+        }
+        void Query(string text)
+        {
+            Press(Key.K, RawInputModifiers.Control);
+            Check(main.Search.IsOpen && window.GetVisualDescendants().OfType<TextBox>()
+                .Any(t => t.Name == "Query" && t.IsFocused), "Ctrl+K places focus in search");
+            main.Search.Query = text;
+            Until(() => main.Search.Selected != null, "Search " + text);
+        }
+        Check(main.CurrentPage == main.Home, "Home startup");
+        Until(() => main.Home.Received == "4", "Home reflects offline radio");
+        Check(main.Home.ShowMap && main.Home.Stations.Count > 0, "Local activity preview includes heard stations");
+        capture("home");
+        Query("Cedar");
+        capture("search");
+        Press(Key.Enter);
+        Until(() => main.Contacts.Detail is { Samples.Count: 18, RecentPaths.Count: 3 }, "Contact history and recent paths");
+        Check(main.Contacts.Detail is { HasLocation: true, Beacon.Opened: false }, "Location shown without automatic public key lookup");
+        capture("contact");
+        Query("Waterloo");
+        Press(Key.Enter);
+        Check(main.Chats.Active?.Key == "ch:2", "Selected message thread");
+        Check(AppHost.Core.Db.GetBeaconChatLocal(AppHost.Core.Db.GetMessage("m3")!)?.Receptions.Count == 2, "Fixture contains exact local matches");
+        Until(() => main.Chats.Active is { Key: "ch:2", HasLocalPair: true }, "Message result opens hashtag chat");
+        var chat = main.Chats.Active!;
+        var match = chat.Messages.Single(m => m.Id == "m3");
+        Check(match.IsHighlighted, "Message result highlighted");
+        chat.CompareBeaconCommand.Execute(match);
+        Until(() => chat.Reception is { Busy: false, Timeline.Count: 2 } && chat.InspectionOpen, "Two local paths in inspector");
+        capture("inspector");
+        window.Width = 720;
+        window.Height = 540;
+        capture("narrow");
+        window.Width = 1280;
+        window.Height = 820;
+        pump(120);
+        Query("Quiet hours");
+        Press(Key.Enter);
+        Check(main.CurrentPage == main.Settings && main.Settings.RequestedSettingId == "QuietHours", "Direct settings navigation");
+        capture("notifications");
+        Query("Advanced mode");
+        Press(Key.Enter);
+        capture("appearance");
+        Press(Key.K, RawInputModifiers.Control);
+        Press(Key.Down);
+        Check(main.Search.Selected == main.Search.Results[1], "Arrow selection");
+        Press(Key.Escape);
+        Check(!main.Search.IsOpen && main.CurrentPage == main.Settings && main.Search.Results.Count == 0, "Escape clears transient results");
+        Press(Key.D3, RawInputModifiers.Control);
+        var map = main.Map;
+        map.ShowLive = map.ShowHeat = map.ShowComparison = true;
+        Until(() => map.HeatPoints.Count > 0 && map.RouteChoices.Count >= 2, "Combined heat, live and route layers");
+        map.FitLayersCommand.Execute(null);
+        capture("map");
+        Press(Key.D0, RawInputModifiers.Control);
+        Check(main.CurrentPage == main.Home, "Keyboard Home navigation");
+        window.SavePlacement();
+        Check(AppHost.Core.Settings.Current.WindowWidth == 1280, "Window placement persisted");
+        for (var i = 0; i < 8; i++) main.ShowToast("Burst", i.ToString());
+        Check(main.Toasts.Count == 2 && main.Toasts[0].Body == "6", "Burst leaves two newest alerts");
+        var core = AppHost.Core;
+        var target = new ConnectionTarget(ConnectionKind.Simulator, "demo", "Demo radio");
+        var connect = core.ConnectAsync(target);
+        Until(() => connect.IsCompletedSuccessfully && main.IsConnected && core.LastSyncRadioId == core.RadioId,
+            "Simulated radio connected and synced");
+        var disconnect = core.DisconnectAsync();
+        Until(() => disconnect.IsCompletedSuccessfully && main.CanReconnect, "Reconnect button ready");
+        Check(core.ReconnectTarget == target, "Reconnect target matches selected radio");
+        main.ReconnectCommand.Execute(null);
+        Until(() => main.IsConnected && core.IsReady, "One-click reconnect using simulator");
+        var stop = core.DisconnectAsync();
+        Until(() => stop.IsCompletedSuccessfully && !main.IsConnected, "Simulator disconnected");
+        core.SetOfflineRadio(Radio);
+        Until(() => main.SyncAge == "No sync yet" && !main.CanReconnect, "Selected radio owns sync time and reconnect target");
+    }
+}

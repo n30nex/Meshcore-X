@@ -28,6 +28,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         _main = main;
         _reload = new Debouncer(TimeSpan.FromMilliseconds(60), LoadMessages);
         _draftSave = new Debouncer(TimeSpan.FromMilliseconds(500), SaveDraft);
+        ReadDisplaySettings();
     }
 
     public static ConversationViewModel? Create(string key, MainWindowViewModel main)
@@ -84,7 +85,74 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public int MaxBytes => Kind == ConversationKind.Channel ? Core.Messages.MaxChannelMessageBytes : MessageService.MaxDirectMessageBytes;
 
     /// <summary>Raised when new messages were appended (the view scrolls to the end).</summary>
-    public event Action<bool>? MessagesAppended;
+    public event Action<bool, int>? MessagesAppended;
+    public event Action<MessageItemViewModel>? RevealRequested;
+    public MessageItemViewModel? SearchMatch { get; private set; }
+
+    [ObservableProperty] private bool _advancedMode;
+    [ObservableProperty] private double _chatFontSize;
+    [ObservableProperty] private Avalonia.Thickness _bubbleMargin;
+    [ObservableProperty] private double _receptionPanelWidth;
+    private bool _logging;
+
+    partial void OnAdvancedModeChanged(bool value)
+    {
+        if (_active && Core.Settings.Current.AdvancedMode != value)
+            Core.Settings.Update(s => s.AdvancedMode = value);
+    }
+
+    private void OnDisplayChanged() => Ui(ReadDisplaySettings);
+    private void ReadDisplaySettings()
+    {
+        var settings = Core.Settings.Current;
+        AdvancedMode = settings.AdvancedMode;
+        ChatFontSize = Math.Clamp(settings.ChatFontSize, 11, 28);
+        var spacing = Math.Clamp(settings.BubbleSpacing, 0, 24);
+        BubbleMargin = new Avalonia.Thickness(0, 0, 0, settings.CompactLayout ? spacing * 0.5 : spacing);
+        ReceptionPanelWidth = Math.Clamp(settings.ReceptionPanelWidth, 330, 620);
+        if (_logging == settings.RxLogEnabled) return;
+        _logging = settings.RxLogEnabled;
+        if (_active && IsBeaconChannel) ScheduleBeacon();
+    }
+
+    internal void RevealMessage(string id)
+    {
+        if (!_active || _retired) return;
+        CloseInspection();
+        if (!Messages.Any(m => m.Id == id) && CanLoadOlder)
+        {
+            // The global search scans the last 5,000 rows. Only instantiate bubbles up to
+            // the match, with a few earlier messages for context, on an explicit jump.
+            const int limit = MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth;
+            IEnumerable<string> ids = Kind switch
+            {
+                ConversationKind.Channel => Core.Db.GetChannelMessages(Channel!.RadioId, Channel.Idx, limit).Select(m => m.Id),
+                ConversationKind.Direct => Core.Db.GetDirectMessages(Contact!.Id, limit).Select(m => m.Id),
+                _ => Core.Db.GetRoomMessages(Room!.Id, limit).Select(m => m.Id)
+            };
+            var recent = ids.ToList();
+            var index = recent.IndexOf(id);
+            if (index >= 0)
+            {
+                _limit = Math.Max(_limit, Math.Min(limit, recent.Count - index + 10));
+                LoadHistoryPage();
+            }
+        }
+        ClearSearchMatch();
+        SearchMatch = Messages.FirstOrDefault(m => m.Id == id);
+        if (SearchMatch is { } match)
+        {
+            match.IsHighlighted = true;
+            RevealRequested?.Invoke(match);
+        }
+        else _main.ShowToast(Title, "This message is no longer available.");
+    }
+
+    internal void ClearSearchMatch()
+    {
+        if (SearchMatch is { } match) match.IsHighlighted = false;
+        SearchMatch = null;
+    }
 
     /// <summary>Background and colours chosen for this chat (null = app theme).</summary>
     [ObservableProperty] private ChatAppearance? _appearance;
@@ -105,6 +173,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         _handler = OnDataChanged;
         Core.DataChanged += _handler;
         ChatThemes.Changed += OnThemesChanged;
+        Core.Settings.Changed += OnDisplayChanged;
         // Also when the UI is rebuilt (language change) without this chat being closed: keep what was typed.
         Track(_unhook ??= () => { SaveDraft(); Unhook(); });
         SetOpen(visible);
@@ -131,6 +200,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         StopBeacon();
         if (_handler is not null) Core.DataChanged -= _handler;
         ChatThemes.Changed -= OnThemesChanged;
+        Core.Settings.Changed -= OnDisplayChanged;
     }
 
     public void SetOpen(bool open)
@@ -350,17 +420,21 @@ public sealed partial class ConversationViewModel : ViewModelBase
         foreach (var i in Messages) i.ShowNewDivider = _dividerId is not null && i.Id == _dividerId;
         HasNewDivider = Messages.Any(i => i.ShowNewDivider);
         if (LatestBeaconMatch is { } latest && !Messages.Contains(latest)) LatestBeaconMatch = null;
+        if (InspectedMessage is { } selected && !Messages.Contains(selected)) CloseInspection();
+        if (SearchMatch is { } match && !Messages.Contains(match)) ClearSearchMatch();
         ScheduleBeacon();
         IsEmpty = Messages.Count == 0;
         // The backlog the radio kept while the app was closed stays unread until it has all arrived.
+        var arriving = appended && !_loadingHistory ? items.Count(m => !m.IsOutgoing && !shown.ContainsKey(m.Id)) : 0;
         if (unread > 0 && IsViewing && !Core.IsInitialSyncRunning)
         {
             Core.Messages.MarkRead(Key);
             _dividerStillUnseen = false;
             if (HasNewDivider) DividerPlaced?.Invoke();
-            else if (appended) MessagesAppended?.Invoke(false);
+            else if (appended) MessagesAppended?.Invoke(false, arriving);
         }
-        else if (appended) MessagesAppended?.Invoke(items.LastOrDefault()?.IsOutgoing ?? false);
+        else if (appended && !_loadingHistory)
+            MessagesAppended?.Invoke(items.LastOrDefault() is { IsOutgoing: true } last && !shown.ContainsKey(last.Id), arriving);
     }
 
     /// <summary>True while the messages below the current line haven't been looked at yet.</summary>
@@ -419,7 +493,15 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private void LoadOlder()
     {
         _limit += PageSize;
-        LoadMessages();
+        LoadHistoryPage();
+    }
+
+    private bool _loadingHistory;
+    private void LoadHistoryPage()
+    {
+        _loadingHistory = true;
+        try { LoadMessages(); }
+        finally { _loadingHistory = false; }
     }
 
     // MARK: Composing

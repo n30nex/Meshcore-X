@@ -1,0 +1,114 @@
+using System.Text.Json;
+using MC1.Core.Models;
+using MC1.Core.Services;
+using MeshCore;
+using Xunit;
+
+namespace MC1.Core.Tests;
+
+public class WorkspaceSettingsTests
+{
+    [Fact]
+    public void ExistingProfilesKeepNotificationDefaultsAndRoundTripPreferences()
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>("""{"BeaconRegion":"YKF","NotifyRoomMessages":false}""", SettingsStore.JsonOptions)!;
+        Assert.True(settings.AllowsAlerts());
+        Assert.False(settings.NotifyFavoritesOnly);
+        Assert.False(settings.NotifyMentionsOnly);
+        Assert.False(settings.QuietHoursEnabled);
+        Assert.Equal(14, settings.ChatFontSize);
+        Assert.Equal(310, settings.ChatSidebarWidth);
+        settings.ChatFontSize = 18;
+        settings.QuietHoursEnabled = true;
+        settings.QuietHoursStart = new TimeSpan(20, 45, 0);
+        settings.NotifyMentionsOnly = true;
+        var json = JsonSerializer.Serialize(settings, SettingsStore.JsonOptions);
+        var restored = JsonSerializer.Deserialize<AppSettings>(json, SettingsStore.JsonOptions)!;
+        Assert.Equal("YKF", restored.BeaconRegion);
+        Assert.False(restored.NotifyRoomMessages);
+        Assert.True(restored.NotifyMentionsOnly);
+        Assert.True(restored.QuietHoursEnabled);
+        Assert.Equal(settings.QuietHoursStart, restored.QuietHoursStart);
+        Assert.Equal(18, restored.ChatFontSize);
+    }
+
+    [Theory]
+    [InlineData(22, 7, 21, 59, false)]
+    [InlineData(22, 7, 22, 0, true)]
+    [InlineData(22, 7, 0, 0, true)]
+    [InlineData(22, 7, 6, 59, true)]
+    [InlineData(22, 7, 7, 0, false)]
+    [InlineData(8, 16, 7, 59, false)]
+    [InlineData(8, 16, 8, 0, true)]
+    [InlineData(8, 16, 16, 0, false)]
+    [InlineData(7, 7, 16, 0, true)]
+    public void QuietHoursUseLocalTime(int start, int end, int hour, int minute, bool quiet)
+    {
+        var settings = new AppSettings
+        {
+            QuietHoursEnabled = true,
+            QuietHoursStart = TimeSpan.FromHours(start),
+            QuietHoursEnd = TimeSpan.FromHours(end),
+        };
+        var now = new TimeSpan(hour, minute, 0);
+        Assert.Equal(quiet, settings.IsQuiet(now));
+        settings.QuietHoursEnabled = false;
+        Assert.False(settings.IsQuiet(now));
+    }
+
+    [Fact]
+    public void FavouriteFilterUsesTheRadioFlagAndNeverOverridesMuteOrBlocks()
+    {
+        var contact = new ContactRecord { IsPinned = true };
+        var settings = new AppSettings { NotifyFavoritesOnly = true };
+        Assert.False(settings.AllowsDirectAlert(contact));
+        contact.Flags = (int)ContactFlags.Favorite;
+        Assert.True(settings.AllowsDirectAlert(contact));
+        contact.NotificationLevel = (int)NotificationLevel.Muted;
+        Assert.False(settings.AllowsDirectAlert(contact));
+        contact.NotificationLevel = (int)NotificationLevel.All;
+        contact.IsBlocked = true;
+        Assert.False(settings.AllowsDirectAlert(contact));
+        contact.IsBlocked = false;
+        settings.NotifyDirectMessages = false;
+        Assert.False(settings.AllowsDirectAlert(contact));
+    }
+
+    [Fact]
+    public async Task ChannelFiltersSuppressAlertsWithoutDiscardingMessages()
+    {
+        await using var fixture = new AppFixture();
+        await fixture.ConnectAsync();
+        var app = fixture.App;
+        var channel = app.Channels.GetAll().Single(c => c.Name == "#test");
+        var settings = app.Settings.Current;
+        void Receive(string text) =>
+            app.Messages.IngestChannel(new ChannelMessage((byte)channel.Idx, 1, 0, DateTimeOffset.UtcNow, $"Alice: {text}", 8), false);
+
+        settings.NotifyMentionsOnly = true;
+        Receive("ordinary message");
+        Receive("@[Demo Radio] global filter");
+        settings.NotifyMentionsOnly = false;
+        app.Channels.SetNotificationLevel(channel, NotificationLevel.MentionsOnly);
+        Receive("channel filter");
+        Receive("@[Demo Radio] channel mention");
+        app.Channels.SetNotificationLevel(channel, NotificationLevel.Muted);
+        Receive("@[Demo Radio] muted");
+        app.Channels.SetNotificationLevel(channel, NotificationLevel.All);
+        settings.QuietHoursStart = settings.QuietHoursEnd;
+        settings.QuietHoursEnabled = true;
+        Receive("@[Demo Radio] quiet");
+        settings.QuietHoursEnabled = false;
+        settings.NotificationsEnabled = false;
+        Receive("@[Demo Radio] disabled");
+
+        var messages = app.Db.GetChannelMessages(app.RadioId!, channel.Idx);
+        Assert.Contains(messages, m => m.Text == "@[Demo Radio] quiet" && m.ContainsSelfMention);
+        Assert.Contains(messages, m => m.Text == "@[Demo Radio] muted");
+        var alerts = fixture.Notifier.Messages.Where(m => m.Title == "#test" && m.Body.StartsWith("Alice: ")).ToList();
+        Assert.Contains(alerts, m => m.Body.EndsWith("global filter"));
+        Assert.Contains(alerts, m => m.Body.EndsWith("channel mention"));
+        Assert.DoesNotContain(alerts, m => m.Body.EndsWith("ordinary message") || m.Body.EndsWith("channel filter")
+            || m.Body.EndsWith("quiet") || m.Body.EndsWith("muted") || m.Body.EndsWith("disabled"));
+    }
+}

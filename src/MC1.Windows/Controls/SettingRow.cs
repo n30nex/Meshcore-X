@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -37,6 +38,7 @@ public sealed class SettingRow : Control
         _text = new StackPanel { Spacing = 2, Children = { _title, _hint } };
         LogicalChildren.Add(_text);
         VisualChildren.Add(_text);
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
         MinHeight = 50;
     }
 
@@ -65,6 +67,8 @@ public sealed class SettingRow : Control
             }
             if (change.NewValue is Control c)
             {
+                if (c is ToggleSwitch or ComboBox or NumericUpDown or TimePicker or TextBox)
+                    AutomationProperties.SetLabeledBy(c, _title);
                 LogicalChildren.Add(c);
                 VisualChildren.Add(c);
             }
@@ -124,7 +128,8 @@ public sealed class SettingRow : Control
         // Only draw between visible rows.
         var index = panel.Children.IndexOf(this);
         if (!panel.Children.Take(index).Any(c => c.IsVisible)) return;
-        var brush = this.FindResource("App.Border") as IBrush ?? Brushes.LightGray;
+        var brush = this.TryFindResource("App.Border", ActualThemeVariant, out var resource) && resource is IBrush b
+            ? b : Brushes.LightGray;
         context.DrawLine(new Pen(brush, 1), new Point(0, 0.5), new Point(Bounds.Width, 0.5));
     }
 }
