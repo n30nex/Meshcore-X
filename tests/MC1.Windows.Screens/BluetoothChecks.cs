@@ -5,6 +5,16 @@ internal static class BluetoothChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        static Task NoWait(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
+        var ticks = 0;
+        var stable = BluetoothLinkCheck.WaitAsync(() => ++ticks != 6, default, NoWait).GetAwaiter().GetResult();
+        check(stable == (true, 1) && ticks == 16, "Bluetooth waits for a continuous link after a short drop");
+        ticks = 0;
+        var flaky = BluetoothLinkCheck.WaitAsync(() => ++ticks % 2 == 1, default, NoWait).GetAwaiter().GetResult();
+        check(flaky == (false, 30) && ticks == 60, "Bluetooth recognises repeated link drops within the setup limit");
+        var offline = BluetoothLinkCheck.WaitAsync(() => false, default, NoWait).GetAwaiter().GetResult();
+        check(offline == (false, 0), "Bluetooth distinguishes an offline radio from a dropped paired link");
+
         var recovered = Simulate([new BluetoothUnavailableException("Unreachable"), new ObjectDisposedException("GATT")]);
         check(recovered.Error is null && recovered.Trace == "open cleanup retry delay open cleanup retry delay open" &&
             recovered.Delays.Count == 2 && recovered.Delays[0] > TimeSpan.Zero && recovered.Delays[1] > recovered.Delays[0],
@@ -34,8 +44,9 @@ internal static class BluetoothChecks
         var trace = new List<string>();
         var delays = new List<TimeSpan>();
         int index = 0;
-        Task Open(CancellationToken token)
+        Task Open(int attempt, CancellationToken token)
         {
+            if (attempt != index + 1) throw new InvalidOperationException("Unexpected retry number");
             trace.Add("open");
             if (index == failures.Length) return Task.CompletedTask;
             var failure = failures[index++];

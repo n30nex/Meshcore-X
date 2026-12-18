@@ -323,7 +323,17 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private async Task Reconnect()
     {
         if (Core.Status is LinkStatus.Disconnected or LinkStatus.Failed && Core.ReconnectTarget is { } target)
-            await Guard(() => Core.ConnectAsync(target), L.T("Reconnect"));
+            await Guard(async () =>
+            {
+                try { await Core.ConnectAsync(target); }
+                catch (BluetoothUnavailableException ex) when (ex.PairedLinkDropped && target.Kind == ConnectionKind.Bluetooth)
+                {
+                    // Only a user-initiated reconnect can offer to open Windows settings.
+                    var message = L.F("Windows lost the link to {0} during setup. Your pairing is still saved. Disconnect other clients and retry. If this keeps happening, check the PIN before removing only this radio in Windows, then reconnect in XCAN.", target.DisplayName ?? target.Address);
+                    if (await AppHost.Dialogs.Confirm(L.T("Bluetooth connection lost"), message, L.T("Open Bluetooth settings")))
+                        AppHost.Dialogs.OpenUrl("ms-settings:bluetooth");
+                }
+            }, L.T("Reconnect"));
     }
     private static readonly TimeSpan ReadyShown = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan SyncFailedShown = TimeSpan.FromSeconds(7);

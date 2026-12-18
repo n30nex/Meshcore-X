@@ -158,6 +158,21 @@ internal static class WorkspaceChecks
         Check(core.ReconnectTarget == target, "Reconnect target matches selected radio");
         main.ReconnectCommand.Execute(null);
         Until(() => main.IsConnected && core.IsReady, "One-click reconnect using simulator");
+        // Exercise the actual Radio command and the protocol on the isolated demo radio.
+        var session = core.Session!;
+        var ahead = session.SetTimeAsync(DateTimeOffset.UtcNow.AddMinutes(2));
+        Until(() => ahead.IsCompletedSuccessfully, "Simulated clock advanced for drift test");
+        var checkAhead = main.Radio.SyncClockCommand.ExecuteAsync(null);
+        Until(() => checkAhead.IsCompletedSuccessfully && main.Radio.Message?.Contains("ahead") == true,
+            "Radio explains forward-only sync when the companion is ahead");
+        var stillAhead = session.GetTimeAsync();
+        Until(() => stillAhead.IsCompletedSuccessfully && stillAhead.Result > DateTimeOffset.UtcNow.AddMinutes(1),
+            "Sync leaves the ahead clock alone");
+        var behind = session.SetTimeAsync(DateTimeOffset.UtcNow.AddMinutes(-2));
+        Until(() => behind.IsCompletedSuccessfully, "Simulated clock moved behind for drift test");
+        var checkBehind = main.Radio.SyncClockCommand.ExecuteAsync(null);
+        Until(() => checkBehind.IsCompletedSuccessfully && main.Radio.Message?.Contains("updated and verified") == true,
+            "Radio reports verified forward correction after reconnect");
         var stop = core.DisconnectAsync();
         Until(() => stop.IsCompletedSuccessfully && !main.IsConnected, "Simulator disconnected");
         core.SetOfflineRadio(Radio);

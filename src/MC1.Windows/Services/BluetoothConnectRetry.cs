@@ -2,7 +2,36 @@ using MeshCore;
 
 namespace MC1.Windows.Services;
 
-internal sealed class BluetoothUnavailableException(string message) : TransportException(message);
+internal sealed class BluetoothUnavailableException(string message, bool pairedLinkDropped = false) : TransportException(message)
+{
+    public bool PairedLinkDropped { get; } = pairedLinkDropped;
+}
+
+/// <summary>Wait for one continuous second of connectivity before retrying discovery.</summary>
+internal static class BluetoothLinkCheck
+{
+    internal static async Task<(bool Stable, int Drops)> WaitAsync(Func<bool> connected, CancellationToken ct,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
+    {
+        delay ??= Task.Delay;
+        var active = 0;
+        var drops = 0;
+        for (var i = 0; i < 60; i++)
+        {
+            await delay(TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
+            if (connected())
+            {
+                if (++active == 10) return (true, drops);
+            }
+            else if (active > 0)
+            {
+                drops++;
+                active = 0;
+            }
+        }
+        return (false, drops);
+    }
+}
 
 /// <summary>Retry discovery and subscription only, before the session sends any commands.</summary>
 internal static class BluetoothConnectRetry
@@ -13,7 +42,7 @@ internal static class BluetoothConnectRetry
             or unchecked((int)0x8007048F)           // ERROR_DEVICE_NOT_CONNECTED
             or unchecked((int)0x800705B4);          // ERROR_TIMEOUT
 
-    internal static async Task RunAsync(Func<CancellationToken, Task> open, Func<Task> cleanup,
+    internal static async Task RunAsync(Func<int, CancellationToken, Task> open, Func<Task> cleanup,
         Action<int, Exception> retrying, CancellationToken ct,
         Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
@@ -23,7 +52,7 @@ internal static class BluetoothConnectRetry
             ct.ThrowIfCancellationRequested();
             try
             {
-                await open(ct).ConfigureAwait(false);
+                await open(attempt, ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
                 return;
             }

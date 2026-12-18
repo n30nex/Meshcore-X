@@ -195,6 +195,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
         ShowPairingHelp = false;
         if (target.Kind != ConnectionKind.Bluetooth) return;
         if (error is null) { s_pairingFailures.Remove(target.Address); return; }
+        if (error is BluetoothUnavailableException { PairedLinkDropped: true }) { ShowPairingHelp = true; return; }
         if (!IsPairingError(error)) return;
         s_pairingFailures[target.Address] = s_pairingFailures.GetValueOrDefault(target.Address) + 1;
         ShowPairingHelp = s_pairingFailures[target.Address] >= PairingFailuresBeforeHelp;
@@ -215,6 +216,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
     private async Task Connect(ConnectionTarget target)
     {
         Error = null;
+        ShowPairingHelp = false;
         IsConnecting = true;
         Status = L.F("Connecting to {0}…", target.Describe());
         _connectCts = new CancellationTokenSource();
