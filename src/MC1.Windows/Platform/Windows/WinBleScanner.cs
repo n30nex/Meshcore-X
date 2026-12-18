@@ -7,8 +7,11 @@ using Windows.Devices.Radios;
 namespace MC1.Windows.Platform.Windows;
 
 /// <summary>Finds MeshCore radios: already-paired LE devices plus live advertisements carrying the Nordic UART service.</summary>
-public sealed class WinBleScanner : IBluetoothScanner
+public sealed class WinBleScanner : IBluetoothScanner, IBluetoothPairingRepair
 {
+    Task IBluetoothPairingRepair.RemoveConfirmedPairingAsync(MC1.Core.Services.ConnectionTarget target, CancellationToken ct) =>
+        WinBleEndpoint.RemoveConfirmedPairingAsync(target, ct);
+
     public async Task<string?> CheckAvailabilityAsync()
     {
         try
@@ -32,7 +35,8 @@ public sealed class WinBleScanner : IBluetoothScanner
         // Paired devices (they may not advertise while bonded to us).
         try
         {
-            var paired = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
+            var paired = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
+                Array.Empty<string>(), DeviceInformationKind.AssociationEndpoint).AsTask(ct);
             foreach (var di in paired)
             {
                 if (ct.IsCancellationRequested) break;

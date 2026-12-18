@@ -47,6 +47,7 @@ internal static class BluetoothConnectRetry
         Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         delay ??= Task.Delay;
+        BluetoothUnavailableException? dropped = null;
         for (int attempt = 1; ; attempt++)
         {
             ct.ThrowIfCancellationRequested();
@@ -61,7 +62,14 @@ internal static class BluetoothConnectRetry
                 // Never keep a service or characteristic from a previous device handle.
                 await cleanup().ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                if (attempt >= 3 || !IsTransient(error)) throw;
+                if (!IsTransient(error)) throw;
+                if (error is BluetoothUnavailableException { PairedLinkDropped: true } loss) dropped = loss;
+                if (attempt >= 3)
+                {
+                    if (dropped != null && dropped != error)
+                        throw new BluetoothUnavailableException(dropped.Message, pairedLinkDropped: true);
+                    throw;
+                }
                 retrying(attempt + 1, error);
                 await delay(TimeSpan.FromSeconds(attempt), ct).ConfigureAwait(false);
             }

@@ -8,9 +8,9 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 ## 1.4 workspace preview
 
-**Preview 3** keeps the Windows Bluetooth pairing when the companion is temporarily unreachable. It opens a fresh link up to three times. If the radio is in use on another device, disconnect that client before trying again. The app never removes the saved pairing automatically.
+**Preview 4** uses the saved Windows Bluetooth endpoint to reconnect. If the radio is temporarily unreachable, XCAN tries up to three fresh connections. Disconnect other clients and bring the radio close to this PC.
 
-If Windows repeatedly connects and drops the link during setup, **Reconnect** can open Bluetooth settings for you. Try bringing the radio closer and closing other Bluetooth clients first. Removing a pairing affects every app on the PC. Only consider it if you have the correct PIN and can pair the radio again.
+If Windows connects briefly and drops the link during setup, **Connect** and **Reconnect** can offer **Pair again**. Cancel keeps the current pairing. Before confirming, check the radio name, the last four digits of its Bluetooth address and the saved PIN. XCAN checks that this radio is nearby and disconnected before removing its Windows pairing and trying a new connection. This affects every app on this PC. If pairing fails, use **Connect** to select the radio and enter its current PIN. Background retries never remove a pairing.
 
 The companion clock can only move forward. When the radio is more than five seconds behind the PC at startup, XCAN advances its clock and reads it back. If the radio is ahead, XCAN leaves it alone. **Radio → Sync clock to this PC** checks the current difference and reports the outcome. A clock offset can affect comparisons between different receivers.
 

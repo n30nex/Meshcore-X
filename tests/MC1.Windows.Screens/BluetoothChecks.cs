@@ -24,11 +24,21 @@ internal static class BluetoothChecks
         var exhausted = Simulate([new BluetoothUnavailableException("Offline"), new BluetoothUnavailableException("Offline"), last]);
         check(exhausted.Error == last && exhausted.Trace == "open cleanup retry delay open cleanup retry delay open cleanup",
             "Bluetooth stops after three failed attempts and releases the last handle");
+        check(exhausted.Error is BluetoothUnavailableException { PairedLinkDropped: false },
+            "Bluetooth never infers a paired link drop from repeated offline attempts");
+
+        var dropped = new BluetoothUnavailableException("Link dropped", pairedLinkDropped: true);
+        var mixed = Simulate([new BluetoothUnavailableException("Offline"), dropped, new BluetoothUnavailableException("Unreachable")]);
+        check(mixed.Error is BluetoothUnavailableException { PairedLinkDropped: true } && mixed.Trace == exhausted.Trace,
+            "Bluetooth preserves evidence of a paired link drop when the final attempt is unreachable");
 
         var denied = new TransportException("Pairing rejected");
         var permanent = Simulate([denied]);
         check(permanent.Error == denied && permanent.Trace == "open cleanup",
             "Bluetooth reports permanent pairing failures without retrying");
+        var rejected = Simulate([dropped, new BluetoothUnavailableException("Unreachable"), denied]);
+        check(rejected.Error == denied && rejected.Trace == exhausted.Trace,
+            "An earlier link drop never overrides a permanent Bluetooth failure");
 
         var cancelled = Simulate([new OperationCanceledException()]);
         check(cancelled.Error is OperationCanceledException && cancelled.Trace == "open cleanup",
@@ -36,6 +46,71 @@ internal static class BluetoothChecks
         var interrupted = Simulate([new BluetoothUnavailableException("Offline")], cancelDelay: true);
         check(interrupted.Error is OperationCanceledException && interrupted.Trace == "open cleanup retry delay",
             "Cancelling Bluetooth backoff prevents another connection attempt");
+
+        CheckRepair(check);
+    }
+
+    private static void CheckRepair(Action<bool, string> check)
+    {
+        var dropped = new BluetoothUnavailableException("Link dropped", pairedLinkDropped: true);
+        var offline = new BluetoothUnavailableException("Offline");
+        var denied = new TransportException("Pairing rejected");
+        var connected = SimulateRepair();
+        check(connected.Result == true && connected.Trace == "connect",
+            "A successful connection leaves the saved pairing alone");
+        foreach (var error in new Exception[] { offline, denied, new OperationCanceledException() })
+        {
+            var failed = SimulateRepair(error);
+            check(failed.Error == error && failed.Trace == "connect",
+                $"Bluetooth propagates {error.GetType().Name} without prompting for repair");
+        }
+
+        var declined = SimulateRepair(dropped, accept: false);
+        check(declined.Result == false && declined.Trace == "connect confirm",
+            "Declining Bluetooth repair leaves the pairing intact");
+        var cancelled = SimulateRepair(dropped, cancelAfterConfirm: true);
+        check(cancelled.Error is OperationCanceledException && cancelled.Trace == "connect confirm",
+            "Cancellation during confirmation prevents Bluetooth repair even if accepted");
+        var broken = SimulateRepair(dropped, repairError: denied);
+        check(broken.Error == denied && broken.Trace == "connect confirm repair",
+            "A failed Bluetooth repair propagates without reconnecting");
+        var repaired = SimulateRepair(dropped);
+        check(repaired.Result == true && repaired.Trace == "connect confirm repair connect",
+            "Bluetooth repair requires confirmation and reconnects once");
+        var secondDrop = new BluetoothUnavailableException("Dropped again", pairedLinkDropped: true);
+        var failedAgain = SimulateRepair(dropped, reconnectError: secondDrop);
+        check(failedAgain.Error == secondDrop && failedAgain.Trace == "connect confirm repair connect",
+            "A second paired link drop propagates without another repair prompt");
+    }
+
+    private static (bool? Result, Exception? Error, string Trace) SimulateRepair(Exception? initialError = null,
+        bool accept = true, bool cancelAfterConfirm = false, Exception? repairError = null, Exception? reconnectError = null)
+    {
+        using var source = new CancellationTokenSource();
+        var trace = new List<string>();
+        Task Connect()
+        {
+            var failure = trace.Count == 0 ? initialError : reconnectError;
+            trace.Add("connect");
+            return failure is null ? Task.CompletedTask : Task.FromException(failure);
+        }
+        Task<bool> Confirm()
+        {
+            if (trace.Contains("confirm")) throw new InvalidOperationException("Repeated repair prompt");
+            trace.Add("confirm");
+            if (cancelAfterConfirm) source.Cancel();
+            return Task.FromResult(accept);
+        }
+        Task Repair()
+        {
+            trace.Add("repair");
+            return repairError is null ? Task.CompletedTask : Task.FromException(repairError);
+        }
+        bool? result = null;
+        Exception? error = null;
+        try { result = BluetoothRepair.RunAsync(Connect, Confirm, Repair, source.Token).GetAwaiter().GetResult(); }
+        catch (Exception ex) { error = ex; }
+        return (result, error, string.Join(" ", trace));
     }
 
     private static (Exception? Error, string Trace, List<TimeSpan> Delays) Simulate(Exception[] failures, bool cancelDelay = false)

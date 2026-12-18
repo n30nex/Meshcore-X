@@ -49,7 +49,7 @@ public sealed class DialogService : IDialogService
         return b;
     }
 
-    private async Task<string?> ShowMessage(string title, string message, string? input, string? watermark, bool password, string okText, string? cancelText, bool destructive, bool isError)
+    private async Task<string?> ShowMessage(string title, string message, string? input, string? watermark, bool password, string okText, string? cancelText, bool destructive, bool isError, bool defaultCancel = false)
     {
         var owner = ActiveOwner;
         var win = MakeWindow(title, 440);
@@ -74,18 +74,20 @@ public sealed class DialogService : IDialogService
         {
             var cancel = MakeButton(cancelText, false);
             cancel.IsCancel = true;
+            cancel.IsDefault = defaultCancel;
+            if (defaultCancel) win.Opened += (_, _) => cancel.Focus();
             cancel.Click += (_, _) => win.Close();
             buttons.Children.Add(cancel);
         }
         var ok = MakeButton(okText, !destructive, destructive);
-        ok.IsDefault = true;
+        ok.IsDefault = !defaultCancel;
         ok.Click += (_, _) => { result = box?.Text ?? "ok"; win.Close(); };
         buttons.Children.Add(ok);
         stack.Children.Add(buttons);
         win.Content = stack;
         win.AddHandler(InputElement.KeyDownEvent, (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; win.Close(); } }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         if (box is not null) win.Opened += (_, _) => { box.Focus(); box.SelectAll(); };
-        else win.Opened += (_, _) => ok.Focus();
+        else if (!defaultCancel) win.Opened += (_, _) => ok.Focus();
         if (owner is not null && owner.IsVisible) await win.ShowDialog(owner);
         else
         {
@@ -99,6 +101,10 @@ public sealed class DialogService : IDialogService
     }
 
     public Task ShowError(string title, string message) => OnUi(() => ShowMessage(title, message, null, null, false, L.T("OK"), null, false, true));
+    // Always require a real decision. Screenshot automation cannot approve pairing changes.
+    internal async Task<bool> ConfirmPairingRepair(string message) =>
+        await OnUi(() => ShowMessage(L.T("Replace Windows pairing?"), message, null, null, false,
+            L.T("Pair again"), L.T("Cancel"), true, false, defaultCancel: true)) is not null;
     public Task ShowInfo(string title, string message) => OnUi(() => ShowMessage(title, message, null, null, false, L.T("OK"), null, false, false));
 
     /// <summary>Answers every confirmation with yes (used by the screenshot tool, which has nobody to click).</summary>

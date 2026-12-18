@@ -236,7 +236,11 @@ public sealed partial class ConnectViewModel : ViewModelBase
         Core.StatusChanged += OnStatus;
         try
         {
-            await Core.ConnectAsync(target, _connectCts.Token);
+            if (!await BluetoothRepair.ConnectAsync(target, _connectCts.Token))
+            {
+                Error = L.T("Your Windows pairing was kept. Check the radio and try again.");
+                return;
+            }
             NotePairingResult(target, null);
             if (!closed) { closed = true; Close?.Invoke(); }
         }
