@@ -137,6 +137,17 @@ internal static class WorkspaceChecks
         for (var i = 0; i < 8; i++) main.ShowToast("Burst", i.ToString());
         Check(main.Toasts.Count == 2 && main.Toasts[0].Body == "6", "Burst leaves two newest alerts");
         var core = AppHost.Core;
+        core.Db.UpsertRadio(new() { Id = "empty", Name = "Second radio", PublicKey = [0x12, ..new byte[31]] });
+        core.SetOfflineRadio("empty");
+        main.Navigate(Page.Map);
+        Check(core.RadioId == "empty" && map.RouteChoices.Count == 0 && map.RouteA is null && map.RouteB is null,
+            "Changing radios while Map is hidden clears both selections before refresh");
+        main.Navigate(Page.Home);
+        core.SetOfflineRadio(Radio);
+        main.Navigate(Page.Map);
+        Until(() => map.RouteChoices.Count >= 2 && map.RouteA != null && map.RouteB != null,
+            "Returning to the original radio reloads comparison choices");
+        main.Navigate(Page.Home);
         var target = new ConnectionTarget(ConnectionKind.Simulator, "demo", "Demo radio");
         var connect = core.ConnectAsync(target);
         Until(() => connect.IsCompletedSuccessfully && main.IsConnected && core.LastSyncRadioId == core.RadioId,

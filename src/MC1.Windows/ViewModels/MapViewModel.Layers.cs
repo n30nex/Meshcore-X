@@ -40,8 +40,10 @@ public sealed partial class MapViewModel
     partial void OnRouteBChanged(MapRoute? value) { if (!_bindingRoutes) ComposeLayers(); }
     [RelayCommand] private void ToggleLayers() => LayersOpen = !LayersOpen;
     [RelayCommand] private void FitLayers() => FitPoints(_overlayPoints);
-    [RelayCommand] private Task InspectComparison() => Guard(() => MapLabTools.InspectAsync(
-        new[] { RouteA, RouteB }.OfType<MapRoute>().Distinct().Select(r => r.Route).ToArray()));
+    [RelayCommand] private Task InspectComparison() =>
+        _choicesRadio is null || _choicesRadio != Core.RadioId ? Task.CompletedTask :
+        Guard(() => MapLabTools.InspectAsync(
+            new[] { RouteA, RouteB }.OfType<MapRoute>().Distinct().Select(r => r.Route).ToArray()));
 
     public void OnHidden()
     {
@@ -55,6 +57,9 @@ public sealed partial class MapViewModel
     private void UpdateFeeds()
     {
         if (!_active) return;
+        // The activity feed stops while hidden. Only retain selections for the same radio.
+        if (_choicesRadio is not null && _choicesRadio != Core.RadioId)
+            UpdateActivity(null, "");
         if (ShowRegional) Regional.Start(ComposeLayers);
         else Regional.Stop();
         if (NeedsActivity)
