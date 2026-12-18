@@ -273,14 +273,12 @@ public sealed partial class MeshApp : IAsyncDisposable
     {
         try
         {
-            var deviceTime = await session.GetTimeAsync(ct).ConfigureAwait(false);
-            var drift = Math.Abs((deviceTime - DateTimeOffset.UtcNow).TotalSeconds);
-            if (drift > 5)
-            {
-                await session.SetTimeAsync(DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
-                Log.Info("Connection", $"Synced radio clock (was off by {drift:0}s)");
-            }
+            var result = await RadioClock.SyncAsync(session, automatic: true, ct).ConfigureAwait(false);
+            var report = $"Radio clock (initial offset {result.InitialOffsetSeconds}s): {result.Message}";
+            if (result.WriteAccepted && !result.WithinTolerance) Log.Warn("Connection", report);
+            else Log.Info("Connection", report);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) { Log.Warn("Connection", "Could not sync radio clock: " + ex.Message); }
     }
 

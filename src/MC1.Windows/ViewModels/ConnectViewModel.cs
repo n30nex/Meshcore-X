@@ -181,31 +181,28 @@ public sealed partial class ConnectViewModel : ViewModelBase
     [RelayCommand]
     private Task ConnectAlternate(RecentConnectionRow row) => row.Alternate is { } alt ? Connect(alt) : Task.CompletedTask;
 
-    // MARK: Pairing keeps failing (the iPhone's guidance, with the reflash step)
+    // MARK: Pairing keeps failing
 
     /// <summary>Bluetooth pairing failures per radio address since the app started.</summary>
     private static readonly Dictionary<string, int> s_pairingFailures = new(StringComparer.OrdinalIgnoreCase);
     private const int PairingFailuresBeforeHelp = 2;
 
-    /// <summary>Pairing with the same radio failed again: show how to remove the pairing and, if that doesn't help, reflash.</summary>
+    /// <summary>Show help only for repeated authentication failures on this radio.</summary>
     [ObservableProperty] private bool _showPairingHelp;
 
     private void NotePairingResult(ConnectionTarget target, Exception? error)
     {
+        ShowPairingHelp = false;
         if (target.Kind != ConnectionKind.Bluetooth) return;
-        if (error is null) { s_pairingFailures.Remove(target.Address); ShowPairingHelp = false; return; }
+        if (error is null) { s_pairingFailures.Remove(target.Address); return; }
         if (!IsPairingError(error)) return;
         s_pairingFailures[target.Address] = s_pairingFailures.GetValueOrDefault(target.Address) + 1;
         ShowPairingHelp = s_pairingFailures[target.Address] >= PairingFailuresBeforeHelp;
     }
 
-    // Pairing errors are marked by the Bluetooth transport (their text may be translated); "pair" catches untranslated ones.
-    private static bool IsPairingError(Exception ex) =>
-        ex.Data.Contains(BluetoothErrors.PairingKey) || ex.Message.Contains("pair", StringComparison.OrdinalIgnoreCase);
+    private static bool IsPairingError(Exception ex) => ex.Data.Contains(BluetoothErrors.PairingKey);
 
     [RelayCommand] private void OpenBluetoothSettings() => AppHost.Dialogs.OpenUrl("ms-settings:bluetooth");
-
-    [RelayCommand] private void OpenFlasher() => AppHost.Dialogs.OpenUrl("https://flasher.meshcore.io");
 
     [RelayCommand]
     private void RemoveRecent(RecentConnectionRow row)

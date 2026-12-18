@@ -8,6 +8,10 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 ## 1.4 workspace preview
 
+**Preview 3** keeps the Windows Bluetooth pairing when the companion is temporarily unreachable. It opens a fresh link up to three times. If the radio is in use on another device, disconnect that client before trying again. The app never removes the saved pairing automatically.
+
+The companion clock can only move forward. When the radio is more than five seconds behind the PC at startup, XCAN advances its clock and reads it back. If the radio is ahead, XCAN leaves it alone. **Radio → Sync clock to this PC** checks the current difference and reports the outcome. A clock offset can affect comparisons between different receivers.
+
 The executable built with `-p:WorkspacePreview=true` uses `%APPDATA%\MeshCore-XCAN-WorkspacePreview` and a separate activation pipe. It starts empty, with no personal data or paired radio settings. Your regular XCAN installation keeps its own profile. Disconnect your companion from other clients before connecting it here. To go back, disconnect the preview and exit it, then use your previous app.
 
 To build this preview from source with the .NET 10 SDK, run the following in the repository root.

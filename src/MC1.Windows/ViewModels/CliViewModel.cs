@@ -420,8 +420,8 @@ public sealed partial class CliViewModel : ToolPage
                 Append(caps?.Model ?? "unknown", CliLineKind.Output);
                 return;
             case "clock" when parts.Length > 1 && parts[1].Equals("sync", StringComparison.OrdinalIgnoreCase):
-                await Core.Device.SyncClockAsync();
-                Append("OK - clock set to " + DateTime.Now.ToString("HH:mm:ss dd/MM/yyyy"), CliLineKind.Output);
+                var clock = await Core.Device.SyncClockAsync();
+                Append(clock.Message, clock.WithinTolerance ? CliLineKind.Output : CliLineKind.Info);
                 return;
             case "clock":
                 var t = await session.GetTimeAsync();

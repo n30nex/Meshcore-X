@@ -176,7 +176,8 @@ public sealed partial class DeviceService(MeshApp app)
         app.Log.Warn("Device", "Factory reset requested");
     }
 
-    public Task SyncClockAsync() => S.SetTimeAsync(DateTimeOffset.UtcNow);
+    public Task<RadioClockResult> SyncClockAsync(CancellationToken ct = default) =>
+        RadioClock.SyncAsync(S, automatic: false, ct);
 }
 
 public sealed partial class MeshApp

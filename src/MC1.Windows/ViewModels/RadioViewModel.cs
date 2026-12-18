@@ -600,7 +600,14 @@ public sealed partial class RadioViewModel : ViewModelBase
     private void EditVar(CustomVarRow row) { NewVarKey = row.Key; NewVarValue = row.Value; }
 
     [RelayCommand]
-    private async Task SyncClock() => await Run(() => Core.Device.SyncClockAsync(), L.T("Clock"), L.T("Radio clock set to this PC's time."));
+    private async Task SyncClock()
+    {
+        RadioClockResult? result = null;
+        await Run(async () => { result = await Core.Device.SyncClockAsync(); }, L.T("Clock"));
+        if (result is null) return;
+        Message = result.Message;
+        _main.ShowToast(L.T("Clock"), result.Message);
+    }
 
     [RelayCommand]
     private async Task ExportKey()
