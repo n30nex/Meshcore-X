@@ -26,7 +26,7 @@ public static class PathDiagramRenderer
             var orange = Brush.Parse("#FFB65E");
             ctx.FillRectangle(bg, new Rect(0, 0, 1280, height));
             ctx.FillRectangle(mint, new Rect(0, 0, 1280, 6));
-            Text("MeshCore-XCAN     /     PUBLIC", 48, 36, 23, mint);
+            Text("MeshCore-XCAN     /     PATH COMPARISON", 48, 36, 23, mint);
             Text("Two arrivals, one packet", 46, 74, 42, Brushes.White);
             Text($"{diagram.Shared} shared relay{(diagram.Shared == 1 ? "" : "s")}", 908, 48, 28, mint);
             if (diagram.RoundedDeltaMs is { } delay)

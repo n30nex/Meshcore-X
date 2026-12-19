@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0-xcan.1
+
+- Select a message in Public or a standard hashtag channel to see local repeats, Beacon stations, a route map and the arrival timeline alongside chat. Compare two receptions and preview an anonymous diagram with a channel-neutral caption.
+- Explore a day of activity on Home, combine map layers and inspect up to seven days of local contact signal history.
+- Find recent messages, contacts and settings with Ctrl+K. Group conversations, resize panels and choose notification rules and quiet hours.
+- Reconnect to a saved Windows Bluetooth radio, check its clock at connection and review a clock repair on supported T1000-E firmware. View earlier radio history without switching devices.
+
+## 1.3.1-xcan.1
+
+- Extend Beacon matching and path comparisons to standard hashtag channels such as #ykf.
+
 ## 1.3.0-xcan.1
 
 - Compare Public message arrivals, inspect uncertain relays, check terrain and preview a redacted Discord diagram.

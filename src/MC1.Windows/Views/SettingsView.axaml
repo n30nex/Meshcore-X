@@ -527,7 +527,7 @@
                 <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.'}" />
                 <WrapPanel Margin="0,4,0,0">
                   <Button Classes="link" Content="meshcore.io" ToolTip.Tip="{l:T 'The official MeshCore website'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://meshcore.io" Margin="0,0,16,0" />
-                  <Button Classes="link" Content="XCAN source" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/n30nex/Meshcore-X/tree/codex/meshcore-xcan" Margin="0,0,16,0" />
+                  <Button Classes="link" Content="XCAN source" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/n30nex/Meshcore-X" Margin="0,0,16,0" />
                   <Button Classes="link" Content="{l:T 'MeshCore on GitHub'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/meshcore-dev/MeshCore" />
                 </WrapPanel>
               </StackPanel>
@@ -549,7 +549,7 @@
           </Border>
 
           <TextBlock Classes="groupname" Text="{l:T 'Credits'}" />
-          <Button Classes="link" Content="Canadaverse · MeshCore-XCAN" Command="{Binding OpenUrlCommand}" CommandParameter="https://canadaverse.org/" />
+          <Button Classes="link" Content="Canadaverse · MeshCore-XCAN" Command="{Binding OpenUrlCommand}" CommandParameter="https://canadaverse.org/meshcore-xcan/" />
           <Button Classes="link" Content="MeshCore-X · YndreW" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Yandi9/Meshcore-X" />
           <Button Classes="link" Content="MeshCore One — Avi0n and contributors" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Avi0n/MeshCoreOne" />
           <TextBlock Classes="hint" Text="Desktop adaptation: YndreW" TextWrapping="Wrap" />
