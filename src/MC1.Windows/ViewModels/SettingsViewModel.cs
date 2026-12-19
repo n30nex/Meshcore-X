@@ -17,15 +17,31 @@ public sealed partial class SettingsViewModel : ViewModelBase
     {
         _main = main;
         Load();
+        SearchTargets = BuildSearchTargets();
         Version = typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion.Split('+')[0] ?? "MeshCore-XCAN";
-        Action regionChanged = () => Ui(() => OnPropertyChanged(nameof(RegionLabel)));
-        Core.Settings.Changed += regionChanged;
-        Track(() => Core.Settings.Changed -= regionChanged);
+        Action settingsChanged = () => Ui(() =>
+        {
+            OnPropertyChanged(nameof(RegionLabel));
+            // The command palette can change these even when Settings isn't open.
+            if (Core.Settings.Current.AdvancedMode != AdvancedMode || Core.Settings.Current.CompactLayout != CompactLayout)
+            {
+                _loading = true;
+                AdvancedMode = Core.Settings.Current.AdvancedMode;
+                CompactLayout = Core.Settings.Current.CompactLayout;
+                _loading = false;
+            }
+        });
+        Core.Settings.Changed += settingsChanged;
+        Track(() => Core.Settings.Changed -= settingsChanged);
         _selectedCategory = Categories[0];
         main.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainWindowViewModel.NavCollapsed)) OnPropertyChanged(nameof(CompactSidebar)); };
         OnStatus(() => Ui(RefreshRadioState));
-        OnData(c => { if (c.Kind == DataKind.Radio) Ui(RefreshRadioState); });
+        OnData(c =>
+        {
+            if (c.Kind == DataKind.Radio) Ui(RefreshRadioState);
+            if (c.Kind == DataKind.Channels) Ui(RefreshChannelRules);
+        });
         RefreshRadioState();
     }
 
@@ -34,6 +50,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public IReadOnlyList<SettingsCategory> Categories { get; } =
     [
         new("general", L.T("General"), "Icon.CogOutline"),
+        new("workspace", L.T("Workspace"), "Icon.Tune"),
         new("chats", L.T("Chats"), "Icon.ChatOutline"),
         new("filters", L.T("Blocks & filters"), "Icon.FilterVariant"),
         new("looks", L.T("Chat looks"), "Icon.PaletteOutline"),
@@ -47,13 +64,20 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     partial void OnSelectedCategoryChanged(SettingsCategory value)
     {
-        foreach (var n in (string[])[nameof(IsGeneral), nameof(IsChats), nameof(IsFilters), nameof(IsLooks), nameof(IsNotifications), nameof(IsData), nameof(IsDiagnostics), nameof(IsAbout)])
+        SearchQuery = "";
+        RequestedSettingId = null;
+        foreach (var n in (string[])[nameof(IsGeneral), nameof(IsWorkspace), nameof(IsChats), nameof(IsFilters), nameof(IsLooks), nameof(IsNotifications), nameof(IsData), nameof(IsDiagnostics), nameof(IsAbout)])
             OnPropertyChanged(n);
         Message = null;
-        if (value.Id == "notifications") RefreshWidget();
+        if (value.Id == "notifications")
+        {
+            RefreshWidget();
+            RefreshChannelRules();
+        }
     }
 
     public bool IsGeneral => SelectedCategory?.Id == "general";
+    public bool IsWorkspace => SelectedCategory?.Id == "workspace";
     public bool IsChats => SelectedCategory?.Id == "chats";
     public bool IsFilters => SelectedCategory?.Id == "filters";
     public bool IsLooks => SelectedCategory?.Id == "looks";
@@ -65,6 +89,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <summary>Opens Settings on a given page (e.g. "looks").</summary>
     public void ShowCategory(string id)
     {
+        SearchQuery = "";
+        RequestedSettingId = null;
         if (Categories.FirstOrDefault(c => c.Id == id) is { } c) SelectedCategory = c;
     }
 
@@ -123,6 +149,29 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private string ThemeLabel(string? value) => _themeLabels[Math.Max(0, Array.IndexOf(ThemeValues, value))];
 
     [ObservableProperty] private bool _compactChatList;
+    [ObservableProperty] private bool _advancedMode;
+    [ObservableProperty] private bool _compactLayout;
+    [ObservableProperty] private bool _startOnHome;
+    [ObservableProperty] private double _chatFontSize;
+    [ObservableProperty] private double _bubbleSpacing;
+    public double PreviewSpacing => CompactLayout ? BubbleSpacing / 2 : BubbleSpacing;
+    partial void OnCompactLayoutChanged(bool value) => OnPropertyChanged(nameof(PreviewSpacing));
+    partial void OnBubbleSpacingChanged(double value) => OnPropertyChanged(nameof(PreviewSpacing));
+    [ObservableProperty] private AccentChoice _accent = WorkspaceAccent.Choices[0];
+    public IReadOnlyList<AccentChoice> Accents => WorkspaceAccent.Choices;
+
+    [RelayCommand]
+    private void ResetPaneWidths()
+    {
+        var defaults = new AppSettings();
+        Core.Settings.Update(s =>
+        {
+            s.ChatSidebarWidth = defaults.ChatSidebarWidth;
+            s.ReceptionPanelWidth = defaults.ReceptionPanelWidth;
+            s.ContactPanelWidth = defaults.ContactPanelWidth;
+        });
+        Message = L.T("Default widths restored for chats, reception and contacts.");
+    }
     [ObservableProperty] private bool _showLinkPreviews;
     [ObservableProperty] private bool _showInlineImages;
     [ObservableProperty] private bool _showMapPreviews;
@@ -155,6 +204,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private bool _notificationsEnabled;
     [ObservableProperty] private bool _notifyDirectMessages;
     [ObservableProperty] private bool _notifyChannelMessages;
+    [ObservableProperty] private bool _notifyMentionsOnly;
+    [ObservableProperty] private bool _notifyFavoritesOnly;
+    [ObservableProperty] private bool _quietHoursEnabled;
+    [ObservableProperty] private TimeSpan _quietHoursStart;
+    [ObservableProperty] private TimeSpan _quietHoursEnd;
+    public bool IsQuietAllDay => QuietHoursEnabled && QuietHoursStart == QuietHoursEnd;
+    partial void OnQuietHoursEnabledChanged(bool value) => OnPropertyChanged(nameof(IsQuietAllDay));
+    partial void OnQuietHoursStartChanged(TimeSpan value) => OnPropertyChanged(nameof(IsQuietAllDay));
+    partial void OnQuietHoursEndChanged(TimeSpan value) => OnPropertyChanged(nameof(IsQuietAllDay));
     [ObservableProperty] private bool _notifyRoomMessages;
     [ObservableProperty] private bool _notifyNewContacts;
     [ObservableProperty] private bool _notifyLowBattery;
@@ -325,6 +383,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _loading = true;
         var s = Core.Settings.Current;
         Theme = ThemeLabel(s.Theme);
+        Accent = WorkspaceAccent.Resolve(s.AccentColor);
+        AdvancedMode = s.AdvancedMode;
+        CompactLayout = s.CompactLayout;
+        StartOnHome = s.StartOnHome;
+        ChatFontSize = Math.Clamp(s.ChatFontSize, 11, 28);
+        BubbleSpacing = Math.Clamp(s.BubbleSpacing, 0, 24);
         CompactChatList = s.CompactChatList;
         ShowLinkPreviews = s.ShowLinkPreviews;
         ShowInlineImages = s.ShowInlineImages;
@@ -339,6 +403,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
         NotificationsEnabled = s.NotificationsEnabled;
         NotifyDirectMessages = s.NotifyDirectMessages;
         NotifyChannelMessages = s.NotifyChannelMessages;
+        NotifyMentionsOnly = s.NotifyMentionsOnly;
+        NotifyFavoritesOnly = s.NotifyFavoritesOnly;
+        QuietHoursEnabled = s.QuietHoursEnabled;
+        QuietHoursStart = s.QuietHoursStart;
+        QuietHoursEnd = s.QuietHoursEnd;
         NotifyRoomMessages = s.NotifyRoomMessages;
         NotifyNewContacts = s.NotifyNewContacts;
         NotifyLowBattery = s.NotifyLowBattery;
@@ -365,50 +434,62 @@ public sealed partial class SettingsViewModel : ViewModelBase
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(RegionLabel) or nameof(TileCacheSize) or nameof(Message) or nameof(DefaultAppearance) or nameof(HasDefaultAppearance)
-            or nameof(ChatToCustomize) or nameof(CustomizedSummary) or nameof(SelectedCategory) or nameof(CompactSidebar) or nameof(NoCustomizedChats)
-            or nameof(StartWithWindows) or nameof(CanTransfer) or nameof(CanRestore) or nameof(PendingSummary) or nameof(DmAttemptsHint) or nameof(PathFallbackHint) or nameof(HasPendingRadioWrite) or nameof(CanApplyPending)
-            or nameof(LockScreenStatus) or nameof(HasWidget) or nameof(RadioSummary) or nameof(RadioSummaryTitle) or nameof(HasRadioSummary)
-            || e.PropertyName?.StartsWith("Is") == true || e.PropertyName?.StartsWith("Widget") == true) return;
-        if (e.PropertyName == nameof(ChatThemesEnabled)) { ChatThemes.Enabled = ChatThemesEnabled; return; }
-        if (e.PropertyName == nameof(ShowUnreadOnTaskbar))
+        if (_loading) return;
+        // Only persist actual preferences. Search text, navigation and transient state never touch disk.
+        var s = Core.Settings.Current;
+        switch (e.PropertyName)
         {
-            Core.Settings.Update(s => s.ShowUnreadOnTaskbar = ShowUnreadOnTaskbar);
-            AppHost.UnreadChanged?.Invoke(Core.RadioId is null ? 0 : Core.Messages.TotalUnread());
-            return;
+            case nameof(ChatThemesEnabled):
+                ChatThemes.Enabled = ChatThemesEnabled;
+                return;
+            case nameof(ShowUnreadOnTaskbar):
+                s.ShowUnreadOnTaskbar = ShowUnreadOnTaskbar;
+                AppHost.UnreadChanged?.Invoke(Core.RadioId is null ? 0 : Core.Messages.TotalUnread());
+                break;
+            case nameof(Theme): s.Theme = ThemeValue; break;
+            case nameof(Accent): s.AccentColor = Accent.Hex; break;
+            case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;
+            case nameof(CompactLayout): s.CompactLayout = CompactLayout; break;
+            case nameof(StartOnHome): s.StartOnHome = StartOnHome; break;
+            case nameof(ChatFontSize): s.ChatFontSize = Math.Clamp(ChatFontSize, 11, 28); break;
+            case nameof(BubbleSpacing): s.BubbleSpacing = Math.Clamp(BubbleSpacing, 0, 24); break;
+            case nameof(CompactChatList): s.CompactChatList = CompactChatList; break;
+            case nameof(ShowLinkPreviews): s.ShowLinkPreviews = ShowLinkPreviews; break;
+            case nameof(ShowInlineImages): s.ShowInlineImages = ShowInlineImages; break;
+            case nameof(ShowMapPreviews): s.ShowMapPreviews = ShowMapPreviews; break;
+            case nameof(ShowHeardRepeats): s.ShowHeardRepeats = ShowHeardRepeats; break;
+            case nameof(SendOnEnter): s.SendOnEnter = SendOnEnter; break;
+            case nameof(UseTwentyFourHourTime): s.UseTwentyFourHourTime = UseTwentyFourHourTime; break;
+            case nameof(DmDirectAttempts): s.DmDirectAttempts = DmSendBudget.ClampDirect(DmDirectAttempts); break;
+            case nameof(DmFallbackToFlood):
+            case nameof(DmFloodAttempts): s.DmFloodAttempts = DmFallbackToFlood ? DmSendBudget.FloodAttemptsFor(true, DmFloodAttempts) : 0; break;
+            case nameof(RemoteFloodFallback): s.RemoteFloodFallback = RemoteFloodFallback; break;
+            case nameof(NotificationsEnabled): s.NotificationsEnabled = NotificationsEnabled; break;
+            case nameof(NotifyDirectMessages): s.NotifyDirectMessages = NotifyDirectMessages; break;
+            case nameof(NotifyChannelMessages): s.NotifyChannelMessages = NotifyChannelMessages; break;
+            case nameof(NotifyMentionsOnly): s.NotifyMentionsOnly = NotifyMentionsOnly; break;
+            case nameof(NotifyFavoritesOnly): s.NotifyFavoritesOnly = NotifyFavoritesOnly; break;
+            case nameof(QuietHoursEnabled): s.QuietHoursEnabled = QuietHoursEnabled; break;
+            case nameof(QuietHoursStart): s.QuietHoursStart = QuietHoursStart; break;
+            case nameof(QuietHoursEnd): s.QuietHoursEnd = QuietHoursEnd; break;
+            case nameof(NotifyRoomMessages): s.NotifyRoomMessages = NotifyRoomMessages; break;
+            case nameof(NotifyNewContacts): s.NotifyNewContacts = NotifyNewContacts; break;
+            case nameof(NotifyLowBattery): s.NotifyLowBattery = NotifyLowBattery; break;
+            case nameof(NotificationSound): s.NotificationSound = NotificationSound; break;
+            case nameof(MinimizeToTray): s.MinimizeToTray = MinimizeToTray; break;
+            case nameof(UseMetricUnits): s.UseMetricUnits = UseMetricUnits; break;
+            case nameof(AutoReconnect): s.AutoReconnect = AutoReconnect; break;
+            case nameof(ConnectOnLaunch): s.ConnectOnLaunch = ConnectOnLaunch; break;
+            case nameof(BluetoothPin): s.BluetoothPin = BluetoothPin.Trim(); break;
+            case nameof(RxLogEnabled): s.RxLogEnabled = RxLogEnabled; break;
+            case nameof(RxLogMaxEntries): s.RxLogMaxEntries = Math.Clamp(RxLogMaxEntries, 100, 50000); break;
+            case nameof(DebugLogging): s.DebugLogging = DebugLogging; break;
+            case nameof(StartMinimized): s.StartMinimized = StartMinimized; break;
+            case nameof(StartupAnimation): s.StartupAnimation = StartupAnimation; break;
+            case nameof(StartupSound): s.StartupSound = StartupSound; break;
+            default: return;
         }
-        Core.Settings.Update(s =>
-        {
-            s.Theme = ThemeValue;
-            s.CompactChatList = CompactChatList;
-            s.ShowLinkPreviews = ShowLinkPreviews;
-            s.ShowInlineImages = ShowInlineImages;
-            s.ShowMapPreviews = ShowMapPreviews;
-            s.ShowHeardRepeats = ShowHeardRepeats;
-            s.SendOnEnter = SendOnEnter;
-            s.UseTwentyFourHourTime = UseTwentyFourHourTime;
-            s.DmDirectAttempts = DmSendBudget.ClampDirect(DmDirectAttempts);
-            s.DmFloodAttempts = DmFallbackToFlood ? DmSendBudget.FloodAttemptsFor(true, DmFloodAttempts) : 0;
-            s.RemoteFloodFallback = RemoteFloodFallback;
-            s.NotificationsEnabled = NotificationsEnabled;
-            s.NotifyDirectMessages = NotifyDirectMessages;
-            s.NotifyChannelMessages = NotifyChannelMessages;
-            s.NotifyRoomMessages = NotifyRoomMessages;
-            s.NotifyNewContacts = NotifyNewContacts;
-            s.NotifyLowBattery = NotifyLowBattery;
-            s.NotificationSound = NotificationSound;
-            s.MinimizeToTray = MinimizeToTray;
-            s.UseMetricUnits = UseMetricUnits;
-            s.AutoReconnect = AutoReconnect;
-            s.ConnectOnLaunch = ConnectOnLaunch;
-            s.BluetoothPin = BluetoothPin.Trim();
-            s.RxLogEnabled = RxLogEnabled;
-            s.RxLogMaxEntries = Math.Clamp(RxLogMaxEntries, 100, 50000);
-            s.DebugLogging = DebugLogging;
-            s.StartMinimized = StartMinimized;
-            s.StartupAnimation = StartupAnimation;
-            s.StartupSound = StartupSound;
-        });
+        Core.Settings.Save();
         if (e.PropertyName == nameof(Theme)) AppHost.ApplyTheme?.Invoke(ThemeValue);
         if (e.PropertyName == nameof(DebugLogging)) Core.Log.DebugEnabled = DebugLogging;
         if (e.PropertyName is nameof(CompactChatList) or nameof(UseTwentyFourHourTime)) _main.Chats.Reload();
@@ -424,6 +505,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public void OnShown()
     {
+        RefreshChannelRules();
         _ = Links.LoadWifiAsync();
         _ = Task.Run(TileService.CacheSizeBytes).ContinueWith(t => Ui(() => TileCacheSize = L.F("Using {0}", Formatters.Bytes(t.Result))));
         RefreshChatThemes();

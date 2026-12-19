@@ -17,6 +17,60 @@ public partial class MainWindow : Window
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
 
+    private PixelPoint? _normalPosition;
+    private Size _normalSize;
+    private bool _wasMaximized;
+
+    internal void RestorePlacement()
+    {
+        var s = AppHost.Core.Settings.Current;
+        // Position is in physical pixels, client size in device-independent pixels.
+        if (s.WindowX is int x && s.WindowY is int y &&
+            s.WindowWidth >= MinWidth && s.WindowHeight >= MinHeight &&
+            Screens.All.FirstOrDefault(screen => screen.WorkingArea.Contains(new PixelPoint(x + 64, y + 16))) is { } screen)
+        {
+            var area = screen.WorkingArea;
+            var scale = screen.Scaling;
+            Width = Math.Max(MinWidth, Math.Min(s.WindowWidth, area.Width / scale - 16));
+            Height = Math.Max(MinHeight, Math.Min(s.WindowHeight, area.Height / scale - 48));
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(Math.Clamp(x, area.X, Math.Max(area.X, area.Right - (int)(Width * scale))),
+                Math.Clamp(y, area.Y, Math.Max(area.Y, area.Bottom - (int)((Height + 40) * scale))));
+            _normalSize = new Size(Width, Height);
+            _normalPosition = Position;
+        }
+        if (s.WindowMaximized) WindowState = WindowState.Maximized;
+        void Capture()
+        {
+            if (!IsVisible || WindowState == WindowState.Minimized) return;
+            _wasMaximized = WindowState == WindowState.Maximized;
+            if (WindowState != WindowState.Normal || ClientSize.Width < MinWidth || ClientSize.Height < MinHeight) return;
+            _normalPosition = Position;
+            _normalSize = ClientSize;
+        }
+        Opened += (_, _) => Capture();
+        PositionChanged += (_, _) => Capture();
+        SizeChanged += (_, _) => Capture();
+    }
+
+    internal void SavePlacement()
+    {
+        if (_normalPosition is null && !_wasMaximized) return;
+        try
+        {
+            AppHost.Core.Settings.Update(s =>
+            {
+                s.WindowMaximized = _wasMaximized;
+                if (_normalPosition is not { } pos) return;
+                s.WindowX = pos.X;
+                s.WindowY = pos.Y;
+                s.WindowWidth = _normalSize.Width;
+                s.WindowHeight = _normalSize.Height;
+            });
+        }
+        catch (Exception ex) { AppHost.Core.Log.Warn("Window", ex.Message); }
+    }
+
     private readonly List<ContentControl> _overlayHosts = [];
 
     /// <summary>
@@ -157,9 +211,18 @@ public partial class MainWindow : Window
 
     private void OnGlobalKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Vm is not { } vm || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+        if (Vm is not { } vm || _overlayHosts.Count != 0) return;
+        if (vm.Search.IsOpen)
+        {
+            if (e.Key == Key.Escape) { vm.Search.Close(); e.Handled = true; }
+            if (e.Key == Key.Enter) { vm.Search.Choose(vm.Search.Selected); e.Handled = true; }
+            return;
+        }
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+        if (e.Key == Key.K) { vm.Search.Show(); e.Handled = true; return; }
         Page? page = e.Key switch
         {
+            Key.D0 => Page.Home,
             Key.D1 => Page.Chats,
             Key.D2 => Page.Contacts,
             Key.D3 => Page.Map,

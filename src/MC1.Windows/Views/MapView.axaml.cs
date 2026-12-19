@@ -7,9 +7,14 @@ namespace MC1.Windows.Views;
 
 public partial class MapView : UserControl
 {
+    private MapViewModel? _bound;
+    private bool _attached;
+
     public MapView()
     {
         InitializeComponent();
+        AttachedToVisualTree += (_, _) => { _attached = true; Bind(DataContext as MapViewModel); };
+        DetachedFromVisualTree += (_, _) => { _attached = false; Bind(null); };
         Map.PointerLocationChanged += (lat, lon) =>
         {
             if (DataContext is MapViewModel vm) vm.PointerText = string.Create(CultureInfo.InvariantCulture, $"{lat:0.00000}, {lon:0.00000}");
@@ -24,7 +29,19 @@ public partial class MapView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (DataContext is MapViewModel vm)
+        if (_attached) Bind(DataContext as MapViewModel);
+    }
+
+    private void Bind(MapViewModel? vm)
+    {
+        if (_bound != null)
+        {
+            _bound.VisibleBounds = null;
+            _bound.SelectionArea = null;
+            _bound.ViewportSize = null;
+        }
+        _bound = vm;
+        if (vm != null)
         {
             vm.VisibleBounds = () => Map.VisibleBounds();
             vm.SelectionArea = () => Map.SelectionBounds();

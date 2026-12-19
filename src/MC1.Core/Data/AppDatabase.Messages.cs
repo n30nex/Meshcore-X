@@ -144,7 +144,9 @@ public sealed partial class AppDatabase
     public void ResetHeardRepeats(string id)
     {
         using var c = Open();
-        c.Execute("UPDATE Messages SET HeardRepeats=0 WHERE Id=@id; DELETE FROM MessageRepeats WHERE MessageId=@id", new { id });
+        using var tx = c.BeginTransaction();
+        c.Execute("UPDATE Messages SET HeardRepeats=0 WHERE Id=@id; DELETE FROM MessageRepeats WHERE MessageId=@id", new { id }, tx);
+        tx.Commit();
     }
 
     public void AdoptIncomingPath(string id, byte[] pathNodes, int pathLength)
@@ -216,6 +218,48 @@ public sealed partial class AppDatabase
 
     // MARK: Repeats
 
+    /// <summary>Count each echo of our posts, but only distinct additional paths on received posts.</summary>
+    internal bool TryRecordReception(MessageRecord message, RxLogRecord rx)
+    {
+        // The encoded length distinguishes e.g. two 1-byte hops from one 2-byte hop.
+        // For direct receptions there are no hop IDs to distinguish.
+        if (!message.IsOutgoing && message.PathNodes is { } primary &&
+            (primary.Length == 0 || message.PathLength == rx.PathLength) && primary.AsSpan().SequenceEqual(rx.PathNodes))
+            return false;
+
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        if (!message.IsOutgoing && message.PathNodes is null && c.Execute("""
+            UPDATE Messages SET PathNodes=@PathNodes, PathLength=@PathLength, RouteType=@RouteType, RegionScope=@RegionScope
+            WHERE Id=@Id AND PathNodes IS NULL
+            """, new { message.Id, rx.PathNodes, rx.PathLength, rx.RouteType, rx.RegionScope }, tx) != 0)
+        {
+            tx.Commit();
+            return true;
+        }
+
+        // Recheck the primary path in case another capture arrived before this transaction.
+        // Keep the RX link and counter atomic without loading every previous repeat.
+        var added = c.Execute("""
+            INSERT INTO MessageRepeats(Id,MessageId,ReceivedAt,PathNodes,PathLength,Snr,Rssi,RxLogEntryId)
+            SELECT @Id, m.Id, @ReceivedAt, @PathNodes, @PathLength, @Snr, @Rssi, @RxLogEntryId
+            FROM Messages m WHERE m.Id=@MessageId
+              AND NOT EXISTS (SELECT 1 FROM MessageRepeats WHERE RxLogEntryId=@RxLogEntryId)
+              AND (m.Direction=1 OR (
+                  NOT (m.PathNodes=@PathNodes AND (m.PathLength=@PathLength OR length(@PathNodes)=0))
+                  AND NOT EXISTS (SELECT 1 FROM MessageRepeats WHERE MessageId=@MessageId
+                      AND PathNodes=@PathNodes AND (PathLength=@PathLength OR length(@PathNodes)=0))))
+            """, new
+            {
+                Id = Guid.NewGuid().ToString(), MessageId = message.Id, rx.ReceivedAt, rx.PathNodes,
+                rx.PathLength, rx.Snr, rx.Rssi, RxLogEntryId = rx.Id
+            }, tx);
+        if (added != 0)
+            c.Execute("UPDATE Messages SET HeardRepeats=HeardRepeats+1 WHERE Id=@Id", new { message.Id }, tx);
+        tx.Commit();
+        return added != 0;
+    }
+
     public void SaveRepeat(MessageRepeatRecord r)
     {
         using var c = Open();
@@ -284,6 +328,22 @@ public sealed partial class AppDatabase
         using var c = Open();
         return c.Query<RxLogRecord>("SELECT * FROM RxLog WHERE RadioId=@radioId AND ChannelIndex=@channelIndex AND SenderTimestamp=@senderTimestamp ORDER BY ReceivedAt",
             new { radioId, channelIndex, senderTimestamp }).AsList();
+    }
+
+    // Only the decoded text and reception metadata are needed when the companion drains its queue.
+    internal List<RxLogRecord> GetChannelTextCaptures(string radioId, int channelIndex, long senderTimestamp)
+    {
+        using var c = Open();
+        return c.Query<RxLogRecord>("""
+            SELECT Id, ReceivedAt, PathNodes, PathLength, Snr, Rssi, RouteType, RegionScope, DecodedText
+            FROM RxLog WHERE RadioId=@radioId AND ChannelIndex=@channelIndex AND SenderTimestamp=@senderTimestamp
+              AND PayloadType=@groupText AND DecryptStatus=@success AND DecodedText IS NOT NULL
+            ORDER BY ReceivedAt, rowid
+            """, new
+            {
+                radioId, channelIndex, senderTimestamp, groupText = (int)MeshCore.PayloadType.GroupText,
+                success = (int)DecryptStatus.Success
+            }).AsList();
     }
 
     public IReadOnlyList<RxLogRecord> GetRecentRxLogByStatus(string radioId, DecryptStatus status, long sinceMs)

@@ -11,13 +11,9 @@ namespace MC1.Windows.Controls;
 /// <summary>Sum compact radial kernels on a reduced grid. Nearby stations add to one hotspot.</summary>
 public sealed class ActivityHeatLayer : Control
 {
-    private const int Step = 4, Radius = 10;
-    private WriteableBitmap? _image;
-    private float[] _density = [];
-    private int[] _pixels = [];
+    private readonly ActivityHeatRaster _raster = new();
     private MapControl? _map;
     private IReadOnlyList<(double Lat, double Lon, int Weight)> _points = [];
-    private double _scale;
     private IReadOnlyList<ActivityLink> _links = [];
     private ActivityLink? _selected;
 
@@ -61,7 +57,6 @@ public sealed class ActivityHeatLayer : Control
             map.PropertyChanged += Move;
         }
         _points = points;
-        _scale = Math.Log(1 + points.Select(p => p.Weight).DefaultIfEmpty(1).Max());
         InvalidateVisual();
     }
 
@@ -74,9 +69,44 @@ public sealed class ActivityHeatLayer : Control
     public override void Render(DrawingContext context)
     {
         if (_map == null || Bounds.Width <= 0 || Bounds.Height <= 0) return;
-        if (_points.Count == 0) { DrawLinks(context); return; }
-        var w = (int)Math.Ceiling(Bounds.Width / Step);
-        var h = (int)Math.Ceiling(Bounds.Height / Step);
+        if (_points.Count > 0) _raster.Draw(context, _map, _points);
+        DrawLinks(context);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _raster.Dispose();
+        base.OnDetachedFromVisualTree(e);
+    }
+}
+
+/// <summary>Shared by history and the workspace. Cache the density image across tile loads.</summary>
+internal sealed class ActivityHeatRaster : IDisposable
+{
+    private const int Step = 4, Radius = 10;
+    private WriteableBitmap? _image;
+    private float[] _density = [];
+    private int[] _pixels = [];
+    private IReadOnlyList<(double Lat, double Lon, int Weight)>? _points;
+    private (double, double, double, Size) _viewport;
+
+    public void Draw(DrawingContext context, MapControl map, IReadOnlyList<(double Lat, double Lon, int Weight)> points)
+    {
+        var w = (int)Math.Ceiling(map.Bounds.Width / Step);
+        var h = (int)Math.Ceiling(map.Bounds.Height / Step);
+        var viewport = (map.CenterLatitude, map.CenterLongitude, map.Zoom, map.Bounds.Size);
+        if (_image == null || _points != points || _viewport != viewport)
+        {
+            _viewport = viewport;
+            _points = points;
+            Render(map, w, h);
+        }
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.MediumQuality }))
+            context.DrawImage(_image!, new Rect(0, 0, w, h), new Rect(0, 0, w * Step, h * Step));
+    }
+
+    private void Render(MapControl map, int w, int h)
+    {
         if (_image == null || _image.PixelSize != new PixelSize(w, h))
         {
             _image?.Dispose();
@@ -86,9 +116,10 @@ public sealed class ActivityHeatLayer : Control
         }
         else Array.Clear(_density);
 
-        foreach (var (lat, lon, weight) in _points)
+        var scale = Math.Log(1 + _points!.Max(p => Math.Max(p.Weight, 1)));
+        foreach (var (lat, lon, weight) in _points!)
         {
-            var p = _map.ToScreen(lat, lon);
+            var p = map.ToScreen(lat, lon);
             var x = p.X / Step - 0.5;
             var y = p.Y / Step - 0.5;
             for (int j = Math.Max(0, (int)y - Radius); j <= Math.Min(h - 1, (int)y + Radius); j++)
@@ -101,13 +132,10 @@ public sealed class ActivityHeatLayer : Control
 
         for (int i = 0; i < _density.Length; i++)
             _pixels[i] = _density[i] <= 0 ? 0 :
-                Palette[Math.Min(255, (int)(255 * Math.Log(1 + _density[i]) / _scale))];
+                Palette[Math.Min(255, (int)(255 * Math.Log(1 + _density[i]) / scale))];
         using (var buffer = _image.Lock())
             for (int j = 0; j < h; j++)
                 Marshal.Copy(_pixels, j * w, buffer.Address + j * buffer.RowBytes, w);
-        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.MediumQuality }))
-            context.DrawImage(_image, new Rect(0, 0, w, h), new Rect(0, 0, w * Step, h * Step));
-        DrawLinks(context);
     }
 
     private static readonly int[] Palette = Enumerable.Range(0, 256).Select(i =>
@@ -119,10 +147,12 @@ public sealed class ActivityHeatLayer : Control
         return (alpha << 24) | (red << 16) | (green << 8) | blue;
     }).ToArray();
 
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    public void Dispose()
     {
         _image?.Dispose();
         _image = null;
-        base.OnDetachedFromVisualTree(e);
+        _points = null;
+        _density = [];
+        _pixels = [];
     }
 }

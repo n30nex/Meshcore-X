@@ -8,7 +8,8 @@ public sealed partial class BeaconService
     private sealed record Snapshot(DateTimeOffset CheckedAt, IReadOnlyDictionary<string, BeaconChannelSummary> Packets);
     private volatile Snapshot? _snapshot;
     private sealed record ObserverSnapshot(string Areas, long LoadedAt, IReadOnlyDictionary<string, BeaconObserverLocation> Locations);
-    private volatile ObserverSnapshot? _observers;
+    private volatile ObserverSnapshot[] _observers = [];
+    private readonly SemaphoreSlim _observerFetch = new(1, 1);
 
     /// <summary>
     /// Recent channel-text packets reported in the selected region. Counts and times are network-wide.
@@ -65,37 +66,54 @@ public sealed partial class BeaconService
     public Task<IReadOnlyDictionary<string, BeaconObserverLocation>> GetObserverLocationsAsync(CancellationToken ct = default)
         => GetObserverLocationsAsync([Region], ct);
 
-    /// <summary>Observer positions come from the matching advertised node, never from a name or partial key.</summary>
+    /// <summary>Observer positions come from the matching advertised node, never from a name or partial key.
+    /// Results can be partial when no position was advertised or the three-page lookup limit was reached.</summary>
     public async Task<IReadOnlyDictionary<string, BeaconObserverLocation>> GetObserverLocationsAsync(
         IEnumerable<string> iatas, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        const int areasPerRequest = 8;
+        const int pageLimit = 3;
         var areas = iatas.Where(a => a is { Length: 3 } && a.All(char.IsAsciiLetter))
-            .Select(a => a.ToUpperInvariant()).Distinct().Take(8).Order(StringComparer.Ordinal).ToArray();
+            .Select(a => a.ToUpperInvariant()).Distinct().Take(areasPerRequest * pageLimit).Order(StringComparer.Ordinal).ToArray();
+        if (areas.Length == 0) return new Dictionary<string, BeaconObserverLocation>(StringComparer.OrdinalIgnoreCase);
         var keyAreas = string.Join(',', areas);
-        // Opening several packets in a conversation often requests the same
-        // directory. Keep just one successful set per regional service in memory.
-        if (_observers is { } prior && prior.Areas == keyAreas &&
-            Environment.TickCount64 - prior.LoadedAt < 120_000)
-            return prior.Locations;
-        var locations = new Dictionary<string, BeaconObserverLocation>(StringComparer.OrdinalIgnoreCase);
-        if (areas.Length == 0) return locations;
+        // Adjacent messages commonly alternate between a few overlapping sets of areas.
+        // Keep hits independent of any slower network lookup in progress.
+        ObserverSnapshot? Cached() => _observers.FirstOrDefault(s =>
+            s.Areas == keyAreas && Environment.TickCount64 - s.LoadedAt < 120_000);
+        if (Cached() is { } hit) return hit.Locations;
 
-        // The observer directory lacks coordinates. Batch node summaries for the requested areas
-        // instead of doing a separate pair of observer and node requests for every receiver.
-        var route = $"nodes?iatas={keyAreas}&limit=1000&sort=lastSeen&order=desc";
-        await foreach (var row in ReadPagesAsync<ObserverNode>(route, 3, ct).ConfigureAwait(false))
+        await _observerFetch.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            if (!row.IsObserver || !Guid.TryParseExact(row.ObserverId, "D", out var id) || id == Guid.Empty ||
-                !ValidPosition(row.Lat, row.Lng)) continue;
-            var key = id.ToString("D");
-            locations.TryAdd(key, new BeaconObserverLocation(key, row.Lat!.Value, row.Lng!.Value));
+            ct.ThrowIfCancellationRequested();
+            if (Cached() is { } prior) return prior.Locations;
+            var locations = new Dictionary<string, BeaconObserverLocation>(StringComparer.OrdinalIgnoreCase);
+            // Reserve a page for every subsequent batch, never increasing the network budget.
+            var pages = pageLimit - (areas.Length - 1) / areasPerRequest;
+            foreach (var batch in areas.Chunk(areasPerRequest))
+            {
+                var route = $"nodes?iatas={string.Join(',', batch)}&limit=1000&sort=lastSeen&order=desc";
+                await foreach (var row in ReadPagesAsync<ObserverNode>(route, pages, ct).ConfigureAwait(false))
+                {
+                    if (!row.IsObserver || !Guid.TryParseExact(row.ObserverId, "D", out var id) || id == Guid.Empty ||
+                        !ValidPosition(row.Lat, row.Lng)) continue;
+                    var key = id.ToString("D");
+                    locations.TryAdd(key, new BeaconObserverLocation(key, row.Lat!.Value, row.Lng!.Value));
+                }
+                pages = 1;
+            }
+            ct.ThrowIfCancellationRequested();
+            if (locations.Count == 0) return locations;
+            var snapshot = new ObserverSnapshot(keyAreas, Environment.TickCount64, locations.AsReadOnly());
+            _observers = [.. _observers.TakeLast(3), snapshot];
+            return snapshot.Locations;
         }
-        ct.ThrowIfCancellationRequested();
-        if (locations.Count == 0) return locations;
-        var snapshot = new ObserverSnapshot(keyAreas, Environment.TickCount64, locations.AsReadOnly());
-        _observers = snapshot;
-        return snapshot.Locations;
+        finally
+        {
+            _observerFetch.Release();
+        }
     }
 
     private static bool ValidPosition(double? lat, double? lon) =>

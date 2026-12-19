@@ -6,7 +6,9 @@ A Canadian community edition of MeshCore-X for Windows x64. Choose a local IATA 
 
 [Download Windows x64](https://github.com/n30nex/Meshcore-X/releases/latest/download/MeshCore-XCAN-x64.zip) · [Release and SHA-256](https://github.com/n30nex/Meshcore-X/releases/latest) · [Getting started and privacy](XCAN.md) · [Canadaverse](https://canadaverse.org/meshcore-xcan/)
 
-**New in 1.3.1** — Open a standard hashtag channel such as **#ykf** and select a receiver count to compare paths, check arrival times or replay the routes. Keep RX logging enabled. XCAN also uses your existing captures and keeps your selected Beacon region.
+**New in 1.4** — Select a message in **Public** or **#ykf** to see who heard it, follow its route on a map and compare arrival times alongside the chat. Keep RX logging enabled for local comparisons.
+
+Start on **Home** for a 24-hour activity summary. Use **Ctrl+K** to find messages and settings, combine map layers, review a contact’s signal history or set quiet hours. [See what changed in 1.4](XCAN.md#whats-new-in-14).
 
 ![First-launch region picker](docs/images/xcan-region.png)
 

@@ -186,8 +186,31 @@ public class BeaconCoverageServiceTests
             service.GetObserverLocationsAsync(["YKF", "YYZ"], stop.Token));
         Assert.Single(handler.Routes);
         Assert.Equal(44, (await service.GetObserverLocationsAsync(["YKF"]))[Id].Latitude);
+        Assert.Same(original, await service.GetObserverLocationsAsync(["YYZ", "YKF"]));
         Assert.Equal(45, (await new BeaconService("YVR", client).GetObserverLocationsAsync(["YKF"]))[Id].Latitude);
         Assert.Equal(3, handler.Routes.Count);
+    }
+
+    [Fact]
+    public async Task WideAreaPacketsUseMultipleBatchesWithinThreePageLimit()
+    {
+        var ids = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid().ToString()).ToArray();
+        var handler = new Handler(ids.Select(id => (object)new
+        {
+            items = new[] { new { observerId = id, lat = 43, lng = -79, isObserver = true } },
+            hasMore = true, nextPageCursor = "more"
+        }).ToArray());
+        using var client = new HttpClient(handler);
+        var service = new BeaconService("YKF", client);
+        var areas = Enumerable.Range(0, 26).Select(i => $"YA{(char)('A' + i)}").ToArray();
+        var locations = await service.GetObserverLocationsAsync(areas);
+        Assert.Equal(3, handler.Routes.Count);
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Contains($"nodes?iatas={string.Join(',', areas.Skip(i * 8).Take(8))}&", handler.Routes[i]);
+            Assert.Contains(ids[i], locations.Keys);
+        }
+        Assert.Same(locations, await service.GetObserverLocationsAsync(areas));
     }
 
     [Fact]

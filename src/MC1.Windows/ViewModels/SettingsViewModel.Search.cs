@@ -1,0 +1,117 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MC1.Core.Services;
+
+namespace MC1.Windows.ViewModels;
+
+public sealed record SettingTarget(string Id, string Title, string CategoryId, string Category, string Keywords);
+
+public sealed partial class SettingsViewModel
+{
+    // Shared by Settings and the command palette. Id maps to Setting_<id> in SettingsView.
+    public IReadOnlyList<SettingTarget> SearchTargets { get; }
+    [ObservableProperty] private string _searchQuery = "";
+    [ObservableProperty] private string? _requestedSettingId;
+    [ObservableProperty] private IReadOnlyList<SettingTarget> _searchResults = [];
+    public bool IsSearching => !string.IsNullOrWhiteSpace(SearchQuery);
+
+    partial void OnSearchQueryChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsSearching));
+        var query = value?.Trim() ?? "";
+        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        SearchResults = terms.Length == 0 ? [] : SearchTargets
+            .Where(t =>
+            {
+                var text = $"{t.Title} {t.Category} {t.Keywords}";
+                return terms.All(term => text.Contains(term, StringComparison.CurrentCultureIgnoreCase));
+            })
+            .OrderByDescending(t => t.Title.StartsWith(query, StringComparison.CurrentCultureIgnoreCase))
+            .ThenByDescending(t => t.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .ToList();
+    }
+
+    [RelayCommand]
+    public void ShowSetting(string id)
+    {
+        if (SearchTargets.FirstOrDefault(t => t.Id == id) is not { } target) return;
+        ShowCategory(target.CategoryId);
+        RequestedSettingId = target.Id;
+    }
+
+    [RelayCommand] private void ClearSearch() => SearchQuery = "";
+
+    private IReadOnlyList<SettingTarget> BuildSearchTargets()
+    {
+        var targets = new List<SettingTarget>();
+        var categories = Categories.ToDictionary(c => c.Id, c => c.Name);
+        void Add(string category, string id, string title, string keywords) =>
+            targets.Add(new(id, L.T(title), category, categories[category], $"{title} {keywords}"));
+
+        Add("general", "BeaconRegion", "Beacon region", "IATA Canada receiver paths repeaters public hashtag location live.meshcore.ca");
+        Add("general", "Language", "Language", "translation windows language");
+        Add("general", "UseTwentyFourHourTime", "24-hour clock", "time format 12 24 am pm");
+        Add("general", "UseMetricUnits", "Metric units", "distance miles kilometres temperature telemetry");
+        Add("general", "StartOnHome", "Open Home on startup", "start dashboard chats launch");
+        if (CanAutoStart) Add("general", "StartWithWindows", "Start MeshCore when Windows starts", "startup sign in");
+        if (CanAutoStart) Add("general", "StartMinimized", "Start in the notification area", "startup minimized tray");
+        Add("general", "ConnectOnLaunch", "Connect to the last radio on start", "startup auto connect launch");
+        Add("general", "StartupAnimation", "Start-up animation", "startup splash");
+        Add("general", "StartupSound", "Start-up sound", "startup audio sound effects");
+        Add("general", "AutoReconnect", "Reconnect automatically", "connection wireless link bluetooth wifi USB");
+        Add("general", "MinimizeToTray", "Keep running in the tray when closed", "background minimize close");
+        Add("general", "BluetoothPin", "Bluetooth PIN", "pairing code radio connection");
+        Add("general", "CoreScope", "CoreScope", "network analyzer URL");
+
+        Add("workspace", "AdvancedMode", "Advanced mode", "simple mode details telemetry radio controls");
+        Add("workspace", "CompactLayout", "Compact layout", "density compact comfortable spacing chat list");
+        Add("workspace", "CompactSidebar", "Slim sidebar", "navigation rail icons labels Ctrl+B");
+        Add("workspace", "ResetPaneWidths", "Reset panel widths", "chat contacts reception sidebar size layout splitter");
+        Add("workspace", "Theme", "Theme", "appearance light dark system");
+        Add("workspace", "Accent", "Accent colour", "appearance color glacier maple spruce pacific aurora autumn");
+        Add("workspace", "ChatFontSize", "Chat text size", "messages font readability larger");
+        Add("workspace", "BubbleSpacing", "Bubble spacing", "chat message gaps density");
+
+        Add("chats", "SendOnEnter", "Enter sends", "send keyboard ctrl enter");
+        Add("chats", "ShowLinkPreviews", "Link previews", "URL websites");
+        Add("chats", "ShowInlineImages", "Pictures in chats", "images photos inline");
+        Add("chats", "ShowMapPreviews", "Map previews", "locations coordinates mini map");
+        Add("chats", "ShowHeardRepeats", "Heard repeats", "retransmission channel messages");
+        Add("chats", "Delivery", "Delivery (advanced)", "attempts path fallback flood sign-in remote commands telemetry direct message retries");
+
+        Add("filters", "Filters", "Blocks & filters", "rules words phrases hide muted blocked contacts senders");
+
+        Add("looks", "ChatThemesEnabled", "Use custom looks", "appearance themes wallpaper chat");
+        Add("looks", "DefaultAppearance", "Default look", "appearance background chat colours colors wallpaper");
+        Add("looks", "ChatToCustomize", "Customise a chat", "appearance background customize colours colors wallpaper");
+        Add("looks", "ResetChatLooks", "Reset all chat looks…", "restore appearance themes");
+
+        Add("notifications", "NotificationsEnabled", "In-app notifications", "alerts banners");
+        Add("notifications", "ShowUnreadOnTaskbar", "Unread badge", "taskbar tray icons");
+        Add("notifications", "QuietHours", "Quiet hours", "do not disturb dnd schedule silence snooze start end pause night");
+        Add("notifications", "NotifyDirectMessages", "Direct messages", "private alerts DM");
+        Add("notifications", "NotifyFavoritesOnly", "Direct messages from favourites only", "favorite stations starred contacts");
+        Add("notifications", "NotifyChannelMessages", "Channel messages", "public hashtag alerts");
+        Add("notifications", "NotifyMentionsOnly", "Channel mentions only", "@mentions mentions me");
+        Add("notifications", "ChannelRules", "Per-channel alerts", "notification rules channels public hashtag mute muted mentions");
+        Add("notifications", "NotifyRoomMessages", "Room posts", "rooms server");
+        Add("notifications", "NotifyNewContacts", "New nodes", "discovery contacts");
+        Add("notifications", "NotifyLowBattery", "Low radio battery", "power warning");
+        Add("notifications", "TestNotification", "Send a test notification", "preview");
+        if (HasWidget) Add("notifications", "LockScreenStatus", "Status on the lock screen", "widget install privacy");
+
+        Add("data", "Backup", "Backup", "back up import restore messages channels contacts paths");
+        Add("data", "ExportSettings", "Export app settings", "JSON");
+        Add("data", "MapTiles", "Map tiles", "clear offline cache maps");
+        Add("data", "LinkPreviewImages", "Link preview images", "clear cache storage");
+        Add("data", "DataFolder", "Data folder", "Open files profile database location");
+
+        Add("diagnostics", "RxLogEnabled", "Record RX log", "receive packets captures logging");
+        Add("diagnostics", "RxLogMaxEntries", "RX log size", "limit entries keep");
+        Add("diagnostics", "DebugLogging", "Verbose logging", "debug frames");
+        Add("diagnostics", "ShowLog", "App log", "error diagnostics export log viewer");
+
+        Add("about", "About", "About", "MeshCore-XCAN version credits developer github source licence GPL support");
+        return targets;
+    }
+}

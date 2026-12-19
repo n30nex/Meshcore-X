@@ -5,6 +5,27 @@ namespace MC1.Core.Data;
 
 public sealed partial class AppDatabase
 {
+    // A saved identity can have the same name and channel slots as the connected one.
+    // Keep every join scoped to the requested radio and never load attachments or keys.
+    public IReadOnlyList<ChatPreview> GetRadioHistory(string radioId)
+    {
+        var blocked = GetBlockedSenders(radioId).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        using var c = Open();
+        return c.Query<ChatPreview>("""
+            SELECT CASE WHEN m.ContactId IS NULL THEN 'ch:' || m.ChannelIndex ELSE 'dm:' || m.ContactId END AS Key,
+                   m.Text, m.SenderName, m.Direction=1 AS IsOutgoing, m.SortDate
+            FROM Messages m
+            WHERE m.RadioId=@radioId AND (m.ChannelIndex IS NOT NULL OR m.ContactId IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM Contacts d WHERE d.Id=m.ContactId AND d.RadioId=@radioId AND d.IsBlocked=1)
+            UNION ALL
+            SELECT 'room:' || r.Id, m.Text, m.AuthorName, m.IsFromSelf, m.Timestamp * 1000
+            FROM RemoteSessions r JOIN RoomMessages m ON m.SessionId=r.Id
+            WHERE r.RadioId=@radioId AND r.IsRoom=1
+            ORDER BY SortDate DESC LIMIT @depth
+            """, new { radioId, depth = WorkspaceHistoryDepth })
+            .Where(m => m.SenderName is null || !blocked.Contains(m.SenderName)).ToArray();
+    }
+
     private const string DmHistory = """
         FROM Messages WHERE RadioId = @radioId AND ChannelIndex IS NULL AND ContactId IS NOT NULL
         """;

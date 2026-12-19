@@ -92,7 +92,8 @@ public sealed partial class MeshApp
                 if (!ContactsFull)
                 {
                     ContactsFull = true;
-                    Notifier.ShowInfo(L.T("Radio contact storage is full"), L.T("New nodes can't be added until you remove some contacts or enable \"overwrite oldest\"."));
+                    if (Settings.Current.AllowsAlerts())
+                        Notifier.ShowInfo(L.T("Radio contact storage is full"), L.T("New nodes can't be added until you remove some contacts or enable \"overwrite oldest\"."));
                     try { StatusChanged?.Invoke(); } catch { /* ignore */ }
                 }
                 break;

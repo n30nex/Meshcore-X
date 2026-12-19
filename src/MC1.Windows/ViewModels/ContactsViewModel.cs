@@ -50,7 +50,16 @@ public sealed partial class ContactsViewModel : ViewModelBase
     private string _region = BeaconViewModel.CurrentRegion;
     public string BrowseBeaconLabel => _region.Length > 0 ? $"Browse Beacon · {_region}" : "Browse Beacon";
 
-    partial void OnDetailChanging(ContactDetailViewModel? value) => Detail?.Beacon.Cancel();
+    partial void OnDetailChanging(ContactDetailViewModel? value) => HideInspector();
+    internal void HideInspector() => Detail?.Pause();
+    internal void UpdateTimes() => Detail?.UpdateTimes();
+
+    [RelayCommand]
+    private void CloseInspector()
+    {
+        Selected = null;
+        Detail = null;
+    }
 
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
@@ -62,9 +71,16 @@ public sealed partial class ContactsViewModel : ViewModelBase
         _sortOrder = Enum.IsDefined(Core.Settings.Current.ContactsSortOrder) ? Core.Settings.Current.ContactsSortOrder : NodeSortOrder.LastHeard;
         _isRadioReady = Core.IsReady;
         _reload = new Debouncer(TimeSpan.FromMilliseconds(200), Reload);
+        var history = new Debouncer(TimeSpan.FromSeconds(3), () =>
+        {
+            if (_main.CurrentPage == this) Detail?.LoadHistory();
+        });
+        OnData(c => { if (c.Kind == DataKind.RxLog) history.Trigger(); });
         OnData(c => { if (c.Kind is DataKind.Contacts or DataKind.Discovered or DataKind.Radio) _reload.Trigger(); });
         Action onSettings = () => Ui(() =>
         {
+            if (Detail is { } detail && detail.Advanced != Core.Settings.Current.AdvancedMode)
+                detail.Refresh();
             var region = BeaconViewModel.CurrentRegion;
             if (region == _region) return;
             _region = region;
@@ -144,6 +160,7 @@ public sealed partial class ContactsViewModel : ViewModelBase
         if (value is null) return;
         if (Detail?.Contact.Id == value.Contact.Id) { Detail.Refresh(); return; }
         Detail = new ContactDetailViewModel(value.Contact, _main);
+        Detail.LoadHistory();
     }
 
     [RelayCommand] private void ShowContacts() => Segment = ContactSegment.Contacts;
@@ -176,7 +193,11 @@ public sealed partial class ContactsViewModel : ViewModelBase
         // The open detail follows the reloaded list; a contact that's gone (removed on the radio) closes it.
         if (Detail is { } open)
         {
-            if (_contacts.Any(c => c.Id == open.Contact.Id)) open.Refresh();
+            if (_contacts.Any(c => c.Id == open.Contact.Id && !c.IsBlocked))
+            {
+                open.Refresh();
+                if (_main.CurrentPage == this && open.Paused) open.LoadHistory();
+            }
             else { Detail = null; Selected = null; }
         }
     }
@@ -218,7 +239,7 @@ public sealed partial class ContactsViewModel : ViewModelBase
             .Select(c => new ContactRow
             {
                 Contact = c,
-                Detail = $"{Formatters.TypeName(c.ContactType)} · {c.RouteDescription}",
+                Detail = Core.Settings.Current.AdvancedMode ? $"{Formatters.TypeName(c.ContactType)} · {c.RouteDescription}" : Formatters.TypeName(c.ContactType),
                 Heard = NodeList.TimestampMs(c, now) is { } ms ? Formatters.AgoMs(ms) : "",
             }).ToList();
         Contacts.Clear();
@@ -401,6 +422,9 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
         CanManage = c.ContactType is ContactType.Repeater or ContactType.Room or ContactType.Sensor;
         IsRoom = c.ContactType == ContactType.Room;
         HasLocation = c.HasLocation;
+        Advanced = Core.Settings.Current.AdvancedMode;
+        UpdateTimes();
+        LocationText = c.HasLocation ? Formatters.Coordinates(c.Latitude, c.Longitude) : "No location advertised";
         var lookup = Core.Contacts.LookupPath();
         RouteText = c.IsFloodRouted ? L.T("Flood (no known path)") : c.HopCount == 0 ? L.T("Direct (neighbour)") : L.Plural(c.HopCount, "{0} hop: {1}", "{0} hops: {1}",
             string.Join(" → ", PathEncoding.HopHexes(c.OutPath, c.HashSize).Select(h => lookup.Name(Convert.FromHexString(h)) is { } n ? $"{n} ({h})" : h)));
@@ -414,7 +438,7 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
         Info.Add(new(L.T("Public key"), Convert.ToHexString(c.PublicKey)[..16] + "…"));
         Info.Add(new(L.T("Last advert"), Formatters.AgoSeconds(c.LastAdvert)));
         Info.Add(new(L.T("Last heard"), Formatters.AgoMs(c.LastHeard)));
-        if (c.InboundHops is { } ih) Info.Add(new(L.T("Advert reached us in"), L.Plural(ih, "{0} hop", "{0} hops")));
+        if (Advanced && c.InboundHops is { } ih) Info.Add(new(L.T("Advert reached us in"), L.Plural(ih, "{0} hop", "{0} hops"), RadioHints.Hops));
         if (c.HasLocation)
         {
             Info.Add(new(L.T("Location"), Formatters.Coordinates(c.Latitude, c.Longitude)));

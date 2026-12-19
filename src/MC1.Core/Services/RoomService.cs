@@ -139,7 +139,7 @@ public sealed class RoomService(MeshApp app)
         var key = MessageService.RoomKey(room.Id);
         app.Db.UpdateRoomActivity(room.Id, ts, incrementUnread: !isSelf && !app.Messages.IsSeenOnArrival(key));
         var st = app.Settings.Current;
-        if (!isSelf && st.NotificationsEnabled && st.NotifyRoomMessages && room.NotificationLevel != (int)NotificationLevel.Muted && !app.Messages.IsConversationOpen(key))
+        if (!isSelf && st.AllowsAlerts() && st.NotifyRoomMessages && room.NotificationLevel != (int)NotificationLevel.Muted && !app.Messages.IsConversationOpen(key))
             app.Notifier.ShowMessage(room.Name, $"{authorName}: {Mecp.MecpCatalog.DisplayText(m.Text)}", key, allowReply: room.CanPost);
         app.Notify(DataKind.RoomMessages, room.Id, msg.Id);
         app.Notify(DataKind.Conversations);

@@ -23,6 +23,7 @@ public sealed partial class RadioViewModel : ViewModelBase
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
     private bool _loading;
+    private MeshCoreSession? _noticeSession;
 
     public RadioViewModel(MainWindowViewModel main)
     {
@@ -88,7 +89,8 @@ public sealed partial class RadioViewModel : ViewModelBase
     [ObservableProperty] private string? _nodeTelemetryTime;
     [ObservableProperty] private string? _nodeTelemetryNote;
 
-    [ObservableProperty] private bool _isConnected;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRadio))] private bool _isConnected;
+    public bool CanEditRadio => IsConnected && !ClockWork;
     [ObservableProperty] private string _deviceName = "";
     [ObservableProperty] private string _model = "";
     [ObservableProperty] private string _firmware = "";
@@ -99,6 +101,10 @@ public sealed partial class RadioViewModel : ViewModelBase
     [ObservableProperty] private string _connectionText = "";
     [ObservableProperty] private string? _message;
     [ObservableProperty] private bool _busy;
+    [ObservableProperty] private string? _clockNotice;
+    [ObservableProperty] private bool _canReviewClock;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRadio))] private bool _clockWork;
+    [ObservableProperty] private string? _clockProgress;
 
     // identity & position
     [ObservableProperty] private string _editName = "";
@@ -107,6 +113,8 @@ public sealed partial class RadioViewModel : ViewModelBase
     [ObservableProperty] private bool _shareLocationInAdverts;
 
     // radio
+    // Open the manual controls by default in advanced mode. Users in either mode can toggle them freely.
+    public bool ExpandManualTuning => Core.Settings.Current.AdvancedMode;
     [ObservableProperty] private RadioPreset? _selectedPreset;
     [ObservableProperty] private string _matchingPresetText = "";
     /// <summary>Preset name shown in the radio's header card ("USA", "Custom", "Repeat mode").</summary>
@@ -158,6 +166,16 @@ public sealed partial class RadioViewModel : ViewModelBase
         {
             var core = Core;
             IsConnected = core.IsConnected;
+            if (_noticeSession != core.Session)
+            {
+                _noticeSession = core.Session;
+                Message = null;
+                if (_noticeSession != null) ClockProgress = null;
+            }
+            CanReviewClock = core.CanRepairClock;
+            ClockNotice = !core.IsReady ? null : core.ClockRepairStatus ??
+                (core.IsRadioClockAhead ? core.ClockReading?.Message : null);
+            if (core.IsReady && core.ClockRepairStatus is not null) ClockProgress = null;
             var s = core.SelfInfo;
             var caps = core.Capabilities;
             var radio = core.Radio;
@@ -309,15 +327,15 @@ public sealed partial class RadioViewModel : ViewModelBase
         {
             var (core, radio, packets) = await Core.Device.GetStatsAsync();
             Stats.Clear();
-            Stats.Add(new(L.T("Uptime"), Formatters.Duration(core.UptimeSeconds)));
-            Stats.Add(new(L.T("Battery"), $"{core.BatteryMV} mV"));
-            Stats.Add(new(L.T("Noise floor"), $"{radio.NoiseFloor} dBm ({ToolsService.NoiseQuality(radio.NoiseFloor)})"));
-            Stats.Add(new(L.T("Last RSSI / SNR"), $"{radio.LastRssi} dBm · {radio.LastSnr:0.#} dB"));
-            Stats.Add(new(L.T("Air time TX / RX"), $"{Formatters.Duration(radio.TxAirtimeSeconds)} · {Formatters.Duration(radio.RxAirtimeSeconds)}"));
-            Stats.Add(new(L.T("Packets RX / TX"), $"{packets.Received:N0} / {packets.Sent:N0}"));
-            Stats.Add(new(L.T("Flood RX / TX"), $"{packets.FloodRx:N0} / {packets.FloodTx:N0}"));
-            Stats.Add(new(L.T("Direct RX / TX"), $"{packets.DirectRx:N0} / {packets.DirectTx:N0}"));
-            Stats.Add(new(L.T("Errors / queue"), $"{core.Errors} / {core.QueueLength}"));
+            Stats.Add(new(L.T("Uptime"), Formatters.Duration(core.UptimeSeconds), "Time since this node last started."));
+            Stats.Add(new(L.T("Battery"), $"{core.BatteryMV} mV", RadioHints.Battery));
+            Stats.Add(new(L.T("Noise floor"), $"{radio.NoiseFloor} dBm ({ToolsService.NoiseQuality(radio.NoiseFloor)})", RadioHints.Noise));
+            Stats.Add(new(L.T("Last RSSI / SNR"), $"{radio.LastRssi} dBm · {radio.LastSnr:0.#} dB", RadioHints.Signal));
+            Stats.Add(new(L.T("Air time TX / RX"), $"{Formatters.Duration(radio.TxAirtimeSeconds)} · {Formatters.Duration(radio.RxAirtimeSeconds)}", RadioHints.Airtime));
+            Stats.Add(new(L.T("Packets RX / TX"), $"{packets.Received:N0} / {packets.Sent:N0}", "Total packets received (RX) and transmitted (TX), including traffic passing through the node."));
+            Stats.Add(new(L.T("Flood RX / TX"), $"{packets.FloodRx:N0} / {packets.FloodTx:N0}", "Flood packets received and sent. These packets can spread through multiple repeaters."));
+            Stats.Add(new(L.T("Direct RX / TX"), $"{packets.DirectRx:N0} / {packets.DirectTx:N0}", "Packets received and sent using a chosen path, which may include repeaters."));
+            Stats.Add(new(L.T("Errors / queue"), $"{core.Errors} / {core.QueueLength}", "Errors reported by the radio and the number of packets waiting to be sent."));
         }
         catch (Exception ex) { Message = L.F("Couldn't read stats: {0}", ex.Message); }
     }
@@ -598,7 +616,48 @@ public sealed partial class RadioViewModel : ViewModelBase
     private void EditVar(CustomVarRow row) { NewVarKey = row.Key; NewVarValue = row.Value; }
 
     [RelayCommand]
-    private async Task SyncClock() => await Run(() => Core.Device.SyncClockAsync(), L.T("Clock"), L.T("Radio clock set to this PC's time."));
+    private async Task ReviewClock()
+    {
+        if (ClockWork || Busy || !Core.CanRepairClock) return;
+        ClockWork = true;
+        Message = null;
+        ClockProgress = L.T("Checking the radio…");
+        try
+        {
+            var plan = await Core.ReviewClockRepairAsync();
+            ClockProgress = null;
+            var detail = plan.Affected == 0
+                ? L.T("No contact dates need changing. Restart the radio and check its clock again?")
+                : L.F("Check that Windows shows the right time. Save a copy of {0} contacts on this PC, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected);
+            if (!await AppHost.Dialogs.Confirm(L.F("Fix the clock on {0}?", plan.Name), detail,
+                plan.Affected == 0 ? L.T("Restart") : L.T("Fix and restart"))) return;
+            ClockProgress = L.T("Verifying radio and contacts…");
+            var progress = new Progress<int>(n =>
+            {
+                if (ClockWork) ClockProgress = L.F("Verified {0} of {1} corrections", n, plan.Affected);
+            });
+            await Core.RepairClockAsync(plan, progress);
+            ClockProgress = Core.Settings.Current.AutoReconnect
+                ? L.T("Restart requested. Waiting for the radio…")
+                : L.T("Restart requested. Reconnect to verify the clock.");
+        }
+        catch (Exception ex)
+        {
+            ClockProgress = null;
+            Message = L.F("Clock repair stopped. {0}", ex.Message);
+        }
+        finally { ClockWork = false; Reload(); }
+    }
+
+    [RelayCommand]
+    private async Task SyncClock()
+    {
+        RadioClockResult? result = null;
+        await Run(async () => { result = await Core.Device.SyncClockAsync(); }, L.T("Clock"));
+        if (result is null) return;
+        Message = Core.IsRadioClockAhead ? null : result.Message;
+        _main.ShowToast(L.T("Clock"), result.Message);
+    }
 
     [RelayCommand]
     private async Task ExportKey()
@@ -639,6 +698,16 @@ public sealed partial class RadioViewModel : ViewModelBase
         if (confirm?.Trim() != "RESET") return;
         await Run(() => Core.Device.FactoryResetAsync(), L.T("Factory reset"), L.T("Factory reset requested."));
     }
+
+    [RelayCommand]
+    private Task ViewHistory(KnownRadioRow row) => Guard(async () =>
+    {
+        if (Core.Messages.ScreenLocked) return;
+        var radio = row.Radio;
+        var history = await Task.Run(() => new ArchivedDmsViewModel(Core.Db, radio.Id));
+        if (Core.Messages.ScreenLocked || Core.Db.GetRadio(radio.Id) is null) return;
+        await AppHost.Dialogs.ShowDialog(history, L.F("History · {0} · {1}", radio.Name, radio.FirmwareVersion), 680, 620);
+    }, L.T("Couldn't open saved messages"));
 
     [RelayCommand]
     private async Task ForgetRadio(KnownRadioRow row)

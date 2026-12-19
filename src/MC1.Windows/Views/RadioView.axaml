@@ -23,24 +23,33 @@
             <TextBlock Text="{Binding ConnectionText}" Classes="caption" />
           </StackPanel>
           <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">
-            <TextBlock Text="{Binding BatteryText}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Battery}" Text="{Binding BatteryText}" HorizontalAlignment="Right" FontWeight="SemiBold" />
             <TextBlock Text="{Binding StorageText}" Classes="caption" HorizontalAlignment="Right" />
             <TextBlock Text="{Binding Capacity}" Classes="caption" HorizontalAlignment="Right" />
             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
               <Button Content="{l:T 'Connect…'}" Command="{Binding OpenConnectCommand}" IsVisible="{Binding !IsConnected}" Classes="accent" />
-              <Button Content="{l:T 'Re-sync'}" Command="{Binding ResyncCommand}" IsVisible="{Binding IsConnected}" />
+              <Button Content="{l:T 'Re-sync'}" Command="{Binding ResyncCommand}" IsVisible="{Binding IsConnected}" IsEnabled="{Binding !ClockWork}" />
             </StackPanel>
           </StackPanel>
         </Grid>
       </Border>
+      <Border Classes="banner" Margin="0,8,0,0" IsVisible="{Binding ClockNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Text="{Binding ClockNotice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="{l:T 'Review clock fix'}" Command="{Binding ReviewClockCommand}"
+                  IsVisible="{Binding CanReviewClock}" IsEnabled="{Binding !ClockWork}" Classes="accent" />
+        </Grid>
+      </Border>
+      <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding ClockProgress}"
+                 IsVisible="{Binding ClockProgress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Border Classes="banner" Margin="0,8,0,0" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
           <ProgressBar IsIndeterminate="True" Width="40" IsVisible="{Binding Busy}" VerticalAlignment="Center" />
-          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-        </StackPanel>
+          <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" />
+        </Grid>
       </Border>
 
-      <StackPanel IsEnabled="{Binding IsConnected}" Spacing="4">
+      <StackPanel IsEnabled="{Binding CanEditRadio}" Spacing="4">
         <!-- Identity -->
         <TextBlock Classes="section" Text="{l:T 'IDENTITY &amp; POSITION'}" />
         <Border Classes="group">
@@ -70,8 +79,8 @@
             <Grid ColumnDefinitions="*,Auto" Classes="setting">
               <TextBlock Classes="label" Text="{l:T 'Announce this radio now'}" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button Content="{l:T 'Zero-hop advert'}" Command="{Binding AdvertCommand}" CommandParameter="zero" />
-                <Button Content="{l:T 'Flood advert'}" Command="{Binding AdvertCommand}" CommandParameter="flood" />
+                <Button ToolTip.Tip="{x:Static vm:RadioHints.ZeroHop}" Content="{l:T 'Zero-hop advert'}" Command="{Binding AdvertCommand}" CommandParameter="zero" />
+                <Button ToolTip.Tip="{x:Static vm:RadioHints.FloodAdvert}" Content="{l:T 'Flood advert'}" Command="{Binding AdvertCommand}" CommandParameter="flood" />
               </StackPanel>
             </Grid>
           </StackPanel>
@@ -105,8 +114,8 @@
               <Button Grid.Column="2" Classes="link" Content="{l:T 'Use this preset'}" Command="{Binding UseRecommendedPresetCommand}" IsVisible="{Binding CanUseRecommended}" Margin="8,0,0,0" />
             </Grid>
             <Grid ColumnDefinitions="200,*" Classes="setting">
-              <TextBlock Classes="label" Text="{l:T 'Preset'}" />
-              <ComboBox Grid.Column="1" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" HorizontalAlignment="Stretch" PlaceholderText="{l:T 'Custom'}" VerticalAlignment="Center">
+              <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Preset}" Classes="label" Text="{l:T 'Preset'}" />
+              <ComboBox ToolTip.Tip="{x:Static vm:RadioHints.Preset}" Grid.Column="1" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" HorizontalAlignment="Stretch" PlaceholderText="{l:T 'Custom'}" VerticalAlignment="Center">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="u:RadioPreset">
                     <StackPanel>
@@ -117,19 +126,36 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
             </Grid>
-            <TextBlock Text="{Binding MatchingPresetText}" Classes="caption" Margin="200,0,0,4" />
-            <Grid ColumnDefinitions="200,*,*,*,*" Classes="setting">
-              <TextBlock Classes="label" Text="{l:T 'Frequency · BW · SF · CR'}" />
-              <TextBox Grid.Column="1" Text="{Binding EditFrequency}" Watermark="MHz" Margin="0,0,4,0" VerticalAlignment="Center" />
-              <ComboBox Grid.Column="2" ItemsSource="{Binding Bandwidths}" SelectedItem="{Binding EditBandwidth}" Margin="4,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-              <ComboBox Grid.Column="3" ItemsSource="{Binding SpreadingFactors}" SelectedItem="{Binding EditSf}" Margin="4,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-              <ComboBox Grid.Column="4" ItemsSource="{Binding CodingRates}" SelectedItem="{Binding EditCr}" Margin="4,0,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-            </Grid>
-            <Button Content="{l:T 'Apply radio settings…'}" Command="{Binding ApplyRadioCommand}" Margin="200,2,0,8" />
+            <TextBlock Text="{Binding MatchingPresetText}" Classes="caption" TextWrapping="Wrap" Margin="200,0,0,6" ToolTip.Tip="{x:Static vm:RadioHints.Preset}" />
+            <Expander Header="Manual LoRa settings" IsExpanded="{Binding ExpandManualTuning, Mode=OneTime}"
+                      HorizontalAlignment="Stretch" Margin="0,0,0,6">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="hint" Text="{x:Static vm:RadioHints.Preset}" TextWrapping="Wrap" />
+                <WrapPanel>
+                  <StackPanel Width="132" Margin="0,0,8,4" Spacing="4" ToolTip.Tip="{x:Static vm:RadioHints.Frequency}">
+                    <TextBlock Classes="caption" Text="Frequency (MHz)" />
+                    <TextBox Text="{Binding EditFrequency}" Watermark="MHz" AutomationProperties.Name="Frequency in MHz" />
+                  </StackPanel>
+                  <StackPanel Width="132" Margin="0,0,8,4" Spacing="4" ToolTip.Tip="{x:Static vm:RadioHints.Bandwidth}">
+                    <TextBlock Classes="caption" Text="Bandwidth (kHz)" />
+                    <ComboBox ItemsSource="{Binding Bandwidths}" SelectedItem="{Binding EditBandwidth}" HorizontalAlignment="Stretch" AutomationProperties.Name="Bandwidth in kHz" />
+                  </StackPanel>
+                  <StackPanel Width="132" Margin="0,0,8,4" Spacing="4" ToolTip.Tip="{x:Static vm:RadioHints.SpreadingFactor}">
+                    <TextBlock Classes="caption" Text="Spreading factor (SF)" />
+                    <ComboBox ItemsSource="{Binding SpreadingFactors}" SelectedItem="{Binding EditSf}" HorizontalAlignment="Stretch" AutomationProperties.Name="Spreading factor" />
+                  </StackPanel>
+                  <StackPanel Width="132" Margin="0,0,0,4" Spacing="4" ToolTip.Tip="{x:Static vm:RadioHints.CodingRate}">
+                    <TextBlock Classes="caption" Text="Coding rate (CR)" />
+                    <ComboBox ItemsSource="{Binding CodingRates}" SelectedItem="{Binding EditCr}" HorizontalAlignment="Stretch" AutomationProperties.Name="Coding rate" />
+                  </StackPanel>
+                </WrapPanel>
+                <Button Content="{l:T 'Apply radio settings…'}" Command="{Binding ApplyRadioCommand}" />
+              </StackPanel>
+            </Expander>
             <Grid ColumnDefinitions="200,*,60,Auto" Classes="setting">
-              <TextBlock Classes="label" Text="{l:T 'TX power (dBm)'}" />
-              <Slider Grid.Column="1" Minimum="{Binding MinTxPower}" Maximum="{Binding MaxTxPower}" Value="{Binding TxPower}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="2" Text="{Binding TxPower}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="SemiBold" />
+              <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.TxPower}" Classes="label" Text="{l:T 'TX power (dBm)'}" />
+              <Slider ToolTip.Tip="{x:Static vm:RadioHints.TxPower}" Grid.Column="1" Minimum="{Binding MinTxPower}" Maximum="{Binding MaxTxPower}" Value="{Binding TxPower}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+              <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.TxPower}" Grid.Column="2" Text="{Binding TxPower}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="SemiBold" />
               <Button Grid.Column="3" Content="{l:T 'Apply'}" Command="{Binding ApplyTxPowerCommand}" VerticalAlignment="Center" />
             </Grid>
             <StackPanel IsVisible="{Binding SupportsRepeat}">
@@ -174,8 +200,8 @@
               <CheckBox Content="{l:T 'Overwrite oldest when full'}" IsChecked="{Binding OverwriteOldest}" Margin="0,0,14,0" />
             </WrapPanel>
             <Grid ColumnDefinitions="200,120,*,Auto" Classes="setting">
-              <TextBlock Classes="label" Text="{l:T 'Max hops (0 = any)'}" IsVisible="{Binding SupportsAutoAddMaxHops}" />
-              <NumericUpDown Grid.Column="1" Value="{Binding AutoAddMaxHops}" Minimum="0" Maximum="63" Increment="1" FormatString="0" VerticalAlignment="Center" IsVisible="{Binding SupportsAutoAddMaxHops}" />
+              <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.AutoAddHops}" Classes="label" Text="{l:T 'Max hops (0 = any)'}" IsVisible="{Binding SupportsAutoAddMaxHops}" />
+              <NumericUpDown ToolTip.Tip="{x:Static vm:RadioHints.AutoAddHops}" Grid.Column="1" Value="{Binding AutoAddMaxHops}" Minimum="0" Maximum="63" Increment="1" FormatString="0" VerticalAlignment="Center" IsVisible="{Binding SupportsAutoAddMaxHops}" />
               <Button Grid.Column="3" Content="{l:T 'Save'}" Command="{Binding ApplyAutoAddCommand}" VerticalAlignment="Center" />
             </Grid>
             <TextBlock Classes="hint" Margin="0,0,0,8" IsVisible="{Binding SupportsAutoAddConfig}" Text="{l:T 'Tip: press \'Load advanced settings\' below to read the current auto-add filters from the radio.'}" />
@@ -187,7 +213,7 @@
         <Border Classes="group">
           <StackPanel>
             <Grid ColumnDefinitions="200,*" Classes="setting">
-              <TextBlock Classes="label" Text="{l:T 'Battery &amp; status'}" />
+              <TextBlock ToolTip.Tip="Choose who may request the radio’s battery and status readings." Classes="label" Text="{l:T 'Battery &amp; status'}" />
               <ComboBox Grid.Column="1" ItemsSource="{Binding TelemetryModes}" SelectedIndex="{Binding TelemetryBase}" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
             </Grid>
             <Grid ColumnDefinitions="200,*" Classes="setting">
@@ -221,7 +247,7 @@
       <Border Classes="group">
         <StackPanel>
           <Grid ColumnDefinitions="200,*" Classes="setting">
-            <TextBlock Classes="label" Text="{l:T 'Battery type (OCV curve)'}" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Battery}" Classes="label" Text="{l:T 'Battery type (OCV curve)'}" />
             <ComboBox Grid.Column="1" ItemsSource="{Binding OcvOptions}" SelectedItem="{Binding SelectedOcv}" HorizontalAlignment="Stretch" PlaceholderText="{l:T 'Custom curve'}" VerticalAlignment="Center">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="u:OcvPresets+Preset">
@@ -239,14 +265,14 @@
       </Border>
 
       <!-- Advanced -->
-      <Expander Header="{l:T 'Advanced'}" Margin="0,16,0,0" HorizontalAlignment="Stretch" IsEnabled="{Binding IsConnected}">
+      <Expander Header="{l:T 'Advanced'}" Margin="0,16,0,0" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRadio}">
         <StackPanel Spacing="4">
           <Button Content="{l:T 'Load advanced settings from radio'}" Command="{Binding LoadAdvancedCommand}" HorizontalAlignment="Left" />
           <Border Classes="group">
             <StackPanel>
               <Grid ColumnDefinitions="200,*" Classes="setting" IsVisible="{Binding SupportsPathHashMode}">
-                <TextBlock Classes="label" Text="{l:T 'Path hash size'}" />
-                <ComboBox Grid.Column="1" ItemsSource="{Binding HashModes}" SelectedIndex="{Binding PathHashMode}" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.PathHashSize}" Classes="label" Text="{l:T 'Path hash size'}" />
+                <ComboBox ToolTip.Tip="{x:Static vm:RadioHints.PathHashSize}" Grid.Column="1" ItemsSource="{Binding HashModes}" SelectedIndex="{Binding PathHashMode}" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
               </Grid>
               <Grid ColumnDefinitions="200,*,*,Auto" Classes="setting">
                 <TextBlock Classes="label" Text="{l:T 'RX delay base · airtime factor'}" />
@@ -260,8 +286,8 @@
                 <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyBlePinCommand}" VerticalAlignment="Center" />
               </Grid>
               <Grid ColumnDefinitions="200,*,Auto" Classes="setting">
-                <TextBlock Classes="label" Text="{l:T 'Default flood region'}" />
-                <TextBox Grid.Column="1" Text="{Binding DefaultScope}" Watermark="{l:T 'Region name (empty = unscoped)'}" VerticalAlignment="Center" />
+                <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Region}" Classes="label" Text="{l:T 'Default flood region'}" />
+                <TextBox ToolTip.Tip="{x:Static vm:RadioHints.Region}" Grid.Column="1" Text="{Binding DefaultScope}" Watermark="{l:T 'Region name (empty = unscoped)'}" VerticalAlignment="Center" />
                 <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyDefaultScopeCommand}" VerticalAlignment="Center" />
               </Grid>
               <Grid ColumnDefinitions="200,*,Auto" Classes="setting">
@@ -302,7 +328,7 @@
             <ItemsControl ItemsSource="{Binding Stats}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DetailRow">
-                  <Grid ColumnDefinitions="200,*" MinHeight="30">
+                  <Grid ToolTip.Tip="{Binding Hint}" ColumnDefinitions="200,*" MinHeight="30">
                     <TextBlock Text="{Binding Label}" Classes="secondary" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" />
                   </Grid>
@@ -320,7 +346,7 @@
               <ItemsControl ItemsSource="{Binding NodeTelemetry}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:DetailRow">
-                    <Grid ColumnDefinitions="200,*" MinHeight="30">
+                    <Grid ToolTip.Tip="{Binding Hint}" ColumnDefinitions="200,*" MinHeight="30">
                       <TextBlock Text="{Binding Label}" Classes="secondary" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" />
                     </Grid>
@@ -360,18 +386,20 @@
       <!-- Known radios -->
       <TextBlock Classes="section" Text="{l:T 'RADIOS USED ON THIS PC'}" />
       <Border Classes="group">
-        <ItemsControl ItemsSource="{Binding KnownRadios}">
+        <ItemsControl ItemsSource="{Binding KnownRadios}" IsEnabled="{Binding !ClockWork}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:KnownRadioRow">
-              <Grid ColumnDefinitions="*,Auto" MinHeight="44">
+              <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="44" ColumnSpacing="8">
                 <StackPanel VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                     <Border Classes="chip" IsVisible="{Binding IsCurrent}"><TextBlock Text="{l:T 'current'}" FontSize="11" /></Border>
                   </StackPanel>
-                  <TextBlock Text="{Binding Detail}" Classes="caption" />
+                  <TextBlock Text="{Binding Detail}" Classes="caption" TextWrapping="Wrap" />
                 </StackPanel>
-                <Button Grid.Column="1" Classes="link danger" Content="{l:T 'Forget…'}" VerticalAlignment="Center"
+                <Button Grid.Column="1" Content="{l:T 'View history'}" VerticalAlignment="Center"
+                        Command="{Binding $parent[UserControl].((vm:RadioViewModel)DataContext).ViewHistoryCommand}" CommandParameter="{Binding}" />
+                <Button Grid.Column="2" Classes="link danger" Content="{l:T 'Forget…'}" VerticalAlignment="Center"
                         Command="{Binding $parent[UserControl].((vm:RadioViewModel)DataContext).ForgetRadioCommand}" CommandParameter="{Binding}" />
               </Grid>
             </DataTemplate>

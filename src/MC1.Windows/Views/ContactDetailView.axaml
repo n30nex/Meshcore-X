@@ -7,17 +7,19 @@
              x:Class="MC1.Windows.Views.ContactDetailView"
              x:DataType="vm:ContactDetailViewModel">
   <ScrollViewer>
-    <StackPanel Margin="28,24" MaxWidth="760" HorizontalAlignment="Stretch" Spacing="4">
+    <StackPanel Margin="20,18" MaxWidth="760" HorizontalAlignment="Stretch" Spacing="4">
       <!-- Header -->
-      <Grid ColumnDefinitions="Auto,*">
+      <Grid ColumnDefinitions="Auto,*" Margin="0,0,32,0">
         <ctl:Avatar Size="64" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
         <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBlock Text="{Binding Name}" Classes="h1" />
-            <PathIcon Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" />
-          </StackPanel>
-          <TextBlock Text="{Binding TypeText}" Classes="secondary" />
-          <TextBlock Text="{Binding RouteText}" Classes="caption" TextWrapping="Wrap" />
+          <DockPanel>
+            <PathIcon DockPanel.Dock="Right" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Name}" Classes="h1" TextWrapping="Wrap"/>
+          </DockPanel>
+          <TextBlock Text="{Binding TypeText}" Classes="secondary" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding LastHeard}" Classes="caption"/>
+          <TextBlock Text="{Binding LocationText}" Classes="caption" TextWrapping="Wrap" ToolTip.Tip="Location last advertised by this contact"/>
+          <TextBlock Text="{Binding RouteText}" IsVisible="{Binding Advanced}" Classes="caption" TextWrapping="Wrap" ToolTip.Tip="Outgoing route stored on this radio. A hop is one relay along the path."/>
         </StackPanel>
       </Grid>
 
@@ -106,13 +108,52 @@
         </StackPanel>
       </Border>
 
+      <Border Classes="card" Padding="14,10" Margin="0,2,0,6">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="h3" Text="Local signal · 7 days" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="link" Command="{Binding RefreshHistoryCommand}" Content="Refresh" ToolTip.Tip="Read this radio’s RX log again"/>
+          </Grid>
+          <TextBlock Classes="caption" Text="{Binding SampleNote}" TextWrapping="Wrap"/>
+          <StackPanel Spacing="2" IsVisible="{Binding Samples.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
+            <ItemsControl ItemsSource="{Binding Samples}" Height="50" VerticalAlignment="Bottom">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AdvertSignal">
+                  <Border Width="7" Background="{DynamicResource App.Accent}" CornerRadius="2" VerticalAlignment="Bottom"
+                          Height="{Binding Height}" ToolTip.Tip="{Binding Hint}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption" Text="Signal above noise · oldest to newest" TextWrapping="Wrap"
+                       ToolTip.Tip="Up to 24 local advert readings. Taller bars indicate higher SNR, on a scale of −24 to +20 dB."/>
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding RecentPaths}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:InboundRoute">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,4" ToolTip.Tip="{Binding Hint}">
+                  <TextBlock Classes="caption" Text="{Binding When}"/>
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="{Binding Path}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Classes="caption" Text="{Binding Signal}" TextWrapping="Wrap" IsVisible="{Binding $parent[UserControl].((vm:ContactDetailViewModel)DataContext).Advanced}"/>
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="caption" IsVisible="{Binding RecentPaths.Count, Converter={x:Static conv:PositiveConverter.Instance}}"
+                     Text="Inbound advert paths · ? marks an unknown or ambiguous relay" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
       <ContentControl Content="{Binding Beacon}" HorizontalContentAlignment="Stretch" Margin="0,8,0,0" />
       <TextBlock Classes="section" Text="{l:T 'DETAILS'}" />
       <Border Classes="group">
         <ItemsControl ItemsSource="{Binding Info}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:DetailRow">
-              <Grid ColumnDefinitions="180,*" Classes="setting" MinHeight="34">
+              <Grid ColumnDefinitions="2*,3*" Classes="setting" MinHeight="34" ToolTip.Tip="{Binding Hint}">
                 <TextBlock Text="{Binding Label}" Classes="label secondary" />
                 <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" TextWrapping="Wrap" />
               </Grid>
@@ -127,7 +168,7 @@
           <ItemsControl ItemsSource="{Binding Telemetry}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:DetailRow">
-                <Grid ColumnDefinitions="220,*" Classes="setting" MinHeight="34">
+                <Grid ColumnDefinitions="2*,3*" Classes="setting" MinHeight="34">
                   <TextBlock Text="{Binding Label}" Classes="label secondary" />
                   <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" FontWeight="SemiBold" />
                 </Grid>

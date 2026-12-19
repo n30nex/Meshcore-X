@@ -11,6 +11,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <Title>MeshCore-XCAN</Title>
     <Title Condition="'$(MapLab)' == 'true'">MeshCore-XCAN Map Lab (test)</Title>
+    <Title Condition="'$(WorkspacePreview)' == 'true'">MeshCore-XCAN 1.4 Preview</Title>
     <Product>$(Title)</Product>
     <AssemblyTitle>$(Title)</AssemblyTitle>
     <Description>MeshCore-XCAN for Windows</Description>

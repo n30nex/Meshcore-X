@@ -103,6 +103,8 @@ public sealed partial class MeshApp : IAsyncDisposable
     public SyncProgress? Sync { get; private set; }
     public bool ContactsFull { get; private set; }
     public DateTimeOffset? LastSyncAt { get; private set; }
+    public string? LastSyncRadioId { get; private set; }
+    public ConnectionTarget? ReconnectTarget => Radio is null ? Settings.Current.LastConnection : StoredLastConnection(Radio);
 
     public string? RadioId => Radio?.Id;
     public bool IsReady => Status == LinkStatus.Ready && Session is { IsRunning: true };
@@ -213,6 +215,7 @@ public sealed partial class MeshApp : IAsyncDisposable
             });
             Notify(DataKind.Radio);
             await SyncDeviceTimeAsync(session, ct).ConfigureAwait(false);
+            LoadClockCheck(Radio.Id);
 
             // Event loop first so nothing pushed during sync is lost.
             _eventLoop = Task.Run(() => EventLoopAsync(session, sessionToken));
@@ -220,6 +223,7 @@ public sealed partial class MeshApp : IAsyncDisposable
             await RunRadio118ReadyTasksAsync(session, ct).ConfigureAwait(false);
             session.StartAutoMessageFetching();
             session.RequestMessageDrain();
+            LastSyncRadioId = RadioId;
             LastSyncAt = DateTimeOffset.Now;
             SetSync(null);
             SetStatus(LinkStatus.Ready, target.Describe());
@@ -270,14 +274,12 @@ public sealed partial class MeshApp : IAsyncDisposable
     {
         try
         {
-            var deviceTime = await session.GetTimeAsync(ct).ConfigureAwait(false);
-            var drift = Math.Abs((deviceTime - DateTimeOffset.UtcNow).TotalSeconds);
-            if (drift > 5)
-            {
-                await session.SetTimeAsync(DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
-                Log.Info("Connection", $"Synced radio clock (was off by {drift:0}s)");
-            }
+            var result = await CheckClockAsync(session, automatic: true, ct).ConfigureAwait(false);
+            var report = $"Radio clock (initial offset {result.InitialOffsetSeconds}s): {result.Message}";
+            if (result.WriteAccepted && !result.WithinTolerance) Log.Warn("Connection", report);
+            else Log.Info("Connection", report);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) { Log.Warn("Connection", "Could not sync radio clock: " + ex.Message); }
     }
 
@@ -302,7 +304,7 @@ public sealed partial class MeshApp : IAsyncDisposable
             Notify(DataKind.Radio);
             try { StatusChanged?.Invoke(); } catch { /* ignore */ }
             var pct = BatteryPercent;
-            if (Settings.Current.NotifyLowBattery && pct is <= 15 && (previous is null || Utilities.OcvPresets.Percent(previous.Level, OcvCurve) > 15))
+            if (Settings.Current.AllowsAlerts() && Settings.Current.NotifyLowBattery && pct is <= 15 && (previous is null || Utilities.OcvPresets.Percent(previous.Level, OcvCurve) > 15))
                 Notifier.ShowInfo(L.T("Radio battery low"), L.F("{0} is at {1}%.", SelfName, pct));
         }
         catch (Exception ex) { Log.Debug("Battery", ex.Message); }
@@ -378,6 +380,8 @@ public sealed partial class MeshApp : IAsyncDisposable
 
     private async Task TeardownSessionAsync(LinkStatus finalStatus, bool disconnectTransport, string? detail = null)
     {
+        ClockReading = null;
+        ClockRepairStatus = null;
         var session = Session;
         _batteryTimer?.Dispose();
         _batteryTimer = null;

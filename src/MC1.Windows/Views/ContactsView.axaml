@@ -7,12 +7,21 @@
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.ContactsView"
              x:DataType="vm:ContactsViewModel">
-  <Grid x:Name="Split" ColumnDefinitions="360,*">
+  <Grid x:Name="Split" ColumnDefinitions="380,5,*">
     <Border Classes="pane">
+      <Border.Styles>
+        <Style Selector="Button.icon">
+          <Setter Property="MinWidth" Value="32" />
+          <Setter Property="MinHeight" Value="32" />
+        </Style>
+        <Style Selector="ToggleButton.chip">
+          <Setter Property="MinHeight" Value="32" />
+        </Style>
+      </Border.Styles>
       <DockPanel>
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="16,14,10,6">
           <TextBlock Classes="pagetitle" Text="{l:T 'Contacts'}" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="icon" ToolTip.Tip="{l:T 'Sort'}" IsVisible="{Binding IsContactsSegment}">
+          <Button Grid.Column="1" Classes="icon" ToolTip.Tip="{l:T 'Sort'}" AutomationProperties.Name="{l:T 'Sort'}" IsVisible="{Binding IsContactsSegment}">
             <PathIcon Data="{StaticResource Icon.SortVariant}" />
             <Button.Flyout>
               <MenuFlyout>
@@ -27,10 +36,10 @@
               </MenuFlyout>
             </Button.Flyout>
           </Button>
-          <Button Grid.Column="2" Classes="icon" ToolTip.Tip="{l:T 'Share my contact (QR)'}" Command="{Binding ShowMyCardCommand}">
+          <Button Grid.Column="2" Classes="icon" ToolTip.Tip="{l:T 'Share my contact (QR)'}" AutomationProperties.Name="{l:T 'Share my contact (QR)'}" Command="{Binding ShowMyCardCommand}">
             <PathIcon Data="{StaticResource Icon.Qrcode}" />
           </Button>
-          <Button Grid.Column="3" Classes="icon" ToolTip.Tip="{l:T 'Send advert'}">
+          <Button Grid.Column="3" Classes="icon" ToolTip.Tip="{l:T 'Send advert'}" AutomationProperties.Name="{l:T 'Send advert'}">
             <PathIcon Data="{StaticResource Icon.Broadcast}" />
             <Button.Flyout>
               <MenuFlyout>
@@ -39,7 +48,7 @@
               </MenuFlyout>
             </Button.Flyout>
           </Button>
-          <Button Grid.Column="4" Classes="icon" ToolTip.Tip="{l:T 'More'}">
+          <Button Grid.Column="4" Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}">
             <PathIcon Data="{StaticResource Icon.DotsVertical}" />
             <Button.Flyout>
               <MenuFlyout>
@@ -53,13 +62,15 @@
           <ToggleButton Classes="chip" Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{l:T 'Contacts'}"
                         IsChecked="{Binding IsContactsSegment, Mode=OneWay}" Command="{Binding ShowContactsCommand}" Margin="0,0,3,0" />
           <ToggleButton Classes="chip" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{l:T 'Discover'}"
+                        ToolTip.Tip="{l:T 'Nodes heard via adverts that aren\'t saved on your radio.'}"
+                        AutomationProperties.HelpText="{l:T 'Nodes heard via adverts that aren\'t saved on your radio.'}"
                         IsChecked="{Binding IsDiscoverSegment, Mode=OneWay}" Command="{Binding ShowDiscoverCommand}" Margin="3,0,0,0" />
         </Grid>
 
-        <Button DockPanel.Dock="Top" Classes="link" Content="{Binding BrowseBeaconLabel}" Margin="14,0,14,6" Command="{Binding BrowseBeaconCommand}" />
+        <Button DockPanel.Dock="Top" Classes="link" Content="{Binding BrowseBeaconLabel}" Margin="14,0,14,4" MinHeight="30" Command="{Binding BrowseBeaconCommand}" />
         <!-- Contacts segment -->
         <DockPanel IsVisible="{Binding IsContactsSegment}">
-          <TextBox DockPanel.Dock="Top" Watermark="{l:T 'Search name or key'}" Text="{Binding Search}" Margin="14,0,14,4">
+          <TextBox DockPanel.Dock="Top" Watermark="{l:T 'Search name or key'}" AutomationProperties.Name="{l:T 'Search name or key'}" Text="{Binding Search}" Margin="14,0,14,4">
             <TextBox.InnerLeftContent>
               <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
             </TextBox.InnerLeftContent>
@@ -74,7 +85,7 @@
           </ListBox>
           <TextBlock DockPanel.Dock="Bottom" Classes="tertiary" Text="{Binding CountText}" Margin="16,6,16,10" IsVisible="{Binding IsContactList}" />
           <Panel>
-          <ListBox Classes="plain" ItemsSource="{Binding Contacts}" SelectedItem="{Binding Selected}" IsVisible="{Binding IsContactList}">
+          <ListBox Classes="plain" ItemsSource="{Binding Contacts}" SelectedItem="{Binding Selected}" IsVisible="{Binding IsContactList}" AutoScrollToSelectedItem="True">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ContactRow">
                 <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
@@ -107,11 +118,11 @@
                   </Grid.ContextMenu>
                   <ctl:Avatar Size="36" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
                   <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="200" />
-                      <PathIcon Classes="tiny" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="Auto,*">
+                      <PathIcon Classes="tiny" Margin="0,0,4,0" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    </Grid>
+                    <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="3">
                     <TextBlock Text="{Binding Heard}" Classes="tertiary" HorizontalAlignment="Right" />
@@ -166,8 +177,8 @@
         <!-- Discover segment -->
         <DockPanel IsVisible="{Binding IsDiscoverSegment}">
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="16,0,14,6">
-            <TextBlock Classes="hint" Text="{l:T 'Nodes heard via adverts that aren\'t saved on your radio.'}" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="link" Content="{l:T 'Clear'}" Command="{Binding ClearDiscoveredCommand}" Margin="8,0,0,0" />
+            <TextBlock Classes="h3" Text="{l:T 'Discovered'}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="link" Content="{l:T 'Clear'}" MinHeight="32" Command="{Binding ClearDiscoveredCommand}" Margin="8,0,0,0" />
           </Grid>
           <ListBox Classes="plain" ItemsSource="{Binding Discovered}">
             <ListBox.ItemTemplate>
@@ -175,19 +186,19 @@
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <ctl:Avatar Size="36" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" Opacity="0.85" />
                   <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Classes="icon" ToolTip.Tip="{l:T 'Show on map'}" IsVisible="{Binding Node.HasLocation}"
+                    <Button Classes="icon" ToolTip.Tip="{l:T 'Show on map'}" AutomationProperties.Name="{l:T 'Show on map'}" IsVisible="{Binding Node.HasLocation}"
                             Command="{Binding $parent[UserControl].((vm:ContactsViewModel)DataContext).ShowDiscoveredOnMapCommand}" CommandParameter="{Binding}">
                       <PathIcon Classes="small" Data="{StaticResource Icon.MapMarkerOutline}" />
                     </Button>
-                    <Button Classes="icon" ToolTip.Tip="{l:T 'Add to radio'}"
+                    <Button Classes="icon" ToolTip.Tip="{l:T 'Add to radio'}" AutomationProperties.Name="{l:T 'Add to radio'}"
                             Command="{Binding $parent[UserControl].((vm:ContactsViewModel)DataContext).AddDiscoveredCommand}" CommandParameter="{Binding}">
                       <PathIcon Classes="small" Data="{StaticResource Icon.AccountPlus}" Foreground="{DynamicResource App.Accent}" />
                     </Button>
-                    <Button Classes="icon" ToolTip.Tip="{l:T 'Remove from list'}"
+                    <Button Classes="icon" ToolTip.Tip="{l:T 'Remove from list'}" AutomationProperties.Name="{l:T 'Remove from list'}"
                             Command="{Binding $parent[UserControl].((vm:ContactsViewModel)DataContext).DeleteDiscoveredCommand}" CommandParameter="{Binding}">
                       <PathIcon Classes="small" Data="{StaticResource Icon.Close}" />
                     </Button>
@@ -201,8 +212,15 @@
       </DockPanel>
     </Border>
 
-    <Panel Grid.Column="1">
+    <GridSplitter Grid.Column="1" x:Name="ResizeList" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                  Background="Transparent" HorizontalAlignment="Stretch" ToolTip.Tip="Resize contact list"/>
+    <Panel Grid.Column="2">
       <ContentControl Content="{Binding Detail}" />
+      <Button Classes="icon" Command="{Binding CloseInspectorCommand}" Margin="0,8,12,0"
+              IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalAlignment="Right" VerticalAlignment="Top"
+              ToolTip.Tip="Close contact details (Esc)" AutomationProperties.Name="Close contact details">
+        <PathIcon Classes="small" Data="{StaticResource Icon.Close}"/>
+      </Button>
       <StackPanel IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
         <PathIcon Classes="large" Data="{StaticResource Icon.AccountMultipleOutline}" Foreground="{DynamicResource App.TextTertiary}" HorizontalAlignment="Center" />
         <TextBlock Classes="secondary" Text="{l:T 'Select a contact to see details.'}" HorizontalAlignment="Center" />

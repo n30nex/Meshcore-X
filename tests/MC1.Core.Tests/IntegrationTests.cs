@@ -209,6 +209,34 @@ public partial class IntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task QueuedChannelMessageRecoversDistinctPathsThatArrivedBeforeIt()
+    {
+        await using var f = new AppFixture();
+        await f.ConnectAsync();
+        var app = f.App;
+        var radio = app.RadioId!;
+        var now = DateTimeOffset.UtcNow;
+        const string text = "Alice: testing queued captures";
+        void Capture(string id, byte hop, string decoded = text, PayloadType type = PayloadType.GroupText) =>
+            app.Db.SaveRxLog(new RxLogRecord
+            {
+                Id = id, RadioId = radio, ChannelIndex = 0, ReceivedAt = now.ToUnixTimeMilliseconds(),
+                SenderTimestamp = now.ToUnixTimeSeconds(), PayloadType = (int)type, DecodedText = decoded,
+                DecryptStatus = (int)DecryptStatus.Success, PathNodes = [hop], PathLength = 1
+            });
+        Capture("same-time", 1, "Bob: testing queued captures");
+        Capture("other-type", 2, type: PayloadType.GroupData);
+        Capture("first", 3);
+        Capture("repeat", 4);
+        Capture("same-route", 4);
+        app.Messages.IngestChannel(new ChannelMessage(0, 1, 0, now, text, 8), fromInitialSync: true);
+        var message = Assert.Single(app.Db.GetChannelMessages(radio, 0), m => m.Text == "testing queued captures");
+        Assert.Equal(new byte[] { 3 }, message.PathNodes);
+        Assert.Equal(1, message.HeardRepeats);
+        Assert.Equal("repeat", Assert.Single(app.Db.GetRepeats(message.Id)).RxLogEntryId);
+    }
+
+    [Fact]
     public async Task ChannelMessageGetsHeardRepeatsAndReaction()
     {
         await using var f = new AppFixture();

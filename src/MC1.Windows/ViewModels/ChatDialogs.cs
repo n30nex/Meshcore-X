@@ -10,7 +10,7 @@ using MeshCore;
 
 namespace MC1.Windows.ViewModels;
 
-public sealed record DetailRow(string Label, string Value);
+public sealed record DetailRow(string Label, string Value, string? Hint = null);
 
 public sealed record PathHopRow(string Hash, string Name, string? Detail);
 
@@ -28,14 +28,14 @@ public sealed partial class MessageDetailsViewModel : ViewModelBase
             rows.Add(new(r.IsOutgoing ? L.T("Created") : L.T("Received"), r.Date.LocalDateTime.ToString("G")));
             if (r.TimestampCorrected) rows.Add(new(L.T("Clock"), L.T("Sender's clock was off; time corrected")));
             if (r.IsOutgoing) rows.Add(new(L.T("Status"), m.StatusText));
-            if (r.RoundTripTime is { } rtt) rows.Add(new(L.T("Round trip"), $"{rtt} ms"));
-            if (r.Snr is { } snr) rows.Add(new("SNR", $"{snr:0.##} dB"));
-            if (r.RouteType >= 0) rows.Add(new(L.T("Route"), ((RouteType)r.RouteType).DisplayName()));
-            if (r.RegionScope is { } reg) rows.Add(new(L.T("Region"), reg));
-            if (r.PathLength != 0xFF && PathEncoding.Decode((byte)r.PathLength) is { } dec) rows.Add(new(L.T("Hops"), dec.HopCount.ToString()));
-            if (r.IsOutgoing && r.ChannelIndex is not null) rows.Add(new(L.T("Heard repeats"), r.HeardRepeats.ToString()));
+            if (r.RoundTripTime is { } rtt) rows.Add(new(L.T("Round trip"), $"{rtt} ms", "Time from sending to receiving an acknowledgement, in milliseconds."));
+            if (r.Snr is { } snr) rows.Add(new("SNR", $"{snr:0.##} dB", RadioHints.Snr));
+            if (r.RouteType >= 0) rows.Add(new(L.T("Route"), ((RouteType)r.RouteType).DisplayName(), RadioHints.Route));
+            if (r.RegionScope is { } reg) rows.Add(new(L.T("Region"), reg, RadioHints.Region));
+            if (r.PathLength != 0xFF && PathEncoding.Decode((byte)r.PathLength) is { } dec) rows.Add(new(L.T("Hops"), dec.HopCount.ToString(), RadioHints.Hops));
+            if (r.IsOutgoing && r.ChannelIndex is not null) rows.Add(new(L.T("Heard repeats"), r.HeardRepeats.ToString(), RadioHints.Repeats));
             if (r.SendCount > 1) rows.Add(new(L.T("Times sent"), r.SendCount.ToString()));
-            rows.Add(new(L.T("Bytes"), r.Text.Utf8Length().ToString()));
+            rows.Add(new(L.T("Bytes"), r.Text.Utf8Length().ToString(), "UTF-8 size of the text. Some characters need more than one byte."));
             var hashSize = PathEncoding.Decode((byte)r.PathLength)?.HashSize ?? 1;
             var lookup = Core.Contacts.LookupPath();
             if (r.PathNodes is { Length: > 0 } path)

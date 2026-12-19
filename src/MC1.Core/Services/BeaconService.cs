@@ -30,6 +30,7 @@ public sealed record BeaconObserverLocation(string ObserverId, double Latitude, 
 public sealed record BeaconChannelSummary(string PacketHash, int ObserverCount,
     DateTimeOffset FirstHeard, DateTimeOffset LastHeard);
 public sealed class BeaconException(string message) : Exception(message) { }
+public sealed record BeaconStatus(DateTimeOffset CheckedAt, DateTimeOffset? LastSuccess, bool Available);
 
 /// <summary>Read-only Beacon lookups. Only public identifiers go on the wire. No message bodies are mapped.</summary>
 public sealed partial class BeaconService(string? region = null, HttpClient? http = null)
@@ -115,7 +116,35 @@ public sealed partial class BeaconService(string? region = null, HttpClient? htt
         return new BeaconPacket(packetHash.ToUpperInvariant(), publicKey.ToUpperInvariant(), receptions);
     }
 
+    // Observe real requests only. No health-check traffic, query strings, or packet identifiers.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, BeaconStatus> Health = new();
+    public static BeaconStatus? StatusFor(string? region) => Health.GetValueOrDefault(BeaconRegion.NormalizeCode(region));
+
     private async Task<T?> GetAsync<T>(string route, CancellationToken ct) where T : class
+    {
+        try
+        {
+            var result = await RequestAsync<T>(route, ct).ConfigureAwait(false);
+            // A 404 is a successful lookup with no corresponding record.
+            if (!ct.IsCancellationRequested) RecordStatus(true);
+            return result;
+        }
+        catch (BeaconException) when (!ct.IsCancellationRequested)
+        {
+            RecordStatus(false);
+            throw;
+        }
+    }
+
+    private void RecordStatus(bool available)
+    {
+        if (Region.Length == 0 || http is not null) return;
+        var now = DateTimeOffset.UtcNow;
+        Health.AddOrUpdate(Region, new BeaconStatus(now, available ? now : null, available),
+            (_, previous) => new(now, available ? now : previous.LastSuccess, available));
+    }
+
+    private async Task<T?> RequestAsync<T>(string route, CancellationToken ct) where T : class
     {
         // Do not accidentally request a global feed or contact details before region setup.
         if (Region.Length == 0 && route != "iatas")

@@ -56,6 +56,8 @@ public sealed class MapControl : Control
         AvaloniaProperty.Register<MapControl, IEnumerable?>(nameof(Markers));
     public static readonly StyledProperty<IEnumerable?> LinesProperty =
         AvaloniaProperty.Register<MapControl, IEnumerable?>(nameof(Lines));
+    public static readonly StyledProperty<IReadOnlyList<(double, double, int)>?> HeatPointsProperty =
+        AvaloniaProperty.Register<MapControl, IReadOnlyList<(double, double, int)>?>(nameof(HeatPoints));
     public static readonly StyledProperty<MapMarker?> SelectedMarkerProperty =
         AvaloniaProperty.Register<MapControl, MapMarker?>(nameof(SelectedMarker), defaultBindingMode: BindingMode.TwoWay);
     public static readonly StyledProperty<bool> IsInteractiveProperty =
@@ -81,6 +83,7 @@ public sealed class MapControl : Control
     public string? LayerId { get => GetValue(LayerIdProperty); set => SetValue(LayerIdProperty, value); }
     public IEnumerable? Markers { get => GetValue(MarkersProperty); set => SetValue(MarkersProperty, value); }
     public IEnumerable? Lines { get => GetValue(LinesProperty); set => SetValue(LinesProperty, value); }
+    public IReadOnlyList<(double, double, int)>? HeatPoints { get => GetValue(HeatPointsProperty); set => SetValue(HeatPointsProperty, value); }
     public MapMarker? SelectedMarker { get => GetValue(SelectedMarkerProperty); set => SetValue(SelectedMarkerProperty, value); }
     public bool IsInteractive { get => GetValue(IsInteractiveProperty); set => SetValue(IsInteractiveProperty, value); }
     public bool ShowLabels { get => GetValue(ShowLabelsProperty); set => SetValue(ShowLabelsProperty, value); }
@@ -103,11 +106,12 @@ public sealed class MapControl : Control
     private (double X, double Y) _dragCenterPx;
     private bool _dragged;
     private INotifyCollectionChanged? _markersIncc, _linesIncc;
+    private ActivityHeatRaster? _heat;
 
     static MapControl()
     {
         AffectsRender<MapControl>(CenterLatitudeProperty, CenterLongitudeProperty, ZoomProperty, LayerIdProperty, SelectedMarkerProperty, ShowLabelsProperty, MarkersProperty, LinesProperty,
-            ShowSelectionProperty, SelectionInsetProperty, HighlightAreaProperty, IsInteractiveProperty, MetricProperty, ShowAttributionProperty);
+            HeatPointsProperty, ShowSelectionProperty, SelectionInsetProperty, HighlightAreaProperty, IsInteractiveProperty, MetricProperty, ShowAttributionProperty);
         ClipToBoundsProperty.OverrideDefaultValue<MapControl>(true);
         FocusableProperty.OverrideDefaultValue<MapControl>(true);
     }
@@ -127,6 +131,7 @@ public sealed class MapControl : Control
     {
         base.OnDetachedFromVisualTree(e);
         TileService.Instance.TileLoaded -= InvalidateVisual;
+        _heat?.Dispose();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -267,6 +272,8 @@ public sealed class MapControl : Control
             }
         }
 
+        if (HeatPoints is { Count: > 0 } heat) (_heat ??= new()).Draw(ctx, this, heat);
+        else if (_heat != null) { _heat.Dispose(); _heat = null; }
         DrawLines(ctx);
         DrawHighlightArea(ctx);
         DrawMarkers(ctx, dark);
@@ -364,6 +371,14 @@ public sealed class MapControl : Control
         var small = !IsInteractive || Bounds.Width < 320;
         var radius = small ? 9.0 : 12.0;
         var labelled = ShowLabels && !small && (visible.Count < 60 || Zoom >= 11);
+        // A small occupancy grid keeps label placement linear in the number of visible markers.
+        var occupied = labelled ? new HashSet<(int, int)>() : null;
+        if (occupied != null)
+            foreach (var (node, point) in visible)
+            {
+                Reserve(occupied, new Rect(point.X - 12, point.Y - 12, 24, 24));
+                if (node.Badge != null) Reserve(occupied, new Rect(point.X + 6, point.Y - 18, 30, 16));
+            }
         var selected = SelectedMarker;
         // Keep the selected marker on top without sorting all visible markers.
         if (selected is not null)
@@ -423,11 +438,27 @@ public sealed class MapControl : Control
                 ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#111827")), new Pen(Brushes.White, 1.5), br, 8, 8);
                 ctx.DrawText(ft, new Point(br.X + (bw - ft.Width) / 2, br.Y + (16 - ft.Height) / 2));
             }
-            if (labelled || isSel) DrawLabel(ctx, m.Label, new Point(p.X, p.Y + r + 3), dark, isSel);
+            if (labelled || isSel) DrawLabel(ctx, m.Label, new Point(p.X, p.Y + r + 3), dark, isSel, occupied);
         }
     }
 
-    private static void DrawLabel(DrawingContext ctx, string text, Point topCenter, bool dark, bool emphasize)
+    private static bool Reserve(HashSet<(int, int)> occupied, Rect rect, bool requireFree = false)
+    {
+        var left = (int)Math.Floor(rect.Left / 8);
+        var right = (int)Math.Floor(rect.Right / 8);
+        var top = (int)Math.Floor(rect.Top / 8);
+        var bottom = (int)Math.Floor(rect.Bottom / 8);
+        if (requireFree)
+            for (int y = top; y <= bottom; y++)
+                for (int x = left; x <= right; x++)
+                    if (occupied.Contains((x, y))) return false;
+        for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++) occupied.Add((x, y));
+        return true;
+    }
+
+    private static void DrawLabel(DrawingContext ctx, string text, Point topCenter, bool dark, bool emphasize,
+        HashSet<(int, int)>? occupied = null)
     {
         if (string.IsNullOrEmpty(text)) return;
         var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, LabelFace, emphasize ? 12.5 : 11.5,
@@ -436,6 +467,11 @@ public sealed class MapControl : Control
         ft.MaxLineCount = 1;
         ft.Trimming = TextTrimming.CharacterEllipsis;
         var rect = new Rect(topCenter.X - ft.Width / 2 - 5, topCenter.Y, ft.Width + 10, ft.Height + 3);
+        if (occupied != null && !emphasize && !Reserve(occupied, rect.Translate(new Vector(0, 5)), true))
+        {
+            rect = rect.Translate(new Vector(0, -rect.Height - 38));
+            if (!Reserve(occupied, rect, true)) return;
+        }
         ctx.DrawRectangle(new SolidColorBrush(dark ? Color.Parse("#E0202328") : Color.Parse("#E6FFFFFF")), null, rect, 5, 5);
         ctx.DrawText(ft, new Point(rect.X + 5, rect.Y + 1.5));
     }

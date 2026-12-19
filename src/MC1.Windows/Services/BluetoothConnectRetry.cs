@@ -1,0 +1,121 @@
+using MeshCore;
+
+namespace MC1.Windows.Services;
+
+internal sealed class BluetoothUnavailableException(string message, bool pairedLinkDropped = false, Exception? inner = null) : TransportException(message, inner)
+{
+    public bool PairedLinkDropped { get; } = pairedLinkDropped;
+}
+
+internal static class BluetoothFailure
+{
+    // Windows can supply a blank message, or include device identifiers in the message.
+    internal static string Diagnostic(Exception error) => $"{error.GetType().Name}, HRESULT 0x{error.HResult:X8}";
+
+    internal static bool NeedsMessage(Exception error) =>
+        error is not OperationCanceledException && string.IsNullOrWhiteSpace(error.Message);
+
+    // A stale, saved Windows link can abort CCCD setup with an empty E_ABORT.
+    // Only this setup operation can retry it. No pairing or radio writes are replayed.
+    internal static bool RetrySubscription(Exception error, bool paired, CancellationToken ct) =>
+        paired && !ct.IsCancellationRequested && error is System.Runtime.InteropServices.COMException
+        && error.HResult == unchecked((int)0x80004004);
+
+    internal static string Fallback => L.T("Windows couldn’t connect over Bluetooth. Check the radio is nearby and free, then try again.");
+
+    internal static TransportException Explain(Exception error)
+    {
+        TransportException result = error is BluetoothUnavailableException unavailable
+            ? new BluetoothUnavailableException(Fallback, unavailable.PairedLinkDropped, error)
+            : new TransportException(Fallback, error);
+        if (error.Data.Contains(BluetoothErrors.PairingKey)) result.Data[BluetoothErrors.PairingKey] = true;
+        return result;
+    }
+}
+
+/// <summary>Wait for one continuous second of connectivity before retrying discovery.</summary>
+internal static class BluetoothLinkCheck
+{
+    internal static async Task<(bool Stable, int Drops)> WaitAsync(Func<bool> connected, CancellationToken ct,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
+    {
+        delay ??= Task.Delay;
+        var active = 0;
+        var drops = 0;
+        for (var i = 0; i < 60; i++)
+        {
+            await delay(TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
+            if (connected())
+            {
+                if (++active == 10) return (true, drops);
+            }
+            else if (active > 0)
+            {
+                drops++;
+                active = 0;
+            }
+        }
+        return (false, drops);
+    }
+}
+
+internal enum BluetoothDiscovery { CachedFirst, UncachedFirst, UncachedOnly }
+
+/// <summary>Retry discovery and subscription only, before the session sends any commands.</summary>
+internal static class BluetoothConnectRetry
+{
+    // An uncached query can establish a Windows link itself. Give it a fresh
+    // handle without a competing MaintainConnection loop on the second try.
+    internal static (BluetoothDiscovery Discovery, bool SessionFirst) Plan(int attempt, bool paired) =>
+        (paired, attempt) switch
+        {
+            (false, _) => (BluetoothDiscovery.UncachedFirst, true),
+            (true, 1) => (BluetoothDiscovery.CachedFirst, false),
+            (true, 2) => (BluetoothDiscovery.UncachedOnly, false),
+            (true, 3) => (BluetoothDiscovery.CachedFirst, true),
+            _ => throw new ArgumentOutOfRangeException(nameof(attempt))
+        };
+
+    private static bool IsTransient(Exception error) =>
+        error is BluetoothUnavailableException or ObjectDisposedException ||
+        error.HResult is unchecked((int)0x80000013)  // RO_E_CLOSED
+            or unchecked((int)0x8007048F)           // ERROR_DEVICE_NOT_CONNECTED
+            or unchecked((int)0x800705B4);          // ERROR_TIMEOUT
+
+    internal static async Task RunAsync(Func<int, CancellationToken, Task> open, Func<Task> cleanup,
+        Action<int, Exception> retrying, CancellationToken ct,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
+    {
+        delay ??= Task.Delay;
+        BluetoothUnavailableException? dropped = null;
+        for (int attempt = 1; ; attempt++)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                await open(attempt, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                return;
+            }
+            catch (Exception error)
+            {
+                // Never keep a service or characteristic from a previous device handle.
+                await cleanup().ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                // Classify the original Windows error before supplying any missing message.
+                var transient = IsTransient(error);
+                if (error is BluetoothUnavailableException { PairedLinkDropped: true } loss) dropped = loss;
+                if (!transient || attempt >= 3)
+                {
+                    if (transient && dropped != null && dropped != error)
+                        throw new BluetoothUnavailableException(BluetoothFailure.NeedsMessage(dropped) ? BluetoothFailure.Fallback : dropped.Message,
+                            pairedLinkDropped: true, inner: error);
+                    if (BluetoothFailure.NeedsMessage(error)) throw BluetoothFailure.Explain(error);
+                    throw;
+                }
+                retrying(attempt + 1, error);
+                await delay(TimeSpan.FromSeconds(attempt), ct).ConfigureAwait(false);
+            }
+        }
+    }
+}

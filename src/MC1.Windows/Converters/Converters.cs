@@ -28,6 +28,24 @@ public sealed class IconConverter : IValueConverter
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
+/// <summary>Keep the sender's hue but use a shade legible as small text on the chat surface.</summary>
+public sealed class SenderBrushConverter : IMultiValueConverter
+{
+    public static readonly SenderBrushConverter Instance = new();
+    private static readonly string[] Light =
+        ["#1E4FC2", "#6434B8", "#AC1760", "#894200", "#006B46", "#006376", "#B41D21", "#4139BE", "#416900", "#A53C01", "#00695D", "#8124B0"];
+    private static readonly string[] Dark =
+        ["#7DAFFF", "#BB9BFF", "#FF81C0", "#FFBE55", "#49DBA3", "#55D7EC", "#FF8686", "#AFA8FF", "#A4DD55", "#FFA366", "#49DACC", "#DB9AFF"];
+
+    public object? Convert(IList<object?> values, Type type, object? parameter, CultureInfo culture)
+    {
+        if (values is not [string color, Avalonia.Styling.ThemeVariant theme]) return null;
+        var palette = theme == Avalonia.Styling.ThemeVariant.Dark ? Dark : Light;
+        var index = ViewModels.Formatters.PaletteIndex(color);
+        return HexBrushConverter.Instance.Convert((uint)index < palette.Length ? palette[index] : color, type, null, culture);
+    }
+}
+
 /// <summary>"#RRGGBB" → brush.</summary>
 public sealed class HexBrushConverter : IValueConverter
 {

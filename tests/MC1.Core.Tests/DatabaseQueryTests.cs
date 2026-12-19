@@ -9,6 +9,63 @@ namespace MC1.Core.Tests;
 public sealed class DatabaseQueryTests
 {
     [Fact]
+    public async Task LatePrimaryAndAdditionalPathsRespectEncodedHopWidth()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        var message = new MessageRecord { RadioId = "r", ChannelIndex = 2 };
+        db.SaveMessage(message);
+        var rx = new RxLogRecord
+        {
+            RadioId = "r", ChannelIndex = 2, PathNodes = [0xAB, 0xCD], PathLength = 2,
+            RouteType = 1, RegionScope = "ykf", ReceivedAt = 123, Snr = 4, Rssi = -92
+        };
+        Assert.True(db.TryRecordReception(message, rx));
+        Assert.False(db.TryRecordReception(message, rx)); // A concurrent reader may still have no primary.
+        var primary = db.GetMessage(message.Id)!;
+        Assert.Equal(rx.PathNodes, primary.PathNodes);
+        Assert.Equal(2, primary.PathLength);
+        Assert.Equal(1, primary.RouteType);
+        Assert.Equal("ykf", primary.RegionScope);
+        Assert.Equal(0, primary.HeardRepeats);
+        rx.Id = "same";
+        Assert.False(db.TryRecordReception(primary, rx));
+
+        rx.Id = "wide";
+        rx.PathLength = 0x41;
+        Assert.True(db.TryRecordReception(primary, rx));
+        rx.Id = "wide-again";
+        Assert.False(db.TryRecordReception(primary, rx));
+        var repeat = Assert.Single(db.GetRepeats(message.Id));
+        Assert.Equal("wide", repeat.RxLogEntryId);
+        Assert.Equal(0x41, repeat.PathLength);
+        Assert.Equal(rx.ReceivedAt, repeat.ReceivedAt);
+        Assert.Equal(rx.Snr, repeat.Snr);
+        Assert.Equal(rx.Rssi, repeat.Rssi);
+        Assert.Equal(1, db.GetMessage(message.Id)!.HeardRepeats);
+    }
+
+    [Fact]
+    public async Task EachOutgoingCaptureCountsOnceEvenWhenThePathIsRepeated()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        var message = new MessageRecord { RadioId = "r", ChannelIndex = 0, Direction = 1 };
+        var rx = new RxLogRecord { RadioId = "r", ChannelIndex = 0, PathNodes = [1], PathLength = 1 };
+        Assert.False(db.TryRecordReception(message, rx));
+        db.SaveMessage(message);
+        Assert.True(db.TryRecordReception(message, rx));
+        Assert.False(db.TryRecordReception(message, rx));
+        rx.Id = "another";
+        Assert.True(db.TryRecordReception(message, rx));
+        Assert.Equal(2, db.GetMessage(message.Id)!.HeardRepeats);
+        Assert.Equal(2, db.GetRepeats(message.Id).Count);
+        db.ResetHeardRepeats(message.Id);
+        Assert.Equal(0, db.GetMessage(message.Id)!.HeardRepeats);
+        Assert.Empty(db.GetRepeats(message.Id));
+    }
+
+    [Fact]
     public async Task ChatPreviewsRespectRadioVisibilityOrderingAndRoomTimeUnits()
     {
         await using var f = new AppFixture();

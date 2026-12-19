@@ -6,7 +6,7 @@
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.ChatsView"
              x:DataType="vm:ChatsViewModel">
-  <Grid x:Name="Split" ColumnDefinitions="340,*">
+  <Grid x:Name="Split" ColumnDefinitions="310,5,*">
     <!-- Conversation list -->
     <Border Classes="pane">
       <DockPanel>
@@ -25,7 +25,7 @@
             <PathIcon Data="{StaticResource Icon.Plus}" />
           </Button>
         </Grid>
-        <TextBox DockPanel.Dock="Top" Margin="14,4,14,6" Watermark="{l:T 'Search'}" Text="{Binding Search}">
+        <TextBox DockPanel.Dock="Top" Margin="14,4,14,6" Watermark="Filter chats" AutomationProperties.Name="Filter chats" Text="{Binding Search}">
           <TextBox.InnerLeftContent>
             <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
           </TextBox.InnerLeftContent>
@@ -39,7 +39,7 @@
           </ListBox.ItemsPanel>
           <ListBox.Styles>
             <Style Selector="ListBoxItem">
-              <Setter Property="Padding" Value="10,3" />
+              <Setter Property="Padding" Value="7,3" />
               <Setter Property="Margin" Value="2" />
               <Setter Property="CornerRadius" Value="12" />
               <Setter Property="MinHeight" Value="26" />
@@ -68,16 +68,26 @@
         <Grid>
           <ListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}">
             <ListBox.Styles>
-              <!-- Section headings ("Pinned", "Chats"): not selectable, no row chrome. -->
               <Style Selector="ListBox.chatlist ListBoxItem.sectionheader">
-                <Setter Property="Padding" Value="10,10,10,2" />
+                <Setter Property="Padding" Value="0" />
                 <Setter Property="MinHeight" Value="0" />
                 <Setter Property="Focusable" Value="False" />
               </Style>
             </ListBox.Styles>
             <ListBox.DataTemplates>
               <DataTemplate DataType="vm:ChatSectionHeader">
-                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource App.TextSecondary}" />
+                <Button Classes="row" Padding="6,5" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ToggleSectionCommand}" CommandParameter="{Binding}">
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                    <PathIcon Classes="small" IsVisible="{Binding Expanded}" Data="{StaticResource Icon.ChevronDown}" />
+                    <PathIcon Classes="small" IsVisible="{Binding !Expanded}" Data="{StaticResource Icon.ChevronRight}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Margin="7,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding Count}" Classes="caption" VerticalAlignment="Center" />
+                    <Border Grid.Column="3" Classes="badge" IsVisible="{Binding HasUnread}" ToolTip.Tip="Unread in this group">
+                      <TextBlock Text="{Binding Unread}" />
+                    </Border>
+                  </Grid>
+                </Button>
               </DataTemplate>
               <DataTemplate DataType="vm:ConversationListItem">
                 <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
@@ -113,10 +123,10 @@
                   </Grid.ContextMenu>
                   <ctl:Avatar Size="40" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
                   <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Spacing="1">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <TextBlock Text="{Binding Title}" Classes="chattitle" TextTrimming="CharacterEllipsis" MaxWidth="190" Classes.unread="{Binding HasUnreadActive}" />
-                      <PathIcon Classes="tiny" Data="{StaticResource Icon.BellOffOutline}" Foreground="{DynamicResource App.TextTertiary}" IsVisible="{Binding IsMuted}" />
-                    </StackPanel>
+                    <DockPanel>
+                      <PathIcon DockPanel.Dock="Right" Classes="tiny" Data="{StaticResource Icon.BellOffOutline}" Foreground="{DynamicResource App.TextTertiary}" IsVisible="{Binding IsMuted}" />
+                      <TextBlock Text="{Binding Title}" Classes="chattitle" TextTrimming="CharacterEllipsis" Classes.unread="{Binding HasUnreadActive}" />
+                    </DockPanel>
                     <TextBlock Text="{Binding Preview}" Classes="caption" TextTrimming="CharacterEllipsis" MaxLines="1" Classes.unreadpreview="{Binding HasUnreadActive}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="4">
@@ -149,7 +159,9 @@
     </Border>
 
     <!-- Active conversation -->
-    <Panel Grid.Column="1">
+    <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                  Background="{DynamicResource App.Border}" AutomationProperties.Name="Resize chat list" ToolTip.Tip="Resize chat list" />
+    <Panel Grid.Column="2">
       <ContentControl Content="{Binding Active}" />
       <Border IsVisible="{Binding Active, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" Margin="18"
               MaxWidth="750" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource App.Border}"

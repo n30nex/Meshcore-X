@@ -5,7 +5,7 @@
              x:Class="MC1.Windows.Views.ArchivedDmsView"
              x:DataType="vm:ArchivedDmsViewModel">
   <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
-    <TextBlock Classes="hint" Text="{l:T 'These read-only messages are grouped by their original contact ID. The contacts are missing from this radio.'}" />
+    <TextBlock Classes="hint" Text="{Binding Hint}" />
     <ComboBox Grid.Row="1" ItemsSource="{Binding Threads}" SelectedItem="{Binding Selected}"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
       <ComboBox.ItemTemplate>

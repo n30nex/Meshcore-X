@@ -104,17 +104,19 @@ public sealed class NodeConfigService(MeshApp app)
         {
             var contacts = await s.GetContactsAsync().ConfigureAwait(false);
             // ZephCore's virtual V-contact isn't a real contact: leave it out of the file.
-            cfg.Contacts = contacts.Contacts.Where(c => !VContactIdentity.IsVContact(c.PublicKey, self.PublicKey)).Select(c => new NodeConfigFile.ContactConfig
-            {
-                Type = c.TypeRawValue, Name = c.AdvertisedName, PublicKey = c.PublicKey.ToHex(), Flags = (byte)c.Flags,
-                Latitude = c.Latitude.ToString(Inv), Longitude = c.Longitude.ToString(Inv),
-                LastAdvert = (uint)c.LastAdvertisement.ToUnixTimeSeconds(), LastModified = (uint)c.LastModified.ToUnixTimeSeconds(),
-                OutPath = c.IsFloodPath ? null : c.PathByteLength > 0 ? c.OutPath.Prefix(c.PathByteLength).ToHex() : "",
-                PathHashMode = c.IsFloodPath ? null : (byte)(c.OutPathLength >> 6),
-            }).ToList();
+            cfg.Contacts = contacts.Contacts.Where(c => !VContactIdentity.IsVContact(c.PublicKey, self.PublicKey)).Select(ContactConfig).ToList();
         }
         return JsonSerializer.Serialize(cfg, JsonOptions);
     }
+
+    internal static NodeConfigFile.ContactConfig ContactConfig(MeshContact c) => new()
+    {
+        Type = c.TypeRawValue, Name = c.AdvertisedName, PublicKey = c.PublicKey.ToHex(), Flags = (byte)c.Flags,
+        Latitude = c.Latitude.ToString(Inv), Longitude = c.Longitude.ToString(Inv),
+        LastAdvert = (uint)c.LastAdvertisement.ToUnixTimeSeconds(), LastModified = (uint)c.LastModified.ToUnixTimeSeconds(),
+        OutPath = c.IsFloodPath ? null : c.PathByteLength > 0 ? c.OutPath.Prefix(c.PathByteLength).ToHex() : "",
+        PathHashMode = c.IsFloodPath ? null : (byte)(c.OutPathLength >> 6),
+    };
 
     public static NodeConfigFile Parse(string json) =>
         JsonSerializer.Deserialize<NodeConfigFile>(json) ?? throw new InvalidDataException(L.T("Empty config file"));

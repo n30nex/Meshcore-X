@@ -23,20 +23,20 @@
       </WrapPanel>
       <TextBlock Text="{Binding Status}" Classes="secondary" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <UniformGrid Columns="4">
-        <Border Classes="card" Margin="0,0,8,0">
+        <Border ToolTip.Tip="{x:Static vm:RadioHints.Noise}" Classes="card" Margin="0,0,8,0">
           <StackPanel>
             <TextBlock Classes="caption" Text="{l:T 'Noise floor'}" />
             <TextBlock Classes="h1" Text="{Binding CurrentNoise}" />
             <TextBlock Text="{Binding Quality}" FontWeight="SemiBold" Foreground="{Binding QualityColor, Converter={x:Static conv:HexBrushConverter.Instance}}" />
           </StackPanel>
         </Border>
-        <Border Classes="card" Margin="4,0">
+        <Border ToolTip.Tip="{x:Static vm:RadioHints.Rssi}" Classes="card" Margin="4,0">
           <StackPanel>
             <TextBlock Classes="caption" Text="{l:T 'Last packet RSSI'}" />
             <TextBlock Classes="h1" Text="{Binding CurrentRssi}" />
           </StackPanel>
         </Border>
-        <Border Classes="card" Margin="4,0">
+        <Border ToolTip.Tip="{x:Static vm:RadioHints.Snr}" Classes="card" Margin="4,0">
           <StackPanel>
             <TextBlock Classes="caption" Text="{l:T 'Last packet SNR'}" />
             <TextBlock Classes="h1" Text="{Binding CurrentSnr}" />
@@ -50,13 +50,13 @@
           </StackPanel>
         </Border>
       </UniformGrid>
-      <TextBlock Classes="section" Text="{l:T 'NOISE FLOOR &amp; RSSI (dBm)'}" />
+      <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.SignalChart}" Classes="section" Text="{l:T 'NOISE FLOOR &amp; RSSI (dBm)'}" />
       <Border Classes="card" Height="260" Padding="6">
-        <ctl:LineChart Series="{Binding SignalSeries}" YUnit="dBm" YFormat="0" Revision="{Binding Revision}" EmptyText="{l:T 'Press Start monitoring to collect samples.'}" />
+        <ctl:LineChart ToolTip.Tip="{x:Static vm:RadioHints.SignalChart}" Series="{Binding SignalSeries}" YUnit="dBm" YFormat="0" Revision="{Binding Revision}" EmptyText="{l:T 'Press Start monitoring to collect samples.'}" />
       </Border>
-      <TextBlock Classes="section" Text="{l:T 'SNR (dB)'}" />
+      <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Snr}" Classes="section" Text="{l:T 'SNR (dB)'}" />
       <Border Classes="card" Height="200" Padding="6">
-        <ctl:LineChart Series="{Binding SnrSeries}" YUnit="dB" Revision="{Binding Revision}" />
+        <ctl:LineChart ToolTip.Tip="{x:Static vm:RadioHints.Snr}" Series="{Binding SnrSeries}" YUnit="dB" Revision="{Binding Revision}" />
       </Border>
       <TextBlock Classes="caption" Text="{Binding Stats}" />
     </StackPanel>

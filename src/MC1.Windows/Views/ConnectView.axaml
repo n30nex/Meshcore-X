@@ -64,7 +64,7 @@
                     <TextBlock Text="{Binding AddressText}" Classes="caption mono" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <TextBlock Text="{Binding Signal}" Classes="caption" HorizontalAlignment="Right" />
+                    <TextBlock ToolTip.Tip="Bluetooth signal strength between your PC and the radio. A value closer to zero indicates a stronger Bluetooth link." Text="{Binding Signal}" Classes="caption" HorizontalAlignment="Right" />
                     <TextBlock Text="{l:T 'Paired'}" Classes="tertiary" IsVisible="{Binding IsPaired}" HorizontalAlignment="Right" />
                   </StackPanel>
                 </Grid>
@@ -122,11 +122,8 @@
       <Border Classes="banner" IsVisible="{Binding ShowPairingHelp}">
         <StackPanel Spacing="6">
           <TextBlock Text="{l:T 'Pairing keeps failing'}" FontWeight="SemiBold" />
-          <TextBlock TextWrapping="Wrap" Text="{l:T 'The saved pairing with this radio stopped working. In Windows Settings ▸ Bluetooth &amp; devices, remove this radio, then connect again with the PIN shown on the radio. If this keeps happening, do a full erase and reflash the firmware at https://flasher.meshcore.io. Corrupted flash on the radio can cause this.'}" />
-          <StackPanel Orientation="Horizontal" Spacing="14">
-            <Button Classes="link" Content="{l:T 'Open Bluetooth settings'}" Command="{Binding OpenBluetoothSettingsCommand}" />
-            <Button Classes="link" Content="{l:T 'Open flasher.meshcore.io'}" Command="{Binding OpenFlasherCommand}" />
-          </StackPanel>
+          <TextBlock TextWrapping="Wrap" Text="{l:T 'Check the radio PIN and disconnect other clients. If authentication still fails, you can remove this radio in Windows Bluetooth settings and pair it again.'}" />
+          <Button Classes="link" Content="{l:T 'Open Bluetooth settings'}" Command="{Binding OpenBluetoothSettingsCommand}" />
         </StackPanel>
       </Border>
       <Grid ColumnDefinitions="*,Auto">

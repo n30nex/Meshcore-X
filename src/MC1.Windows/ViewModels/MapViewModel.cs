@@ -39,11 +39,13 @@ public sealed partial class MapViewModel : ViewModelBase
     public MapViewModel(MainWindowViewModel main)
     {
         _main = main;
+        _activity = new MapActivityFeed(messages: false, UpdateActivity);
         var s = Core.Settings.Current;
         _centerLatitude = s.MapLatitude;
         _centerLongitude = s.MapLongitude;
-        _zoom = s.MapZoom;
         _layerId = TileService.Layer(s.MapLayer).Id;
+        _zoom = Math.Clamp(s.MapZoom, 1, TileService.Layer(_layerId).MaxZoom);
+        _viewportSaved = s.MapViewportSaved || s.MapZoom != 4 || s.MapLatitude != 39.5 || s.MapLongitude != -98.35;
         _showChat = s.MapShowChat;
         _showRepeaters = s.MapShowRepeaters;
         _showRooms = s.MapShowRooms;
@@ -143,11 +145,19 @@ public sealed partial class MapViewModel : ViewModelBase
     [ObservableProperty] private bool _hasPendingDownload;
     [ObservableProperty] private string _pendingDownloadText = "";
 
-    partial void OnCenterLatitudeChanged(double value) { _persist.Trigger(); if (IsDownloadPanelOpen) _estimate.Trigger(); }
-    partial void OnCenterLongitudeChanged(double value) { _persist.Trigger(); if (IsDownloadPanelOpen) _estimate.Trigger(); }
-    partial void OnZoomChanged(double value) { _persist.Trigger(); if (IsDownloadPanelOpen) _estimate.Trigger(); }
+    private bool _viewportSaved;
+    partial void OnCenterLatitudeChanged(double value) => ViewportChanged();
+    partial void OnCenterLongitudeChanged(double value) => ViewportChanged();
+    partial void OnZoomChanged(double value) => ViewportChanged();
+    private void ViewportChanged()
+    {
+        _viewportSaved = true;
+        _persist.Trigger();
+        if (IsDownloadPanelOpen) _estimate.Trigger();
+    }
     partial void OnLayerIdChanged(string value)
     {
+        Zoom = Math.Min(Zoom, TileService.Layer(value).MaxZoom);
         _persist.Trigger();
         if (IsDownloadPanelOpen) RefreshDetailOptions();
     }
@@ -173,6 +183,7 @@ public sealed partial class MapViewModel : ViewModelBase
         s.MapLatitude = CenterLatitude;
         s.MapLongitude = CenterLongitude;
         s.MapZoom = Zoom;
+        s.MapViewportSaved = _viewportSaved;
         s.MapLayer = LayerId;
         s.MapShowChat = ShowChat;
         s.MapShowRepeaters = ShowRepeaters;
@@ -185,15 +196,18 @@ public sealed partial class MapViewModel : ViewModelBase
 
     public void OnShown()
     {
+        _active = true;
+        UpdateFeeds();
         Reload();
         OnPropertyChanged(nameof(Metric));
         ResumeInterruptedDownload();
-        if (!_shownOnce && Markers.Count > 0)
+        if (!_shownOnce && !_viewportSaved && Markers.Count > 0)
         {
             _shownOnce = true;
             // First visit this session: if nothing is in view (e.g. the default world view), frame the nodes.
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
+                if (!_active || _viewportSaved) return;
                 if (VisibleBounds?.Invoke() is { } b && !Markers.Any(m => m.Latitude <= b.North && m.Latitude >= b.South && m.Longitude >= b.West && m.Longitude <= b.East)) FitAll();
                 else if (Zoom < 6) FitAll();
             }, Avalonia.Threading.DispatcherPriority.Background);
@@ -202,7 +216,6 @@ public sealed partial class MapViewModel : ViewModelBase
 
     public void Reload()
     {
-        var selId = SelectedMarker?.Id;
         var list = new List<MapMarker>();
         var contacts = Core.Contacts.GetAll();
         var now = DateTimeOffset.UtcNow;
@@ -258,20 +271,20 @@ public sealed partial class MapViewModel : ViewModelBase
             list.Add(dup ? new MapMarker { Id = pm.Id, Latitude = pm.Latitude, Longitude = pm.Longitude, Label = "", Kind = pm.Kind, Color = pm.Color, Badge = pm.Badge } : pm);
         }
         if (_pin is not null) list.Add(_pin);
-        // Publish the complete snapshot in one change, even on a large contact sync.
-        Markers = list;
+        _baseMarkers = list;
+        _blockedKeys = contacts.Where(c => c.IsBlocked).Select(c => c.PublicKeyHex).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var located = list.Count(m => m.Kind is not (MapMarkerKind.Self or MapMarkerKind.Pin or MapMarkerKind.Hop));
         Summary = Filter.IsActive
             ? L.F("{0} of {1} nodes with location match the filters", located, unfiltered)
             : L.Plural(located, "{0} node with location", "{0} nodes with location");
-        if (selId is not null) SelectedMarker = list.FirstOrDefault(m => m.Id == selId);
+        ComposeLayers();
     }
 
     partial void OnSelectedMarkerChanged(MapMarker? value)
     {
         HasSelection = value is not null;
         SelIsContact = value?.Tag is ContactRecord;
-        SelIsRepeater = value?.Tag is ContactRecord { ContactType: ContactType.Repeater };
+        SelIsRepeater = value?.Tag is ContactRecord { ContactType: ContactType.Repeater } or RegionalRepeater;
         SelIsDiscovered = value?.Tag is DiscoveredNodeRecord;
         SelCanMessage = value?.Tag is ContactRecord { ContactType: ContactType.Chat or ContactType.Room or ContactType.Sensor };
         SelCanManage = value?.Tag is ContactRecord { ContactType: ContactType.Repeater or ContactType.Room or ContactType.Sensor };
@@ -281,6 +294,10 @@ public sealed partial class MapViewModel : ViewModelBase
         var distance = DistanceFromSelf(value.Latitude, value.Longitude);
         switch (value.Tag)
         {
+            case RegionalRepeater regional:
+                SelType = $"Beacon · {Regional.Region}";
+                SelDetail = regional.Activity;
+                break;
             case ContactRecord c:
                 SelType = Formatters.TypeName(c.ContactType);
                 SelDetail = $"{L.F("Last advert {0}", Formatters.AgoSeconds(c.LastAdvert))} · {c.RouteDescription}" + (distance is { } d ? " · " + L.F("{0} away", Formatters.Distance(d)) : "");
@@ -396,17 +413,37 @@ public sealed partial class MapViewModel : ViewModelBase
         Reload();
     }
 
-    private void FitPoints(IReadOnlyCollection<(double Lat, double Lon)> pts)
+    internal void FitPoints(IReadOnlyCollection<(double Lat, double Lon)> pts)
     {
         if (pts.Count == 0) return;
+        // Navigation from Home or Chats can precede the first layout pass.
+        if (_active && ViewportSize?.Invoke() is not { Width: > 0, Height: > 0 })
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (_active) FitViewport(pts);
+            }, Avalonia.Threading.DispatcherPriority.Background);
+            return;
+        }
+        FitViewport(pts);
+    }
+
+    private void FitViewport(IReadOnlyCollection<(double Lat, double Lon)> pts)
+    {
         var north = pts.Max(p => p.Lat);
         var south = pts.Min(p => p.Lat);
         var west = pts.Min(p => p.Lon);
         var east = pts.Max(p => p.Lon);
-        CenterLatitude = (north + south) / 2;
-        CenterLongitude = (west + east) / 2;
-        var (w, h) = ViewportSize?.Invoke() ?? (900, 600);
-        Zoom = pts.Count == 1 ? 13 : Math.Min(15, MapMath.FitZoom(north, south, west, east, w, h, 110));
+        var (w, h) = ViewportSize?.Invoke() is { Width: > 0, Height: > 0 } size ? size : (900d, 600d);
+        // Centre the bounds in the space between the layer panel and zoom controls.
+        var left = LayersOpen && !IsDownloadPanelOpen ? Math.Min(324, w * .52) : 0;
+        var right = left > 0 ? 68 : 0;
+        Zoom = pts.Count == 1 ? 13 : Math.Min(15, MapMath.FitZoom(north, south, west, east, w - left - right, h, 56));
+        var (x0, y0) = MapMath.ToPixel(north, west, Zoom);
+        var (x1, y1) = MapMath.ToPixel(south, east, Zoom);
+        var center = MapMath.FromPixel((x0 + x1 - left + right) / 2, (y0 + y1) / 2, Zoom);
+        CenterLatitude = center.Lat;
+        CenterLongitude = Math.Clamp(center.Lon, -180, 180);
     }
 
     [RelayCommand]
@@ -424,7 +461,7 @@ public sealed partial class MapViewModel : ViewModelBase
         else _main.ShowToast(L.T("No location"), L.T("Your radio has no position set. Set one on the Radio page."));
     }
 
-    [RelayCommand] private void ZoomIn() => Zoom = Math.Min(19, Math.Round(Zoom) + 1);
+    [RelayCommand] private void ZoomIn() => Zoom = Math.Min(TileService.Layer(LayerId).MaxZoom, Math.Round(Zoom) + 1);
     [RelayCommand] private void ZoomOut() => Zoom = Math.Max(1, Math.Round(Zoom) - 1);
     [RelayCommand] private void SetLayer(string id) => LayerId = id;
     [RelayCommand] private void CloseSelection() => SelectedMarker = null;
@@ -461,8 +498,13 @@ public sealed partial class MapViewModel : ViewModelBase
     private Task Regions() => Guard(RegionalMapTools.ShowAsync);
 
     [RelayCommand]
-    private Task RepeaterInfo() => SelectedMarker?.Tag is ContactRecord { ContactType: ContactType.Repeater } c
-        ? Guard(() => RegionalMapTools.InspectAsync(c)) : Task.CompletedTask;
+    private Task RepeaterInfo() => SelectedMarker?.Tag switch
+    {
+        ContactRecord { ContactType: ContactType.Repeater } c => Guard(() => RegionalMapTools.InspectAsync(c)),
+        RegionalRepeater r when Regional.Enabled && Regional.Region == BeaconViewModel.CurrentRegion =>
+            Guard(() => RegionalMapTools.InspectAsync(r.Node, Regional.Region)),
+        _ => Task.CompletedTask
+    };
 
     [RelayCommand]
     private Task InspectPath() => Guard(async () =>

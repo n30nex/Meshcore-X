@@ -29,6 +29,7 @@ internal sealed class ActivityReception
 
 public sealed record ActivityStation(string Key, string Name, double Lat, double Lon)
 {
+    public bool IsRepeater { get; init; }
     public bool Located => Lat is >= -85.05112878 and <= 85.05112878 && Lon is >= -180 and <= 180 && (Lat != 0 || Lon != 0);
 }
 
@@ -96,7 +97,7 @@ public static class MapActivity
     }
 
     public static MapActivityReport Read(AppDatabase db, string radioId, ActivityWindow a,
-        ActivityWindow? b = null, CancellationToken cancellation = default)
+        ActivityWindow? b = null, CancellationToken cancellation = default, bool includeLinks = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(radioId);
         if (a.EndMs <= a.StartMs || b is { } other && (other.EndMs <= other.StartMs || a.Overlaps(other)))
@@ -108,16 +109,17 @@ public static class MapActivity
         foreach (var d in db.GetDiscoveredNodes(radioId).Where(d => d.PublicKey.Length == 32))
         {
             var key = Convert.ToHexString(d.PublicKey);
-            stations[key] = new(key, d.Name, d.Latitude, d.Longitude);
+            stations[key] = new(key, d.Name, d.Latitude, d.Longitude) { IsRepeater = d.ContactType == ContactType.Repeater };
             if (d.ContactType == ContactType.Repeater) repeaters.Add(key);
         }
         foreach (var c in db.GetContacts(radioId).Where(c => c.PublicKey.Length == 32))
         {
             var key = Convert.ToHexString(c.PublicKey);
             var station = new ActivityStation(key, c.DisplayName, c.Latitude, c.Longitude);
-            stations[key] = !station.Located && stations.TryGetValue(key, out var d)
-                ? d with { Name = c.DisplayName } : station;
             if (c.ContactType == ContactType.Repeater) repeaters.Add(key);
+            if (!station.Located && stations.TryGetValue(key, out var d))
+                station = d with { Name = c.DisplayName };
+            stations[key] = station with { IsRepeater = repeaters.Contains(key) };
             if (c.IsBlocked) blocked.Add(key);
         }
 
@@ -139,7 +141,7 @@ public static class MapActivity
             if (p.HopCount == 0) return rx.AdvertKey;
             string? previous = null, key = null;
             observed.Clear();
-            for (var i = b == null ? 0 : p.ByteLength - p.HashSize; i < p.ByteLength; i += p.HashSize)
+            for (var i = b == null && includeLinks ? 0 : p.ByteLength - p.HashSize; i < p.ByteLength; i += p.HashSize)
             {
                 key = prefixes.GetValueOrDefault(Convert.ToHexString(rx.PathNodes!, i, p.HashSize));
                 // Reset at every gap. Loops can contain a directed pair twice in one RX.

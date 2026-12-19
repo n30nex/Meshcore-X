@@ -41,9 +41,14 @@ public sealed class AppSettings
     /// <summary>The app's language ("es", "zh-Hans", …); null follows Windows' display language.</summary>
     public string? Language { get; set; }
     public string Theme { get; set; } = "Dark";
-    public string AccentColor { get; set; } = "#2F80ED";
+    public string AccentColor { get; set; } = "#06788B";
     public double FontScale { get; set; } = 1.0;
     public bool CompactChatList { get; set; }
+    public bool CompactLayout { get; set; }
+    public bool AdvancedMode { get; set; }
+    public bool StartOnHome { get; set; } = true;
+    public double ChatFontSize { get; set; } = 14;
+    public double BubbleSpacing { get; set; } = 6;
 
     // Chats
     public bool ShowLinkPreviews { get; set; } = true;
@@ -68,6 +73,11 @@ public sealed class AppSettings
     public bool NotificationsEnabled { get; set; } = true;
     public bool NotifyDirectMessages { get; set; } = true;
     public bool NotifyChannelMessages { get; set; } = true;
+    public bool NotifyMentionsOnly { get; set; }
+    public bool NotifyFavoritesOnly { get; set; }
+    public bool QuietHoursEnabled { get; set; }
+    public TimeSpan QuietHoursStart { get; set; } = TimeSpan.FromHours(22);
+    public TimeSpan QuietHoursEnd { get; set; } = TimeSpan.FromHours(7);
     public bool NotifyRoomMessages { get; set; } = true;
     public bool NotifyNewContacts { get; set; } = true;
     public bool NotifyLowBattery { get; set; } = true;
@@ -79,6 +89,7 @@ public sealed class AppSettings
     public double MapLatitude { get; set; } = 39.5;
     public double MapLongitude { get; set; } = -98.35;
     public double MapZoom { get; set; } = 4;
+    public bool MapViewportSaved { get; set; }
     public bool MapShowChat { get; set; } = true;
     public bool MapShowRepeaters { get; set; } = true;
     public bool MapShowRooms { get; set; } = true;
@@ -114,6 +125,14 @@ public sealed class AppSettings
     public bool ShowUnreadOnTaskbar { get; set; } = true;
 
     // Window state
+    public int? WindowX { get; set; }
+    public int? WindowY { get; set; }
+    public double WindowWidth { get; set; }
+    public double WindowHeight { get; set; }
+    public bool WindowMaximized { get; set; }
+    public double ChatSidebarWidth { get; set; } = 310;
+    public double ReceptionPanelWidth { get; set; } = 410;
+    public double ContactPanelWidth { get; set; } = 380;
     /// <summary>"radioId|conversationKey" of the chat that was open when the app was last used.</summary>
     public string? LastConversation { get; set; }
     /// <summary>Show the navigation rail as a slim icon strip.</summary>
@@ -310,6 +329,8 @@ public static class AppPaths
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
 #if XCAN_MAP_LAB
     public const string ProfileName = "MeshCore-XCAN-MapLab";
+#elif XCAN_WORKSPACE_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-WorkspacePreview";
 #else
     public const string ProfileName = "MeshCore-XCAN";
 #endif

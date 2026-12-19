@@ -53,7 +53,7 @@
                 <ItemsControl ItemsSource="{Binding StatusRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:DetailRow">
-                      <Grid ColumnDefinitions="220,*" MinHeight="32">
+                      <Grid ToolTip.Tip="{Binding Hint}" ColumnDefinitions="220,*" MinHeight="32">
                         <TextBlock Text="{Binding Label}" Classes="secondary" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
                       </Grid>
@@ -84,17 +84,17 @@
               <TextBlock Grid.Column="1" Text="{Binding HistorySummary}" Classes="caption" VerticalAlignment="Center" Margin="10,0" />
               <Button Grid.Column="2" Content="{l:T 'Export CSV…'}" Command="{Binding ExportHistoryCommand}" />
             </Grid>
-            <TextBlock Classes="section" Text="{l:T 'BATTERY (V)'}" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Battery}" Classes="section" Text="{l:T 'BATTERY (V)'}" />
             <Border Classes="card" Height="190" Padding="6">
-              <ctl:LineChart Series="{Binding BatterySeries}" YUnit="V" YFormat="0.00" Revision="{Binding Revision}" />
+              <ctl:LineChart ToolTip.Tip="{x:Static vm:RadioHints.Battery}" Series="{Binding BatterySeries}" YUnit="V" YFormat="0.00" Revision="{Binding Revision}" />
             </Border>
-            <TextBlock Classes="section" Text="{l:T 'NOISE FLOOR &amp; RSSI (dBm)'}" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.SignalChart}" Classes="section" Text="{l:T 'NOISE FLOOR &amp; RSSI (dBm)'}" />
             <Border Classes="card" Height="190" Padding="6">
-              <ctl:LineChart Series="{Binding NoiseSeries}" YUnit="dBm" YFormat="0" Revision="{Binding Revision}" />
+              <ctl:LineChart ToolTip.Tip="{x:Static vm:RadioHints.SignalChart}" Series="{Binding NoiseSeries}" YUnit="dBm" YFormat="0" Revision="{Binding Revision}" />
             </Border>
-            <TextBlock Classes="section" Text="{l:T 'LAST SNR (dB)'}" />
+            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Snr}" Classes="section" Text="{l:T 'LAST SNR (dB)'}" />
             <Border Classes="card" Height="190" Padding="6">
-              <ctl:LineChart Series="{Binding SnrSeries}" YUnit="dB" Revision="{Binding Revision}" />
+              <ctl:LineChart ToolTip.Tip="{x:Static vm:RadioHints.Snr}" Series="{Binding SnrSeries}" YUnit="dB" Revision="{Binding Revision}" />
             </Border>
           </StackPanel>
         </ScrollViewer>
@@ -140,7 +140,7 @@
                         <TextBlock Text="{Binding KeyText}" Classes="caption mono" />
                       </StackPanel>
                       <TextBlock Grid.Column="1" Text="{Binding HeardText}" Classes="caption" VerticalAlignment="Center" Margin="10,0" />
-                      <TextBlock Grid.Column="2" Text="{Binding SnrText}" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="70" TextAlignment="Right"
+                      <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Snr}" Grid.Column="2" Text="{Binding SnrText}" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="70" TextAlignment="Right"
                                  Foreground="{Binding Color, Converter={x:Static conv:HexBrushConverter.Instance}}" />
                     </Grid>
                   </Border>
@@ -188,19 +188,19 @@
               <Border Classes="group">
                 <StackPanel>
                   <Grid ColumnDefinitions="170,*,*,*,*" Classes="setting">
-                    <TextBlock Classes="label" Text="{l:T 'Freq / BW / SF / CR'}" />
-                    <TextBox Grid.Column="1" Text="{Binding SetFrequency}" Watermark="MHz" Margin="0,0,4,0" VerticalAlignment="Center" />
-                    <TextBox Grid.Column="2" Text="{Binding SetBandwidth}" Watermark="kHz" Margin="4,0" VerticalAlignment="Center" />
-                    <TextBox Grid.Column="3" Text="{Binding SetSf}" Watermark="SF" Margin="4,0" VerticalAlignment="Center" />
-                    <TextBox Grid.Column="4" Text="{Binding SetCr}" Watermark="CR" Margin="4,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Preset}" Classes="label" Text="{l:T 'Freq / BW / SF / CR'}" />
+                    <TextBox ToolTip.Tip="{x:Static vm:RadioHints.Frequency}" Grid.Column="1" Text="{Binding SetFrequency}" Watermark="MHz" Margin="0,0,4,0" VerticalAlignment="Center" />
+                    <TextBox ToolTip.Tip="{x:Static vm:RadioHints.Bandwidth}" Grid.Column="2" Text="{Binding SetBandwidth}" Watermark="kHz" Margin="4,0" VerticalAlignment="Center" />
+                    <TextBox ToolTip.Tip="{x:Static vm:RadioHints.SpreadingFactor}" Grid.Column="3" Text="{Binding SetSf}" Watermark="SF" Margin="4,0" VerticalAlignment="Center" />
+                    <TextBox ToolTip.Tip="{x:Static vm:RadioHints.CodingRate}" Grid.Column="4" Text="{Binding SetCr}" Watermark="CR" Margin="4,0,0,0" VerticalAlignment="Center" />
                   </Grid>
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="170,0,0,8">
                     <Button Content="{l:T 'Use my radio\'s settings'}" Command="{Binding UseMyRadioSettingsCommand}" />
                     <Button Content="{l:T 'Apply radio…'}" Command="{Binding ApplyRadioCommand}" />
                   </StackPanel>
                   <Grid ColumnDefinitions="170,*,Auto" Classes="setting">
-                    <TextBlock Classes="label" Text="{l:T 'TX power (dBm)'}" />
-                    <TextBox Grid.Column="1" Text="{Binding SetTx}" VerticalAlignment="Center" />
+                    <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.TxPower}" Classes="label" Text="{l:T 'TX power (dBm)'}" />
+                    <TextBox ToolTip.Tip="{x:Static vm:RadioHints.TxPower}" Grid.Column="1" Text="{Binding SetTx}" VerticalAlignment="Center" />
                     <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyTxCommand}" VerticalAlignment="Center" />
                   </Grid>
                   <Grid ColumnDefinitions="170,*,Auto" Classes="setting" IsVisible="{Binding IsRepeater}">
@@ -214,20 +214,20 @@
               <Border Classes="group">
                 <StackPanel>
                   <Grid ColumnDefinitions="220,*,Auto" Classes="setting">
-                    <TextBlock Classes="label" Text="{l:T 'Zero-hop advert interval (min)'}" />
-                    <TextBox Grid.Column="1" Text="{Binding SetAdvertInterval}" VerticalAlignment="Center" />
+                    <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.ZeroHop}" Classes="label" Text="{l:T 'Zero-hop advert interval (min)'}" />
+                    <TextBox ToolTip.Tip="{x:Static vm:RadioHints.ZeroHop}" Grid.Column="1" Text="{Binding SetAdvertInterval}" VerticalAlignment="Center" />
                     <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyAdvertIntervalCommand}" VerticalAlignment="Center" />
                   </Grid>
                   <Grid ColumnDefinitions="220,*,Auto" Classes="setting">
-                    <TextBlock Classes="label" Text="{l:T 'Flood advert interval (hours)'}" />
-                    <TextBox Grid.Column="1" Text="{Binding SetFloodAdvertInterval}" VerticalAlignment="Center" />
+                    <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.FloodAdvert}" Classes="label" Text="{l:T 'Flood advert interval (hours)'}" />
+                    <TextBox ToolTip.Tip="{x:Static vm:RadioHints.FloodAdvert}" Grid.Column="1" Text="{Binding SetFloodAdvertInterval}" VerticalAlignment="Center" />
                     <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyFloodAdvertIntervalCommand}" VerticalAlignment="Center" />
                   </Grid>
                   <TextBlock Classes="caption" Margin="14,0,14,6" TextWrapping="Wrap" IsVisible="{Binding HiddenFromDiscovery}"
                              Text="{l:T 'With both advert intervals set to 0, this repeater won\'t respond to the discovery ping.'}" />
                   <Grid ColumnDefinitions="220,*,Auto" Classes="setting" IsVisible="{Binding IsRepeater}">
-                    <TextBlock Classes="label" Text="{l:T 'Max flood hops'}" />
-                    <TextBox Grid.Column="1" Text="{Binding SetFloodMax}" VerticalAlignment="Center" />
+                    <TextBlock ToolTip.Tip="Maximum number of repeater hops allowed for a flood packet." Classes="label" Text="{l:T 'Max flood hops'}" />
+                    <TextBox ToolTip.Tip="Maximum number of repeater hops allowed for a flood packet." Grid.Column="1" Text="{Binding SetFloodMax}" VerticalAlignment="Center" />
                     <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyFloodMaxCommand}" VerticalAlignment="Center" />
                   </Grid>
                 </StackPanel>

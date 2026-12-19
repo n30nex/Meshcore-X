@@ -8,6 +8,8 @@ public static class Formatters
     private static readonly string[] Palette =
         ["#2463EB", "#8B5CF6", "#EC4899", "#F59E0B", "#10B981", "#06B6D4", "#EF4444", "#6366F1", "#84CC16", "#F97316", "#14B8A6", "#A855F7"];
 
+    internal static int PaletteIndex(string color) => Array.IndexOf(Palette, color);
+
     public static string ColorFor(string seed)
     {
         unchecked
