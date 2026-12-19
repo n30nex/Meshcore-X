@@ -57,7 +57,7 @@ try:
             break
         time.sleep(1)
     else:
-        raise RuntimeError("App did not complete its first layout in a clean profile")
+        raise RuntimeError(f"Startup check timed out. Found {len(logs)} logs under the clean profile.")
     time.sleep(5)
     assert process.poll() is None and not list(home.glob("**/crash.log"))
 finally:

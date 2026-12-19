@@ -117,7 +117,14 @@ public partial class App : Application
                         splash.Start();
                     }, DispatcherPriority.Background);
                 }
-                else if (showWindow) Dispatcher.UIThread.Post(() => _ = AppHost.Main?.StartFirstRunAsync(), DispatcherPriority.Background);
+                else if (showWindow)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        _core.Log.Info("App", $"Ready in {started.ElapsedMilliseconds} ms");
+                        _ = AppHost.Main?.StartFirstRunAsync();
+                    }, DispatcherPriority.Background);
+                }
             }
 
             // With the animation: after its first (dark) frame is on screen.

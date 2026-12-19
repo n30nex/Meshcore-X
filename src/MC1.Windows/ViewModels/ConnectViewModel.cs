@@ -135,7 +135,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
             if (reason is not null) { BleStatus = reason; return; }
             await bt.ScanAsync(d => Ui(() =>
             {
-                if (scan.IsCancellationRequested) return;
+                if (scan.IsCancellationRequested || _scanCts != scan) return;
                 var row = BleDevices.FirstOrDefault(x => x.Address == d.Address);
                 if (row is null)
                 {
@@ -149,14 +149,17 @@ public sealed partial class ConnectViewModel : ViewModelBase
             }), scan.Token);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { BleStatus = L.F("Scan failed: {0}", ex.Message); }
+        catch (Exception ex) { if (_scanCts == scan) BleStatus = L.F("Scan failed: {0}", ex.Message); }
         finally
         {
-            _scanCts = null;
-            IsScanning = false;
-            // Still showing the scanning message (not an error): replace it with the result.
-            if (BleStatus == scanning)
-                BleStatus = BleDevices.Count == 0 ? L.T("No MeshCore radios found. Is Bluetooth enabled on the radio?") : L.Plural(BleDevices.Count, "Found {0} radio.", "Found {0} radios.");
+            // The OS may finish cancelling after a new scan has started.
+            if (_scanCts == scan)
+            {
+                _scanCts = null;
+                IsScanning = false;
+                if (BleStatus == scanning)
+                    BleStatus = BleDevices.Count == 0 ? L.T("No MeshCore radios found. Is Bluetooth enabled on the radio?") : L.Plural(BleDevices.Count, "Found {0} radio.", "Found {0} radios.");
+            }
         }
     }
 
@@ -165,6 +168,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
     {
         _scanCts?.Cancel();
         _scanCts = null;
+        IsScanning = false;
     }
 
     [RelayCommand]

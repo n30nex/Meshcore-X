@@ -50,10 +50,12 @@ jobs:
             python3 packaging/unix/smoke.py "$RID"
           fi
       - name: Test radio protocol, connections and Beacon
+        if: ${{ !cancelled() }}
         run: |
           dotnet test tests/MeshCore.Tests -c Release
           dotnet test tests/MC1.Core.Tests -c Release
       - name: Test Bluetooth bridge and workspace offline
+        if: ${{ !cancelled() }}
         run: |
           dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-unix
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "$RUNNER_TEMP/screens" Dark workspace
