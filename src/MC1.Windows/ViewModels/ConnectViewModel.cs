@@ -166,9 +166,11 @@ public sealed partial class ConnectViewModel : ViewModelBase
     [RelayCommand]
     private void StopScan()
     {
+        if (_scanCts == null) return;
         _scanCts?.Cancel();
         _scanCts = null;
         IsScanning = false;
+        BleStatus = BleDevices.Count == 0 ? null : L.Plural(BleDevices.Count, "Found {0} radio.", "Found {0} radios.");
     }
 
     [RelayCommand]
