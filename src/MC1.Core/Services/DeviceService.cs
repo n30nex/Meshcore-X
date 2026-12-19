@@ -177,7 +177,7 @@ public sealed partial class DeviceService(MeshApp app)
     }
 
     public Task<RadioClockResult> SyncClockAsync(CancellationToken ct = default) =>
-        RadioClock.SyncAsync(S, automatic: false, ct);
+        app.CheckClockAsync(S, automatic: false, ct);
 }
 
 public sealed partial class MeshApp

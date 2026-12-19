@@ -247,8 +247,9 @@ internal static class WorkspaceChecks
         var ahead = session.SetTimeAsync(DateTimeOffset.UtcNow.AddMinutes(2));
         Until(() => ahead.IsCompletedSuccessfully, "Simulated clock advanced for drift test");
         var checkAhead = main.Radio.SyncClockCommand.ExecuteAsync(null);
-        Until(() => checkAhead.IsCompletedSuccessfully && main.Radio.Message?.Contains("ahead") == true,
+        Until(() => checkAhead.IsCompletedSuccessfully && main.Radio.ClockNotice?.Contains("ahead") == true,
             "Radio explains forward-only sync when the companion is ahead");
+        Check(!main.Radio.CanReviewClock, "No contact repair on an unverified firmware");
         var stillAhead = session.GetTimeAsync();
         Until(() => stillAhead.IsCompletedSuccessfully && stillAhead.Result > DateTimeOffset.UtcNow.AddMinutes(1),
             "Sync leaves the ahead clock alone");
@@ -257,8 +258,26 @@ internal static class WorkspaceChecks
         var checkBehind = main.Radio.SyncClockCommand.ExecuteAsync(null);
         Until(() => checkBehind.IsCompletedSuccessfully && main.Radio.Message?.Contains("updated and verified") == true,
             "Radio reports verified forward correction after reconnect");
+        Check(main.Radio.ClockNotice == null, "Successful sync clears the clock warning");
         var stop = core.DisconnectAsync();
         Until(() => stop.IsCompletedSuccessfully && !main.IsConnected, "Simulator disconnected");
+        var clockRadio = new MC1.Core.Simulation.SimulatedRadio(seed: 8, chatter: false);
+        clockRadio.SeedClockForTest(350, 59, 300380);
+        core.SimulatorFactory = () => clockRadio;
+        var startClock = core.ConnectAsync(target);
+        Until(() => startClock.IsCompletedSuccessfully && main.Radio.CanReviewClock && main.Radio.ClockNotice != null,
+            "A new profile offers clock review without needing saved chats");
+        main.Navigate(Page.Radio);
+        Check(main.Radio.Message == null, "No stale clock status from a previous connection");
+        main.Toasts.Clear();
+        capture("clock-review");
+        Check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Review clock fix" &&
+            b.IsEffectivelyVisible && b.IsEnabled), "Clock review is visible on the Radio page");
+        Check(clockRadio.LastContactUpdateLength == 0, "Opening clock review page sends no contact writes");
+        var endClock = core.DisconnectAsync();
+        Until(() => endClock.IsCompletedSuccessfully && !main.Radio.CanReviewClock && main.Radio.ClockNotice == null,
+            "Disconnect clears the clock banner");
+        main.Navigate(Page.Home);
         core.SetOfflineRadio(Radio);
         Until(() => main.SyncAge == "No sync yet" && !main.CanReconnect, "Selected radio owns sync time and reconnect target");
     }

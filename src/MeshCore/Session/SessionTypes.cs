@@ -102,7 +102,30 @@ public abstract record MessageResult
     public sealed record NoMoreMessages : MessageResult;
 }
 
-public sealed record ContactFetchResult(IReadOnlyList<MeshContact> Contacts, int? ReportedTotal, DateTimeOffset? LastModified);
+public sealed record ContactFetchResult(IReadOnlyList<MeshContact> Contacts, int? ReportedTotal, DateTimeOffset? LastModified)
+{
+    /// <summary>For unfiltered fetches only. Duplicate rows cannot stand in for missing keys.</summary>
+    public bool HasCompleteSnapshot => ReportedTotal == Contacts.Count &&
+        Contacts.Select(c => c.Id).Distinct().Count() == Contacts.Count;
+
+    /// <summary>
+    /// Safe cursor for a complete snapshot (null prior) or delta. The radio reports zero for
+    /// an empty delta and can return a future maximum if a single stored contact is skewed.
+    /// Keep the original response intact, and never substitute the computer's time.
+    /// </summary>
+    public DateTimeOffset? SafeWatermark(DateTimeOffset? prior, DateTimeOffset reference)
+    {
+        bool Valid(DateTimeOffset time) => time > DateTimeOffset.UnixEpoch && time <= reference;
+        if (prior is { } previous && !Valid(previous)) prior = null;
+        if (prior.HasValue && Contacts.Count == 0) return prior;
+        if (LastModified is { } end && Valid(end)) return end;
+        var best = prior;
+        foreach (var contact in Contacts)
+            if (Valid(contact.LastModified) && (best is null || contact.LastModified > best.Value))
+                best = contact.LastModified;
+        return best;
+    }
+}
 
 /// <summary>Session-side contact cache (mirrors the Swift ContactManager).</summary>
 public sealed class ContactManager
@@ -150,7 +173,15 @@ public sealed class ContactManager
     /// <summary>Removes a contact (by hex id) from the cached and pending lists.</summary>
     public void Remove(string id) { lock (_lock) { _contacts.Remove(id); _pending.Remove(id); NeedsRefresh = true; } }
 
-    public void MarkClean(DateTimeOffset lastModified) { lock (_lock) { LastModified = lastModified; NeedsRefresh = false; } }
+    public void MarkClean(DateTimeOffset lastModified)
+    {
+        if (lastModified <= DateTimeOffset.UnixEpoch || lastModified > DateTimeOffset.UtcNow)
+        {
+            RequireFullRefresh();
+            return;
+        }
+        lock (_lock) { LastModified = lastModified; NeedsRefresh = false; }
+    }
     public void MarkDirty() { lock (_lock) NeedsRefresh = true; }
     public MeshContact? PopPending(string id) { lock (_lock) { _pending.Remove(id, out var c); return c; } }
     public void FlushPending() { lock (_lock) _pending.Clear(); }
@@ -164,7 +195,6 @@ public sealed class ContactManager
             {
                 case MeshEvent.Contact c: _contacts[c.Value.Id] = c.Value; break;
                 case MeshEvent.NewContact n: _pending[n.Value.Id] = n.Value; NeedsRefresh = true; break;
-                case MeshEvent.ContactsEnd end: LastModified = end.LastModified; NeedsRefresh = false; break;
                 case MeshEvent.Advertisement or MeshEvent.PathUpdate: NeedsRefresh = true; break;
                 case MeshEvent.ContactDeleted d:
                     var id = d.PublicKey.ToHex();

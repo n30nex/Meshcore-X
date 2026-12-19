@@ -23,6 +23,7 @@ public sealed partial class RadioViewModel : ViewModelBase
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
     private bool _loading;
+    private MeshCoreSession? _noticeSession;
 
     public RadioViewModel(MainWindowViewModel main)
     {
@@ -88,7 +89,8 @@ public sealed partial class RadioViewModel : ViewModelBase
     [ObservableProperty] private string? _nodeTelemetryTime;
     [ObservableProperty] private string? _nodeTelemetryNote;
 
-    [ObservableProperty] private bool _isConnected;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRadio))] private bool _isConnected;
+    public bool CanEditRadio => IsConnected && !ClockWork;
     [ObservableProperty] private string _deviceName = "";
     [ObservableProperty] private string _model = "";
     [ObservableProperty] private string _firmware = "";
@@ -99,6 +101,10 @@ public sealed partial class RadioViewModel : ViewModelBase
     [ObservableProperty] private string _connectionText = "";
     [ObservableProperty] private string? _message;
     [ObservableProperty] private bool _busy;
+    [ObservableProperty] private string? _clockNotice;
+    [ObservableProperty] private bool _canReviewClock;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRadio))] private bool _clockWork;
+    [ObservableProperty] private string? _clockProgress;
 
     // identity & position
     [ObservableProperty] private string _editName = "";
@@ -160,6 +166,16 @@ public sealed partial class RadioViewModel : ViewModelBase
         {
             var core = Core;
             IsConnected = core.IsConnected;
+            if (_noticeSession != core.Session)
+            {
+                _noticeSession = core.Session;
+                Message = null;
+                if (_noticeSession != null) ClockProgress = null;
+            }
+            CanReviewClock = core.CanRepairClock;
+            ClockNotice = !core.IsReady ? null : core.ClockRepairStatus ??
+                (core.IsRadioClockAhead ? core.ClockReading?.Message : null);
+            if (core.IsReady && core.ClockRepairStatus is not null) ClockProgress = null;
             var s = core.SelfInfo;
             var caps = core.Capabilities;
             var radio = core.Radio;
@@ -600,12 +616,46 @@ public sealed partial class RadioViewModel : ViewModelBase
     private void EditVar(CustomVarRow row) { NewVarKey = row.Key; NewVarValue = row.Value; }
 
     [RelayCommand]
+    private async Task ReviewClock()
+    {
+        if (ClockWork || Busy || !Core.CanRepairClock) return;
+        ClockWork = true;
+        Message = null;
+        ClockProgress = L.T("Checking the radio…");
+        try
+        {
+            var plan = await Core.ReviewClockRepairAsync();
+            ClockProgress = null;
+            var detail = plan.Affected == 0
+                ? L.T("No contact dates need changing. Restart the radio and check its clock again?")
+                : L.F("Check that Windows shows the right time. Save a copy of {0} contacts on this PC, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected);
+            if (!await AppHost.Dialogs.Confirm(L.F("Fix the clock on {0}?", plan.Name), detail,
+                plan.Affected == 0 ? L.T("Restart") : L.T("Fix and restart"))) return;
+            ClockProgress = L.T("Verifying radio and contacts…");
+            var progress = new Progress<int>(n =>
+            {
+                if (ClockWork) ClockProgress = L.F("Verified {0} of {1} corrections", n, plan.Affected);
+            });
+            await Core.RepairClockAsync(plan, progress);
+            ClockProgress = Core.Settings.Current.AutoReconnect
+                ? L.T("Restart requested. Waiting for the radio…")
+                : L.T("Restart requested. Reconnect to verify the clock.");
+        }
+        catch (Exception ex)
+        {
+            ClockProgress = null;
+            Message = L.F("Clock repair stopped. {0}", ex.Message);
+        }
+        finally { ClockWork = false; Reload(); }
+    }
+
+    [RelayCommand]
     private async Task SyncClock()
     {
         RadioClockResult? result = null;
         await Run(async () => { result = await Core.Device.SyncClockAsync(); }, L.T("Clock"));
         if (result is null) return;
-        Message = result.Message;
+        Message = Core.IsRadioClockAhead ? null : result.Message;
         _main.ShowToast(L.T("Clock"), result.Message);
     }
 

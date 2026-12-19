@@ -81,7 +81,7 @@ public static class PacketParser
                     ? new MeshEvent.ContactsStart((int)p.ReadUInt32LE(0))
                     : Fail(p, $"ContactStart response too short: {p.Length} < {PacketSize.ContactsStartMinimum}"),
                 ResponseCode.Contact => Parsers.ParseContactEvent(p),
-                ResponseCode.ContactEnd => new MeshEvent.ContactsEnd(p.Length >= 4 ? Bytes.FromEpoch(p.ReadUInt32LE(0)) : DateTimeOffset.UtcNow),
+                ResponseCode.ContactEnd => new MeshEvent.ContactsEnd(p.Length >= 4 ? Bytes.FromEpoch(p.ReadUInt32LE(0)) : DateTimeOffset.UnixEpoch),
                 ResponseCode.ContactUri => new MeshEvent.ContactUri("meshcore://" + p.ToHex()),
                 ResponseCode.MessageSent => p.Length >= PacketSize.MessageSentMinimum
                     ? new MeshEvent.MessageSent(new MessageSentInfo(p[0], p.Slice(1, 4), p.ReadUInt32LE(5)))
@@ -256,7 +256,7 @@ public static class Parsers
                 return PacketParser.Fail(d, $"Contact response uses reserved path length encoding: 0x{pathLen:X2}");
         }
         var c = ParseContactData(d);
-        return c is null ? PacketParser.Fail(d, $"Contact response too short: {d.Length} < {PacketSize.Contact}") : new MeshEvent.Contact(c);
+        return c is null ? PacketParser.Fail(d, $"Contact response too short: {d.Length} < {PacketSize.Contact}") : new MeshEvent.Contact(c) { Payload = d };
     }
 
     public static MeshEvent ParseNewAdvertisement(byte[] d)

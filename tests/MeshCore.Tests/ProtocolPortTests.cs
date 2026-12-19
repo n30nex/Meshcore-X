@@ -8,7 +8,7 @@ namespace MeshCore.Tests;
 /// WS1 port of the MeshCore One v1.5.1 → v1.6.2 protocol changes (Swift MeshCore package): firmware 1.18 / companion
 /// protocol v14 commands and the protocol bug fixes. Frame layouts mirror the Swift tests byte for byte.
 /// </summary>
-public class ProtocolPortTests
+public partial class ProtocolPortTests
 {
     private static readonly DateTimeOffset T = DateTimeOffset.FromUnixTimeSeconds(1704067200);
     private static readonly byte[] Dest = [0x01, 0x23, 0x45, 0x67, 0x89, 0xAB];
@@ -746,6 +746,45 @@ public class ProtocolPortTests
         var count = radio.Commands.Count;
         Assert.Equal(new[] { "First", "Updated" }, Names(await s.EnsureContactsAsync()));
         Assert.Equal(count, radio.Commands.Count);
+    }
+
+    [Fact]
+    public async Task FutureContactCursorDoesNotHideUpdatesOrAlterTheWireResult()
+    {
+        var radio = new ContactRadio();
+        var (s, _) = await Started(radio.Handle);
+        radio.Replies.Enqueue([Start(2), ContactFrame(1, "First", 10), ContactFrame(2, "Skewed", uint.MaxValue), End(uint.MaxValue)]);
+        var result = await s.GetContactsAsync();
+        Assert.True(result.HasCompleteSnapshot);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(uint.MaxValue), result.LastModified);
+        var ten = DateTimeOffset.FromUnixTimeSeconds(10);
+        Assert.Equal(ten, s.Contacts.LastModified);
+        radio.Replies.Enqueue([Start(2), End(0)]);
+        await s.EnsureContactsAsync(force: true);
+        Assert.Equal(PacketBuilder.GetContacts(ten), radio.Commands[^1]);
+        Assert.Equal(ten, s.Contacts.LastModified);
+        radio.Replies.Enqueue([Start(2), ContactFrame(1, "Updated", 20), End(20)]);
+        await s.EnsureContactsAsync(force: true);
+        Assert.Equal(PacketBuilder.GetContacts(ten), radio.Commands[^1]);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(20), s.Contacts.LastModified);
+    }
+
+    [Fact]
+    public async Task NoTrustworthyCursorAndDuplicateFullFetchBothRequireAnotherFullRead()
+    {
+        var radio = new ContactRadio();
+        var (s, _) = await Started(radio.Handle);
+        radio.Replies.Enqueue([Start(1), ContactFrame(1, "First", uint.MaxValue), End(uint.MaxValue)]);
+        await s.GetContactsAsync();
+        Assert.Null(s.Contacts.LastModified);
+        radio.Replies.Enqueue([Start(2), ContactFrame(2, "Second", 17), ContactFrame(2, "Second", 18), End(18)]);
+        Assert.Equal(new[] { "First", "Second" }, Names(await s.EnsureContactsAsync()));
+        Assert.Equal(PacketBuilder.GetContacts(), radio.Commands[^1]);
+        Assert.Null(s.Contacts.LastModified);
+        radio.Replies.Enqueue([Start(1), ContactFrame(2, "Second", 18), new byte[] { 0x04 }]);
+        await s.EnsureContactsAsync();
+        Assert.Equal(PacketBuilder.GetContacts(), radio.Commands[^1]);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(18), s.Contacts.LastModified);
     }
 
     [Fact]

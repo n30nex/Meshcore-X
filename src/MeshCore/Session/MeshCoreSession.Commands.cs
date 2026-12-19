@@ -108,7 +108,8 @@ public sealed partial class MeshCoreSession
     }
 
     /// <summary>Reboot does not produce a response.</summary>
-    public Task RebootAsync(CancellationToken ct = default) => SendRawAsync(PacketBuilder.Reboot(), ct);
+    public Task RebootAsync(CancellationToken ct = default) =>
+        RequestSerializer.WithSerializationAsync(() => SendRawAsync(PacketBuilder.Reboot(), ct), ct);
 
     public Task FactoryResetAsync(CancellationToken ct = default) => SendSimpleCommandAsync(PacketBuilder.FactoryReset(), ct);
 
@@ -185,8 +186,11 @@ public sealed partial class MeshCoreSession
     /// <b>whole</b> cache, not just the delta.</summary>
     public async Task<IReadOnlyList<MeshContact>> EnsureContactsAsync(bool force = false, CancellationToken ct = default)
     {
-        if (force || Contacts.NeedsRefresh || Contacts.IsEmpty)
-            await GetContactsAsync(Contacts.LastModified, ct).ConfigureAwait(false);
+        var since = Contacts.LastModified;
+        if (since is { } cursor && (cursor <= DateTimeOffset.UnixEpoch || cursor > DateTimeOffset.UtcNow))
+            since = null;
+        if (force || Contacts.NeedsRefresh || Contacts.IsEmpty || since is null)
+            await GetContactsAsync(since, ct).ConfigureAwait(false);
         return Contacts.Contacts;
     }
 
@@ -197,7 +201,7 @@ public sealed partial class MeshCoreSession
     /// </summary>
     public async Task<ContactFetchResult> GetContactsAsync(DateTimeOffset? since = null, CancellationToken ct = default)
     {
-        var result = await WithSerialization(async () =>
+        return await WithSerialization(async () =>
         {
             using var sub = Dispatcher.Subscribe();
             await SendRawAsync(PacketBuilder.GetContacts(since), ct).ConfigureAwait(false);
@@ -220,20 +224,21 @@ public sealed partial class MeshCoreSession
                 {
                     case MeshEvent.ContactsStart s: total = s.Count; break;
                     case MeshEvent.Contact c: received.Add(c.Value); break;
-                    case MeshEvent.ContactsEnd end: return new ContactFetchResult(received, total, end.LastModified);
+                    case MeshEvent.ContactsEnd end:
+                        var result = new ContactFetchResult(received, total, end.LastModified);
+                        var complete = since is null && result.HasCompleteSnapshot;
+                        if (complete) Contacts.ReplaceCache(received);
+                        else foreach (var contact in received) Contacts.Store(contact);
+                        if ((since.HasValue || complete) && result.SafeWatermark(since, DateTimeOffset.UtcNow) is { } cursor)
+                            Contacts.MarkClean(cursor);
+                        else Contacts.RequireFullRefresh();
+                        return result;
                     case MeshEvent.Error err: throw MeshCoreException.Device(err.Code);
                     case MeshEvent.ConnectionStateChanged { State.Kind: ConnectionStateKind.Disconnected }:
                         throw new MeshCoreException(MeshCoreErrorKind.ConnectionLost);
                 }
             }
         }, ct).ConfigureAwait(false);
-
-        var complete = since is null && result.ReportedTotal == result.Contacts.Count;
-        if (complete) Contacts.ReplaceCache(result.Contacts);
-        else foreach (var c in result.Contacts) Contacts.Store(c);
-        if (since is null && !complete) Contacts.RequireFullRefresh();
-        else if (result.LastModified is { } modified) Contacts.MarkClean(modified);
-        return result;
     }
 
     public async Task<MeshContact?> GetContactAsync(byte[] publicKey, CancellationToken ct = default)

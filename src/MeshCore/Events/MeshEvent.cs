@@ -35,7 +35,12 @@ public abstract record MeshEvent
     public sealed record CliReply(string Text) : MeshEvent;
     public sealed record AllowedRepeatFreq(IReadOnlyList<FrequencyRange> Ranges) : MeshEvent;
     public sealed record ContactsStart(int Count) : MeshEvent;
-    public sealed record Contact(MeshContact Value) : MeshEvent;
+    public sealed record Contact(MeshContact Value) : MeshEvent
+    {
+        // The decoded model intentionally drops path and name padding. Keep the original
+        // bytes on the response only, not in the long-lived contact cache.
+        internal ReadOnlyMemory<byte> Payload { get; init; }
+    }
     public sealed record ContactsEnd(DateTimeOffset LastModified) : MeshEvent;
     public sealed record NewContact(MeshContact Value) : MeshEvent;
     public sealed record ContactDeleted(byte[] PublicKey) : MeshEvent;

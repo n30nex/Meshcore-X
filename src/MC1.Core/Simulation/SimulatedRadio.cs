@@ -80,8 +80,30 @@ public sealed class SimulatedRadio : IMeshTransport
     /// <summary>Set when a <c>poweroff</c> CLI command switched the simulated board off (tests).</summary>
     public bool PoweredOff { get; private set; }
 
-    /// <summary>Length of the last CMD_UPDATE_CONTACT frame (tests: 144 since firmware-aligned updates).</summary>
+    /// <summary>Normal contact updates are 144 bytes. A reviewed time repair supplies the optional lastmod.</summary>
     public int LastContactUpdateLength { get; private set; }
+
+    private bool SimulateClockBootstrap { get; set; }
+    internal int ClockUpdates { get; private set; }
+    internal int ClockRestarts { get; private set; }
+    internal bool IgnoreClockUpdate { get; set; }
+
+    // Reproduce the 1.19 startup clock on a quiet device, independent of saved PC history.
+    public void SeedClockForTest(int total, int future, uint offset)
+    {
+        lock (_lock)
+        {
+            SimulateClockBootstrap = true;
+            _clockOffset = offset;
+            while (_nodes.Count < total) AddNode($"Station {_nodes.Count}", ContactType.Chat, 0, 0, []);
+            for (var i = 0; i < _nodes.Count; i++)
+            {
+                var node = _nodes[i];
+                node.InContacts = i < total;
+                node.LastModified = i < future ? Now() - (uint)i : Bytes.NowEpoch() - 3600;
+            }
+        }
+    }
 
     /// <summary>Names of contacts that granted this radio remote CLI (they run <see cref="TextType.CliCommand"/> messages).</summary>
     public HashSet<string> RemoteCliGrantedBy { get; } = ["Alice"];
@@ -248,9 +270,10 @@ public sealed class SimulatedRadio : IMeshTransport
         {
             case CommandCode.AppStart: Push(SelfInfoFrame()); break;
             case CommandCode.DeviceQuery:
-                Push(new ByteWriter(0x0D, FirmwareCode).U8(40 / 2 * 5).U8(40).U32(_blePin)
-                    .Raw("29 Sep 2026"u8.ToArray().PaddedOrTruncated(12)).Raw("Demo Radio (simulated)"u8.ToArray().PaddedOrTruncated(40))
-                    .Raw("v1.18.0-sim"u8.ToArray().PaddedOrTruncated(20)).U8(0).U8(_pathHashMode).ToArray());
+                Push(new ByteWriter(0x0D, FirmwareCode).U8((byte)(SimulateClockBootstrap ? 175 : 100)).U8(40).U32(_blePin)
+                    .Raw("29 Sep 2026"u8.ToArray().PaddedOrTruncated(12))
+                    .Raw(Encoding.UTF8.GetBytes(SimulateClockBootstrap ? "Seeed Tracker T1000-E" : "Demo Radio (simulated)").PaddedOrTruncated(40))
+                    .Raw(Encoding.UTF8.GetBytes(SimulateClockBootstrap ? "v1.19.0-a292187" : "v1.18.0-sim").PaddedOrTruncated(20)).U8(0).U8(_pathHashMode).ToArray());
                 break;
             case CommandCode.GetBattery: Push(new ByteWriter(0x0C).U16((ushort)(3950 + _rng.Next(-20, 20))).U32(128).U32(1024).ToArray()); break;
             case CommandCode.GetTime: Push(new ByteWriter(0x09).U32(Now()).ToArray()); break;
@@ -273,7 +296,16 @@ public sealed class SimulatedRadio : IMeshTransport
             case CommandCode.SetCustomVar: Push(Ok); break;
             case CommandCode.ExportPrivateKey: Push(new byte[] { 0x0E }.Concat(_selfPriv64).ToArray()); break;
             case CommandCode.ImportPrivateKey: Push(Ok); break;
-            case CommandCode.Reboot: ApplyWifiOnReboot(); PushLater(200, () => { _ = DisconnectAsync(); return null; }); break;
+            case CommandCode.Reboot:
+                if (SimulateClockBootstrap)
+                {
+                    ClockRestarts++;
+                    var latest = _nodes.Where(n => n.InContacts).Select(n => n.LastModified).DefaultIfEmpty(0u).Max();
+                    _clockOffset = unchecked((latest == 0 ? 1715770351u : latest + 1) - Bytes.NowEpoch());
+                }
+                ApplyWifiOnReboot();
+                PushLater(200, () => { _ = DisconnectAsync(); return null; });
+                break;
             case CommandCode.RunCliCommand:
                 // Firmware takes CMD 66 only from v14 and when the frame has at least two command bytes.
                 if (FirmwareCode < 14 || c.Length < 3) { Push(Err(ErrorCode.UnsupportedCommand)); break; }
@@ -314,7 +346,12 @@ public sealed class SimulatedRadio : IMeshTransport
                 node.PathLen = c[35];
                 node.Path = node.PathLen == 0xFF ? [] : c.Slice(36, PathEncoding.Decode(node.PathLen)?.ByteLength ?? 0);
                 if (c.Length >= PacketBuilder.UpdateContactFrameSize) { node.Lat = c.ReadInt32LE(136) / 1e6; node.Lon = c.ReadInt32LE(140) / 1e6; }
-                node.LastModified = Now(); // last_mod is never taken from the frame (144 < 148)
+                if (c.Length == PacketBuilder.UpdateContactFrameSize + 4)
+                {
+                    ClockUpdates++;
+                    if (!IgnoreClockUpdate) node.LastModified = c.ReadUInt32LE(PacketBuilder.UpdateContactFrameSize);
+                }
+                else node.LastModified = Now();
                 LastContactUpdateLength = c.Length;
                 Push(Ok);
                 break;

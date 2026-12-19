@@ -1,14 +1,46 @@
+using Dapper;
 using MC1.Core.Models;
 using MeshCore;
 
 namespace MC1.Core.Services;
+
+/// <summary>A contact cursor is a radio modification time. PC time only bounds what we can trust.</summary>
+internal readonly record struct ContactCursor(DateTimeOffset? Prior, bool HasLocal, bool AllowPrune)
+{
+    // The companion returns contacts modified strictly after the requested second.
+    public DateTimeOffset? Since => Prior?.AddSeconds(-1);
+
+    public static ContactCursor Begin(long stored, int count, long latestLocal, DateTimeOffset now,
+        int capacity, bool force, bool clockAhead, bool repairPending)
+    {
+        var seconds = now.ToUnixTimeSeconds();
+        // Check raw database values before converting them to a DateTimeOffset or a protocol uint.
+        var valid = stored is > 0 and <= uint.MaxValue && stored <= seconds;
+        var full = force || repairPending || !valid || (capacity > 0 && count >= capacity);
+        var safe = valid && !clockAhead && !repairPending && latestLocal <= seconds + RadioClock.ToleranceSeconds;
+        return new(full ? null : DateTimeOffset.FromUnixTimeSeconds(stored), count > 0, full && safe);
+    }
+
+    public (long Watermark, bool Prune, bool Incomplete) Finish(ContactFetchResult result,
+        DateTimeOffset now, bool protectContacts)
+    {
+        // Counts describe the complete table only for full reads. A normal delta can be empty.
+        if (Prior is null && (!result.HasCompleteSnapshot || (HasLocal && result.Contacts.Count == 0)))
+            return (0, false, true);
+
+        var next = result.SafeWatermark(Prior, now)?.ToUnixTimeSeconds() ?? 0;
+        var prune = AllowPrune && HasLocal && !protectContacts &&
+            result.LastModified is { } end && end > DateTimeOffset.UnixEpoch && end <= now &&
+            !result.Contacts.Any(c => c.LastModified.ToUnixTimeSeconds() > now.ToUnixTimeSeconds() + RadioClock.ToleranceSeconds);
+        return (next, prune, false);
+    }
+}
 
 public sealed partial class MeshApp
 {
     private readonly SemaphoreSlim _contactSyncLock = new(1, 1);
     private CancellationTokenSource? _deltaSyncCts;
     private volatile bool _initialSyncRunning;
-    private static readonly TimeSpan WatermarkSkew = TimeSpan.FromDays(2);
 
     public bool IsInitialSyncRunning => _initialSyncRunning;
 
@@ -83,33 +115,56 @@ public sealed partial class MeshApp
     }
 
     /// <summary>Synchronises the local contact list with the radio's contact table.</summary>
-    /// <param name="force">Full re-fetch (prunes local contacts that are no longer on the radio).</param>
+    /// <param name="force">Full re-fetch. Only a complete, trusted snapshot may prune local contacts.</param>
     public async Task SyncContactsAsync(bool force, CancellationToken ct = default)
     {
         var session = RequireSession();
         var radioId = RequireRadioId();
+        void CheckSession()
+        {
+            ct.ThrowIfCancellationRequested();
+            if (Session != session || !session.IsRunning || RadioId != radioId)
+                throw new MeshCoreException(MeshCoreErrorKind.ConnectionLost);
+        }
+
         await _contactSyncLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var radio = Db.GetRadio(radioId);
-            var local = Db.GetContacts(radioId);
-            var atCapacity = radio is { MaxContacts: > 0 } && local.Count >= radio.MaxContacts;
-            DateTimeOffset? since = null;
-            var watermark = radio?.LastContactSync ?? 0;
-            if (!force && !atCapacity && watermark > 0)
-            {
-                var wm = DateTimeOffset.FromUnixTimeSeconds(watermark);
-                if (wm <= DateTimeOffset.UtcNow + WatermarkSkew) since = wm.AddSeconds(-1);
-            }
+            CheckSession();
+            // Get the cursor, capacity and highest local modification in one read, without
+            // loading or sorting every contact and public key for each incremental refresh.
+            (long Stored, int Capacity, int Count, long Latest) local;
+            using (var db = Db.Open())
+                local = db.QuerySingle<(long, int, int, long)>("""
+                    SELECT r.LastContactSync, r.MaxContacts, COUNT(c.RadioId), COALESCE(MAX(c.LastModified), 0)
+                    FROM Radios r LEFT JOIN Contacts c ON c.RadioId = r.Id
+                    WHERE r.Id = @radioId GROUP BY r.Id
+                    """, new { radioId });
+            var cursor = ContactCursor.Begin(local.Stored, local.Count, local.Latest, DateTimeOffset.UtcNow,
+                local.Capacity, force, IsRadioClockAhead, ClockRepairPending);
+            var since = cursor.Since;
             var result = await session.GetContactsAsync(since, ct).ConfigureAwait(false);
-            Db.SaveSyncedContacts(radioId, result.Contacts.ToList(), DateTimeOffset.UtcNow);
-            if (since is null && !PendingConfig.ProtectsContacts(radioId))
+            CheckSession();
+            var now = DateTimeOffset.UtcNow;
+            var decision = cursor.Finish(result, now, IsRadioClockAhead || ClockRepairPending ||
+                (since is null && PendingConfig.ProtectsContacts(radioId)));
+            Db.SaveSyncedContacts(radioId, result.Contacts, now);
+            CheckSession();
+            if (decision.Prune)
             {
                 var removed = Db.PruneContacts(radioId, result.Contacts.Select(c => c.PublicKey).ToList());
                 if (removed.Count > 0) Log.Info("Sync", $"Pruned {removed.Count} contacts no longer on the radio");
             }
-            if (result.LastModified is { } lm) Db.SetContactWatermark(radioId, lm.ToUnixTimeSeconds());
-            if (Radio is not null && result.LastModified is { } lm2) Radio.LastContactSync = lm2.ToUnixTimeSeconds();
+            if (decision.Incomplete)
+            {
+                session.Contacts.RequireFullRefresh();
+                Log.Warn("Sync", "Incomplete contact snapshot. Kept local contacts and requested a full refresh.");
+            }
+            CheckSession();
+            if (decision.Watermark != local.Stored) Db.SetContactWatermark(radioId, decision.Watermark);
+            if (Radio is { } current && current.Id == radioId && Session == session)
+                current.LastContactSync = decision.Watermark;
+            if (ClockRepairPending && since is null) VerifyClockRepair(radioId, result);
             Log.Info("Sync", $"Contacts synced: {result.Contacts.Count} {(since is null ? "(full)" : "(incremental)")}");
             RxLog.RefreshContactKeys();
             Notify(DataKind.Contacts);

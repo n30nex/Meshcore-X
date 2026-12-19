@@ -9,11 +9,14 @@ public sealed record RadioClockResult(long InitialOffsetSeconds, long OffsetSeco
 
     public string Message => OffsetSeconds switch
     {
-        > RadioClock.ToleranceSeconds => L.F("The radio clock is {0} s ahead of this PC. The companion only allows time to move forward.", OffsetSeconds),
+        > RadioClock.ToleranceSeconds => L.F("Radio clock is {0} ahead. Normal sync can only move it forward.", AheadBy),
         < -RadioClock.ToleranceSeconds => L.F("The radio clock is still {0} s behind this PC after the update.", -OffsetSeconds),
         _ when WriteAccepted => L.F("Radio clock updated and verified. Offset from this PC is {0} s.", OffsetSeconds),
         _ => L.F("Radio clock already within tolerance. Offset from this PC is {0} s.", OffsetSeconds)
     };
+
+    public string AheadBy => TimeSpan.FromSeconds(Math.Max(0, OffsetSeconds)).ToString(
+        OffsetSeconds >= 86400 ? @"d\d\ hh\h\ mm\m" : OffsetSeconds >= 3600 ? @"h\h\ mm\m\ ss\s" : @"m\m\ ss\s");
 }
 
 internal static class RadioClock

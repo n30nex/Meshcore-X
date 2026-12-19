@@ -8,6 +8,12 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 ## 1.4 workspace preview
 
+**Preview 7** checks the radio clock each time you connect. It works with a fresh installation and requires no chat history. A radio running behind gets the usual forward time update. Future contact dates cannot move the PC's sync cursor ahead.
+
+On a Seeed Tracker T1000-E running the verified Bluetooth build **v1.19.0-a292187**, open **Radio → Review clock fix** if the clock is ahead. Check the time in Windows first. Reviewing reads the current radio without changing it. **Fix and restart** saves a contacts-only JSON copy under the preview profile's `ClockBackups` folder, corrects future modification times, checks the result and requests a normal reboot. With no future dates, the only action offered is **Restart**.
+
+Keep XCAN open and the radio powered until it reconnects. If automatic reconnect is off, choose **Reconnect**. Look for confirmation of the clock, radio identity and contact count. A lost connection may leave a partially corrected list. Review again before retrying. The radio may miss traffic during restart. This feature does not change the identity key, clear the radio or install firmware. The contact file contains names and positions, so keep it private.
+
 **Preview 6** tries a fresh Windows service lookup when reconnecting a saved Bluetooth radio. This second attempt starts without the background connection loop. The last attempt still waits for a steady link. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
 
 To read messages from a previous radio identity, open **Radio → Radios used on this PC → View history**. Check the firmware and last connection time if two entries have the same name. This read-only window shows up to 5,000 recent messages. It leaves the current radio connected and preserves unread counts. **Forget** deletes that identity's local history.

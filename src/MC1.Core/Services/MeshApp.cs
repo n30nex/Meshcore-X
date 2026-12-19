@@ -215,6 +215,7 @@ public sealed partial class MeshApp : IAsyncDisposable
             });
             Notify(DataKind.Radio);
             await SyncDeviceTimeAsync(session, ct).ConfigureAwait(false);
+            LoadClockCheck(Radio.Id);
 
             // Event loop first so nothing pushed during sync is lost.
             _eventLoop = Task.Run(() => EventLoopAsync(session, sessionToken));
@@ -273,7 +274,7 @@ public sealed partial class MeshApp : IAsyncDisposable
     {
         try
         {
-            var result = await RadioClock.SyncAsync(session, automatic: true, ct).ConfigureAwait(false);
+            var result = await CheckClockAsync(session, automatic: true, ct).ConfigureAwait(false);
             var report = $"Radio clock (initial offset {result.InitialOffsetSeconds}s): {result.Message}";
             if (result.WriteAccepted && !result.WithinTolerance) Log.Warn("Connection", report);
             else Log.Info("Connection", report);
@@ -379,6 +380,8 @@ public sealed partial class MeshApp : IAsyncDisposable
 
     private async Task TeardownSessionAsync(LinkStatus finalStatus, bool disconnectTransport, string? detail = null)
     {
+        ClockReading = null;
+        ClockRepairStatus = null;
         var session = Session;
         _batteryTimer?.Dispose();
         _batteryTimer = null;

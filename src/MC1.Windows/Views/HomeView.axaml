@@ -44,6 +44,8 @@
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
             <TextBlock Classes="h3" Text="{Binding Main.RadioName}" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="caption" Text="{Binding Main.StatusText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Main.StatusText}" />
+            <TextBlock Classes="caption" Text="{Binding Main.Radio.ClockNotice}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Xcan.Cyan}" IsVisible="{Binding Main.Radio.ClockNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding Main.HasBattery}" ToolTip.Tip="{Binding Main.BatteryHint}">
             <PathIcon Classes="small" Data="{Binding Main.BatteryIcon, Converter={x:Static conv:IconConverter.Instance}}"/>
