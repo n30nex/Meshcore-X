@@ -7,6 +7,13 @@ internal static class BluetoothChecks
     public static void Run(Action<bool, string> check)
     {
         static Task NoWait(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
+        var pairedPlans = Enumerable.Range(1, 3).Select(a => BluetoothConnectRetry.Plan(a, paired: true)).ToArray();
+        check(pairedPlans[0] == (BluetoothDiscovery.CachedFirst, false) &&
+            pairedPlans[1] == (BluetoothDiscovery.UncachedOnly, false) &&
+            pairedPlans[2] == (BluetoothDiscovery.CachedFirst, true),
+            "Saved link gets a single uncached retry before starting a maintained session");
+        check(Enumerable.Range(1, 3).All(a => BluetoothConnectRetry.Plan(a, paired: false) == (BluetoothDiscovery.UncachedFirst, true)),
+            "An unpaired radio keeps its session-first pairing and discovery path");
         var ticks = 0;
         var stable = BluetoothLinkCheck.WaitAsync(() => ++ticks != 6, default, NoWait).GetAwaiter().GetResult();
         check(stable == (true, 1) && ticks == 16, "Bluetooth waits for a continuous link after a short drop");

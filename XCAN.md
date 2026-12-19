@@ -8,7 +8,9 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 ## 1.4 workspace preview
 
-**Preview 5** puts reception details in one panel. In **Public** or a standard hashtag channel, click a message or its receiver badge.
+**Preview 6** tries a fresh Windows service lookup when reconnecting a saved Bluetooth radio. This second attempt starts without the background connection loop. The last attempt still waits for a steady link. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
+
+In **Public** or a standard hashtag channel, click a message or its receiver badge to open the reception panel.
 
 1. **Heard by** lists the final repeaters heard by your radio, plus the stations that reported the packet to Beacon over MQTT. A question mark marks an uncertain relay. Station counts say nothing about who read the message.
 2. **Paths** maps known positions. Green marks your radio and blue marks Beacon stations. Missing positions leave gaps. Click the map for replay.
@@ -16,7 +18,7 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 Use **Compare paths** to pick two arrivals. Select **Details** for signal readings, relay history and terrain. Compact windows put the panel below the chat.
 
-**Known Bluetooth issue** — Some saved Windows pairings still drop during reconnect, even after successful pairing. XCAN tries up to three times and records the failed setup step. Close other radio apps and bring the radio close to this PC before reconnecting.
+**Bluetooth troubleshooting** — Some Windows pairings can drop during setup. XCAN tries up to three times and records the failed step. Close other radio apps and bring the radio close to this PC before reconnecting. Check for a new sync time before relying on the connection.
 
 If Windows connects briefly and drops the link during setup, **Connect** and **Reconnect** can offer **Pair again**. Cancel keeps the current pairing. Before confirming, check the radio name, the last four digits of its Bluetooth address and the saved PIN. XCAN checks that this radio is nearby and disconnected before removing its Windows pairing and trying a new connection. This affects every app on this PC. If pairing fails, use **Connect** to select the radio and enter its current PIN. Background retries never remove a pairing.
 
