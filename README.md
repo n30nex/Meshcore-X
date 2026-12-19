@@ -6,6 +6,8 @@ A Canadian community edition of MeshCore-X for Windows x64. Choose a local IATA 
 
 [Download Windows x64](https://github.com/n30nex/Meshcore-X/releases/latest/download/MeshCore-XCAN-x64.zip) · [Release and SHA-256](https://github.com/n30nex/Meshcore-X/releases/latest) · [Getting started and privacy](XCAN.md) · [Canadaverse](https://canadaverse.org/meshcore-xcan/)
 
+**Mac and Linux previews** · [Choose a package and connect a radio](packaging/unix/README.md). Native builds cover Apple silicon, Intel Mac, x64 Linux and ARM64 Linux. The [desktop workflow](https://github.com/n30nex/Meshcore-X/actions/workflows/xcan-unix.yml) provides test artifacts separately from the stable Windows release.
+
 **New in 1.4** — Select a message in **Public** or **#ykf** to see who heard it, follow its route on a map and compare arrival times alongside the chat. Keep RX logging enabled for local comparisons.
 
 Start on **Home** for a 24-hour activity summary. Use **Ctrl+K** to find messages and settings, combine map layers, review a contact’s signal history or set quiet hours. [See what changed in 1.4](XCAN.md#whats-new-in-14).

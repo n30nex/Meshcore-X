@@ -37,7 +37,7 @@ public partial class App : Application
             ApplyTheme(_core.Settings.Current.Theme);
             WorkspaceAccent.Attach(_core.Settings);
             L.SetLanguage(L.Resolve(_core.Settings.Current.Language));
-            _core.Log.Info("App", $"Language: {L.Code} (Windows: {L.SystemUiCulture.Name})");
+            _core.Log.Info("App", $"Language: {L.Code} (system: {L.SystemUiCulture.Name})");
             AppHost.ChangeLanguage = ChangeLanguage;
             LocalizeTray();
 
@@ -46,6 +46,8 @@ public partial class App : Application
             _core.Notifier = new InAppNotifier();
 #if WINDOWS
             Platform.Windows.WindowsPlatform.Initialize(_core);
+#else
+            Platform.Unix.UnixBluetooth.Initialize(_core);
 #endif
             // The window first, without its data: with the start-up animation, its dark first frame shows straight
             // away while the pages are built behind it, and the animation starts once they're ready (so it doesn't
@@ -79,7 +81,7 @@ public partial class App : Application
             };
             desktop.ShutdownRequested += (_, _) => { _window.SavePlacement(); _quitting = true; };
             // Started by Windows at sign-in: stay in the notification area unless the user wants the window.
-            var autoStarted = desktop.Args?.Contains("--autostart", StringComparer.OrdinalIgnoreCase) == true;
+            var autoStarted = OperatingSystem.IsWindows() && desktop.Args?.Contains("--autostart", StringComparer.OrdinalIgnoreCase) == true;
             if (autoStarted && _core.Settings.Current.StartMinimized)
             {
                 _core.Messages.AppIsForeground = false;
@@ -115,7 +117,14 @@ public partial class App : Application
                         splash.Start();
                     }, DispatcherPriority.Background);
                 }
-                else if (showWindow) Dispatcher.UIThread.Post(() => _ = AppHost.Main?.StartFirstRunAsync(), DispatcherPriority.Background);
+                else if (showWindow)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        _core.Log.Info("App", $"Ready in {started.ElapsedMilliseconds} ms");
+                        _ = AppHost.Main?.StartFirstRunAsync();
+                    }, DispatcherPriority.Background);
+                }
             }
 
             // With the animation: after its first (dark) frame is on screen.
@@ -141,6 +150,11 @@ public partial class App : Application
     {
         foreach (var icon in TrayIcon.GetIcons(this) ?? [])
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                icon.IsVisible = false;
+                continue;
+            }
             icon.ToolTipText = Name;
             if (icon.Menu is null) continue;
             foreach (var item in icon.Menu.Items.OfType<NativeMenuItem>())
@@ -164,7 +178,8 @@ public partial class App : Application
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
         if (_quitting || _core is null) return;
-        if (_core.Settings.Current.MinimizeToTray)
+        // Some Linux desktops have no tray. Never hide the only window on close there or on macOS.
+        if (OperatingSystem.IsWindows() && _core.Settings.Current.MinimizeToTray)
         {
             e.Cancel = true;
             _window?.Hide();

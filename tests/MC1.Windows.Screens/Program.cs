@@ -12,6 +12,12 @@ using MC1.Windows.Services.VectorTiles;
 using MC1.Windows.ViewModels;
 using MC1.Windows.Views;
 
+if (args is ["--check-unix"])
+{
+    UnixBluetoothChecks.RunAsync().GetAwaiter().GetResult();
+    return;
+}
+
 if (args is ["--check-performance"])
 {
     var profile = Directory.CreateTempSubdirectory("xcan-check-");

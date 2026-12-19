@@ -282,6 +282,9 @@ public sealed partial class LoginViewModel : ViewModelBase
     public string Title { get; }
     public string Hint { get; }
     [ObservableProperty] private string _password;
+    public string RememberLabel => OperatingSystem.IsWindows()
+        ? L.T("Remember password on this PC (encrypted)")
+        : L.T("Remember password until I quit");
     [ObservableProperty] private bool _remember;
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private string? _error;

@@ -1,0 +1,69 @@
+name: MeshCore-XCAN desktop previews
+
+on:
+  push:
+    branches: ['codex/xcan-mac-linux-*', 'codex/xcan-release-*']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.rid }}
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'codex/xcan-mac-linux-')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {rid: linux-x64, runner: ubuntu-24.04}
+          - {rid: linux-arm64, runner: ubuntu-24.04-arm}
+          - {rid: osx-x64, runner: macos-15-intel}
+          - {rid: osx-arm64, runner: macos-15}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      RID: ${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: '10.0.x'
+      - name: Linux desktop test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y xvfb xauth libice6 libsm6 libfontconfig1 libxrandr2 libx11-6 libxi6 libxcursor1 libxrender1 libxext6 python3-bleak
+      - name: Publish portable desktop and build native package
+        run: python3 packaging/unix/package.py "$RID"
+      - name: Exercise the installed payload with an isolated home
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a python3 packaging/unix/smoke.py "$RID"
+          else
+            python3 packaging/unix/smoke.py "$RID"
+          fi
+      - name: Test radio protocol, connections and Beacon
+        if: ${{ !cancelled() }}
+        run: |
+          dotnet test tests/MeshCore.Tests -c Release
+          dotnet test tests/MC1.Core.Tests -c Release
+      - name: Test Bluetooth bridge and workspace offline
+        if: ${{ !cancelled() }}
+        run: |
+          dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-unix
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "$RUNNER_TEMP/screens" Dark workspace
+      - name: Upload packages and checksums
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-${{ matrix.rid }}
+          path: dist/MeshCore-XCAN-*
+          if-no-files-found: error
+          compression-level: 0
