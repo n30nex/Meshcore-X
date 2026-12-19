@@ -597,7 +597,11 @@ public partial class IntegrationTests(ITestOutputHelper output)
         Assert.Empty(app.Contacts.GetDiscovered());
         f.Radio.TriggerNewNodeAdvert();
         Assert.True(await AppFixture.Eventually(() => app.Contacts.GetDiscovered().Any(d => d.Name == "Carol")));
-        Assert.Contains(f.Notifier.Infos, i => i.Title == "New node discovered");
+        // The node becomes visible in the database before the receive loop posts its alert.
+        Assert.True(await AppFixture.Eventually(() =>
+        {
+            lock (f.Notifier.Infos) return f.Notifier.Infos.Any(i => i.Title == "New node discovered");
+        }), "Missing new node notification");
         var carol = app.Contacts.GetDiscovered().First(d => d.Name == "Carol");
         await app.Contacts.AddDiscoveredAsync(carol);
         Assert.Contains(app.Contacts.GetAll(), c => c.Name == "Carol");
