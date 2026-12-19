@@ -211,7 +211,8 @@ public sealed class DialogService : IDialogService
         {
             if (Directory.Exists(url))
             {
-                Process.Start(new ProcessStartInfo { FileName = OperatingSystem.IsWindows() ? "explorer.exe" : "xdg-open", Arguments = $"\"{url}\"", UseShellExecute = true });
+                var opener = OperatingSystem.IsWindows() ? "explorer.exe" : OperatingSystem.IsMacOS() ? "/usr/bin/open" : "xdg-open";
+                Process.Start(new ProcessStartInfo(opener) { ArgumentList = { Path.GetFullPath(url) } });
                 return;
             }
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto" or "ms-settings")) return;

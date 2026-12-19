@@ -7,6 +7,7 @@ namespace MC1.Windows.ViewModels;
 public abstract class ViewModelBase : ObservableObject
 {
     protected static MeshApp Core => AppHost.Core;
+    public bool CanUsePcLocation => AppHost.GetPcLocation is not null;
 
     private static readonly List<Action> s_detachers = [];
 

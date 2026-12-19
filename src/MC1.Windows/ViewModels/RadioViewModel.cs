@@ -628,7 +628,9 @@ public sealed partial class RadioViewModel : ViewModelBase
             ClockProgress = null;
             var detail = plan.Affected == 0
                 ? L.T("No contact dates need changing. Restart the radio and check its clock again?")
-                : L.F("Check that Windows shows the right time. Save a copy of {0} contacts on this PC, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected);
+                : !OperatingSystem.IsWindows()
+                    ? L.F("Check your computer’s clock. Save a local copy of {0} contacts, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected)
+                    : L.F("Check that Windows shows the right time. Save a copy of {0} contacts on this PC, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected);
             if (!await AppHost.Dialogs.Confirm(L.F("Fix the clock on {0}?", plan.Name), detail,
                 plan.Affected == 0 ? L.T("Restart") : L.T("Fix and restart"))) return;
             ClockProgress = L.T("Verifying radio and contacts…");

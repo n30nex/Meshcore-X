@@ -1,0 +1,32 @@
+# MeshCore-XCAN 1.4 for Mac and Linux
+
+These community previews include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, map and path comparison tools as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.
+
+## Mac
+
+Choose **osx-arm64** for Apple silicon or **osx-x64** for an Intel Mac. Use macOS 14 or newer. Extract the ZIP, then drag **MeshCore-XCAN.app** to Applications. Keep the app bundle intact.
+
+These previews have a local ad hoc signature only. Apple has not notarized them. Check the ZIP against its SHA-256 file before opening it. If Gatekeeper blocks the app, follow [Apple’s guidance on opening apps](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). Keep system security enabled.
+
+## Linux
+
+Choose **linux-x64** for an Intel or AMD desktop or **linux-arm64** for 64-bit ARM. Use a glibc desktop with X11 or XWayland. The test environment is Ubuntu 24.04.
+
+- **Debian or Ubuntu** — Open the matching `.deb` with your package installer or run `sudo apt install ./MeshCore-XCAN-linux-x64.deb` in the download folder, substituting the arm64 file if needed. Launch MeshCore-XCAN from the applications menu or run `meshcore-xcan`.
+- **Portable** — Extract the `.tar.gz`, open the extracted folder and run `./MeshCore-XCAN` as your normal user. Keep the native libraries and Bluetooth helper beside it. See the Debian package metadata for runtime libraries.
+- **Bluetooth** uses BlueZ and the system Python package `python3-bleak` (0.21 or newer). On Ubuntu 24.04, install both with `sudo apt install bluez python3-bleak`. USB, Wi-Fi and Demo work independently.
+- **USB** needs read and write access to the selected serial device. Check your distribution’s serial group (often `dialout`) if access is denied. Sign out and back in after a group change. Avoid running the app as root.
+
+## Connect a radio
+
+Choose the connection that matches your companion firmware. For USB use a data cable and pick the radio’s serial port. For Wi-Fi enter its address and port. For Bluetooth turn on the radio, disconnect other clients, allow Bluetooth access, scan and select your radio. Enter its PIN in the system prompt. If needed, pair in Linux Bluetooth settings first. Pairing management belongs to the operating system.
+
+Closing the main window quits the app. Remote-node passwords are kept only for this session. Windows startup, tray, taskbar and lock-screen features are unavailable. Profiles are local to your account, usually under `~/Library/Application Support/MeshCore-XCAN` on Mac or `~/.config/MeshCore-XCAN` on Linux. Treat saved chats, keys, RX logs and backups as private. See XCAN.md for Beacon privacy and feature details. Its Windows installation instructions apply only to Windows.
+
+To remove the preview, quit the app and delete the extracted folder or Mac app, or remove the Debian package with `sudo apt remove meshcore-xcan`. Your profile stays in place.
+
+## Build and verify
+
+Use a clean Git checkout with .NET 10, Python 3 and the native build tools for the target computer. Mac builds require Xcode command line tools. Debian packages use dpkg-deb. Run `python3 packaging/unix/package.py linux-x64`, substituting the matching runtime above. Packages and checksums go to `dist/`. Use a fresh build directory for each run.
+
+Check a download with `shasum -a 256 -c MeshCore-XCAN-osx-arm64.zip.sha256` on macOS or `sha256sum -c MeshCore-XCAN-linux-x64.deb.sha256` on Linux, substituting the file you chose. The checksum and download should be in the same directory.

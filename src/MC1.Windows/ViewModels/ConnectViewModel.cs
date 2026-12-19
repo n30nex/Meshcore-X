@@ -48,15 +48,30 @@ public sealed partial class ConnectViewModel : ViewModelBase
 
     public ConnectViewModel()
     {
-        foreach (var r in Core.Settings.Current.RecentConnections) Recent.Add(new RecentConnectionRow(r, Core.AlternateLink(r)));
+        BluetoothSupported = AppHost.Bluetooth is not null;
+        foreach (var r in Core.Settings.Current.RecentConnections)
+        {
+            if (!BluetoothSupported && r.Kind == ConnectionKind.Bluetooth) continue;
+            var alternate = Core.AlternateLink(r);
+            if (!BluetoothSupported && alternate?.Kind == ConnectionKind.Bluetooth) alternate = null;
+            Recent.Add(new RecentConnectionRow(r, alternate));
+        }
         HasRecent = Recent.Count > 0;
-        RefreshPorts();
         BluetoothPin = Core.Settings.Current.BluetoothPin;
         var last = Core.Settings.Current.LastConnection;
         if (last is { Kind: ConnectionKind.Tcp }) { Host = last.Address; Port = last.Port.ToString(); }
-        TabIndex = last?.Kind switch { ConnectionKind.Serial => 1, ConnectionKind.Tcp => 2, ConnectionKind.Simulator => 3, _ => 0 };
-        BluetoothSupported = AppHost.Bluetooth is not null;
+        TabIndex = last?.Kind switch
+        {
+            ConnectionKind.Tcp => 2,
+            ConnectionKind.Simulator => 3,
+            ConnectionKind.Serial => 1,
+            ConnectionKind.Bluetooth when BluetoothSupported => 0,
+            _ => BluetoothSupported && OperatingSystem.IsWindows() ? 0 : 1,
+        };
     }
+
+    public bool UsesSavedPin => OperatingSystem.IsWindows();
+    public string PortPrompt => Ports.Count == 0 ? L.T("No serial ports found") : L.T("Choose a serial port");
 
     public ObservableCollection<SerialPortRow> Ports { get; } = new();
     public ObservableCollection<BleDeviceRow> BleDevices { get; } = new();
@@ -79,7 +94,9 @@ public sealed partial class ConnectViewModel : ViewModelBase
 
     partial void OnTabIndexChanged(int value)
     {
-        if (value == 0 && BleDevices.Count == 0 && !IsScanning) _ = Scan();
+        Error = null;
+        ShowPairingHelp = false;
+        if (value == 0 && BluetoothSupported && BleDevices.Count == 0 && !IsScanning) _ = Scan();
         if (value != 0) StopScan();
         if (value == 1) RefreshPorts();
     }
@@ -87,11 +104,18 @@ public sealed partial class ConnectViewModel : ViewModelBase
     [RelayCommand]
     private void RefreshPorts()
     {
+        Error = null;
         var names = SerialPortNames.Get();
-        var selected = SelectedPort?.Port;
+        var settings = Core.Settings.Current;
+        var selected = SelectedPort?.Port ?? (settings.LastConnection is { Kind: ConnectionKind.Serial } last
+            ? last.Address : settings.RecentConnections.FirstOrDefault(r => r.Kind == ConnectionKind.Serial)?.Address);
         Ports.Clear();
         foreach (var p in SerialTransport.AvailablePorts()) Ports.Add(new SerialPortRow(p, names.TryGetValue(p, out var d) ? d : ""));
-        SelectedPort = Ports.FirstOrDefault(p => p.Port == selected) ?? Ports.FirstOrDefault(p => p.Description.Contains("USB", StringComparison.OrdinalIgnoreCase)) ?? Ports.FirstOrDefault();
+        OnPropertyChanged(nameof(PortPrompt));
+        // A built-in Linux ttyS port shouldn't become the default before the USB radio is plugged in.
+        SelectedPort = Ports.FirstOrDefault(p => p.Port == selected)
+            ?? Ports.FirstOrDefault(p => p.Description.Contains("USB", StringComparison.OrdinalIgnoreCase) || SerialTransport.IsUsbPort(p.Port))
+            ?? (OperatingSystem.IsLinux() ? null : Ports.FirstOrDefault());
     }
 
     [RelayCommand]
@@ -99,16 +123,19 @@ public sealed partial class ConnectViewModel : ViewModelBase
     {
         if (AppHost.Bluetooth is not { } bt) { BleStatus = L.T("Bluetooth isn't supported in this build."); return; }
         StopScan();
-        var reason = await bt.CheckAvailabilityAsync();
-        if (reason is not null) { BleStatus = reason; return; }
-        _scanCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var scan = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        _scanCts = scan;
         IsScanning = true;
         var scanning = L.T("Scanning for MeshCore radios… make sure the radio is on and not connected to another app.");
         BleStatus = scanning;
         try
         {
+            var reason = await bt.CheckAvailabilityAsync();
+            scan.Token.ThrowIfCancellationRequested();
+            if (reason is not null) { BleStatus = reason; return; }
             await bt.ScanAsync(d => Ui(() =>
             {
+                if (scan.IsCancellationRequested) return;
                 var row = BleDevices.FirstOrDefault(x => x.Address == d.Address);
                 if (row is null)
                 {
@@ -119,12 +146,13 @@ public sealed partial class ConnectViewModel : ViewModelBase
                 if (!string.IsNullOrWhiteSpace(d.Name)) row.Name = d.Name;
                 if (d.Rssi is { } rssi) row.Signal = $"{rssi} dBm";
                 row.IsPaired |= d.IsPaired;
-            }), _scanCts.Token);
+            }), scan.Token);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { BleStatus = L.F("Scan failed: {0}", ex.Message); }
         finally
         {
+            _scanCts = null;
             IsScanning = false;
             // Still showing the scanning message (not an error): replace it with the result.
             if (BleStatus == scanning)
@@ -143,8 +171,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
     private Task ConnectBluetooth()
     {
         if (SelectedBle is not { } d) { Error = L.T("Pick a radio from the list."); return Task.CompletedTask; }
-        if (BluetoothPin.Trim() != Core.Settings.Current.BluetoothPin) Core.Settings.Update(s => s.BluetoothPin = BluetoothPin.Trim());
-        StopScan();
+        if (UsesSavedPin && BluetoothPin.Trim() != Core.Settings.Current.BluetoothPin) Core.Settings.Update(s => s.BluetoothPin = BluetoothPin.Trim());
         return Connect(new ConnectionTarget(ConnectionKind.Bluetooth, d.Address, string.IsNullOrWhiteSpace(d.Name) ? d.AddressText : d.Name));
     }
 
@@ -193,7 +220,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
     private void NotePairingResult(ConnectionTarget target, Exception? error)
     {
         ShowPairingHelp = false;
-        if (target.Kind != ConnectionKind.Bluetooth) return;
+        if (!OperatingSystem.IsWindows() || target.Kind != ConnectionKind.Bluetooth) return;
         if (error is null) { s_pairingFailures.Remove(target.Address); return; }
         if (error is BluetoothUnavailableException { PairedLinkDropped: true }) { ShowPairingHelp = true; return; }
         if (!IsPairingError(error)) return;
@@ -215,6 +242,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
 
     private async Task Connect(ConnectionTarget target)
     {
+        StopScan();
         Error = null;
         ShowPairingHelp = false;
         IsConnecting = true;
@@ -264,13 +292,19 @@ public sealed partial class ConnectViewModel : ViewModelBase
         var msg = ex.Message;
         return t.Kind switch
         {
+            ConnectionKind.Serial when !OperatingSystem.IsWindows() && ex.GetBaseException() is UnauthorizedAccessException =>
+                OperatingSystem.IsLinux()
+                    ? L.F("Can't open {0}. Close other serial apps and check access to the device group (often dialout or uucp). Sign out and back in after changing groups.", t.Address)
+                    : L.F("Can't open {0}. Close other serial apps, reconnect the radio and allow the USB accessory if macOS asks.", t.Address),
+            ConnectionKind.Serial when !OperatingSystem.IsWindows() && !File.Exists(t.Address) =>
+                L.F("Can't find {0}. Reconnect the radio and press Refresh in USB to select its current port.", t.Address),
             ConnectionKind.Serial when msg.Contains("denied", StringComparison.OrdinalIgnoreCase) =>
                 L.F("{0} is in use by another program (another MeshCore app, a serial monitor or Arduino IDE). Close it and try again.", t.Address),
             ConnectionKind.Serial when ex is MeshCoreException { Kind: MeshCoreErrorKind.Timeout } =>
                 L.T("The radio didn't answer. Make sure it runs MeshCore *companion USB* firmware (not repeater firmware)."),
-            ConnectionKind.Tcp when ex is System.Net.Sockets.SocketException =>
+            ConnectionKind.Tcp when ex.GetBaseException() is System.Net.Sockets.SocketException =>
                 L.F("Couldn't reach {0}:{1}. Check the radio is on the same network and runs companion WiFi firmware.", t.Address, t.Port),
-            ConnectionKind.Bluetooth when IsPairingError(ex) =>
+            ConnectionKind.Bluetooth when OperatingSystem.IsWindows() && IsPairingError(ex) =>
                 L.F("{0} Check the PIN shown on the radio's screen (default 123456).", msg),
             _ => msg,
         };
