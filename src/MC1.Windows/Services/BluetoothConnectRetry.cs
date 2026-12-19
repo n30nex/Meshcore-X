@@ -15,6 +15,12 @@ internal static class BluetoothFailure
     internal static bool NeedsMessage(Exception error) =>
         error is not OperationCanceledException && string.IsNullOrWhiteSpace(error.Message);
 
+    // A stale, saved Windows link can abort CCCD setup with an empty E_ABORT.
+    // Only this setup operation can retry it. No pairing or radio writes are replayed.
+    internal static bool RetrySubscription(Exception error, bool paired, CancellationToken ct) =>
+        paired && !ct.IsCancellationRequested && error is System.Runtime.InteropServices.COMException
+        && error.HResult == unchecked((int)0x80004004);
+
     internal static string Fallback => L.T("Windows couldn’t connect over Bluetooth. Check the radio is nearby and free, then try again.");
 
     internal static TransportException Explain(Exception error)

@@ -54,7 +54,18 @@ internal static class BluetoothChecks
 
     private static void CheckBlankErrors(Action<bool, string> check)
     {
+        var abort = new COMException("", unchecked((int)0x80004004));
+        check(BluetoothFailure.RetrySubscription(abort, true, default) &&
+            !BluetoothFailure.RetrySubscription(abort, false, default) &&
+            !BluetoothFailure.RetrySubscription(abort, true, new CancellationToken(true)) &&
+            !BluetoothFailure.RetrySubscription(new OperationCanceledException(), true, default),
+            "Only a saved subscription interrupted by Windows can retry E_ABORT");
+        var temporaryAbort = new BluetoothUnavailableException(BluetoothFailure.Fallback, inner: abort);
+        check(Simulate([temporaryAbort]).Trace == "open cleanup retry delay open" &&
+            SimulateRepair(temporaryAbort).Trace == "connect",
+            "Aborted notification setup retries on a fresh handle without assuming a pairing failure");
         var blank = new COMException(" \t", unchecked((int)0x80004005));
+        check(!BluetoothFailure.RetrySubscription(blank, true, default), "Unrelated COM errors stay terminal");
         var failure = Simulate([blank]);
         check(failure.Error is TransportException reported && reported.InnerException == blank &&
             !string.IsNullOrWhiteSpace(reported.Message) && failure.Trace == "open cleanup",

@@ -49,7 +49,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         {
             await BluetoothConnectRetry.RunAsync(
                 (attempt, token) => OpenAsync(attempt, () => Interlocked.Increment(ref drops), value => stage = value, token), CleanupAsync,
-                (attempt, error) => log.Warn("BLE", $"{stage} failed ({BluetoothFailure.Diagnostic(error)}). Retrying {attempt}/3."), ct)
+                (attempt, error) => log.Warn("BLE", $"{stage} failed ({BluetoothFailure.Diagnostic(error.InnerException ?? error)}). Retrying {attempt}/3."), ct)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -120,9 +120,16 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         };
         stage("Notification subscription");
         _notify.ValueChanged += _onValue;
-        var result = await _notify.WriteClientCharacteristicConfigurationDescriptorWithResultAsync(
-            GattClientCharacteristicConfigurationDescriptorValue.Notify).AsTask(ct).ConfigureAwait(false);
-        CheckStatus("Notification subscription", result.Status, result.ProtocolError);
+        try
+        {
+            var result = await _notify.WriteClientCharacteristicConfigurationDescriptorWithResultAsync(
+                GattClientCharacteristicConfigurationDescriptorValue.Notify).AsTask(ct).ConfigureAwait(false);
+            CheckStatus("Notification subscription", result.Status, result.ProtocolError);
+        }
+        catch (Exception ex) when (BluetoothFailure.RetrySubscription(ex, paired, ct))
+        {
+            throw new BluetoothUnavailableException(BluetoothFailure.Fallback, inner: ex);
+        }
         stage("Link verification");
         if (_session is null) await StartSessionAsync(ct).ConfigureAwait(false);
         Volatile.Write(ref _active, channel);
