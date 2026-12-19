@@ -650,6 +650,16 @@ public sealed partial class RadioViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private Task ViewHistory(KnownRadioRow row) => Guard(async () =>
+    {
+        if (Core.Messages.ScreenLocked) return;
+        var radio = row.Radio;
+        var history = await Task.Run(() => new ArchivedDmsViewModel(Core.Db, radio.Id));
+        if (Core.Messages.ScreenLocked || Core.Db.GetRadio(radio.Id) is null) return;
+        await AppHost.Dialogs.ShowDialog(history, L.F("History · {0} · {1}", radio.Name, radio.FirmwareVersion), 680, 620);
+    }, L.T("Couldn't open saved messages"));
+
+    [RelayCommand]
     private async Task ForgetRadio(KnownRadioRow row)
     {
         if (row.IsCurrent && Core.IsConnected) { Message = L.T("Disconnect before forgetting the connected radio."); return; }

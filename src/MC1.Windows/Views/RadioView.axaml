@@ -380,15 +380,17 @@
         <ItemsControl ItemsSource="{Binding KnownRadios}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:KnownRadioRow">
-              <Grid ColumnDefinitions="*,Auto" MinHeight="44">
+              <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="44" ColumnSpacing="8">
                 <StackPanel VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                     <Border Classes="chip" IsVisible="{Binding IsCurrent}"><TextBlock Text="{l:T 'current'}" FontSize="11" /></Border>
                   </StackPanel>
-                  <TextBlock Text="{Binding Detail}" Classes="caption" />
+                  <TextBlock Text="{Binding Detail}" Classes="caption" TextWrapping="Wrap" />
                 </StackPanel>
-                <Button Grid.Column="1" Classes="link danger" Content="{l:T 'Forget…'}" VerticalAlignment="Center"
+                <Button Grid.Column="1" Content="{l:T 'View history'}" VerticalAlignment="Center"
+                        Command="{Binding $parent[UserControl].((vm:RadioViewModel)DataContext).ViewHistoryCommand}" CommandParameter="{Binding}" />
+                <Button Grid.Column="2" Classes="link danger" Content="{l:T 'Forget…'}" VerticalAlignment="Center"
                         Command="{Binding $parent[UserControl].((vm:RadioViewModel)DataContext).ForgetRadioCommand}" CommandParameter="{Binding}" />
               </Grid>
             </DataTemplate>

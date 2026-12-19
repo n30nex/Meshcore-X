@@ -215,6 +215,17 @@ internal static class WorkspaceChecks
         main.Navigate(Page.Map);
         Check(core.RadioId == "empty" && map.RouteChoices.Count == 0 && map.RouteA is null && map.RouteB is null,
             "Changing radios while Map is hidden clears both selections before refresh");
+        var history = new ArchivedDmsViewModel(core.Db, Radio);
+        Check(history.Threads.Any(t => t.Title.StartsWith("#ykf") && t.Messages.Any(m => m.Text == "Morning from the trail."))
+            && core.RadioId == "empty", "Read saved conversations without switching the active radio");
+        Check(new ArchivedDmsViewModel(core.Db, "empty").Selected is null, "Empty radio has no shared messages");
+        core.Db.UpsertChannel(new() { RadioId = "empty", Name = "#ykf", Idx = 2, Secret = ChannelSecrets.HashSecret("#ykf") });
+        core.Db.SaveMessage(new() { RadioId = "empty", Id = "second", ChannelIndex = 2, Text = "Second radio only" });
+        var second = new ArchivedDmsViewModel(core.Db, "empty");
+        Check(second.Threads.Single().Messages.Single().Text == "Second radio only"
+            && new ArchivedDmsViewModel(core.Db, Radio).Threads.All(t => t.Messages.All(m => m.Text != "Second radio only")),
+            "Saved history isolates the same channel slot across identities");
+        Check(core.Db.GetMessage("second")?.IsRead == false, "Reading history preserves unread flags");
         main.Navigate(Page.Home);
         core.SetOfflineRadio(Radio);
         main.Navigate(Page.Map);

@@ -10,6 +10,10 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 **Preview 6** tries a fresh Windows service lookup when reconnecting a saved Bluetooth radio. This second attempt starts without the background connection loop. The last attempt still waits for a steady link. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
 
+To read messages from a previous radio identity, open **Radio → Radios used on this PC → View history**. Check the firmware and last connection time if two entries have the same name. This read-only window shows up to 5,000 recent messages. It leaves the current radio connected and preserves unread counts. **Forget** deletes that identity's local history.
+
+Before updating firmware, check that you have a secure backup of your radio identity. An XCAN chat backup cannot restore the private key. If supported by your radio, **Radio → Advanced → Identity keys** lets you export it separately. Keep the file private. Anyone with the key can impersonate your radio.
+
 In **Public** or a standard hashtag channel, click a message or its receiver badge to open the reception panel.
 
 1. **Heard by** lists the final repeaters heard by your radio, plus the stations that reported the packet to Beacon over MQTT. A question mark marks an uncertain relay. Station counts say nothing about who read the message.
