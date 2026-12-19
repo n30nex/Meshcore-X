@@ -1,4 +1,5 @@
 using Dapper;
+using MC1.Core.Models;
 using MC1.Core.Services;
 using MeshCore;
 
@@ -21,7 +22,8 @@ public sealed partial class AppDatabase
         ct.ThrowIfCancellationRequested();
         bool Matches(string? value) => value?.Contains(q, StringComparison.OrdinalIgnoreCase) == true;
         var nodes = new List<WorkspaceHit>();
-        var messages = new List<WorkspaceHit>();
+        const int resultLimit = 12;
+        var messages = new List<WorkspaceHit>(resultLimit);
         var threads = new Dictionary<string, string>();
         foreach (var ch in GetChannels(radioId))
         {
@@ -35,21 +37,31 @@ public sealed partial class AppDatabase
             threads[key] = room.Name;
             if (Matches(room.Name)) nodes.Add(new(WorkspaceKind.Room, key, room.Name));
         }
-        foreach (var contact in GetContacts(radioId).Where(c => !c.IsBlocked))
+        // Avoid loading routes, drafts and other fields or formatting hundreds of
+        // public keys on each keystroke when the text cannot be a hex prefix.
+        using var db = Open();
+        bool keyPrefix = q.All(char.IsAsciiHexDigit);
+        foreach (var contact in db.Query<ContactRecord>("""
+            SELECT Id, Name, Nickname, Type, PublicKey FROM Contacts
+            WHERE RadioId=@radioId AND IsBlocked=0 ORDER BY Name COLLATE NOCASE
+            """, new { radioId }, buffered: false))
         {
-            threads[MessageService.DmKey(contact.Id)] = contact.DisplayName;
+            ct.ThrowIfCancellationRequested();
+            var title = contact.DisplayName;
+            threads[MessageService.DmKey(contact.Id)] = title;
+            if (!Matches(title) && !Matches(contact.Name) &&
+                !(keyPrefix && contact.PublicKeyHex.StartsWith(q, StringComparison.OrdinalIgnoreCase))) continue;
             var kind = contact.ContactType == ContactType.Repeater ? WorkspaceKind.Repeater : WorkspaceKind.Contact;
-            if (Matches(contact.DisplayName) || Matches(contact.Name) || contact.PublicKeyHex.StartsWith(q, StringComparison.OrdinalIgnoreCase))
-                nodes.Add(new(kind, contact.Id, contact.DisplayName));
+            nodes.Add(new(kind, contact.Id, title));
         }
         var blocked = GetBlockedSenders(radioId).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        using var db = Open();
         foreach (var key in GetChatPreviews(radioId).Keys)
         {
             ct.ThrowIfCancellationRequested();
             if (!threads.TryGetValue(key, out var title)) continue;
-            var (kind, id) = (key[..key.IndexOf(':')], key[(key.IndexOf(':') + 1)..]);
-            var sql = kind switch
+            var split = key.IndexOf(':');
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = key[..split] switch
             {
                 "dm" => """
                     SELECT Id, Text, SenderName, SortDate FROM Messages WHERE RadioId=@radioId AND ContactId=@id
@@ -65,27 +77,33 @@ public sealed partial class AppDatabase
                     WHERE SessionId=@id ORDER BY Timestamp DESC, CreatedAt DESC LIMIT @depth
                     """
             };
-            int count = 0;
-            foreach (var row in db.Query<WorkspaceLine>(sql, new { radioId, id, depth = WorkspaceHistoryDepth }, buffered: false))
+            cmd.Parameters.AddWithValue("@radioId", radioId);
+            cmd.Parameters.AddWithValue("@id", key[(split + 1)..]);
+            cmd.Parameters.AddWithValue("@depth", WorkspaceHistoryDepth);
+            using var reader = cmd.ExecuteReader();
+            // Read only search fields for misses. Keep .NET's ordinal Unicode matching and
+            // cancellation per row, without allocating models or message IDs for the entire history.
+            while (reader.Read())
             {
                 ct.ThrowIfCancellationRequested();
-                if (row.SenderName is { } name && blocked.Contains(name)) continue;
-                if (!Matches(row.Text) && !Matches(row.SenderName)) continue;
-                string preview = string.IsNullOrEmpty(row.SenderName) ? row.Text : $"{row.SenderName} · {row.Text}";
-                messages.Add(new(WorkspaceKind.Message, key, title, row.Id, preview.ReplaceLineEndings(" "), row.SortDate));
-                if (++count == 12) break;
+                // Chats are newest first. Equal dates keep the original conversation/row order.
+                long Date() => reader.IsDBNull(3) ? 0 : reader.GetInt64(3);
+                if (messages.Count == resultLimit && Date() <= messages[^1].SortDate) break;
+                var sender = reader.IsDBNull(2) ? null : reader.GetString(2);
+                if (sender is not null && blocked.Count != 0 && blocked.Contains(sender)) continue;
+                var text = reader.IsDBNull(1) ? "" : reader.GetString(1);
+                if (!Matches(text) && !Matches(sender)) continue;
+                long date = Date();
+                int pos = messages.Count;
+                while (pos > 0 && messages[pos - 1].SortDate < date) pos--;
+                if (messages.Count == resultLimit) messages.RemoveAt(resultLimit - 1);
+                string preview = string.IsNullOrEmpty(sender) ? text : $"{sender} · {text}";
+                messages.Insert(pos, new(WorkspaceKind.Message, key, title, reader.GetString(0),
+                    preview.ReplaceLineEndings(" "), date));
             }
         }
         return nodes.OrderByDescending(n => n.Title.Equals(q, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(n => n.Title.StartsWith(q, StringComparison.OrdinalIgnoreCase))
-            .Take(12).Concat(messages.OrderByDescending(m => m.SortDate).Take(12)).ToList();
-    }
-
-    private sealed class WorkspaceLine
-    {
-        public string Id { get; init; } = "";
-        public string Text { get; init; } = "";
-        public string? SenderName { get; init; }
-        public long SortDate { get; init; }
+            .Take(resultLimit).Concat(messages).ToList();
     }
 }

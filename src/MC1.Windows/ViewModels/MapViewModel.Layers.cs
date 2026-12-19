@@ -9,7 +9,7 @@ namespace MC1.Windows.ViewModels;
 public sealed partial class MapViewModel
 {
     private readonly MapActivityFeed _activity;
-    private bool _active;
+    private volatile bool _active; // Radio change notifications can arrive on a worker thread.
     private bool _bindingRoutes;
     private MapSnapshot? _snapshot;
     private IReadOnlyList<MapMarker> _baseMarkers = [];
@@ -49,6 +49,7 @@ public sealed partial class MapViewModel
     {
         if (!_active) return;
         _active = false;
+        _filterClock.Stop();
         _activity.Stop();
         if (ShowRegional) Regional.Stop();
         _snapshot = null;

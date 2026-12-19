@@ -28,7 +28,13 @@ public sealed partial class RadioViewModel : ViewModelBase
     public RadioViewModel(MainWindowViewModel main)
     {
         _main = main;
-        _reload = new Debouncer(TimeSpan.FromMilliseconds(250), Reload);
+        _reload = new Debouncer(TimeSpan.FromMilliseconds(250), () =>
+        {
+            // Keep the clock warning and session state current everywhere. The
+            // settings editor and saved radio list reload on every visit.
+            if (_main.CurrentPage == this) Reload();
+            else RefreshLinkState(Core);
+        });
         OnStatus(_reload.Trigger);
         OnData(c => { if (c.Kind == DataKind.Radio) _reload.Trigger(); });
         Area = new PresetAreaPicker();
@@ -159,23 +165,28 @@ public sealed partial class RadioViewModel : ViewModelBase
     [ObservableProperty] private string _newVarValue = "";
     [ObservableProperty] private string _knownRegions = "";
 
+    private void RefreshLinkState(MeshApp core)
+    {
+        IsConnected = core.IsConnected;
+        if (_noticeSession != core.Session)
+        {
+            _noticeSession = core.Session;
+            Message = null;
+            if (_noticeSession != null) ClockProgress = null;
+        }
+        CanReviewClock = core.CanRepairClock;
+        ClockNotice = !core.IsReady ? null : core.ClockRepairStatus ??
+            (core.IsRadioClockAhead ? core.ClockReading?.Message : null);
+        if (core.IsReady && core.ClockRepairStatus is not null) ClockProgress = null;
+    }
+
     public void Reload()
     {
         _loading = true;
         try
         {
             var core = Core;
-            IsConnected = core.IsConnected;
-            if (_noticeSession != core.Session)
-            {
-                _noticeSession = core.Session;
-                Message = null;
-                if (_noticeSession != null) ClockProgress = null;
-            }
-            CanReviewClock = core.CanRepairClock;
-            ClockNotice = !core.IsReady ? null : core.ClockRepairStatus ??
-                (core.IsRadioClockAhead ? core.ClockReading?.Message : null);
-            if (core.IsReady && core.ClockRepairStatus is not null) ClockProgress = null;
+            RefreshLinkState(core);
             var s = core.SelfInfo;
             var caps = core.Capabilities;
             var radio = core.Radio;

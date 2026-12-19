@@ -51,15 +51,16 @@ public sealed partial class MapViewModel : ViewModelBase
         _showRooms = s.MapShowRooms;
         _showDiscovered = s.MapShowDiscovered;
         _filter = (s.MapFilter ?? new MapAdvancedFilter()).Sanitized();
-        _reload = new Debouncer(TimeSpan.FromMilliseconds(300), Reload);
+        // A pending UI callback can outlive the map page. Navigation and path
+        // previews still call Reload directly when they need fresh markers.
+        _reload = new Debouncer(TimeSpan.FromMilliseconds(300), ReloadIfActive);
         _persist = new Debouncer(TimeSpan.FromSeconds(1), Persist);
         _estimate = new Debouncer(TimeSpan.FromMilliseconds(250), UpdateEstimate);
         _filterClock = new Avalonia.Threading.DispatcherTimer { Interval = FilterClockInterval };
-        _filterClock.Tick += (_, _) => Reload();
+        _filterClock.Tick += (_, _) => ReloadIfActive();
         Track(() => _filterClock.Stop());
-        OnData(c => { if (c.Kind is DataKind.Contacts or DataKind.Discovered or DataKind.Radio) _reload.Trigger(); });
+        OnData(c => { if (_active && c.Kind is (DataKind.Contacts or DataKind.Discovered or DataKind.Radio)) _reload.Trigger(); });
         RebuildFilterChips();
-        UpdateFilterClock();
         LoadPendingDownload();
     }
 
@@ -197,6 +198,7 @@ public sealed partial class MapViewModel : ViewModelBase
     public void OnShown()
     {
         _active = true;
+        UpdateFilterClock();
         UpdateFeeds();
         Reload();
         OnPropertyChanged(nameof(Metric));
@@ -600,9 +602,14 @@ public sealed partial class MapViewModel : ViewModelBase
         HasFilterChips = FilterChips.Count > 0;
     }
 
+    private void ReloadIfActive()
+    {
+        if (_active) Reload();
+    }
+
     private void UpdateFilterClock()
     {
-        if (Filter.LastHeard.IsActive) { if (!_filterClock.IsEnabled) _filterClock.Start(); }
+        if (_active && Filter.LastHeard.IsActive) { if (!_filterClock.IsEnabled) _filterClock.Start(); }
         else _filterClock.Stop();
     }
 

@@ -331,6 +331,8 @@ public static class AppPaths
     public const string ProfileName = "MeshCore-XCAN-MapLab";
 #elif XCAN_WORKSPACE_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-WorkspacePreview";
+#elif XCAN_PERFORMANCE_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-PerformancePreview";
 #else
     public const string ProfileName = "MeshCore-XCAN";
 #endif

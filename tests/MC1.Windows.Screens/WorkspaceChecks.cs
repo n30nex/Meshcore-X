@@ -280,5 +280,6 @@ internal static class WorkspaceChecks
         main.Navigate(Page.Home);
         core.SetOfflineRadio(Radio);
         Until(() => main.SyncAge == "No sync yet" && !main.CanReconnect, "Selected radio owns sync time and reconnect target");
+        IdlePageChecks.Run(main, pump, Check);
     }
 }

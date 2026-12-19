@@ -27,6 +27,8 @@ public partial class App : Application
             Name = "MeshCore-XCAN · Map Lab (test)";
 #elif XCAN_WORKSPACE_PREVIEW
             Name = "MeshCore-XCAN · Workspace Preview";
+#elif XCAN_PERFORMANCE_PREVIEW
+            Name = "MeshCore-XCAN · Performance Preview";
 #endif
             _core = new MeshApp();
             AppHost.Core = _core;

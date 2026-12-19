@@ -461,10 +461,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         var s = Core.Settings.Current;
         Core.LoadOfflineRadio();
-        Chats.Reload();
-        // Reopen the chat that was on screen last time; messages that arrived since get a "New messages" line.
+        // OpenByKey already loads the conversation list, including when a saved key no longer exists.
         if (s.LastConversation?.Split('|', 2) is [var rid, var key] && rid == Core.RadioId && SelectedNav.Page is Page.Chats or Page.Home)
             Chats.OpenByKey(key);
+        else
+            Chats.Reload();
         if (s.ConnectOnLaunch && s.LastConnection is { } last)
         {
             try { await Core.ConnectAsync(last); }

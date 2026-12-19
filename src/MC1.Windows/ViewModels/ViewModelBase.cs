@@ -67,6 +67,7 @@ public abstract class ViewModelBase : ObservableObject
 public sealed class Debouncer(TimeSpan delay, Action action)
 {
     private DispatcherTimer? _timer;
+    private int _queued;
 
     private static bool s_held;
     private static readonly HashSet<Debouncer> s_waiting = [];
@@ -83,26 +84,33 @@ public sealed class Debouncer(TimeSpan delay, Action action)
         s_held = false;
         var waiting = s_waiting.ToArray();
         s_waiting.Clear();
-        foreach (var d in waiting) d.Trigger();
+        foreach (var d in waiting) d.StartTimer();
     }
 
     public void Trigger()
     {
-        Dispatcher.UIThread.Post(() =>
+        // Coalesce before posting. Radio sync can produce hundreds of changes before
+        // the dispatcher has even started the first timer.
+        if (Interlocked.Exchange(ref _queued, 1) == 0)
+            Dispatcher.UIThread.Post(StartTimer);
+    }
+
+    private void StartTimer()
+    {
+        if (s_held) { s_waiting.Add(this); return; }
+        if (_timer is null)
         {
-            if (s_held) { s_waiting.Add(this); return; }
-            if (_timer is null)
+            _timer = new DispatcherTimer { Interval = delay };
+            _timer.Tick += (_, _) =>
             {
-                _timer = new DispatcherTimer { Interval = delay };
-                _timer.Tick += (_, _) =>
-                {
-                    _timer!.Stop();
-                    if (s_held) s_waiting.Add(this);
-                    else action();
-                };
-            }
-            if (!_timer.IsEnabled) _timer.Start();
-        });
+                _timer.Stop();
+                if (s_held) { s_waiting.Add(this); return; }
+                // A change raised by the refresh itself needs its own timer.
+                Interlocked.Exchange(ref _queued, 0);
+                action();
+            };
+        }
+        _timer.Start();
     }
 
     public void Now() => Dispatcher.UIThread.Post(action);

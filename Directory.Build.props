@@ -18,4 +18,8 @@
     <DefineConstants>$(DefineConstants);XCAN_WORKSPACE_PREVIEW</DefineConstants>
     <Product>MeshCore-XCAN Workspace Preview</Product>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PerformancePreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_PERFORMANCE_PREVIEW</DefineConstants>
+    <Product>MeshCore-XCAN Performance Preview</Product>
+  </PropertyGroup>
 </Project>

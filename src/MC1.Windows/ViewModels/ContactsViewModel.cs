@@ -63,14 +63,19 @@ public sealed partial class ContactsViewModel : ViewModelBase
 
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
-    private List<ContactRecord> _contacts = new();
+    private IReadOnlyList<ContactRecord> _contacts = [];
 
     public ContactsViewModel(MainWindowViewModel main)
     {
         _main = main;
         _sortOrder = Enum.IsDefined(Core.Settings.Current.ContactsSortOrder) ? Core.Settings.Current.ContactsSortOrder : NodeSortOrder.LastHeard;
         _isRadioReady = Core.IsReady;
-        _reload = new Debouncer(TimeSpan.FromMilliseconds(200), Reload);
+        // Navigation always reloads the current radio. Check visibility when the
+        // debounce expires so an event queued before leaving cannot rebuild a hidden list.
+        _reload = new Debouncer(TimeSpan.FromMilliseconds(200), () =>
+        {
+            if (_main.CurrentPage == this) Reload();
+        });
         var history = new Debouncer(TimeSpan.FromSeconds(3), () =>
         {
             if (_main.CurrentPage == this) Detail?.LoadHistory();
@@ -183,11 +188,11 @@ public sealed partial class ContactsViewModel : ViewModelBase
 
     public void Reload()
     {
-        _contacts = Core.Contacts.GetAll().ToList();
+        _contacts = Core.Contacts.GetAll();
+        _blockedSenders = Core.Contacts.BlockedSenders();
         ApplyFilter();
         Discovered.Clear();
         foreach (var d in Core.Contacts.GetDiscovered()) Discovered.Add(new DiscoveredRow { Node = d });
-        _blockedSenders = Core.Contacts.BlockedSenders().ToList();
         var max = Core.Capabilities?.MaxContacts ?? Core.Radio?.MaxContacts ?? 0;
         CountText = max > 0 ? L.F("{0} of {1} on radio", _contacts.Count, max) : L.Plural(_contacts.Count, "{0} contact", "{0} contacts");
         // The open detail follows the reloaded list; a contact that's gone (removed on the radio) closes it.
@@ -202,7 +207,7 @@ public sealed partial class ContactsViewModel : ViewModelBase
         }
     }
 
-    private List<BlockedSenderRecord> _blockedSenders = [];
+    private IReadOnlyList<BlockedSenderRecord> _blockedSenders = [];
 
     /// <summary>The radio's advertised position (for "Distance"), when it has one.</summary>
     private static (double Lat, double Lon)? SelfLocation =>

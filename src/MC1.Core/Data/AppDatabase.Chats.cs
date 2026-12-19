@@ -123,6 +123,22 @@ public sealed partial class AppDatabase
             """, new { radioId }).ToDictionary(p => p.Key);
     }
 
+    /// <summary>Only load contacts with an actual chat, unread count or saved draft.
+    /// The indexed existence probe also works for imported chats with no LastMessageAt.</summary>
+    public IReadOnlyList<ContactRecord> GetChatContacts(string radioId)
+    {
+        using var c = Open();
+        // Avoid a scan of all channel messages for this radio for every contact.
+        return c.Query<ContactRecord>("""
+            SELECT d.* FROM Contacts d
+            WHERE d.RadioId = @radioId AND d.IsBlocked = 0
+              AND (d.UnreadCount <> 0 OR d.DraftText IS NOT NULL OR EXISTS (
+                  SELECT 1 FROM Messages m INDEXED BY IX_Messages_Contact
+                  WHERE m.ContactId = d.Id AND m.RadioId = @radioId))
+            ORDER BY d.Name COLLATE NOCASE
+            """, new { radioId }).AsList();
+    }
+
     // MARK: Chat pins (this PC only; not the radio's favourite flag)
 
     public bool SetContactPinned(string contactId, bool pinned)
