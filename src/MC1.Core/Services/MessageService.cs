@@ -149,7 +149,8 @@ public sealed class MessageService
 
         var selfName = _app.SelfName;
         var mention = sender != selfName && MentionUtilities.ContainsSelfMention(text, selfName);
-        var rx = _app.RxLog.LookupPathForChannel(radioId, m.ChannelIndex, ts, dedup);
+        var captures = _app.RxLog.LookupChannelCaptures(radioId, m.ChannelIndex, ts, dedup);
+        var rx = captures.FirstOrDefault();
         var msg = new MessageRecord
         {
             RadioId = radioId,
@@ -172,6 +173,10 @@ public sealed class MessageService
             ContainsSelfMention = mention,
         };
         _app.Db.SaveMessage(msg);
+        // While the companion queue was waiting, several copies may have arrived before
+        // ProcessForRepeats had a message to link them to. The first is already the primary.
+        for (int i = 1; i < captures.Count; i++)
+            _app.Db.TryRecordReception(msg, captures[i]);
         ApplyPendingReactions(ChannelKey(m.ChannelIndex), msg, sender);
         _app.Db.UpdateChannelLastMessage(radioId, m.ChannelIndex, Time.Now());
         var key = ChannelKey(m.ChannelIndex);

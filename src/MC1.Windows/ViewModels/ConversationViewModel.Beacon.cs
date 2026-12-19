@@ -231,19 +231,19 @@ public sealed partial class ConversationViewModel
         HasLocalPair = pairs.Count > 0;
         if (_beacon.Region.Length == 0)
         {
-            BeaconStatus = "Local history only · Choose a region to compare Beacon reports";
+            BeaconStatus = "Local only";
             return;
         }
         if (captured == 0)
         {
             BeaconStatus = Core.Settings.Current.RxLogEnabled
-                ? "Beacon · No matching RX packets in this chat"
-                : "Beacon · Enable RX logging to capture channel packets";
+                ? "No captures yet"
+                : "RX logging is off";
             return;
         }
         var state = _networkError is null ? "" : _networkError +
             (_fetched == default ? " " : $" Cached {_fetched.LocalDateTime:HH:mm}. ");
-        BeaconStatus = $"{state}{matched} of {captured} captures matched · up to 48 h";
+        BeaconStatus = $"{state}{matched} of {captured} matched";
     }
 
     private static string LocalDescription(MessageItemViewModel item, BeaconChatLocal packet)
@@ -351,7 +351,7 @@ public sealed partial class ConversationViewModel
         catch (Exception) when (!ct.IsCancellationRequested)
         {
             Reception = null;
-            InspectionError = "The RX log couldn’t be read. Refresh Beacon to try again.";
+            InspectionError = "Couldn’t read recordings. Try Refresh.";
         }
         finally
         {

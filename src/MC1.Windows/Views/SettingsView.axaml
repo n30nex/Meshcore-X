@@ -93,7 +93,9 @@
       <DockPanel>
         <TextBlock x:Name="NavTitle" DockPanel.Dock="Top" Classes="pagetitle" Text="{l:T 'Settings'}" Margin="10,0,0,14" />
         <TextBox x:Name="SettingSearch" DockPanel.Dock="Top" Margin="0,0,0,10" Text="{Binding SearchQuery}"
-                 Watermark="Find a setting" AutomationProperties.Name="Search settings" KeyDown="SearchKeyDown">
+                 Watermark="Find a setting" AutomationProperties.Name="Search settings" KeyDown="SearchKeyDown"
+                 ToolTip.Tip="Press Enter to open the first match or Esc to return."
+                 AutomationProperties.HelpText="Press Enter to open the first match or Esc to return.">
           <TextBox.InnerLeftContent>
             <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextSecondary}" />
           </TextBox.InnerLeftContent>
@@ -123,7 +125,6 @@
       <StackPanel x:Name="PageHost" Margin="28,22,28,28" MaxWidth="760">
         <StackPanel IsVisible="{Binding IsSearching}" Spacing="6">
           <TextBlock Classes="h2" Text="Search results" />
-          <TextBlock Classes="pagehint" Text="Press Enter to open the first match or Esc to return." />
           <TextBlock Classes="secondary" Text="No settings match. Try a shorter search." TextWrapping="Wrap" IsVisible="{Binding !SearchResults.Count}" />
           <ItemsControl ItemsSource="{Binding SearchResults}">
             <ItemsControl.ItemTemplate>
@@ -151,7 +152,7 @@
         <StackPanel Classes="page" IsVisible="{Binding IsGeneral}">
           <TextBlock Classes="h2" Text="{l:T 'General'}" />
           <Border Classes="group" Margin="0,0,0,12">
-            <ctl:SettingRow x:Name="Setting_BeaconRegion" Title="Beacon region" Hint="Canadian IATA region for repeaters, Public and hashtag channels on live.meshcore.ca" WrapWidth="420">
+            <ctl:SettingRow x:Name="Setting_BeaconRegion" Title="Beacon region" Hint="Local repeaters and channels on live.meshcore.ca" WrapWidth="420">
               <Button Content="{Binding RegionLabel}" Command="{Binding ChangeRegionCommand}" ToolTip.Tip="Choose your region or turn Beacon off" />
             </ctl:SettingRow>
           </Border>
@@ -163,8 +164,9 @@
           </Border>
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_Language" Title="{l:T 'Language'}" Hint="{l:T 'Menus, buttons and messages'}">
-                <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}" MinWidth="200">
+              <ctl:SettingRow x:Name="Setting_Language" Title="{l:T 'Language'}" ToolTip.Tip="{l:T 'Menus, buttons and messages'}">
+                <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}" MinWidth="200"
+                          AutomationProperties.HelpText="{l:T 'Menus, buttons and messages'}">
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:LanguageOption">
                       <StackPanel Orientation="Horizontal" Spacing="8">
@@ -176,7 +178,9 @@
                 </ComboBox>
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_UseTwentyFourHourTime" Title="{l:T '24-hour clock'}"><ToggleSwitch IsChecked="{Binding UseTwentyFourHourTime}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_UseMetricUnits" Title="{l:T 'Metric units'}" Hint="{l:T 'Kilometres and metres; °C and hPa in telemetry'}"><ToggleSwitch IsChecked="{Binding UseMetricUnits}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_UseMetricUnits" Title="{l:T 'Metric units'}" ToolTip.Tip="{l:T 'Kilometres and metres; °C and hPa in telemetry'}">
+                <ToggleSwitch IsChecked="{Binding UseMetricUnits}" AutomationProperties.HelpText="{l:T 'Kilometres and metres; °C and hPa in telemetry'}" />
+              </ctl:SettingRow>
             </StackPanel>
           </Border>
           <TextBlock Classes="groupname" Text="{l:T 'Startup'}" />
@@ -185,21 +189,21 @@
               <ctl:SettingRow x:Name="Setting_StartOnHome" Title="Open Home on startup" Hint="Turn off to start in Chats.">
                 <ToggleSwitch IsChecked="{Binding StartOnHome}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartWithWindows" Title="{l:T 'Start MeshCore when Windows starts'}" Hint="{l:T 'When you sign in to Windows'}" IsVisible="{Binding CanAutoStart}">
-                <ToggleSwitch IsChecked="{Binding StartWithWindows}" />
+              <ctl:SettingRow x:Name="Setting_StartWithWindows" Title="{l:T 'Start MeshCore when Windows starts'}" ToolTip.Tip="{l:T 'When you sign in to Windows'}" IsVisible="{Binding CanAutoStart}">
+                <ToggleSwitch IsChecked="{Binding StartWithWindows}" AutomationProperties.HelpText="{l:T 'When you sign in to Windows'}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_StartMinimized" Title="{l:T 'Start in the notification area'}" Hint="{l:T 'Stays out of the way; messages still arrive'}" IsVisible="{Binding CanAutoStart}" IsEnabled="{Binding StartWithWindows}">
                 <ToggleSwitch IsChecked="{Binding StartMinimized}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ConnectOnLaunch" Title="{l:T 'Connect to the last radio on start'}"><ToggleSwitch IsChecked="{Binding ConnectOnLaunch}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartupAnimation" Title="{l:T 'Start-up animation'}" Hint="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}">
+              <ctl:SettingRow x:Name="Setting_StartupAnimation" Title="{l:T 'Start-up animation'}" ToolTip.Tip="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <Button Content="{l:T 'Play'}" Command="{Binding PlayStartupAnimationCommand}" />
-                  <ToggleSwitch IsChecked="{Binding StartupAnimation}" />
+                  <ToggleSwitch IsChecked="{Binding StartupAnimation}" AutomationProperties.HelpText="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}" />
                 </StackPanel>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartupSound" Title="{l:T 'Start-up sound'}" Hint="{l:T 'Sound effects with the start-up animation'}" IsEnabled="{Binding StartupAnimation}">
-                <ToggleSwitch IsChecked="{Binding StartupSound}" />
+              <ctl:SettingRow x:Name="Setting_StartupSound" Title="{l:T 'Start-up sound'}" ToolTip.Tip="{l:T 'Sound effects with the start-up animation'}" IsEnabled="{Binding StartupAnimation}">
+                <ToggleSwitch IsChecked="{Binding StartupSound}" AutomationProperties.HelpText="{l:T 'Sound effects with the start-up animation'}" />
               </ctl:SettingRow>
             </StackPanel>
           </Border>
@@ -226,14 +230,14 @@
           <TextBlock Classes="pagehint" Text="Changes apply immediately and stay on this PC." />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_AdvancedMode" Title="Advanced mode" Hint="Show extra radio and reception details, including voltage and packet hashes.">
+              <ctl:SettingRow x:Name="Setting_AdvancedMode" Title="Advanced mode" Hint="Extra radio and reception details" ToolTip.Tip="Includes battery voltage and packet hashes.">
                 <ToggleSwitch IsChecked="{Binding AdvancedMode}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Compact layout" Hint="Fit more messages on screen by halving the bubble spacing.">
+              <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Compact layout" Hint="Less space between messages">
                 <ToggleSwitch IsChecked="{Binding CompactLayout}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_CompactSidebar" Title="{l:T 'Slim sidebar'}" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ResetPaneWidths" Title="Reset panel widths" Hint="Restore the original widths for chats, reception and contacts.">
+              <ctl:SettingRow x:Name="Setting_ResetPaneWidths" Title="Reset panel widths" Hint="Chats, reception and contacts">
                 <Button Content="{l:T 'Reset'}" Command="{Binding ResetPaneWidthsCommand}" />
               </ctl:SettingRow>
             </StackPanel>
@@ -244,8 +248,9 @@
               <ctl:SettingRow x:Name="Setting_Theme" Title="{l:T 'Theme'}">
                 <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" MinWidth="160" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_Accent" Title="Accent colour" Hint="Buttons, highlights and default outgoing messages.">
-                <ComboBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" MinWidth="160">
+              <ctl:SettingRow x:Name="Setting_Accent" Title="Accent colour" ToolTip.Tip="Buttons, highlights and default outgoing messages.">
+                <ComboBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" MinWidth="160"
+                          AutomationProperties.HelpText="Buttons, highlights and default outgoing messages.">
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="svc:AccentChoice">
                       <StackPanel Orientation="Horizontal" Spacing="9">

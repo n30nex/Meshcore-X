@@ -216,47 +216,22 @@ public sealed class RxLogService(MeshApp app)
         var radioId = e.RadioId;
         var (sender, text) = ChannelMessageFormat.Parse(e.DecodedText);
         if (sender is null) return;
-        if (app.Db.RepeatExistsForRxEntry(e.Id)) return;
         var own = sender == app.SelfName ? app.Db.FindSentChannelMessage(radioId, idx, ts, text) : null;
-        if (own is not null)
-        {
-            app.Db.SaveRepeat(new MessageRepeatRecord { MessageId = own.Id, PathNodes = e.PathNodes, PathLength = e.PathLength, Snr = e.Snr, Rssi = e.Rssi, RxLogEntryId = e.Id, ReceivedAt = e.ReceivedAt });
-            app.Db.IncrementHeardRepeats(own.Id);
-            app.Notify(DataKind.Messages, MessageService.ChannelKey(idx), own.Id);
-            return;
-        }
-        var dedup = DeduplicationKey.ContentBased(null, idx, sender, ts, text);
-        var msg = app.Db.GetMessageByDedup(radioId, dedup);
-        if (msg is null) return;
-        RecordDistinctPath(msg, e);
+        var msg = own ?? app.Db.GetMessageByDedup(radioId, DeduplicationKey.ContentBased(null, idx, sender, ts, text));
+        if (msg is not null && app.Db.TryRecordReception(msg, e))
+            app.Notify(DataKind.Messages, MessageService.ChannelKey(idx), msg.Id);
     }
 
-    private void RecordDistinctPath(MessageRecord msg, RxLogRecord e)
+    /// <summary>Find all receptions of a channel message already in the RX log, in arrival order.</summary>
+    internal List<RxLogRecord> LookupChannelCaptures(string radioId, int channelIndex, uint senderTimestamp, string dedupKey)
     {
-        if (msg.PathNodes is null)
+        var entries = app.Db.GetChannelTextCaptures(radioId, channelIndex, senderTimestamp);
+        entries.RemoveAll(e =>
         {
-            app.Db.AdoptIncomingPath(msg.Id, e.PathNodes, e.PathLength);
-            return;
-        }
-        if (msg.PathNodes.SequenceEquals(e.PathNodes)) return;
-        if (app.Db.GetRepeats(msg.Id).Any(r => r.PathNodes.SequenceEquals(e.PathNodes))) return;
-        app.Db.SaveRepeat(new MessageRepeatRecord { MessageId = msg.Id, PathNodes = e.PathNodes, PathLength = e.PathLength, Snr = e.Snr, Rssi = e.Rssi, RxLogEntryId = e.Id, ReceivedAt = e.ReceivedAt });
-        app.Db.IncrementHeardRepeats(msg.Id);
-        app.Notify(DataKind.Messages, MessageService.ChannelKey(msg.ChannelIndex ?? 0), msg.Id);
-    }
-
-    /// <summary>Finds the over-the-air packet for a just-received channel message to recover its path/route/region.</summary>
-    internal RxPathInfo? LookupPathForChannel(string radioId, int channelIndex, uint senderTimestamp, string dedupKey)
-    {
-        var entries = app.Db.GetRxLogForChannel(radioId, channelIndex, senderTimestamp);
-        foreach (var e in entries)
-        {
-            if (e.DecodedText is null) continue;
-            var (sender, body) = ChannelMessageFormat.Parse(e.DecodedText);
-            if (DeduplicationKey.ContentBased(null, channelIndex, sender, senderTimestamp, body) != dedupKey) continue;
-            return new RxPathInfo(e.PathLength, e.PathNodes, e.RouteType, e.RegionScope);
-        }
-        return null;
+            var (sender, body) = ChannelMessageFormat.Parse(e.DecodedText!);
+            return DeduplicationKey.ContentBased(null, channelIndex, sender, senderTimestamp, body) != dedupKey;
+        });
+        return entries;
     }
 
     public IReadOnlyList<RxLogRecord> Recent(int limit = 1000) => _radioId is { } id ? app.Db.GetRxLog(id, limit) : app.RadioId is { } r ? app.Db.GetRxLog(r, limit) : [];

@@ -370,8 +370,13 @@
                     </Grid.ContextMenu>
 
                     <StackPanel Spacing="2" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
-                      <TextBlock Classes="sender" Text="{Binding SenderDisplay}" FontSize="12" FontWeight="SemiBold" Margin="10,6,0,0" HorizontalAlignment="Left"
-                                 Foreground="{Binding SenderColor, Converter={x:Static conv:HexBrushConverter.Instance}}">
+                      <TextBlock Classes="sender" Text="{Binding SenderDisplay}" FontSize="13" FontWeight="SemiBold" Margin="10,6,0,0" HorizontalAlignment="Left">
+                        <TextBlock.Foreground>
+                          <MultiBinding Converter="{x:Static conv:SenderBrushConverter.Instance}">
+                            <Binding Path="SenderColor"/>
+                            <Binding Path="$self.ActualThemeVariant"/>
+                          </MultiBinding>
+                        </TextBlock.Foreground>
                         <TextBlock.IsVisible>
                           <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="ShowSender" />
@@ -420,7 +425,7 @@
                           <WrapPanel HorizontalAlignment="Right">
                             <Button Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
                                     Command="{Binding Conversation.CompareBeaconCommand}" CommandParameter="{Binding}"
-                                    IsVisible="{Binding Conversation.IsBeaconChannel}" Margin="0,0,6,0"
+                                    IsVisible="{Binding ShowReceptionBadge}" Margin="0,0,6,0"
                                     ToolTip.Tip="{Binding ReceptionBadge.Hint}" AutomationProperties.Name="{Binding ReceptionBadge.AccessibleName}">
                               <StackPanel Orientation="Horizontal" Spacing="5">
                                 <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Broadcast}" Foreground="{Binding $parent[Button].Foreground}" />
@@ -536,8 +541,8 @@
           BorderThickness="0,1,0,0" IsVisible="{Binding InspectionOpen}" ClipToBounds="True">
     <DockPanel>
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="14,8,10,4">
-        <TextBlock Classes="h3" Text="Message reception" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <CheckBox Grid.Column="1" Content="Radio details" FontSize="12" Margin="4,0,6,0" IsChecked="{Binding AdvancedMode, Mode=TwoWay}"
+        <TextBlock Classes="h3" Text="Reception" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <CheckBox Grid.Column="1" Content="Details" FontSize="12" Margin="4,0,6,0" IsChecked="{Binding AdvancedMode, Mode=TwoWay}"
                   ToolTip.Tip="Show signal strength, hops, repeats and advanced details throughout the app"/>
         <Button Grid.Column="2" Classes="icon" Command="{Binding CloseInspectionCommand}" AutomationProperties.Name="Close reception panel" ToolTip.Tip="Close reception panel (Esc)">
           <PathIcon Data="{StaticResource Icon.Close}"/>

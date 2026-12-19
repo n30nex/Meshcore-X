@@ -74,19 +74,20 @@ public sealed partial class MessageItemViewModel : ObservableObject
     /// <summary>How many times a received channel message was heard (chip with the ear, like iOS).</summary>
     [ObservableProperty] private int _heardCount;
     [ObservableProperty] private bool _isHighlighted;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReceiverLabel))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReceiverLabel)), NotifyPropertyChangedFor(nameof(ShowReceptionBadge))]
     private ReceptionBadge _receptionBadge = ReceptionBadge.Checking;
+    public bool ShowReceptionBadge => Conversation.IsBeaconChannel && ReceiverLabel != null;
     public string? ReceiverLabel => ReceptionBadge.Matched || ReceptionBadge.LocalOnly ? ReceptionBadge.Label : null;
 
     internal void SetMissingReception(bool logging)
     {
         ReceptionBadge = (logging, IsOutgoing, IsFailed, IsPending) switch
         {
-            (_, true, true, _) => new("No RX", "The send failed. Only a verified echo in your RX log can show a return path."),
-            (_, true, _, true) => new("Pending", "Waiting for the radio to send this message and capture its echo."),
-            (false, _, _, _) => new("RX off", "No matching packet was recorded. Turn on RX logging in Settings for future receptions."),
-            (_, true, _, _) => new("No echo", "No verified echo in your RX log. A repeat count alone cannot identify a packet. An echo may arrive later."),
-            _ => new("No RX", "No unique verified packet in your RX log. The capture may be missing, expired or ambiguous.")
+            (_, true, true, _) => new("Send failed", "No return path available."),
+            (_, true, _, true) => new("Pending", "Waiting for the radio."),
+            (false, _, _, _) => new("Recording off", "Turn on RX logging in Settings to save future paths."),
+            (_, true, _, _) => new("No echo", "Your radio hasn’t recorded a matching repeat."),
+            _ => new("No recording", "No matching packet in your radio log.")
         };
     }
     [ObservableProperty] private string? _linkTitle;

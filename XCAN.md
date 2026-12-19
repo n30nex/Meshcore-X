@@ -8,7 +8,15 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 ## 1.4 workspace preview
 
-**Preview 4** uses the saved Windows Bluetooth endpoint to reconnect. If the radio is temporarily unreachable, XCAN tries up to three fresh connections. Disconnect other clients and bring the radio close to this PC.
+**Preview 5** puts reception details in one panel. In **Public** or a standard hashtag channel, click a message or its receiver badge.
+
+1. **Heard by** lists the final repeaters heard by your radio, plus the stations that reported the packet to Beacon over MQTT. A question mark marks an uncertain relay. Station counts say nothing about who read the message.
+2. **Paths** maps known positions. Green marks your radio and blue marks Beacon stations. Missing positions leave gaps. Click the map for replay.
+3. **Timeline** shows each recorded arrival in local time, with the repeaters in path order. Intermediate repeaters have no individual timestamps unless they also report a reception. Receiver clocks can differ.
+
+Use **Compare paths** to pick two arrivals. Select **Details** for signal readings, relay history and terrain. Compact windows put the panel below the chat.
+
+**Known Bluetooth issue** — Some saved Windows pairings still drop during reconnect, even after successful pairing. XCAN tries up to three times and records the failed setup step. Close other radio apps and bring the radio close to this PC before reconnecting.
 
 If Windows connects briefly and drops the link during setup, **Connect** and **Reconnect** can offer **Pair again**. Cancel keeps the current pairing. Before confirming, check the radio name, the last four digits of its Bluetooth address and the saved PIN. XCAN checks that this radio is nearby and disconnected before removing its Windows pairing and trying a new connection. This affects every app on this PC. If pairing fails, use **Connect** to select the radio and enter its current PIN. Background retries never remove a pairing.
 
@@ -25,7 +33,7 @@ dotnet publish src/MC1.Windows/MC1.Windows.csproj -c Release -f net10.0-windows1
 - **Home** opens by default. See traffic totals, active final-hop repeaters, routes and the local activity map. The totals cover the last 24 hours. Choose **Settings → General → Open Home on startup** to start in Chats instead. **Ctrl+0** opens Home. The existing Ctrl+1 through Ctrl+6 shortcuts are unchanged.
 - **Connect → Demo → Start demo radio** lets you try the interface with simulated activity while another installation uses your hardware.
 - **Ctrl+K** searches pages, settings, contacts, known repeaters, channels, rooms and up to 5,000 recent messages per visible conversation. Use the arrow keys and Enter to jump to a result. Esc clears the search. Typing does not query Beacon.
-- **Chats** groups pinned chats, channels, direct messages and rooms. Click a group heading to collapse it. Select a reception badge to switch the inspector between messages. Choose **Paths**, **Compare** or **Timeline**. In small windows the panel moves below chat. Right-click a message for replay, relay inspection or diagram export when enough data is available.
+- **Chats** groups pinned chats, channels, direct messages and rooms. Click a group heading to collapse it. Right-click a channel message for replay, relay inspection or diagram export when enough data is available.
 - **Contacts** shows the latest three incoming advert paths and up to 24 SNR readings from the last 50 local receptions over seven days. Select **Load Beacon** to check the public record. An unresolved relay is marked with a question mark.
 - **Map** combines 24-hour RX heat, recent live traffic, two selected routes and regional Beacon repeaters. **Fit layers** frames the visible data. Compare two receptions of the same message from Chats when you need an exact packet match.
 - **Settings → Workspace** controls Advanced mode, text size, spacing, compact layout, sidebar and accent colour. Resize panels by dragging their divider. The app remembers window size, position and map view. **Settings → Notifications** includes per-channel levels, mentions, favourite contacts and quiet hours in local time.

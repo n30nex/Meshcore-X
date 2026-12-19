@@ -51,6 +51,14 @@ public sealed partial class HomeViewModel : ViewModelBase
         Regional.Stop();
     }
 
+    private void HideMap(string note)
+    {
+        ShowMap = false;
+        Markers = [];
+        Lines = [];
+        MapNote = note;
+    }
+
     private void Update(MapSnapshot? data, string notice)
     {
         if (data is null)
@@ -59,10 +67,7 @@ public sealed partial class HomeViewModel : ViewModelBase
             Status = notice;
             Routes = [];
             Stations = [];
-            Markers = [];
-            Lines = [];
-            ShowMap = false;
-            MapNote = notice;
+            HideMap(notice);
             return;
         }
         var report = data.Activity;
@@ -70,15 +75,26 @@ public sealed partial class HomeViewModel : ViewModelBase
         Heard = repeaters.Length.ToString("N0");
         Received = data.Messages.Rx.ToString("N0");
         Sent = data.Messages.Tx.ToString("N0");
-        Status = $"{report.A.Counts.Total:N0} RX captures · Updated {Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime:t}";
+        var packets = report.A.Counts.Total;
+        Status = $"{packets:N0} {(packets == 1 ? "packet" : "packets")} heard · Updated {Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime:t}";
         Stations = repeaters.Take(5).Select(r => new HomeRepeater(r.Station, r.A!.Total,
             Formatters.AgoMs(r.A.LastMs), 100d * r.A.Total / repeaters[0].A!.Total)).ToArray();
         Routes = data.Routes.Take(5).ToArray();
 
+        if (!Core.Settings.Current.ShowMapPreviews)
+        {
+            HideMap("Map previews are off in Settings.");
+            return;
+        }
         var live = data.LiveStations.ToArray();
         var lines = data.LiveRoutes.Take(8).SelectMany(r => r.Segments("#058C95", thickness: 2)).ToArray();
         _usingDailyActivity = live.Length == 0 && lines.Length == 0;
         var rows = !_usingDailyActivity ? live : report.Rows.Where(r => r.Station.Located).ToArray();
+        if (rows.Length == 0 && lines.Length == 0)
+        {
+            HideMap("No stations with a known location yet.");
+            return;
+        }
         var markers = rows.Select(r => new MapMarker
         {
             Id = r.Station.Key, Latitude = r.Station.Lat, Longitude = r.Station.Lon,
@@ -88,13 +104,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         if (Core.SelfInfo is { } s && (s.Latitude != 0 || s.Longitude != 0))
             markers.Add(new MapMarker { Id = "self", Kind = MapMarkerKind.Self, Latitude = s.Latitude, Longitude = s.Longitude, Label = s.Name });
         var points = markers.Select(m => (Lat: m.Latitude, Lon: m.Longitude)).Concat(lines.SelectMany(l => l.Points)).ToArray();
-        var hasActivity = rows.Length > 0 || lines.Length > 0;
-        ShowMap = Core.Settings.Current.ShowMapPreviews && hasActivity;
-        MapNote = !Core.Settings.Current.ShowMapPreviews ? "Map previews are off in Settings."
-            : !hasActivity ? "A map appears here when your RX log includes a station with a known position."
-            : live.Length > 0 || lines.Length > 0 ? "Last 15 min · Recent paths and stations"
-            : "Last 24 h · No mapped activity in the last 15 min";
-        if (!ShowMap) return;
+        MapNote = _usingDailyActivity ? "Last 24 hours" : "Last 15 minutes";
         var north = points.Max(p => p.Lat);
         var south = points.Min(p => p.Lat);
         var east = points.Max(p => p.Lon);
@@ -104,6 +114,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         Zoom = Math.Min(12, MapMath.FitZoom(north, south, west, east, 280, 190, 24));
         Lines = lines;
         Markers = markers;
+        ShowMap = true;
     }
 
     [RelayCommand] private void OpenChats() => Main.Navigate(Page.Chats);

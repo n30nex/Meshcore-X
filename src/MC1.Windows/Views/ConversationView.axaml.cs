@@ -354,7 +354,7 @@ public partial class ConversationView : UserControl
         {
             if (source is Button or Controls.MapControl or Border { Cursor: not null }) return;
             if (source is Controls.MessageText text && (text.SelectionEnd != text.SelectionStart ||
-                item.Tokens.Any(t => t.Kind != MC1.Core.Utilities.LinkDetector.TokenKind.Text))) return;
+                text.LinkAt(e.GetPosition(text)) != null)) return;
         }
         item.Conversation.CompareBeaconCommand.Execute(item);
     }

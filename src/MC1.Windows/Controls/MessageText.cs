@@ -72,7 +72,7 @@ public sealed class MessageText : SelectableTextBlock
         Inlines = inlines;
     }
 
-    private LinkDetector.Token? LinkAt(Point p)
+    internal LinkDetector.Token? LinkAt(Point p)
     {
         if (_links.Count == 0) return null;
         var layout = TextLayout;
@@ -87,8 +87,14 @@ public sealed class MessageText : SelectableTextBlock
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        Cursor = LinkAt(e.GetPosition(this)) is not null ? new Cursor(StandardCursorType.Hand) : new Cursor(StandardCursorType.Ibeam);
+        var kind = LinkAt(e.GetPosition(this)) is not null ? StandardCursorType.Hand : StandardCursorType.Ibeam;
+        if (kind != _pointerKind)
+        {
+            _pointerKind = kind;
+            Cursor = new Cursor(kind);
+        }
     }
+    private StandardCursorType? _pointerKind;
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {

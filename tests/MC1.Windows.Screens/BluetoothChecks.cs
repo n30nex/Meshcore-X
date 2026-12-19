@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using MC1.Windows.Services;
 using MeshCore;
 
@@ -47,7 +48,42 @@ internal static class BluetoothChecks
         check(interrupted.Error is OperationCanceledException && interrupted.Trace == "open cleanup retry delay",
             "Cancelling Bluetooth backoff prevents another connection attempt");
 
+        CheckBlankErrors(check);
         CheckRepair(check);
+    }
+
+    private static void CheckBlankErrors(Action<bool, string> check)
+    {
+        var blank = new COMException(" \t", unchecked((int)0x80004005));
+        var failure = Simulate([blank]);
+        check(failure.Error is TransportException reported && reported.InnerException == blank &&
+            !string.IsNullOrWhiteSpace(reported.Message) && failure.Trace == "open cleanup",
+            "A blank Windows failure gives an actionable Bluetooth error without retrying");
+        check(SimulateRepair(failure.Error).Trace == "connect",
+            "An unexplained Windows error never prompts to remove the pairing");
+
+        var privateError = new COMException("Private device or PIN", unchecked((int)0x80070005));
+        check(BluetoothFailure.Diagnostic(privateError) == "COMException, HRESULT 0x80070005" &&
+            !BluetoothFailure.NeedsMessage(privateError) && !BluetoothFailure.NeedsMessage(new OperationCanceledException("")),
+            "Bluetooth diagnostics omit private text and leave cancellation and existing messages alone");
+
+        foreach (var hr in new uint[] { 0x80000013, 0x8007048F, 0x800705B4 })
+        {
+            var temporary = new COMException("", unchecked((int)hr));
+            var recovered = Simulate([temporary]);
+            check(recovered.Error is null && recovered.Trace == "open cleanup retry delay open",
+                $"Empty Bluetooth error 0x{hr:X8} still retries before displaying a fallback");
+            var exhausted = Simulate([temporary, temporary, temporary]);
+            check(exhausted.Error is TransportException final && final.InnerException == temporary &&
+                !string.IsNullOrWhiteSpace(final.Message) && exhausted.Delays.Count == 2,
+                $"Empty Bluetooth error 0x{hr:X8} keeps the Windows cause after the last retry");
+        }
+
+        blank.Data[BluetoothErrors.PairingKey] = true;
+        var pairing = Simulate([new BluetoothUnavailableException("dropped", pairedLinkDropped: true), blank]);
+        check(pairing.Error?.Data.Contains(BluetoothErrors.PairingKey) == true &&
+            pairing.Trace == "open cleanup retry delay open cleanup" && SimulateRepair(pairing.Error).Trace == "connect",
+            "Blank authentication failures keep PIN help without replacing a pairing after a prior drop");
     }
 
     private static void CheckRepair(Action<bool, string> check)

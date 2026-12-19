@@ -29,17 +29,30 @@ internal static class BluetoothRepair
                 throw new InvalidOperationException(L.T("Enter the six-digit radio PIN in Connect before pairing again."));
             var address = target.Address.Replace(":", "").Replace("-", "");
             var suffix = address.Length >= 4 ? address[^4..] : address;
-            var message = L.F("Windows lost the link to {0} (address ending in {1}). Disconnect other clients first. Pair again removes this radio’s Windows pairing for all apps and reconnects with the saved PIN. Have the radio PIN ready in case you need to pair manually.", target.DisplayName ?? L.T("MeshCore radio"), suffix);
+            var message = L.F("Windows lost {0} (address ending in {1}). Close other radio apps first. Pair again removes this pairing for all Windows apps, then tries the saved PIN. Keep the PIN ready in case you need to pair manually.", target.DisplayName ?? L.T("MeshCore radio"), suffix);
             return await dialogs.ConfirmPairingRepair(message);
         }
 
         async Task Repair()
         {
             AppHost.Main?.ShowToast(L.T("Pair again"), L.T("Checking for the selected radio nearby…"));
-            await windows.RemoveConfirmedPairingAsync(target, ct);
+            try { await windows.RemoveConfirmedPairingAsync(target, ct); }
+            catch (Exception ex) when (BluetoothFailure.NeedsMessage(ex))
+            {
+                ct.ThrowIfCancellationRequested();
+                core.Log.Warn("BLE", $"Pairing removal failed ({BluetoothFailure.Diagnostic(ex)}).");
+                throw new MeshCore.TransportException(L.T("Windows couldn’t update the pairing. Check Bluetooth settings before trying again."), ex);
+            }
         }
 
-        return await RunAsync(Connect, Confirm, Repair, ct);
+        try { return await RunAsync(Connect, Confirm, Repair, ct); }
+        catch (Exception ex) when (BluetoothFailure.NeedsMessage(ex))
+        {
+            // A failure after opening the BLE transport can also reach the reconnect dialog.
+            ct.ThrowIfCancellationRequested();
+            core.Log.Warn("BLE", $"Interactive connection failed ({BluetoothFailure.Diagnostic(ex)}).");
+            throw BluetoothFailure.Explain(ex);
+        }
     }
 
     internal static async Task<bool> RunAsync(Func<Task> connect, Func<Task<bool>> confirm, Func<Task> repair, CancellationToken ct)

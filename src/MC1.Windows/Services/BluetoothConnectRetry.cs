@@ -2,9 +2,29 @@ using MeshCore;
 
 namespace MC1.Windows.Services;
 
-internal sealed class BluetoothUnavailableException(string message, bool pairedLinkDropped = false) : TransportException(message)
+internal sealed class BluetoothUnavailableException(string message, bool pairedLinkDropped = false, Exception? inner = null) : TransportException(message, inner)
 {
     public bool PairedLinkDropped { get; } = pairedLinkDropped;
+}
+
+internal static class BluetoothFailure
+{
+    // Windows can supply a blank message, or include device identifiers in the message.
+    internal static string Diagnostic(Exception error) => $"{error.GetType().Name}, HRESULT 0x{error.HResult:X8}";
+
+    internal static bool NeedsMessage(Exception error) =>
+        error is not OperationCanceledException && string.IsNullOrWhiteSpace(error.Message);
+
+    internal static string Fallback => L.T("Windows couldn’t connect over Bluetooth. Check the radio is nearby and free, then try again.");
+
+    internal static TransportException Explain(Exception error)
+    {
+        TransportException result = error is BluetoothUnavailableException unavailable
+            ? new BluetoothUnavailableException(Fallback, unavailable.PairedLinkDropped, error)
+            : new TransportException(Fallback, error);
+        if (error.Data.Contains(BluetoothErrors.PairingKey)) result.Data[BluetoothErrors.PairingKey] = true;
+        return result;
+    }
 }
 
 /// <summary>Wait for one continuous second of connectivity before retrying discovery.</summary>
@@ -62,12 +82,15 @@ internal static class BluetoothConnectRetry
                 // Never keep a service or characteristic from a previous device handle.
                 await cleanup().ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                if (!IsTransient(error)) throw;
+                // Classify the original Windows error before supplying any missing message.
+                var transient = IsTransient(error);
                 if (error is BluetoothUnavailableException { PairedLinkDropped: true } loss) dropped = loss;
-                if (attempt >= 3)
+                if (!transient || attempt >= 3)
                 {
-                    if (dropped != null && dropped != error)
-                        throw new BluetoothUnavailableException(dropped.Message, pairedLinkDropped: true);
+                    if (transient && dropped != null && dropped != error)
+                        throw new BluetoothUnavailableException(BluetoothFailure.NeedsMessage(dropped) ? BluetoothFailure.Fallback : dropped.Message,
+                            pairedLinkDropped: true, inner: error);
+                    if (BluetoothFailure.NeedsMessage(error)) throw BluetoothFailure.Explain(error);
                     throw;
                 }
                 retrying(attempt + 1, error);

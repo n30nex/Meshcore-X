@@ -15,18 +15,20 @@
         <TextBlock Text="CANADAVERSE" Foreground="#71DFED" FontSize="10" LetterSpacing="1.8"/>
       </StackPanel>
       <Button Grid.Column="2" Command="{Binding Search.ShowCommand}" Background="#13262F" BorderBrush="#355763"
-              CornerRadius="7" Padding="10,6" Margin="8,0,16,0" VerticalAlignment="Center"
+              CornerRadius="7" Padding="10,6" MinHeight="34" Margin="8,0,12,0" VerticalAlignment="Center"
+              AutomationProperties.Name="{l:T 'Search'}"
               ToolTip.Tip="Search contacts, repeaters, channels, messages and settings (Ctrl+K)">
         <StackPanel Orientation="Horizontal" Spacing="9">
           <PathIcon Data="{StaticResource Icon.Magnify}" Classes="small" Foreground="#71DFED" />
-          <TextBlock Text="Search" Foreground="#DCF9F2"/>
-          <TextBlock Text="Ctrl K" Foreground="#A7BEC7" FontSize="12" VerticalAlignment="Center"/>
+          <TextBlock Text="{l:T 'Search'}" Foreground="#DCF9F2"/>
+          <TextBlock Text="Ctrl+K" Foreground="#A7BEC7" FontSize="12" VerticalAlignment="Center"/>
         </StackPanel>
       </Button>
-      <Button x:Name="Browse" Grid.Column="3" Content="{l:T 'Browse regional repeaters'}" Classes="link"
-              Foreground="#CEDEE5" Command="{Binding BrowseRegionCommand}" Margin="0,0,18,0" VerticalAlignment="Center"/>
+      <Button x:Name="Browse" Grid.Column="3" Content="{l:T 'Repeaters'}" Classes="link"
+              ToolTip.Tip="{l:T 'Browse regional repeaters'}" AutomationProperties.Name="{l:T 'Browse regional repeaters'}"
+              Foreground="#CEDEE5" Command="{Binding BrowseRegionCommand}" MinHeight="34" Padding="8,4" Margin="0,0,12,0" VerticalAlignment="Center"/>
       <Button Grid.Column="4" Background="#17313B" BorderBrush="#355763" CornerRadius="7" Padding="12,6"
-              VerticalAlignment="Center" Margin="0,0,16,0" Command="{Binding ChangeRegionCommand}" ToolTip.Tip="{l:T 'Choose your Beacon region'}">
+              VerticalAlignment="Center" MinHeight="34" Margin="0,0,16,0" Command="{Binding ChangeRegionCommand}" ToolTip.Tip="{l:T 'Choose your Beacon region'}">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" Foreground="#B2F678"/>
           <TextBlock Text="{Binding RegionLabel}" Foreground="#DCF9F2" FontWeight="SemiBold"/>
@@ -42,7 +44,8 @@
             BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,1,0">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="0,12,0,6" Spacing="6">
-          <Button Classes="icon" HorizontalAlignment="Center" Command="{Binding ToggleNavCommand}" ToolTip.Tip="{Binding NavToggleTip}">
+          <Button Classes="icon" HorizontalAlignment="Center" Command="{Binding ToggleNavCommand}" MinWidth="38" MinHeight="34"
+                  ToolTip.Tip="{Binding NavToggleTip}" AutomationProperties.Name="{Binding NavToggleTip}">
             <PathIcon Classes="small" Data="{Binding NavToggleIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.TextSecondary}" />
           </Button>
         </StackPanel>
@@ -59,10 +62,10 @@
         <ListBox Classes="navrail" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NavItem">
-              <Grid ToolTip.Tip="{Binding Label}">
+              <Grid Background="Transparent" ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
                   <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Width="22" Height="22" HorizontalAlignment="Center" />
-                  <TextBlock Classes="navlabel" Text="{Binding Label}" FontSize="11" HorizontalAlignment="Center" />
+                  <TextBlock Classes="navlabel" Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
                 </StackPanel>
                 <Border Classes="badge navbadge" Background="{DynamicResource App.Danger}" HorizontalAlignment="Right" VerticalAlignment="Top"
                         IsVisible="{Binding Badge, Converter={x:Static conv:PositiveConverter.Instance}}">

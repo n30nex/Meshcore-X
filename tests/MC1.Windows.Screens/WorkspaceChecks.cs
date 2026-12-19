@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -5,6 +6,7 @@ using Avalonia.VisualTree;
 using MC1.Core.Models;
 using MC1.Core.Services;
 using MC1.Windows;
+using MC1.Windows.Controls;
 using MC1.Windows.ViewModels;
 using MC1.Windows.Views;
 using MeshCore;
@@ -58,6 +60,39 @@ internal static class WorkspaceChecks
         core.Messages.AppIsForeground = true;
     }
 
+    private static void CheckReceptionMap(Action<bool, string> check)
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var local = new ReceptionRow("My radio", null, at, "", [], "");
+        var beacon = new ReceptionRow("Hill", "hill", at, "", [], "");
+        var unknown = new PropagationPoint("Unknown", null, null);
+        var home = new PropagationPoint(local.Receiver, 43.46, -80.51);
+        var relay = new PropagationPoint("Pine", 43.49, -80.53);
+        var hill = new PropagationPoint(beacon.Receiver, 43.51, -80.56);
+        var remote = new PropagationRoute(beacon.Receiver, at, [unknown, home, relay, hill]);
+        var echo = new PropagationRoute(local.Receiver, at, [unknown, relay, home]);
+        var (markers, lines) = ReceptionMiniMap.BuildPlot([remote, echo, remote], [beacon, local, beacon]);
+        check(markers.Length == 3 && markers.Single(m => m.Kind == MapMarkerKind.Self).Label == home.Name &&
+              markers.Single(m => m.Kind == MapMarkerKind.Repeater).Label == hill.Name,
+            "Overlapping arrivals keep one marker per position and prioritize receivers over relays");
+        check(lines.Length == 2 && lines.Single(l => l.Points.Contains(home.Location)).Color ==
+              markers.Single(m => m.Kind == MapMarkerKind.Self).Color &&
+              lines.Single(l => l.Points.Contains(hill.Location)).Color ==
+              markers.Single(m => m.Kind == MapMarkerKind.Repeater).Color &&
+              lines.All(l => l.Points.Count == 2 && l.Points.Contains(relay.Location)),
+            "Duplicate and reversed links collapse while the local route retains its color");
+
+        var partial = new PropagationRoute(beacon.Receiver, at, [unknown, home, unknown, relay, relay, hill]);
+        var split = ReceptionMiniMap.BuildPlot([partial], [beacon]);
+        check(split.Markers.Length == 3 && split.Lines.Length == 1 &&
+              split.Lines[0].Points.Contains(relay.Location) && split.Lines[0].Points.Contains(hill.Location),
+            "Missing and repeated hops leave only the known adjacent segment");
+        var missing = new PropagationRoute(local.Receiver, at, [unknown, new(local.Receiver, 0, 0)]);
+        var empty = ReceptionMiniMap.BuildPlot([missing], [local]);
+        check(empty.Markers.Length == 0 && empty.Lines.Length == 0,
+            "An unavailable GPS fix leaves the reception map empty");
+    }
+
     public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<string> capture)
     {
         void Check(bool ok, string name)
@@ -85,6 +120,7 @@ internal static class WorkspaceChecks
             main.Search.Query = text;
             Until(() => main.Search.Selected != null, "Search " + text);
         }
+        CheckReceptionMap(Check);
         Check(main.CurrentPage == main.Home, "Home startup");
         Until(() => main.Home.Received == "4", "Home reflects offline radio");
         Check(main.Home.ShowMap && main.Home.Stations.Count > 0, "Local activity preview includes heard stations");
@@ -103,9 +139,46 @@ internal static class WorkspaceChecks
         var chat = main.Chats.Active!;
         var match = chat.Messages.Single(m => m.Id == "m3");
         Check(match.IsHighlighted, "Message result highlighted");
-        chat.CompareBeaconCommand.Execute(match);
+        var bubble = window.GetVisualDescendants().OfType<MessageText>().Single(t => t.DataContext == match);
+        var spot = bubble.TranslatePoint(new Point(8, 8), window)!.Value;
+        window.MouseMove(spot);
+        window.MouseDown(spot, MouseButton.Left);
+        window.MouseUp(spot, MouseButton.Left);
         Until(() => chat.Reception is { Busy: false, Timeline.Count: 2 } && chat.InspectionOpen, "Two local paths in inspector");
+        Check(chat.Reception is { LocalCount: 2, BeaconCount: 0, LocalLabel: "1 repeat", Comparing: false },
+            "Click on message body opens the local summary");
         capture("inspector");
+        var packet = AppHost.Core.Db.GetBeaconChatLocal(match.Record!)!;
+        var first = packet.Receptions.Min(r => r.ReceivedAt);
+        using var http = new HttpClient(new ObserverFixture(packet, first.ToUnixTimeMilliseconds()));
+        var reception = chat.Reception = new MessageReceptionViewModel(match, packet,
+            new(packet.PacketHash, 2, first, first.AddSeconds(1)), new BeaconService("YKF", http));
+        match.ReceptionBadge = new("2 receivers", "Simulated Beacon stations", Matched: true);
+        chat.BeaconStatus = "Demo reports";
+        var loading = reception.LoadAsync(default);
+        Until(() => loading.IsCompleted, "Message and observer positions loaded");
+        loading.GetAwaiter().GetResult();
+        Check(reception is { BeaconCount: 2, LocalCount: 2, Timeline.Count: 5, CanCompare: true, Status: "" }
+            && reception.Timeline[0].Receiver.StartsWith("Oak Park") && reception.Timeline[1].Local
+            && reception.Timeline[3].Route == "Cedar Hill → Pine Ridge" && reception.Timeline[4].Local == false,
+            "Multiple reports by one station keep each path in order, count one station");
+        var plot = ReceptionMiniMap.BuildPlot(reception.BuildRoutes(), reception.Timeline);
+        Check(plot.Markers.Length == 4 && plot.Lines.Length == 4, "Mini map includes every located relay and station");
+        pump(150);
+        Check(window.GetVisualDescendants().OfType<ReceptionMiniMap>().Single().Bounds.Height >= 150,
+            "Message map is visible without switching tabs");
+        capture("reception");
+        var relayLists = window.GetVisualDescendants().OfType<ItemsControl>()
+            .Where(c => c.Classes.Contains("relayLinks")).ToArray();
+        Check(relayLists.Length == 5 && relayLists.All(c => c.ItemCount == 0), "Simple view skips technical relay controls");
+        chat.AdvancedMode = true;
+        pump(150);
+        Check(relayLists.Sum(c => c.ItemCount) == 6, "Details enables repeater history for each hop");
+        chat.AdvancedMode = false;
+        pump(100);
+        reception.Comparing = true;
+        capture("compare");
+        reception.Comparing = false;
         window.Width = 720;
         window.Height = 540;
         capture("narrow");
