@@ -440,7 +440,12 @@
           <TextBlock Classes="h2" Text="{l:T 'Notifications'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_NotificationsEnabled" Title="{l:T 'In-app notifications'}" Hint="{l:T 'Shown only inside MeshCore-XCAN'}"><ToggleSwitch IsChecked="{Binding NotificationsEnabled}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_NotificationsEnabled" Title="{Binding NotificationsTitle}" Hint="{Binding NotificationsHint}">
+                <ToggleSwitch IsChecked="{Binding NotificationsEnabled}" />
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_AndroidNotifications" IsVisible="{Binding !IsDesktop}" Title="Android notifications" Hint="Permission, sound and lock screen">
+                <Button Content="{l:T 'Open'}" Command="{Binding OpenNotificationSettingsCommand}" AutomationProperties.Name="Open Android notification settings" />
+              </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowUnreadOnTaskbar" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
             </StackPanel>
           </Border>

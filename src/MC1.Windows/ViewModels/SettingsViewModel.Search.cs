@@ -88,7 +88,8 @@ public sealed partial class SettingsViewModel
         Add("looks", "ChatToCustomize", "Customise a chat", "appearance background customize colours colors wallpaper");
         Add("looks", "ResetChatLooks", "Reset all chat looks…", "restore appearance themes");
 
-        Add("notifications", "NotificationsEnabled", "In-app notifications", "alerts banners");
+        Add("notifications", "NotificationsEnabled", NotificationsLabel, "alerts banners");
+        if (!IsDesktop) Add("notifications", "AndroidNotifications", "Android notifications", "permission sound vibration lock screen background");
         if (HasWindowsIntegration) Add("notifications", "ShowUnreadOnTaskbar", "Unread badge", "taskbar tray icons");
         Add("notifications", "QuietHours", "Quiet hours", "do not disturb dnd schedule silence snooze start end pause night");
         Add("notifications", "NotifyDirectMessages", "Direct messages", "private alerts DM");

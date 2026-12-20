@@ -138,6 +138,10 @@ public static class AppHost
     public static Action<bool>? SetAutoStart { get; set; }
     /// <summary>The lock-screen status setting changed (Windows).</summary>
     public static Action<bool>? LockScreenStatusChanged { get; set; }
+    /// <summary>Opens this app's notification settings in Android.</summary>
+    public static Action? OpenNotificationSettings { get; set; }
+    /// <summary>Tests the system notification even while the app is in the foreground.</summary>
+    public static Action? TestSystemNotification { get; set; }
 
     /// <summary>False when Windows' "Animation effects" is off (then the start-up animation is skipped).</summary>
     public static Func<bool>? SystemAnimationsEnabled { get; set; }

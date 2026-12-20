@@ -1,4 +1,5 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
@@ -18,6 +19,9 @@ namespace Xcan.Mobile;
 public sealed class MainActivity : AvaloniaMainActivity<App>
 {
     private const int RadioRequest = 702;
+    private const int AlertsRequest = 703;
+    private const string Asked = "askedForMessageAlerts";
+    private bool _resumed;
     private TaskCompletionSource<bool>? _permission;
     private static MainActivity? _current;
 
@@ -28,6 +32,8 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         {
             var context = Android.App.Application.Context;
             AndroidBluetooth.Initialize(core, context, AskForBluetoothAsync);
+            core.Notifier = new AndroidAlerts(core);
+            RadioService.Attach(core);
             MC1.Windows.ViewModels.AppHost.SystemAnimationsEnabled = () =>
                 core.Settings.Current.AndroidHorizonMotion || Android.Animation.ValueAnimator.AreAnimatorsEnabled();
         };
@@ -61,9 +67,29 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     // A second scan or reconnect can arrive while Android still owns the first prompt.
     private static Task<bool> AskForBluetoothAsync()
     {
+        // Reconnect attempts with existing permission do not need a visible activity.
+        if (RadioPermissions.All(p => Application.Context.CheckSelfPermission(p) == Permission.Granted))
+            return Task.FromResult(true);
         var activity = _current;
-        if (activity is null || activity.IsDestroyed || activity.IsFinishing) return Task.FromResult(false);
+        if (activity is not { _resumed: true } || activity.IsDestroyed || activity.IsFinishing) return Task.FromResult(false);
         return activity.RequestOnMainThread();
+    }
+
+    // First successful Bluetooth link is the first time a background alert is useful.
+    // Denial never blocks the radio. Users can change their choice under Notifications.
+    internal static void OfferNotifications()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(33) || _current is not { _resumed: true } activity ||
+            activity._permission != null || activity.IsFinishing || activity.IsDestroyed ||
+            activity.CheckSelfPermission(Permissions.PostNotifications) == Permission.Granted) return;
+        var prefs = activity.GetPreferences(FileCreationMode.Private)!;
+        if (prefs.GetBoolean(Asked, false)) return;
+        try
+        {
+            activity.RequestPermissions([Permissions.PostNotifications], AlertsRequest);
+            prefs.Edit()!.PutBoolean(Asked, true)!.Apply();
+        }
+        catch (Java.Lang.SecurityException) { /* The Android settings link is still available. */ }
     }
 
     private async Task<bool> RequestOnMainThread()
@@ -86,6 +112,8 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grants)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grants);
+        if (requestCode == AlertsRequest && (grants.Length == 0 || grants[0] != Permission.Granted))
+            MC1.Windows.ViewModels.AppHost.Main?.ShowToast("Alerts are off", "Bluetooth stays connected. Enable alerts in Settings → Notifications.");
         if (requestCode != RadioRequest) return;
         var pending = _permission;
         _permission = null;
@@ -95,11 +123,22 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     protected override void OnResume()
     {
         base.OnResume();
+        _resumed = true;
+        RadioService.OnVisibilityChanged(true);
         if (Avalonia.Application.Current is App app) app.SetMobileForeground(true);
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        if (MC1.Windows.ViewModels.AppHost.Core?.Notifier is AndroidAlerts alerts)
+            alerts.Open(intent?.Action);
     }
 
     protected override void OnPause()
     {
+        _resumed = false;
+        RadioService.OnVisibilityChanged(false);
         if (Avalonia.Application.Current is App app) app.SetMobileForeground(false);
         base.OnPause();
     }

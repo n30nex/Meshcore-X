@@ -1,0 +1,140 @@
+using System.Collections.Concurrent;
+using Android.App;
+using Android.Content;
+using MC1.Core.Services;
+using MC1.Windows.ViewModels;
+
+namespace Xcan.Mobile;
+
+/// <summary>Only receives messages the core already approved for alerts (including mute and quiet hours).</summary>
+internal sealed class AndroidAlerts : INotifier
+{
+    internal const string RadioChannel = "radio";
+    private const string Messages = "messages";
+    private const string Silent = "silent_messages";
+    private const int ChatId = 200, InfoId = 201, TestId = 202;
+    private static Context Context => Application.Context;
+    private static NotificationManager Manager => (NotificationManager)Context.GetSystemService(Context.NotificationService!)!;
+    private readonly MeshApp _core;
+    private readonly INotifier _inApp;
+    private readonly ConcurrentDictionary<(string Radio, string Key), string> _routes = new();
+
+    internal AndroidAlerts(MeshApp core)
+    {
+        _core = core;
+        _inApp = core.Notifier;
+        var radio = new NotificationChannel(RadioChannel, "Bluetooth connection", NotificationImportance.Low);
+        radio.SetShowBadge(false);
+        radio.SetSound(null, null);
+        var messages = new NotificationChannel(Messages, "Messages", NotificationImportance.Default);
+        var silent = new NotificationChannel(Silent, "Quiet messages", NotificationImportance.Low);
+        silent.SetSound(null, null);
+        Manager.CreateNotificationChannels([radio, messages, silent]);
+        core.Messages.ConversationRead += Clear;
+        AppHost.OpenNotificationSettings = Settings;
+        AppHost.TestSystemNotification = () =>
+            Post("MeshCore-XCAN", "Message alerts are working.", null, TestId);
+    }
+
+    private static void Settings()
+    {
+        try
+        {
+            Context.StartActivity(new Intent(Android.Provider.Settings.ActionAppNotificationSettings)
+                .PutExtra(Android.Provider.Settings.ExtraAppPackage, Context.PackageName)
+                .AddFlags(ActivityFlags.NewTask));
+        }
+        catch (Java.Lang.RuntimeException)
+        {
+            AppHost.Main?.ShowToast("Android settings", "Open Settings → Apps → XCAN Preview → Notifications.");
+        }
+    }
+
+    internal static Notification.Builder Card(string channel, int icon, string title, string body)
+    {
+        var builder = new Notification.Builder(Context, channel);
+        builder.SetSmallIcon(icon);
+        builder.SetColor(unchecked((int)0xff007f93));
+        builder.SetContentTitle(title);
+        builder.SetContentText(body);
+        builder.SetVisibility(NotificationVisibility.Private);
+        return builder;
+    }
+
+    internal static PendingIntent? OpenApp(string? route = null)
+    {
+        var intent = new Intent(Context, typeof(MainActivity))
+            .SetAction(route ?? Intent.ActionMain)
+            .AddFlags(ActivityFlags.SingleTop | ActivityFlags.ClearTop);
+        return PendingIntent.GetActivity(Context, 0, intent, PendingIntentFlags.Immutable);
+    }
+
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply)
+    {
+        if (_core.Messages.AppIsForeground) _inApp.ShowMessage(title, body, conversationKey, allowReply);
+        else Post(title, body, conversationKey, ChatId);
+    }
+
+    public void ShowInfo(string title, string body, string? actionKey = null)
+    {
+        if (_core.Messages.AppIsForeground) _inApp.ShowInfo(title, body, actionKey);
+        else if (_core.Settings.Current.NotificationsEnabled) Post(title, body, null, InfoId);
+    }
+
+    public void UpdateBadge(int unread) => _inApp.UpdateBadge(unread);
+
+    private void Post(string title, string body, string? key, int id)
+    {
+        try
+        {
+            var channel = _core.Settings.Current.NotificationSound ? Messages : Silent;
+            if (!Manager.AreNotificationsEnabled() || Manager.GetNotificationChannel(channel)?.Importance == NotificationImportance.None)
+            {
+                if (id == TestId) AppHost.Main?.ShowToast("Alerts are off", "Open Android notifications to allow alerts.");
+                return;
+            }
+            // The exported launcher only accepts opaque pending-intent tokens minted here.
+            // No chat text, keys or radio identifiers go in intent extras or notification tags.
+            string? token = null;
+            if (key != null && _core.RadioId is { } radio)
+            {
+                token = _routes.GetOrAdd((radio, key), _ => Guid.NewGuid().ToString("N"));
+            }
+            var icon = Resource.Drawable.ic_xcan_chat;
+            var hidden = Card(channel, icon, "MeshCore-XCAN", id == ChatId ? "New message" : "Radio update").Build();
+            var builder = Card(channel, icon, title, body);
+            builder.SetPublicVersion(hidden);
+            builder.SetCategory(id == ChatId ? Notification.CategoryMessage : Notification.CategoryStatus);
+            builder.SetContentIntent(OpenApp(token));
+            builder.SetAutoCancel(true);
+            builder.SetStyle(new Notification.BigTextStyle().BigText(body));
+            Manager.Notify(token, id, builder.Build());
+        }
+        catch (Java.Lang.RuntimeException ex)
+        {
+            _core.Log.Warn("Android", "Alert unavailable: " + ex.GetType().Name);
+            if (id == TestId) AppHost.Main?.ShowToast("Couldn't post an alert", "Check Android notifications.");
+        }
+    }
+
+    private void Clear(string key)
+    {
+        if (_core.RadioId is not { } radio || !_routes.TryRemove((radio, key), out var token)) return;
+        try { Manager.Cancel(token, ChatId); }
+        catch (Java.Lang.RuntimeException) { /* Read state is already saved. */ }
+    }
+
+    internal void Open(string? token)
+    {
+        if (token is not { Length: 32 } || AppHost.Main is not { } main) return;
+        foreach (var route in _routes)
+        {
+            if (route.Value != token || route.Key.Radio != _core.RadioId) continue;
+            main.CloseConnection();
+            main.Search.Close();
+            main.Chats.Active?.CloseInspectionCommand.Execute(null);
+            main.OpenConversation(route.Key.Key);
+            break;
+        }
+    }
+}

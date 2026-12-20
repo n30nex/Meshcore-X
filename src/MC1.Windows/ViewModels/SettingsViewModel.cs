@@ -346,6 +346,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public bool HasPendingRadioWrite => PendingSummary is not null;
     public string SendOnEnterHint => OperatingSystem.IsAndroid() ? "Turn off to use Enter for a new line." : L.T("Off: Ctrl+Enter sends");
     public bool IsDesktop => !OperatingSystem.IsAndroid();
+    private string NotificationsLabel => IsDesktop ? "In-app notifications" : "Message alerts";
+    public string NotificationsTitle => L.T(NotificationsLabel);
+    public string NotificationsHint => IsDesktop ? L.T("Shown only inside MeshCore-XCAN") : "Messages still arrive when alerts are off.";
     public bool HasWindowsIntegration => OperatingSystem.IsWindows();
     public string PlatformDescription => HasWindowsIntegration
         ? L.T("A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.")
@@ -751,7 +754,14 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [RelayCommand] private void OpenUrl(string url) => AppHost.Dialogs.OpenUrl(url);
 
     [RelayCommand]
-    private void TestNotification() => Core.Notifier.ShowInfo("MeshCore", L.T("Notifications are working."));
+    private void OpenNotificationSettings() => AppHost.OpenNotificationSettings?.Invoke();
+
+    [RelayCommand]
+    private void TestNotification()
+    {
+        if (AppHost.TestSystemNotification is { } showTest) showTest();
+        else Core.Notifier.ShowInfo("MeshCore", L.T("Notifications are working."));
+    }
 }
 
 public sealed record ChatThemeRow(string Key, string Name, ChatAppearance? Appearance, string Summary);

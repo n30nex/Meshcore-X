@@ -6,8 +6,8 @@
     <AssemblyName>Xcan.Mobile</AssemblyName>
     <ApplicationId>org.canadaverse.meshcore.xcan.preview</ApplicationId>
     <ApplicationTitle>MeshCore-XCAN Preview</ApplicationTitle>
-    <ApplicationDisplayVersion>1.5.0-preview.1</ApplicationDisplayVersion>
-    <ApplicationVersion>1050001</ApplicationVersion>
+    <ApplicationDisplayVersion>1.5.0-preview.2</ApplicationDisplayVersion>
+    <ApplicationVersion>1050002</ApplicationVersion>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
