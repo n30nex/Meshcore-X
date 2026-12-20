@@ -38,6 +38,13 @@ internal static class MessageTextChecks
             host.MouseDown(point, MouseButton.Left);
             host.MouseUp(point, MouseButton.Left);
             check(opened?.Text == "#after", "A fresh click follows the recycled row's own link");
+            text.Tokens = LinkDetector.Tokenize("ordinary text");
+            host.UpdateLayout();
+            check(text.Text == "ordinary text" && text.LinkAt(new Point(6, 8)) == null,
+                "Plain messages replace linked text without retaining a click target");
+            text.Tokens = LinkDetector.Tokenize("#again");
+            host.UpdateLayout();
+            check(text.LinkAt(new Point(6, 8))?.Text == "#again", "A plain row can display a link again");
         }
         finally { host.Close(); }
     }

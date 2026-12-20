@@ -102,6 +102,9 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public bool CanResend => IsOutgoing && (IsFailed || Record is { Status: (int)MessageStatus.Sent });
     public bool IsChannelIncoming => Record?.ChannelIndex is not null && !IsOutgoing;
     public bool HasMap => MapUri is not null && (AppHost.Core?.Settings.Current.ShowMapPreviews ?? true);
+    // A null preview leaves the optional media template uninstantiated, including
+    // the map's tile subscriptions, for ordinary messages.
+    public MessageItemViewModel? PreviewContent => HasMap || FirstUrl != null ? this : null;
     public double MapLat { get; private set; }
     public double MapLon { get; private set; }
     public IReadOnlyList<MC1.Windows.Controls.MapMarker> MapMarkers { get; private set; } = [];

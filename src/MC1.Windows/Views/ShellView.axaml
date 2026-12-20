@@ -9,19 +9,20 @@
   <UserControl.Resources>
     <DataTemplate x:Key="WorkspaceTab" x:DataType="vm:NavItem">
       <Grid Background="Transparent" ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
-        <StackPanel VerticalAlignment="Center" Spacing="1">
+        <!-- The tab's transparent grid owns the whole hit area, even during icon animation. -->
+        <StackPanel VerticalAlignment="Center" Spacing="1" IsHitTestVisible="False">
           <Panel Height="26">
             <Border Classes="navHalo"/>
             <PathIcon Classes="navGlyph" Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}"/>
           </Panel>
           <TextBlock Classes="navlabel" Text="{Binding Label}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
         </StackPanel>
-        <Border Classes="badge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,1,0"
+        <Border Classes="badge" IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,1,0"
                 Background="{DynamicResource App.Danger}" BoxShadow="0 0 7 1 #70F64B73"
                 IsVisible="{Binding Badge, Converter={x:Static conv:PositiveConverter.Instance}}">
           <TextBlock Text="{Binding Badge}"/>
         </Border>
-        <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
+        <Ellipse Width="9" Height="9" IsHitTestVisible="False" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
                  IsVisible="{Binding Alert}"/>
       </Grid>
     </DataTemplate>

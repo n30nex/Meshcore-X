@@ -20,6 +20,7 @@ public partial class ConversationView : UserControl
     private int _scrollRequest;
     private int _restoringRequest = -1;
     private bool _placingMessage;
+    private (MessageItemViewModel Message, double Top)? _readingAnchor;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMinutes(1) };
 
     public ConversationView()
@@ -54,23 +55,32 @@ public partial class ConversationView : UserControl
         // Let that input take precedence over a coincident layout correction.
         Scroller.AddHandler(PointerWheelChangedEvent, (_, e) =>
         {
-            if (e.Delta.Y > 0) LeaveEnd();
+            if (e.Delta.Y != 0) StartUserScroll();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Scroller.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key is Key.Up or Key.PageUp or Key.Home) LeaveEnd();
+            if (e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End)
+                StartUserScroll();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Scroller.AddHandler(PointerMovedEvent, (_, e) =>
         {
-            if (_stickToBottom && e.GetCurrentPoint(Scroller).Properties.IsLeftButtonPressed &&
+            if ((_stickToBottom || _readingAnchor != null) && e.GetCurrentPoint(Scroller).Properties.IsLeftButtonPressed &&
                 (e.Pointer.Type == PointerType.Touch ||
                  e.Source is Visual v && v.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>() != null))
-                LeaveEnd();
+                StartUserScroll();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Scroller.ScrollChanged += (_, e) =>
         {
             if (_placingMessage) return;
             var distance = Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y;
+            if (_readingAnchor is { } saved && (e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0) &&
+                !AtReadingPosition(saved.Message, saved.Top))
+            {
+                // A delayed receipt, preview or resize can revise estimates long
+                // after navigation. Restore from the message, never from that estimate.
+                PlaceMessage(saved.Message, saved.Top, restoring: true);
+                return;
+            }
             // Measuring variable-height rows can change both extent and offset at once.
             // Keep following the end for either direction of reflow, including when
             // reception badges shrink the estimated extent but clip the last bubble.
@@ -82,14 +92,24 @@ public partial class ConversationView : UserControl
             // Even one small wheel step can mean the reader has left the end.
             // Resume following only when the viewport actually reaches it.
             _stickToBottom = distance <= 1;
-            if (_stickToBottom) _newMessages = 0;
+            if (_stickToBottom)
+            {
+                _newMessages = 0;
+                _readingAnchor = null;
+            }
             UpdateJump(distance);
         };
         Scroller.SizeChanged += (_, _) => { if (_stickToBottom && !_placingMessage) ScrollToEnd(); };
     }
 
-    private void LeaveEnd()
+    private void StartUserScroll()
     {
+        if (_readingAnchor != null)
+        {
+            _readingAnchor = null;
+            _scrollRequest++;
+            _placingMessage = false;
+        }
         if (!_stickToBottom || Scroller.Offset.Y <= 0) return;
         _stickToBottom = false;
         // A gesture can be consumed by a child or end without moving the list.
@@ -159,6 +179,7 @@ public partial class ConversationView : UserControl
         base.OnDataContextChanged(e);
         _scrollRequest++;
         _placingMessage = false;
+        _readingAnchor = null;
         if (_vm is not null)
         {
             // Drafts belong to each conversation. Undo, selections and the contact
@@ -312,6 +333,12 @@ public partial class ConversationView : UserControl
             _vm.RememberPosition(selected == null ? null : new ChatsViewModel.ReadingPosition(null, 0, depth, selected.Id));
             return;
         }
+        if (_readingAnchor is { } saved && _vm.Messages.IndexOf(saved.Message) is var indexInChat && indexInChat >= 0)
+        {
+            _vm.RememberPosition(new ChatsViewModel.ReadingPosition(saved.Message.Id, saved.Top,
+                Math.Max(depth, _vm.Messages.Count - indexInChat), selected?.Id));
+            return;
+        }
         // Off-screen rows have no container. Save the first visible message, including
         // the clipped part of the bubble, independent of estimated off-screen heights.
         int first = _vm.Messages.Count;
@@ -329,9 +356,14 @@ public partial class ConversationView : UserControl
                 Math.Max(depth, _vm.Messages.Count - first), selected?.Id));
     }
 
+    private bool AtReadingPosition(MessageItemViewModel message, double y) =>
+        MessageContainer(message) is { } row && row.TranslatePoint(default, Scroller) is { } p &&
+        Math.Abs(p.Y - Math.Max(y, 1 - row.Bounds.Height)) <= 1;
+
     private void PlaceMessage(MessageItemViewModel message, double y, bool restoring = false)
     {
         int request = ++_scrollRequest;
+        _readingAnchor = restoring ? (message, y) : null;
         if (restoring) _restoringRequest = request;
         _placingMessage = true;
         void Place()
@@ -353,6 +385,17 @@ public partial class ConversationView : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             Place();
+            if (restoring && request == _scrollRequest)
+            {
+                // ScrollIntoView estimates the unloaded rows. Measure and correct
+                // the actual container before accepting the new reading position.
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    MessageList.UpdateLayout();
+                    if (request != _scrollRequest || AtReadingPosition(message, y)) break;
+                    Place();
+                }
+            }
             if (request == _restoringRequest) _restoringRequest = -1;
             if (request == _scrollRequest) _placingMessage = false;
         }, DispatcherPriority.ContextIdle);
@@ -362,6 +405,7 @@ public partial class ConversationView : UserControl
     private void ScrollToDivider()
     {
         if (_vm?.SearchMatch != null) return;
+        _readingAnchor = null;
         int request = ++_scrollRequest;
         _placingMessage = true;
         _stickToBottom = false;
@@ -483,6 +527,7 @@ public partial class ConversationView : UserControl
     private void ScrollToEnd()
     {
         int request = ++_scrollRequest;
+        _readingAnchor = null;
         _placingMessage = false;
         _stickToBottom = true;
         void End() { if (request == _scrollRequest && _stickToBottom) Scroller.ScrollToEnd(); }

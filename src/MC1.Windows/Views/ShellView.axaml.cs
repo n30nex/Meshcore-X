@@ -33,9 +33,17 @@ public partial class ShellView : UserControl
         (IPointer Pointer, NavItem Tab, bool Reselected)? press = null;
         TabBar.AddHandler(PointerPressedEvent, (_, e) =>
         {
-            press = (e.Source as Control)?.DataContext is NavItem item &&
-                e.GetCurrentPoint(TabBar).Properties.IsLeftButtonPressed
-                ? (e.Pointer, item, item == TabBar.SelectedItem) : null;
+            press = null;
+            if ((e.Source as Control)?.DataContext is not NavItem item ||
+                !e.GetCurrentPoint(TabBar).Properties.IsLeftButtonPressed) return;
+            bool reselected = item == TabBar.SelectedItem;
+            press = (e.Pointer, item, reselected);
+
+            // Select on primary desktop mouse down, before a child can consume
+            // the press. Leave the normal ListBox focus and touch handling intact.
+            if (!mobile && !reselected && !e.Handled && e.Pointer.Type == PointerType.Mouse &&
+                e.KeyModifiers == KeyModifiers.None && DataContext is MainWindowViewModel main)
+                main.Navigate(item.Page);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         // A rapid pair of taps can produce DoubleTapped in place of Tapped.
         TabBar.AddHandler(PointerReleasedEvent, (_, e) =>

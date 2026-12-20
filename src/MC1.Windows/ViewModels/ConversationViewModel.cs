@@ -188,7 +188,6 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public void Activate(bool visible)
     {
         _active = true;
-        Core.Settings.Update(st => st.LastConversation = Core.RadioId is { } r ? r + "|" + Key : null);
         _handler = OnDataChanged;
         Core.DataChanged += _handler;
         ChatThemes.Changed += OnThemesChanged;

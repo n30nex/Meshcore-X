@@ -44,12 +44,22 @@ public sealed class MessageText : SelectableTextBlock
                 ClearValue(CursorProperty);
             }
         }
-        if (change.Property == TokensProperty || change.Property == LinkBrushProperty) Rebuild();
+        if (change.Property == TokensProperty || (change.Property == LinkBrushProperty && _links.Count != 0))
+            Rebuild();
     }
 
     private void Rebuild()
     {
         _links.Clear();
+        // Plain messages need no Run or formatting spans. Clear the previous
+        // representation before reusing the same row for another message.
+        if (Tokens is null or [] or [{ Kind: LinkDetector.TokenKind.Text }])
+        {
+            if (Inlines is { Count: > 0 }) Inlines.Clear();
+            Text = Tokens is [var plain] ? plain.Text : null;
+            return;
+        }
+        Text = null;
         var inlines = new InlineCollection();
         var pos = 0;
         foreach (var t in Tokens ?? [])

@@ -416,8 +416,15 @@ public sealed partial class MeshApp : IAsyncDisposable
         SetStatus(finalStatus, detail);
     }
 
+    public void FlushLastConversation()
+    {
+        try { Settings.FlushLastConversation(); }
+        catch (Exception ex) { Log.Warn("Settings", $"Failed to save chat selection: {ex.Message}"); }
+    }
+
     public async ValueTask DisposeAsync()
     {
+        FlushLastConversation();
         await DisconnectAsync().ConfigureAwait(false);
         Db.Checkpoint();
     }

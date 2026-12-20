@@ -33,6 +33,7 @@ internal static class ChatNavigationChecks
             prepared.GetVisualDescendants().OfType<ConversationView>().Any())
             throw new InvalidOperationException("Home should prepare only the hidden chat list");
         Console.WriteLine("PASS Idle Home prepares the chat list without opening a conversation");
+        ChatTabChecks.Run(window, main);
 
         // Populate two long public channels with alternating senders and wrapped text.
         var now = DateTimeOffset.UtcNow.AddMinutes(-10);
@@ -247,10 +248,12 @@ internal static class ChatNavigationChecks
             .Single(v => v.Name == "Scroller" && v.IsEffectivelyVisible);
         var messages = viewer.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
         double Remaining() => viewer.Extent.Height - viewer.Offset.Y - viewer.Viewport.Height;
-        int FirstVisible() => messages.GetRealizedContainers()
-            .Where(row => row.TranslatePoint(default, viewer) is { } pos && pos.Y + row.Bounds.Height > 0 && pos.Y < viewer.Viewport.Height)
-            .Min(row => messages.IndexFromContainer(row));
-        int first = FirstVisible();
+        (int Index, string Id, double Top) FirstVisible() => messages.GetRealizedContainers()
+            .Select(row => (Index: messages.IndexFromContainer(row), Id: ((MessageItemViewModel)row.DataContext!).Id,
+                Top: row.TranslatePoint(default, viewer)!.Value.Y, row.Bounds.Height))
+            .Where(row => row.Top + row.Height > 0 && row.Top < viewer.Viewport.Height)
+            .OrderBy(row => row.Top).Select(row => (row.Index, row.Id, row.Top)).First();
+        int first = FirstVisible().Index;
         var bubble = messages.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("bubble") &&
             b.IsEffectivelyVisible && b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), viewer) is { } p &&
             p.Y > 40 && p.Y < viewer.Viewport.Height - 40);
@@ -264,11 +267,60 @@ internal static class ChatNavigationChecks
             Paint(window);
         }
         pump(150);
-        int current = FirstVisible();
-        if (wheels == 0 || Remaining() < 80 || current >= first)
-            throw new InvalidOperationException($"Scrolling up must leave the end (events {wheels}, rows {first}->{current}, " +
+        var anchor = FirstVisible();
+        if (wheels == 0 || Remaining() < 80 || anchor.Index >= first)
+            throw new InvalidOperationException($"Scrolling up must leave the end (events {wheels}, rows {first}->{anchor.Index}, " +
                 $"offset {viewer.Offset.Y:F1}, remaining {Remaining():F1})");
         Console.WriteLine("PASS A wheel scroll can leave the end of a virtualized channel");
         Console.WriteLine("PASS Public and #ykf keep the newest message fully visible through channel switches, reception updates and resizing");
+
+        // Compare against the original clipped row on every trip. A small error saved
+        // as the next anchor can grow into a completely different page of history.
+        for (int trip = 1; trip <= 3; trip++)
+        {
+            main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == "ch:2");
+            Paint(window);
+            if (messages.ItemCount != 20 || FirstVisible().Id == anchor.Id)
+                throw new InvalidOperationException("Expected the shorter #ykf history between visits to Public");
+            main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == "ch:0");
+            Paint(window);
+            var chat = main.Chats.Active!;
+            // Deliver each badge batch on its own layout cycle, after the initial
+            // placement callbacks. No network, timer or artificial delay is needed.
+            foreach (var badge in new[] { new ReceptionBadge("1 local path", "Local", LocalOnly: true, Count: 1),
+                                          new ReceptionBadge("12 Beacon stations", "Beacon", Matched: true, Count: 12) })
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    foreach (var message in chat.Messages) message.ReceptionBadge = badge;
+                }, DispatcherPriority.Background);
+                Paint(window);
+                var restored = FirstVisible();
+                if (restored.Id != anchor.Id || Math.Abs(restored.Top - anchor.Top) > 2)
+                    throw new InvalidOperationException($"Public reading position drifted on trip {trip} after {badge.Label}: " +
+                        $"{anchor.Id}@{anchor.Top:F1} -> {restored.Id}@{restored.Top:F1}");
+            }
+        }
+        Console.WriteLine("PASS Public keeps the same reading position through three #ykf trips and late reception updates");
+
+        // Reuse a visible text row for coordinates, then switch back. Hidden maps
+        // should not be allocated for the rest of a plain-text conversation.
+        var active = main.Chats.Active!;
+        int index = anchor.Index + 1;
+        var plain = active.Messages[index];
+        int Maps() => messages.GetVisualDescendants().OfType<MC1.Windows.Controls.MapControl>().Count();
+        if (Maps() != 0) throw new InvalidOperationException("Text rows created map controls");
+        active.Messages[index] = MessageItemViewModel.From(new MC1.Core.Models.MessageRecord
+        {
+            RadioId = "demo", ChannelIndex = 0, Id = "map-test", SenderName = "Trail",
+            Text = "Meet at 1.000000, 1.000000", Timestamp = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+        }, active);
+        Paint(window);
+        if (Maps() != 1 || !messages.GetVisualDescendants().OfType<MC1.Windows.Controls.MapControl>().Single().IsEffectivelyVisible)
+            throw new InvalidOperationException("Expected one visible coordinate preview");
+        active.Messages[index] = plain;
+        Paint(window);
+        if (Maps() != 0) throw new InvalidOperationException("Map retained on a recycled text row");
+        Console.WriteLine("PASS Coordinate previews appear on demand and are released for text rows");
     }
 }

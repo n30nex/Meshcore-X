@@ -127,6 +127,14 @@
     <Style Selector="Border.messageMeta">
       <Setter Property="Grid.ColumnSpan" Value="2"/>
     </Style>
+    <!-- Keep the timestamp line at reception button height while local RX and
+         Beacon resolve. Thousands of off-screen estimates depend on this row. -->
+    <Style Selector="Border.messageMeta.channel">
+      <Setter Property="MinHeight" Value="24"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.messageMeta.channel">
+      <Setter Property="MinHeight" Value="20"/>
+    </Style>
     <Style Selector="Border.messageMeta.withSender:not(.advanced)">
       <Setter Property="Grid.Column" Value="1"/>
       <Setter Property="Grid.ColumnSpan" Value="1"/>
@@ -513,29 +521,38 @@
                                            Classes.out="{Binding IsOutgoing}" />
                           <!-- MECP emergency message: the wire text under its reading -->
                           <TextBlock IsVisible="{Binding IsMecp}" Text="{Binding MecpDetail}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
-                          <!-- Inline image -->
-                          <Image Source="{Binding InlineImage}" MaxWidth="360" MaxHeight="320" Stretch="Uniform" HorizontalAlignment="Left"
-                                 IsVisible="{Binding InlineImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                          <!-- Link preview -->
-                          <Border IsVisible="{Binding HasLinkPreview}" CornerRadius="8" Background="#14000000" Padding="0" ClipToBounds="True" MaxWidth="360"
-                                  HorizontalAlignment="Left" Cursor="Hand" PointerPressed="LinkPreview_OnPointerPressed">
-                            <StackPanel>
-                              <Image Source="{Binding LinkImage}" MaxHeight="180" Stretch="UniformToFill" IsVisible="{Binding LinkImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                              <StackPanel Margin="10,6">
-                                <TextBlock Text="{Binding LinkTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Classes="chatName" Text="{Binding LinkHost}" FontSize="11" Opacity="0.75" />
-                              </StackPanel>
-                            </StackPanel>
-                          </Border>
-                          <!-- Map preview -->
-                          <Border Classes="mapBubble" IsVisible="{Binding HasMap}" CornerRadius="8" ClipToBounds="True" Width="280" Height="150" HorizontalAlignment="Left"
-                                  Cursor="Hand" PointerPressed="MapPreview_OnPointerPressed">
-                            <ctl:MapControl IsInteractive="False" Focusable="False" Zoom="13" CenterLatitude="{Binding MapLat, Mode=OneWay}"
-                                            CenterLongitude="{Binding MapLon, Mode=OneWay}" Markers="{Binding MapMarkers}" />
-                          </Border>
+                          <ContentControl Content="{Binding PreviewContent}" IsVisible="{Binding PreviewContent, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <ContentControl.DataTemplates>
+                              <DataTemplate DataType="vm:MessageItemViewModel">
+                                <StackPanel Spacing="4">
+                                  <!-- Inline image -->
+                                  <Image Source="{Binding InlineImage}" MaxWidth="360" MaxHeight="320" Stretch="Uniform" HorizontalAlignment="Left"
+                                         IsVisible="{Binding InlineImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                  <!-- Link preview -->
+                                  <Border IsVisible="{Binding HasLinkPreview}" CornerRadius="8" Background="#14000000" Padding="0" ClipToBounds="True" MaxWidth="360"
+                                          HorizontalAlignment="Left" Cursor="Hand" PointerPressed="LinkPreview_OnPointerPressed">
+                                    <StackPanel>
+                                      <Image Source="{Binding LinkImage}" MaxHeight="180" Stretch="UniformToFill" IsVisible="{Binding LinkImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                      <StackPanel Margin="10,6">
+                                        <TextBlock Text="{Binding LinkTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="chatName" Text="{Binding LinkHost}" FontSize="11" Opacity="0.75" />
+                                      </StackPanel>
+                                    </StackPanel>
+                                  </Border>
+                                  <!-- Map preview -->
+                                  <Border Classes="mapBubble" IsVisible="{Binding HasMap}" CornerRadius="8" ClipToBounds="True" Width="280" Height="150" HorizontalAlignment="Left"
+                                          Cursor="Hand" PointerPressed="MapPreview_OnPointerPressed">
+                                    <ctl:MapControl IsInteractive="False" Focusable="False" Zoom="13" CenterLatitude="{Binding MapLat, Mode=OneWay}"
+                                                    CenterLongitude="{Binding MapLon, Mode=OneWay}" Markers="{Binding MapMarkers}" />
+                                  </Border>
+                                </StackPanel>
+                              </DataTemplate>
+                            </ContentControl.DataTemplates>
+                          </ContentControl>
                         </StackPanel>
                       </Border>
-                      <Border Classes="underpill messageMeta" Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.withSender="{Binding ShowSender}"
+                      <Border Classes="underpill messageMeta" Classes.channel="{Binding Conversation.IsBeaconChannel}"
+                              Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.withSender="{Binding ShowSender}"
                               CornerRadius="9" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                           <WrapPanel>
                             <Button Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"

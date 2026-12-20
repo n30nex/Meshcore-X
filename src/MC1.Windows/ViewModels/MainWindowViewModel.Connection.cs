@@ -12,7 +12,7 @@ public sealed partial class MainWindowViewModel
 #elif XCAN_15_PREVIEW
     public string ProductCaption => "1.5 Preview 3";
 #elif XCAN_PERFORMANCE_PREVIEW
-    public string ProductCaption => "Performance Preview 2";
+    public string ProductCaption => "Performance Preview 3";
 #else
     public string ProductCaption => "1.6";
 #endif
