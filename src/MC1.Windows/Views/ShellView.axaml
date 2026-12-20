@@ -143,7 +143,13 @@
               <TextBlock Text="{Binding BatteryText}" FontSize="13"/>
             </StackPanel>
           </Grid>
-          <ProgressBar Height="4" IsVisible="{Binding IsSyncing}" IsIndeterminate="{Binding SyncIndeterminate}" Value="{Binding SyncProgress}"/>
+          <ProgressBar Height="4" IsVisible="{Binding IsSyncing}" Value="{Binding SyncProgress}">
+            <ProgressBar.IsIndeterminate>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="ConnectionOpen"/><Binding Path="SyncIndeterminate"/>
+              </MultiBinding>
+            </ProgressBar.IsIndeterminate>
+          </ProgressBar>
           <WrapPanel>
             <Button Content="Reconnect" Classes="accent" IsVisible="{Binding CanReconnect}" Command="{Binding ReconnectCommand}" Margin="0,0,8,0"
                     ToolTip.Tip="{Binding ReconnectHint}" Click="ConnectionAction"/>

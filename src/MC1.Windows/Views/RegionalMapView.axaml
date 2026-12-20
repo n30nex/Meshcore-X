@@ -22,7 +22,7 @@
         <Button Grid.Column="2" Command="{Binding RefreshCommand}" Content="Refresh" Margin="8,0,0,0"
                 IsEnabled="{Binding !Busy}" VerticalAlignment="Center"/>
       </Grid>
-      <ProgressBar Grid.Row="1" IsVisible="{Binding Busy}" IsIndeterminate="True" Height="3"/>
+      <ProgressBar Grid.Row="1" IsVisible="{Binding Busy}" IsIndeterminate="{Binding Busy}" Height="3"/>
       <TextBlock Grid.Row="1" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                  Foreground="{DynamicResource App.Warning}" Text="{Binding Notice}" Margin="18,0,18,10" TextWrapping="Wrap"/>
       <Grid Grid.Row="2" ColumnDefinitions="300,*">

@@ -1,6 +1,12 @@
-# MeshCore-XCAN 1.5 Preview 2
+# MeshCore-XCAN 1.5 Preview 3
 
 This Windows x64 preview is based on the optimized 1.4 branch. The preview uses its own settings, database, cache, activation pipe and Start with Windows entry. It never imports an existing profile automatically.
+
+## Preview 3 rendering
+
+The Canadaverse horizon keeps its 24 fps motion target. Chat and map updates can reuse the last frame. The glow and particle positions adapt to the theme, window size and display scale. Hidden progress bars stop animating when their tasks finish.
+
+To test, open Public and #ykf, select a message with a Beacon badge and compare two paths. Leave the comparison open as new reports arrive. Check that the selected path stays in place and that the background keeps moving. Minimize and restore the window, then switch between Still horizon and Canadaverse. Disconnect the companion in any other XCAN window before connecting it here.
 
 ## Try the glass interface
 
@@ -25,11 +31,11 @@ Choose the status control at the top right to check the link, battery, clock and
 
 Beacon matching for Public and standard hashtag channels needs an exact RX capture and a corresponding regional report. Some older messages may only have local data. Private channels, direct messages and rooms stay outside Beacon matching.
 
-Chat reading positions and selected messages are remembered during the current session. Drafts are stored in the preview profile. The profile under `%APPDATA%\MeshCore-XCAN-15Glass` can contain messages, contacts and channel secrets. Keep it private.
+Chat reading positions and selected messages are remembered during the current session. Drafts are stored in the preview profile. The profile under `%APPDATA%\MeshCore-XCAN-15Preview3` can contain messages, contacts and channel secrets. Keep it private.
 
 ## Build and checks
 
-Run `./publish.ps1 -Runtimes win-x64` from a preview checkout with the .NET 10 SDK. The output is `dist/MeshCore-XCAN-1.5-Preview-2-x64.exe`. The preview build is unsigned.
+Run `./publish.ps1 -Runtimes win-x64` from a preview checkout with the .NET 10 SDK. The output is `dist/MeshCore-XCAN-1.5-Preview-3-x64.exe`. The preview build is unsigned.
 
 ```powershell
 dotnet test tests/MeshCore.Tests -c Release

@@ -8,6 +8,14 @@ internal static class IdlePageChecks
     public static void Run(MainWindowViewModel main, Action<int> pump, Action<bool, string> check)
     {
         var core = AppHost.Core;
+        check(!main.IsSyncing && !main.SyncIndeterminate, "Offline shell has no running sync animation");
+        main.UpdateSyncProgress(new SyncProgress("Contacts", 0, 0));
+        check(main.IsSyncing && main.SyncIndeterminate, "Unknown sync total starts the activity indicator");
+        main.UpdateSyncProgress(new SyncProgress("Contacts", 1, 4));
+        check(main.IsSyncing && !main.SyncIndeterminate && main.SyncProgress == 25, "Known sync total shows progress without a loop");
+        main.UpdateSyncProgress(null);
+        check(!main.IsSyncing && !main.SyncIndeterminate && main.SyncProgress == 0, "Finishing sync clears progress and stops the animation");
+
         var original = core.RadioId!;
         var contacts = main.Contacts.Contacts;
         var radios = main.Radio.KnownRadios;

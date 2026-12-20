@@ -242,9 +242,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             _ => (L.T("Not connected"), "Icon.LanDisconnect"),
         };
         IsBusy = c.Status is LinkStatus.Connecting or LinkStatus.Syncing;
-        IsSyncing = c.Sync is not null;
-        SyncIndeterminate = c.Sync is not { Total: > 0 };
-        SyncProgress = c.Sync is { Total: > 0 } s ? 100.0 * s.Current / s.Total : 0;
+        UpdateSyncProgress(c.Sync);
         ConnectButtonText = c.Status is LinkStatus.Ready or LinkStatus.Syncing or LinkStatus.Connecting or LinkStatus.Reconnecting ? L.T("Disconnect") : L.T("Connect");
         var pct = c.BatteryPercent;
         HasBattery = pct is not null && c.IsConnected;
@@ -273,6 +271,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         NavItems.First(n => n.Page == Page.Chats).Badge = UnreadTotal;
         RefreshHealth();
         NavItems.First(n => n.Page == Page.Radio).Alert = c.Status is LinkStatus.Failed or LinkStatus.Reconnecting || ContactsFull;
+    }
+
+    internal void UpdateSyncProgress(SyncProgress? sync)
+    {
+        // Both progress bars stay in the shell after a sync. Stop their animation when idle.
+        IsSyncing = sync is not null;
+        SyncIndeterminate = sync is { Total: <= 0 };
+        SyncProgress = sync is { Total: > 0 } ? 100.0 * sync.Current / sync.Total : 0;
     }
 
     private static readonly TimeSpan MessageSyncLabelDelay = TimeSpan.FromMilliseconds(500);

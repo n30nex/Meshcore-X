@@ -20,6 +20,7 @@ internal static partial class PerformanceChecks
         app.LoadOfflineRadio();
         ComparisonChecks.Run();
         MapPerformanceChecks.Run();
+        HorizonChecks.Run();
         var messages = new List<MessageRecord>();
         for (var i = 0; i < 200; i++)
         {

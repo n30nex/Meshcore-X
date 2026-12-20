@@ -66,7 +66,7 @@
                  IsVisible="{Binding ClockProgress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Border Classes="banner" Margin="0,8,0,0" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-          <ProgressBar IsIndeterminate="True" Width="40" IsVisible="{Binding Busy}" VerticalAlignment="Center" />
+          <ProgressBar IsIndeterminate="{Binding Busy}" Width="40" IsVisible="{Binding Busy}" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" />
         </Grid>
       </Border>

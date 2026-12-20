@@ -138,9 +138,9 @@ void Shot(string name)
     if (!workspaceCheck && only is not null && !only.Contains(name)) return;
     Pump(700);
     if (Environment.GetEnvironmentVariable("MC1_OVERFLOW") == "1") ReportOverflow(name);
-    var frame = win.CaptureRenderedFrame();
+    using var frame = win.CaptureRenderedFrame() ?? throw new InvalidOperationException($"Missing frame for {name}");
     var path = Path.Combine(outDir, $"{name}-{theme.ToLowerInvariant()}.png");
-    frame?.Save(path);
+    frame.Save(path);
     Console.WriteLine("saved " + path);
 }
 

@@ -15,8 +15,8 @@ $product = $name
 $version = ([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 if ($version -like '1.5.0-xcan.preview.*') {
     if ($env:GITHUB_EVENT_NAME -ne 'pull_request') { throw 'Preview packages are for pull request validation only.' }
-    $name = 'MeshCore-XCAN-1.5-Preview-2'
-    $product = 'MeshCore-XCAN 1.5 Preview 2'
+    $name = 'MeshCore-XCAN-1.5-Preview-3'
+    $product = 'MeshCore-XCAN 1.5 Preview 3'
 }
 $program = Get-Item -LiteralPath "dist/$name-x64.exe"
 if ($program.VersionInfo.ProductName -ne $product) {
@@ -37,7 +37,7 @@ git archive --format=zip "--prefix=$name-source/" "--output=$work/$name-source.z
 if ($LASTEXITCODE -ne 0) { throw 'Could not archive the corresponding source.' }
 
 Copy-Item -LiteralPath $program.FullName, 'XCAN.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md' -Destination $work
-if ($name -eq 'MeshCore-XCAN-1.5-Preview-2') {
+if ($name -eq 'MeshCore-XCAN-1.5-Preview-3') {
     Copy-Item -LiteralPath 'XCAN-1.5-PREVIEW.md' -Destination $work
 }
 Copy-Item -LiteralPath licenses -Recurse -Destination $work

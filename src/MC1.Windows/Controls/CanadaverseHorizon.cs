@@ -30,6 +30,7 @@ public sealed class CanadaverseHorizon : Control
     private readonly Stopwatch _elapsed = new();
     private Window? _host;
     private long _checkAfter;
+    private float _animationTime;
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / 24);
     private static readonly TimeSpan CheckMotion = TimeSpan.FromSeconds(2);
 
@@ -101,21 +102,25 @@ public sealed class CanadaverseHorizon : Control
         var motion = AppHost.SystemAnimationsEnabled?.Invoke() ?? true;
         if (motion) _elapsed.Start();
         else _elapsed.Stop();
-        _timer.Interval = motion ? Frame : CheckMotion;
+        var interval = motion ? Frame : CheckMotion;
+        if (_timer.Interval != interval) _timer.Interval = interval;
         _checkAfter = Environment.TickCount64 + 1900;
-        _timer.Start();
+        if (!_timer.IsEnabled) _timer.Start();
     }
 
     private void Tick(object? sender, EventArgs args)
     {
         if (Environment.TickCount64 >= _checkAfter) UpdatePlayback();
-        if (_elapsed.IsRunning) InvalidateVisual();
+        if (!_elapsed.IsRunning) return;
+        // A layout change between ticks must not turn into a second animation frame.
+        _animationTime = (float)(_elapsed.Elapsed.TotalSeconds % 86400);
+        InvalidateVisual();
     }
 
     public override void Render(DrawingContext context)
     {
         if (Mode == WorkspaceBackdrop.Glass || Bounds.Width < 1 || Bounds.Height < 1) return;
-        var seconds = SampleSeconds ?? _elapsed.Elapsed.TotalSeconds;
+        var seconds = SampleSeconds ?? _animationTime;
         context.Custom(new SkyFrame(new Rect(Bounds.Size), (float)(seconds % 86400), ActualThemeVariant == ThemeVariant.Dark));
     }
 
@@ -124,7 +129,10 @@ public sealed class CanadaverseHorizon : Control
         public Rect Bounds => bounds;
         public bool HitTest(Point point) => false;
         public void Dispose() { }
-        public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
+        public bool Equals(ICustomDrawOperation? other) => other is SkyFrame frame &&
+            frame.Bounds == Bounds && frame.Time == time && frame.Dark == dark;
+        private float Time => time;
+        private bool Dark => dark;
 
         public void Render(ImmediateDrawingContext context)
         {
@@ -135,11 +143,26 @@ public sealed class CanadaverseHorizon : Control
         }
     }
 
-    // One scratch batch per render thread. Each band is submitted in a single draw call.
-    // All seeds are fixed, so pausing, resizing and theme changes never reshuffle the sky.
-    [ThreadStatic] private static SKPoint[]? _points;
+    // Avalonia can replay the same draw operation several times between animation ticks.
+    // Keep one bounded, render-thread-local layer. It holds no view or graphics context.
+    [ThreadStatic] private static SkyLayer? _layer;
     private const int Batch = 224;
+    private const int MaxPixels = 1600 * 1000;
     private static readonly float[] Noise = MakeNoise();
+    private static readonly (float Angle, float Sin, float Cos)[] Angles = MakeAngles();
+
+    private static (float, float, float)[] MakeAngles()
+    {
+        var angles = new (float, float, float)[22 * Batch];
+        for (int i = 0; i < angles.Length; i++)
+        {
+            float a = MathF.PI * (.026f + .948f * (i % Batch + Noise[i & 4095]) / Batch);
+            var (s, c) = MathF.SinCos(a);
+            angles[i] = (a, s, c);
+        }
+        return angles;
+    }
+
     private static float[] MakeNoise()
     {
         var random = new Random(7329);
@@ -148,36 +171,121 @@ public sealed class CanadaverseHorizon : Control
         return result;
     }
 
-    internal static void Draw(SKCanvas canvas, float w, float h, float seconds, bool dark)
+    // The return value lets the performance checks detect redundant particle work.
+    internal static bool Draw(SKCanvas canvas, float w, float h, float seconds, bool dark)
     {
-        var points = _points ??= new SKPoint[Batch];
-        float t = seconds * .36f;
-        float x0 = w * (w < 760 ? .70f : .67f);
-        float y0 = h * .955f;
-        float radius = Math.Min(w * .415f, h * .54f);
-        float scale = Math.Clamp(w / 1160, .84f, 1.35f);
-        float intensity = dark ? 1f : .78f;
-        using var pen = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round };
-        void Band(SKColor color, float size, float opacity)
+        if (w < 1 || h < 1) return false;
+        var matrix = canvas.TotalMatrix;
+        float dpi = Math.Max(Math.Abs(matrix.ScaleX), Math.Abs(matrix.ScaleY));
+        float scale = Math.Min(Math.Clamp(dpi, 1, 2), MathF.Sqrt(MaxPixels / (w * h)));
+        int width = Math.Max(1, (int)MathF.Round(w * scale));
+        int height = Math.Max(1, (int)MathF.Round(h * scale));
+        if (_layer == null || !_layer.Matches(width, height, w, h, dark))
         {
-            pen.Color = color.WithAlpha((byte)Math.Clamp(opacity * intensity, 0, 255));
-            pen.StrokeWidth = size * scale;
-            canvas.DrawPoints(SKPointMode.Points, points, pen);
+            var previous = _layer;
+            _layer = new SkyLayer(width, height, w, h, dark);
+            previous?.Dispose();
+        }
+        return _layer.Paint(canvas, seconds);
+    }
+
+    private sealed class SkyLayer : IDisposable
+    {
+        private readonly SKBitmap _corona, _frame;
+        private readonly SKPixmap _basePixels, _pixels;
+        private readonly SKPaint _blit = new() { FilterQuality = SKFilterQuality.Low };
+        private readonly float _w, _h;
+        private readonly bool _dark;
+        private float _time = float.NaN;
+
+        public bool Matches(int width, int height, float w, float h, bool dark) =>
+            _frame.Width == width && _frame.Height == height && _w == w && _h == h && _dark == dark;
+
+        public SkyLayer(int width, int height, float w, float h, bool dark)
+        {
+            (_w, _h, _dark) = (w, h, dark);
+            var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            _corona = new SKBitmap(info);
+            _frame = new SKBitmap(info);
+            using var canvas = new SKCanvas(_corona);
+            canvas.Clear(SKColors.Transparent);
+            var sun = new SKPoint(width * (w < 760 ? .70f : .67f), height * .955f);
+            float radius = Math.Min(width * .415f, height * .54f);
+            using var light = SKShader.CreateRadialGradient(sun, radius * 1.47f,
+                [new SKColor(244, 86, 23, 0), new SKColor(249, 72, 34, 18), new SKColor(255, 133, 46, dark ? (byte)68 : (byte)86),
+                 new SKColor(253, 109, 58, 19), new SKColor(241, 85, 37, 0)],
+                [0f, .53f, .68f, .76f, 1f], SKShaderTileMode.Clamp);
+            using var glow = new SKPaint { Shader = light, IsAntialias = true };
+            canvas.DrawCircle(sun, radius * 1.47f, glow);
+            _basePixels = _corona.PeekPixels();
+            _pixels = _frame.PeekPixels();
         }
 
-        canvas.Save();
-        canvas.ClipRect(new SKRect(0, 0, w, h));
-        // A broad corona and a much narrower band of light where the arc crosses the waves.
-        var sun = new SKPoint(x0, y0);
-        using (var light = SKShader.CreateRadialGradient(sun, radius * 1.47f,
-            [new SKColor(244, 86, 23, 0), new SKColor(249, 72, 34, 18), new SKColor(255, 133, 46, dark ? (byte)68 : (byte)86),
-             new SKColor(253, 109, 58, 19), new SKColor(241, 85, 37, 0)],
-            [0f, .53f, .68f, .76f, 1f], SKShaderTileMode.Clamp))
+        public bool Paint(SKCanvas canvas, float seconds)
         {
-            pen.Shader = light;
-            canvas.DrawCircle(sun, radius * 1.47f, pen);
-            pen.Shader = null;
+            bool refresh = _time != seconds;
+            if (refresh)
+            {
+                var pixels = _pixels.GetPixelSpan<uint>();
+                _basePixels.GetPixelSpan<uint>().CopyTo(pixels);
+                var density = _frame.Width / _w;
+                DrawParticles(pixels, _frame.Width, _frame.Height, _w, density, seconds, _dark);
+                _frame.NotifyPixelsChanged();
+                _time = seconds;
+            }
+            canvas.DrawBitmap(_frame, new SKRect(0, 0, _w, _h), _blit);
+            return refresh;
         }
+
+        public void Dispose()
+        {
+            _basePixels.Dispose();
+            _pixels.Dispose();
+            _frame.Dispose();
+            _corona.Dispose();
+            _blit.Dispose();
+        }
+    }
+
+    // Tiny round points are cheaper to blend into the layer than to send to the
+    // GPU as thousands of individual anti-aliased shapes. Retain fractional positions.
+    private static void Dot(Span<uint> pixels, int width, int height, float x, float y, float diameter, uint color, float opacity)
+    {
+        float edge = (diameter + 1) * .5f;
+        int left = Math.Max(0, (int)MathF.Ceiling(x - edge - .5f));
+        int top = Math.Max(0, (int)MathF.Ceiling(y - edge - .5f));
+        int right = Math.Min(width - 1, (int)(x + edge - .5f));
+        int bottom = Math.Min(height - 1, (int)(y + edge - .5f));
+        const uint mask = 0x00ff00ff;
+        for (int j = top; j <= bottom; j++)
+        {
+            float dy = j + .5f - y;
+            for (int i = left; i <= right; i++)
+            {
+                float dx = i + .5f - x;
+                float coverage = edge - MathF.Sqrt(dx * dx + dy * dy);
+                if (coverage <= 0) continue;
+                uint alpha = (uint)(Math.Min(1, coverage) * opacity + .5f);
+                uint inverse = 256 - alpha;
+                ref uint dest = ref pixels[j * width + i];
+                // Source-over on premultiplied BGRA. Combine red/blue and green/alpha in parallel.
+                uint rb = ((color & mask) * alpha + (dest & mask) * inverse + 0x800080) >> 8;
+                uint ga = ((color >> 8 & mask) * alpha + (dest >> 8 & mask) * inverse + 0x800080);
+                dest = (rb & mask) | (ga & (mask << 8));
+            }
+        }
+    }
+
+    private static void DrawParticles(Span<uint> pixels, int width, int height, float logicalWidth, float density,
+        float seconds, bool dark)
+    {
+        float w = width, h = height;
+        float t = seconds * .36f;
+        float x0 = w * (logicalWidth < 760 ? .70f : .67f);
+        float y0 = h * .955f;
+        float radius = Math.Min(w * .415f, h * .54f);
+        float scale = Math.Clamp(logicalWidth / 1160, .84f, 1.35f) * density;
+        float intensity = dark ? 1f : .78f;
         var amber = new SKColor(255, 151, 57);
         var gold = new SKColor(255, 203, 112);
         var fire = new SKColor(255, 91, 43);
@@ -189,18 +297,19 @@ public sealed class CanadaverseHorizon : Control
         for (int k = 0; k < 22; k++)
         {
             bool rim = k < 10;
+            uint color = (uint)(k < 2 ? gold : k < 9 ? amber : fire);
+            float diameter = (k < 2 ? 1.95f : 1.35f) * scale;
+            float alpha = (rim ? 115 - 5 * k : 42 - k) * intensity;
             for (int i = 0; i < Batch; i++)
             {
                 int n = (k * Batch + i) & 4095;
-                float angle = MathF.PI * (.026f + .948f * (i + Noise[n]) / Batch);
-                float heat = .5f + .5f * MathF.Sin(12 * angle + t + 1.7f * MathF.Sin(7 * angle - t * .57f));
+                var (angle, s, c) = Angles[k * Batch + i];
+                float heat = rim ? .5f + .5f * MathF.Sin(12 * angle + t + 1.7f * MathF.Sin(7 * angle - t * .57f)) : 0;
                 float d = Noise[(n + 1159) & 4095];
                 float r = rim ? .988f + d * d * d * d * (.03f + heat * (k < 6 ? .055f : .21f))
                               : .99f - (k - 9) * .031f + .012f * MathF.Sin(8 * angle + t * .6f + k);
-                var (s, c) = MathF.SinCos(angle);
-                points[i] = new SKPoint(x0 + c * radius * r, y0 - s * radius * r);
+                Dot(pixels, width, height, x0 + c * radius * r, y0 - s * radius * r, diameter, color, alpha);
             }
-            Band(k < 2 ? gold : k < 9 ? amber : fire, k < 2 ? 1.95f : 1.35f, rim ? 115 - 5 * k : 42 - k);
         }
 
         // Two independent travelling wave fronts, with sparse motes carried beyond each crest.
@@ -209,6 +318,10 @@ public sealed class CanadaverseHorizon : Control
             float depth = (row % 16) / 15f;
             bool far = row >= 16;
             float drift = t * (.018f + depth * .009f);
+            float spark = .5f + .5f * MathF.Cos(depth * 6f + t * 2);
+            var tint = far ? (row % 3 == 0 ? ocean : violet) : (row % 4 == 0 ? ocean : aqua);
+            float diameter = (1.25f + .7f * spark) * scale;
+            float alpha = (45 + 58 * spark) * intensity;
             for (int i = 0; i < Batch; i++)
             {
                 int n = (row * 173 + i) & 4095;
@@ -221,23 +334,20 @@ public sealed class CanadaverseHorizon : Control
                 float scatter = Noise[(n + 821) & 4095] - .5f;
                 float spread = Noise[(n + 1607) & 4095];
                 rise += scatter * (.007f + .22f * spread * spread * spread * spread * spread);
-                points[i] = new SKPoint(w * u, h * rise);
+                Dot(pixels, width, height, w * u, h * rise, diameter, (uint)tint, alpha);
             }
-            float spark = .5f + .5f * MathF.Cos(depth * 6f + t * 2);
-            var tint = far ? (row % 3 == 0 ? ocean : violet) : (row % 4 == 0 ? ocean : aqua);
-            Band(tint, 1.25f + .7f * spark, 45 + 58 * spark);
         }
         for (int k = 0; k < 3; k++)
         {
+            float alpha = (52 + 25 * MathF.Sin(t * 2 + k * 2)) * intensity;
+            float diameter = (k == 1 ? 1.15f : 1.85f) * scale;
             for (int i = 0; i < Batch; i++)
             {
                 int n = k * Batch + i;
                 float y = Noise[n] - t * .018f;
                 y -= MathF.Floor(y);
-                points[i] = new SKPoint(w * Noise[n + 1740], h * y);
+                Dot(pixels, width, height, w * Noise[n + 1740], h * y, diameter, (uint)(k == 0 ? gold : aqua), alpha);
             }
-            Band(k == 0 ? gold : aqua, k == 1 ? 1.15f : 1.85f, 52 + 25 * MathF.Sin(t * 2 + k * 2));
         }
-        canvas.Restore();
     }
 }

@@ -55,7 +55,7 @@
             <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Checking terrain sends sample coordinates along this link to Open-Meteo. The estimate excludes buildings and foliage." />
             <StackPanel Orientation="Horizontal" Spacing="12">
               <Button Content="Check terrain" Classes="accent" Command="{Binding Terrain.AnalyzeCommand}" IsEnabled="{Binding !Terrain.IsBusy}" />
-              <ProgressBar Width="88" IsIndeterminate="True" IsVisible="{Binding Terrain.IsBusy}" />
+              <ProgressBar Width="88" IsIndeterminate="{Binding Terrain.IsBusy}" IsVisible="{Binding Terrain.IsBusy}" />
             </StackPanel>
             <TextBlock Text="{Binding Terrain.Status}" TextWrapping="Wrap" />
             <StackPanel Spacing="6" IsVisible="{Binding Terrain.HasResult}">
