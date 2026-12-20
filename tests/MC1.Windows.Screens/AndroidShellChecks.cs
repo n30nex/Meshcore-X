@@ -87,6 +87,13 @@ internal static class AndroidShellChecks
                 Tap(window.GetVisualDescendants().OfType<Button>().Single(b => b.Tag as string == page.ToString()));
                 Check(vm.SelectedNav.Page == page, "More opens " + page);
                 Capture(page.ToString());
+                if (page == Page.Radio)
+                {
+                    var summary = Named("DeviceSummary").Bounds;
+                    var status = Named("DeviceStatus").Bounds;
+                    Check(summary.Width >= 240 && status.Top >= summary.Bottom,
+                        "Radio name has a full row above battery and capacity");
+                }
                 if (page == Page.Settings)
                 {
                     var previous = vm.Settings.SelectedCategory;

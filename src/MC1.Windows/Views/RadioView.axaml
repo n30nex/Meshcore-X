@@ -53,7 +53,7 @@
       <TextBlock x:Name="PageTitle" Text="{l:T 'Radio'}" FontSize="30" FontWeight="Bold" LetterSpacing="-0.6" Margin="6,0,0,8"/>
       <!-- Device header -->
       <Border Classes="glass" Padding="18,15">
-        <Grid ColumnDefinitions="Auto,*,Auto">
+        <Grid x:Name="DeviceHeader" ColumnDefinitions="Auto,*,Auto">
           <Border x:Name="RadioIcon" Width="56" Height="56" CornerRadius="28" VerticalAlignment="Center" Background="{DynamicResource App.LocalTint}">
             <PathIcon Width="28" Height="28" Data="{StaticResource Icon.XcanRadio}" Foreground="{DynamicResource App.Local}" />
           </Border>
@@ -65,15 +65,17 @@
                        IsVisible="{Binding CurrentPresetName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Text="{Binding ConnectionText}" TextWrapping="Wrap" Classes="caption" />
           </StackPanel>
-          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">
-            <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Battery}" Text="{Binding BatteryText}" HorizontalAlignment="Right" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding StorageText}" Classes="caption" HorizontalAlignment="Right" />
-            <TextBlock Text="{Binding Capacity}" Classes="caption" HorizontalAlignment="Right" />
-            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+          <Grid x:Name="DeviceStatus" Grid.Column="2" VerticalAlignment="Center" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <StackPanel x:Name="DeviceMetrics" Spacing="4">
+              <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Battery}" Text="{Binding BatteryText}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding StorageText}" Classes="caption" HorizontalAlignment="Right" />
+              <TextBlock Text="{Binding Capacity}" Classes="caption" HorizontalAlignment="Right" />
+            </StackPanel>
+            <StackPanel x:Name="DeviceActions" Grid.Row="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
               <Button Content="{l:T 'Connect…'}" Command="{Binding OpenConnectCommand}" IsVisible="{Binding !IsConnected}" Classes="accent" />
               <Button Content="{l:T 'Re-sync'}" Command="{Binding ResyncCommand}" IsVisible="{Binding IsConnected}" IsEnabled="{Binding !ClockWork}" />
             </StackPanel>
-          </StackPanel>
+          </Grid>
         </Grid>
       </Border>
       <Border Classes="banner" Margin="0,8,0,0" IsVisible="{Binding ClockNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

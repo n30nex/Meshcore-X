@@ -17,7 +17,24 @@ public partial class RadioView : UserControl
             RadioPage.Margin = new Thickness(12, 6, 12, 20);
             PageTitle.FontSize = 24;
             RadioIcon.IsVisible = false;
-            DeviceSummary.Margin = new Thickness(0, 0, 8, 0);
+            // Keep the device name and model above the live stats, even on narrow phones.
+            DeviceHeader.ColumnDefinitions = new ColumnDefinitions("*");
+            DeviceHeader.RowDefinitions = new RowDefinitions("Auto,Auto");
+            DeviceHeader.RowSpacing = 12;
+            Grid.SetColumn(DeviceSummary, 0);
+            DeviceSummary.Margin = default;
+            Grid.SetColumn(DeviceStatus, 0);
+            Grid.SetRow(DeviceStatus, 1);
+            DeviceStatus.ColumnDefinitions = new ColumnDefinitions("*,Auto");
+            DeviceStatus.ColumnSpacing = 8;
+            DeviceStatus.RowDefinitions = new RowDefinitions("Auto");
+            Grid.SetRow(DeviceActions, 0);
+            Grid.SetColumn(DeviceActions, 1);
+            foreach (var metric in DeviceMetrics.Children.OfType<TextBlock>())
+            {
+                metric.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                metric.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+            }
             KnownRadiosTitle.Text = "SAVED RADIOS";
             SyncClockButton.Content = "Sync clock to phone";
             NewVariable.ColumnDefinitions = new ColumnDefinitions("*,*,Auto");
