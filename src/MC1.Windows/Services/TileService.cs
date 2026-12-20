@@ -50,7 +50,15 @@ public sealed class TileService
         public static TileKey For(string layer, int z, int x, int y) =>
             new(layer, Layer(layer).IsVector ? MapLabelLocalizer.NameLanguage(L.Code) : "", z, x, y);
 
-        public string Folder => Language is "" or MapLabelLocalizer.DefaultLanguageCode ? LayerId : $"{LayerId}-{Language}";
+        // Regenerate old black pattern fills in every language without discarding shared offline vectors.
+        public string Folder
+        {
+            get
+            {
+                var folder = LayerId == "Liberty" ? "Liberty-v2" : LayerId;
+                return Language is "" or MapLabelLocalizer.DefaultLanguageCode ? folder : $"{folder}-{Language}";
+            }
+        }
         public string PathOnDisk => Path.Combine(AppPaths.TileCache, Folder, Z.ToString(), X.ToString(), Y + ".tile");
     }
 

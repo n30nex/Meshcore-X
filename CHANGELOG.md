@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Street · Liberty now draws reeds on wetlands and a light paving pattern on pedestrian areas. Existing preview users get refreshed map images while keeping their saved vector tiles.
 - Pinch and pan the interactive map with two fingers. A second touch no longer opens a marker by accident.
 - Choose **Dark** or **Street · Liberty** from the top left of the map. Both styles use the same offline vector data.
 - Home shows hourly packet counts, when the last packet arrived and a shortcut to the RX log.

@@ -28,7 +28,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Preview16)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_16_PREVIEW</DefineConstants>
-    <Version>1.6.0-xcan.preview.2</Version>
-    <Product>MeshCore-XCAN 1.6 Preview 2</Product>
+    <Version>1.6.0-xcan.preview.3</Version>
+    <Product>MeshCore-XCAN 1.6 Preview 3</Product>
   </PropertyGroup>
 </Project>

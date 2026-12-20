@@ -9,10 +9,10 @@
     <ApplicationId Condition="'$(XcanPublicPreview)' == 'true'">org.canadaverse.meshcore.xcan</ApplicationId>
     <ApplicationTitle>MeshCore-XCAN</ApplicationTitle>
     <ApplicationDisplayVersion>1.5.0-android-preview.1</ApplicationDisplayVersion>
-    <ApplicationDisplayVersion Condition="'$(Preview16)' == 'true'">1.6.0-android-preview.2</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion Condition="'$(Preview16)' == 'true'">1.6.0-android-preview.3</ApplicationDisplayVersion>
     <Version>$(ApplicationDisplayVersion)</Version>
     <ApplicationVersion>1050005</ApplicationVersion>
-    <ApplicationVersion Condition="'$(Preview16)' == 'true'">1060002</ApplicationVersion>
+    <ApplicationVersion Condition="'$(Preview16)' == 'true'">1060003</ApplicationVersion>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormats>apk</AndroidPackageFormats>

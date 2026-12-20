@@ -4,7 +4,7 @@
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
-## Testing 1.6 Preview 2
+## Testing 1.6 Preview 3
 
 These changes are available in the development builds. The public downloads below are still for 1.5.
 
@@ -14,7 +14,7 @@ These changes are available in the development builds. The public downloads belo
 - Chat uses up to 50 of your own loaded messages in that conversation. The radio and repeater consoles keep a short history in memory per target and omit recognized credential commands.
 - In-app alerts fade unless the platform reports reduced motion. Android system notifications keep their normal behaviour.
 
-Build with `-p:Preview16=true` for a separate desktop profile or the Android development package. Android Preview 2 updates the private preview when signed with the same development key.
+Build with `-p:Preview16=true` for a separate desktop profile or the Android development package. Android Preview 3 updates the private preview when signed with the same development key.
 
 ## Get started
 
