@@ -57,11 +57,21 @@ public partial class ConversationView : UserControl
         {
             if (e.Delta.Y != 0) StartUserScroll();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // Record reaching the current end immediately after input. Realizing
+        // the last rows can grow the extent again before ScrollChanged fires.
+        Scroller.AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            if (e.Delta.Y < 0) FollowIfAtEnd();
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End)
                 StartUserScroll();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        Scroller.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key is Key.Down or Key.PageDown or Key.End) FollowIfAtEnd();
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.AddHandler(PointerMovedEvent, (_, e) =>
         {
             if ((_stickToBottom || _readingAnchor != null || _placingMessage) && e.GetCurrentPoint(Scroller).Properties.IsLeftButtonPressed &&
@@ -110,9 +120,14 @@ public partial class ConversationView : UserControl
         var request = _scrollRequest;
         Dispatcher.UIThread.Post(() =>
         {
-            if (_scrollRequest == request && Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y <= 1)
-                SetReadingDistance(0);
+            if (_scrollRequest == request) FollowIfAtEnd();
         }, DispatcherPriority.ContextIdle);
+    }
+
+    private void FollowIfAtEnd()
+    {
+        if (!_placingMessage && Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y <= 1)
+            SetReadingDistance(0);
     }
 
     private bool _phoneLayout;

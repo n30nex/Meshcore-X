@@ -439,5 +439,31 @@ internal static class ChatNavigationChecks
         Receive(2, 6);
         CheckLatest(6);
         Console.WriteLine("PASS Unread #ykf restores older history and wheeling to the bottom clears the jump button");
+
+        int seq = 7;
+        foreach (int slot in new[] { 2, 0 })
+        {
+            Select(slot);
+            window.MouseMove(point);
+            window.MouseWheel(point, new Vector(0, 1));
+            Paint(window);
+            var near = FirstVisible();
+            if (Remaining() is <= 1 or > 120 || jump.IsEffectivelyVisible)
+                throw new InvalidOperationException("A single wheel step should leave the end without showing the generic jump");
+            Receive(slot, seq++);
+            CheckReading(near, "a message one step from the bottom", 1);
+            main.Navigate(Page.Home);
+            Paint(window);
+            Receive(slot, seq++);
+            main.Navigate(Page.Chats);
+            Paint(window);
+            CheckReading(near, "returning from Home with another message", 2);
+            window.MouseMove(point);
+            window.MouseWheel(point, new Vector(0, -80));
+            CheckLatest(seq - 1);
+            Receive(slot, seq++);
+            CheckLatest(seq - 1);
+            Console.WriteLine($"PASS Channel {slot} follows the remeasured end after catching up from Home");
+        }
     }
 }
