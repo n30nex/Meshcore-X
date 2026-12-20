@@ -48,6 +48,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
 
     public ConnectViewModel()
     {
+        BleDevices.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasBluetoothDevices));
         BluetoothSupported = AppHost.Bluetooth is not null;
         foreach (var r in Core.Settings.Current.RecentConnections)
         {
@@ -71,6 +72,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
         };
     }
 
+    public bool HasBluetoothDevices => BleDevices.Count != 0;
     public bool SerialSupported => !OperatingSystem.IsAndroid();
     public bool UsesSavedPin => OperatingSystem.IsWindows();
     public string PortPrompt => Ports.Count == 0 ? L.T("No serial ports found") : L.T("Choose a serial port");

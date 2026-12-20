@@ -5,11 +5,11 @@
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.CliView"
              x:DataType="vm:CliViewModel">
-  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="24,18,24,16">
+  <Grid x:Name="TerminalPage" RowDefinitions="Auto,Auto,*,Auto" Margin="24,18,24,16">
     <Grid x:Name="Heading" ColumnDefinitions="*,Auto">
       <StackPanel>
         <TextBlock Classes="pagetitle" Text="{l:T 'CLI Terminal'}" />
-        <TextBlock Classes="hint" Text="{l:T 'Run commands on your radio, or on a repeater/room you are signed in to as admin. ↑/↓ history · Tab completes.'}" />
+        <TextBlock x:Name="CommandHint" Classes="hint" Text="{l:T 'Run commands on your radio, or on a repeater/room you are signed in to as admin. ↑/↓ history · Tab completes.'}" />
       </StackPanel>
       <Button Grid.Column="1" Content="{l:T 'Clear'}" Command="{Binding ClearOutputCommand}" VerticalAlignment="Center" />
     </Grid>
@@ -43,7 +43,7 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <TextBlock Text="{Binding Prompt}" Classes="mono" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
+        <TextBlock x:Name="DevicePrompt" Text="{Binding Prompt}" Classes="mono" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
         <TextBox x:Name="InputBox" Grid.Column="1" Text="{Binding Input}" Classes="mono" Watermark="{l:T 'Type a command (help)'}" />
         <Button Grid.Column="2" Classes="accent" Margin="8,0,0,0" Command="{Binding SubmitCommand}" IsEnabled="{Binding !IsBusy}">
           <Panel>

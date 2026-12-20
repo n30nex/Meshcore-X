@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Animation;
+using Avalonia.Controls.Documents;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Controls.Templates;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
@@ -26,6 +29,16 @@ internal sealed class MobileDialogs : Grid, IDialogService
         // The generic template can match null selections in unrelated ComboBoxes.
         DataTemplates.Add(new FuncDataTemplate(item => item is RegionPickerViewModel,
             (_, _) => new Views.Mobile.RegionPicker()));
+        DataTemplates.Add(new FuncDataTemplate(item => item is ConnectViewModel,
+            (_, _) => new Views.Mobile.Connect()));
+        var styles = new Uri("avares://MeshCoreOne/Styles/Phone.axaml");
+        Styles.Add(new StyleInclude(styles) { Source = styles });
+        // Apply the bundled family only to the workspace. The Android compositor
+        // still uses its platform default, including for early startup diagnostics.
+        var face = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter");
+        if (FontManager.Current.TryGetGlyphTypeface(new Typeface(face), out _))
+            SetValue(TextElement.FontFamilyProperty, face);
+        SetValue(TextElement.FontSizeProperty, 14d);
         Children.Add(content);
         this[!BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("App.Background");
     }
@@ -48,11 +61,11 @@ internal sealed class MobileDialogs : Grid, IDialogService
         };
         card[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("App.Surface");
         var area = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(18,8,10,4) };
-        header.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, FontSize = 18, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(18,8,12,8) };
+        header.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, FontSize = 20, FontWeight = FontWeight.Bold, LetterSpacing = -0.3, VerticalAlignment = VerticalAlignment.Center });
         var close = new Button { Content = "×", FontSize = 24, MinHeight = 44, MinWidth = 44, HorizontalContentAlignment = HorizontalAlignment.Center };
         Avalonia.Automation.AutomationProperties.SetName(close, L.T("Close"));
-        close.Classes.Add("link");
+        close.Classes.Add("phoneDismiss");
         SetColumn(close, 1);
         header.Children.Add(close);
         area.Children.Add(header);
@@ -84,7 +97,16 @@ internal sealed class MobileDialogs : Grid, IDialogService
         close.Click += (_, _) => Back();
         if (canClose) prop!.SetValue(model, new Action(Finish));
         _back.Add(Back);
+        if (AppHost.SystemAnimationsEnabled?.Invoke() == true)
+        {
+            card.Opacity = 0.4;
+            card.Transitions = new Transitions
+            {
+                new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(145) }
+            };
+        }
         Children.Add(layer);
+        card.Opacity = 1;
         close.Focus();
         return done.Task;
     }

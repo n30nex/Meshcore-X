@@ -16,6 +16,9 @@ public partial class CliView : UserControl
         SizeChanged += (_, e) =>
         {
             if (this.FindAncestorOfType<MobileShell>() == null) return;
+            TerminalPage.Margin = new Avalonia.Thickness(12, 6, 12, 8);
+            CommandHint.Text = "Choose a radio or a remote node.";
+            DevicePrompt.IsVisible = e.NewSize.Width >= 440;
             Heading.IsVisible = e.NewSize.Height > 360;
             Destination.IsVisible = e.NewSize.Height > 170;
             Destination.ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto");

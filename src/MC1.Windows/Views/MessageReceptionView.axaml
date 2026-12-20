@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:MC1.Windows.Views"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.MessageReceptionView"
@@ -59,6 +60,39 @@
     <Style Selector="Ellipse.source.local"><Setter Property="Fill" Value="{DynamicResource App.Local}"/></Style>
     <Style Selector="ItemsControl.relayLinks.expanded" x:DataType="vm:ReceptionRow">
       <Setter Property="ItemsSource" Value="{Binding Hops}"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.link, views|MobileShell ToggleButton.chip, views|MobileShell ComboBox">
+      <Setter Property="MinHeight" Value="44"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.link, views|MobileShell ToggleButton.chip">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell ToggleButton.chip">
+      <Setter Property="CornerRadius" Value="22"/>
+      <Setter Property="Padding" Value="12,4"/>
+    </Style>
+    <Style Selector="views|MobileShell TextBlock.hint, views|MobileShell TextBlock.caption">
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.action, views|MobileShell ToggleButton.action">
+      <Setter Property="MinHeight" Value="52"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.action PathIcon, views|MobileShell ToggleButton.action PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+    </Style>
+    <Style Selector="views|MobileShell ToggleButton.action:checked PathIcon">
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="views|MobileShell ctl|ReceptionMiniMap">
+      <Setter Property="MaxHeight" Value="158"/>
+    </Style>
+    <Style Selector="views|MobileShell ComboBox">
+      <Setter Property="ItemTemplate">
+        <DataTemplate x:DataType="vm:ArrivalChoice">
+          <TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis" MaxLines="1" FontSize="14"/>
+        </DataTemplate>
+      </Setter>
     </Style>
   </UserControl.Styles>
   <ScrollViewer x:Name="DetailsScroll" HorizontalScrollBarVisibility="Disabled">

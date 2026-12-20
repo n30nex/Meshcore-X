@@ -74,7 +74,8 @@ public partial class SettingsView : UserControl
 
     private void ApplyLayout(double width)
     {
-        var narrow = width < NarrowWidth;
+        var phone = this.FindAncestorOfType<MobileShell>() is not null;
+        var narrow = phone || width < NarrowWidth;
         if (!narrow) NavHost.Width = width < 900 ? 212 : 238;
         if (_narrow == narrow) return;
         _narrow = narrow;
@@ -93,6 +94,19 @@ public partial class SettingsView : UserControl
             Grid.SetColumn(PageScroller, 0);
             Grid.SetColumnSpan(PageScroller, 2);
             PageHost.Margin = new Thickness(16, 16, 16, 24);
+            if (phone)
+            {
+                Root.Classes.Set("phone", true);
+                // Give search its own line so it stays usable even with the clear button visible.
+                DockPanel.SetDock(CompactCategory, Dock.Top);
+                CompactCategory.Width = double.NaN;
+                CompactCategory.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+                CompactCategory.MinHeight = SettingSearch.MinHeight = 48;
+                CompactCategory.Margin = new Thickness(0, 0, 0, 6);
+                SettingSearch.VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center;
+                NavHost.Padding = new Thickness(6);
+                PageHost.Margin = new Thickness(12, 10, 12, 24);
+            }
         }
         else
         {

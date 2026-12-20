@@ -64,7 +64,19 @@ public partial class MapView : UserControl
     {
         if (size.Width <= 0 || size.Height <= 0) return;
         if (previousWidth <= 0) ShowTools.IsChecked = false;
+        MapPage.Classes.Set("phone", true);
+        MapRail.Margin = new Thickness(6);
         MapTools.Margin = new Thickness(6, 6, 68, 8);
+        ToolCard.Padding = new Thickness(7);
+        if (SearchRow.RowDefinitions.Count == 0)
+        {
+            SearchRow.RowDefinitions = new RowDefinitions("Auto,Auto");
+            SearchRow.RowSpacing = 6;
+            SearchBox.MinHeight = LayersButton.MinHeight = 48;
+            Grid.SetColumn(LayersButton, 0);
+            Grid.SetColumnSpan(LayersButton, 3);
+            Grid.SetRow(LayersButton, 1);
+        }
         ToolCard.Width = Math.Clamp(size.Width - MapTools.Margin.Left - MapTools.Margin.Right, 1, 342);
         SelectionCard.Width = Math.Clamp(size.Width - 16, 1, 340);
         SelectionCard.Margin = new Thickness(8);

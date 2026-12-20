@@ -8,27 +8,27 @@
   <Grid Margin="12,2,12,8">
     <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="6" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
-        <ToggleSwitch OnContent="{l:T 'Logging'}" OffContent="{l:T 'Logging off'}" IsChecked="{Binding LoggingEnabled}"/>
+        <ToggleSwitch OnContent="{l:T 'Logging'}" MinHeight="48" MinWidth="0" OffContent="{l:T 'Logging'}" IsChecked="{Binding LoggingEnabled}"/>
         <ToggleButton Grid.Column="1" IsChecked="{Binding Paused}" AutomationProperties.Name="{l:T 'Pause live updates'}"
-                      MinHeight="44" MinWidth="44" CornerRadius="22" HorizontalContentAlignment="Center">
+                      MinHeight="48" VerticalContentAlignment="Center" MinWidth="48" CornerRadius="22" HorizontalContentAlignment="Center">
           <Panel>
             <PathIcon Classes="small" Data="{StaticResource Icon.Pause}" IsVisible="{Binding !Paused}"/>
             <PathIcon Classes="small" Data="{StaticResource Icon.Play}" IsVisible="{Binding Paused}"/>
           </Panel>
         </ToggleButton>
-        <Button Grid.Column="2" Classes="icon" Command="{Binding ExportCommand}" MinHeight="44" MinWidth="44"
+        <Button Grid.Column="2" Classes="icon" Command="{Binding ExportCommand}" MinHeight="48" VerticalContentAlignment="Center" MinWidth="48"
                 AutomationProperties.Name="{l:T 'Export CSV…'}">
           <PathIcon Data="{StaticResource Icon.Download}"/>
         </Button>
-        <Button Grid.Column="3" Content="{l:T 'Clear'}" Classes="danger" Command="{Binding ClearCommand}" MinHeight="44"/>
+        <Button Grid.Column="3" Content="{l:T 'Clear'}" Classes="danger" Command="{Binding ClearCommand}" MinHeight="48" VerticalContentAlignment="Center"/>
       </Grid>
-      <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-        <ComboBox ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" MinWidth="124" MaxWidth="160" MinHeight="42">
+      <Grid Grid.Row="1" ColumnDefinitions="0.9*,1.1*" ColumnSpacing="8">
+        <ComboBox ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" HorizontalAlignment="Stretch" MinHeight="48" VerticalContentAlignment="Center" CornerRadius="16">
           <ComboBox.ItemTemplate>
             <DataTemplate><TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" TextTrimming="CharacterEllipsis"/></DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <TextBox Grid.Column="1" Watermark="{l:T 'Search'}" Text="{Binding Search}" MinHeight="42"/>
+        <TextBox Grid.Column="1" Watermark="{l:T 'Search'}" Text="{Binding Search}" MinHeight="48" VerticalContentAlignment="Center" CornerRadius="16"/>
       </Grid>
       <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
         <TextBlock Classes="caption" Text="{Binding CountText}"/>
@@ -39,13 +39,14 @@
       <ListBox x:Name="Packets" Classes="plain" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:RxLogRow">
-            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="3" Margin="2">
+            <Border BorderBrush="{DynamicResource Glass.Hairline}" BorderThickness="0,0,0,1" Padding="2,4,2,9">
+            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                 <Ellipse Width="9" Height="9" Fill="{Binding TypeColor, Converter={x:Static conv:HexBrushConverter.Instance}}"/>
-                <TextBlock Grid.Column="1" Text="{Binding Type}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Grid.Column="2" Text="{Binding Time}" Classes="mono caption"/>
+                <TextBlock Grid.Column="1" Text="{Binding Type}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="{Binding Time}" FontSize="12" VerticalAlignment="Center" Classes="mono caption"/>
               </Grid>
-              <TextBlock Grid.Row="1" Text="{Binding Summary}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Row="1" Text="{Binding Summary}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
               <WrapPanel Grid.Row="2">
                 <TextBlock Text="{Binding Route}" Classes="caption" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding Hops, StringFormat='Hops {0}'}" Classes="caption" Margin="0,0,8,0"/>
@@ -53,6 +54,7 @@
                 <TextBlock Text="{Binding Rssi, StringFormat='RSSI {0}'}" Classes="caption"/>
               </WrapPanel>
             </Grid>
+            </Border>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
@@ -61,11 +63,11 @@
     <Border Classes="card" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Grid RowDefinitions="Auto,*" RowSpacing="10">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-          <Button Classes="icon" MinWidth="44" MinHeight="44" Click="Back" AutomationProperties.Name="{l:T 'Back'}">
+          <Button Classes="icon" MinWidth="48" MinHeight="48" VerticalContentAlignment="Center" Click="Back" AutomationProperties.Name="{l:T 'Back'}">
             <PathIcon Data="{StaticResource Icon.ArrowLeft}"/>
           </Button>
           <TextBlock Grid.Column="1" Classes="h3" Text="{l:T 'Packet details'}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-          <Button Grid.Column="2" Classes="link" MinHeight="44" Content="{l:T 'Copy'}" Command="{Binding CopyDetailCommand}"/>
+          <Button Grid.Column="2" Classes="link" MinHeight="48" VerticalContentAlignment="Center" Content="{l:T 'Copy'}" Command="{Binding CopyDetailCommand}"/>
         </Grid>
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
           <SelectableTextBlock Text="{Binding DetailText}" Classes="mono" FontSize="13" TextWrapping="Wrap"/>

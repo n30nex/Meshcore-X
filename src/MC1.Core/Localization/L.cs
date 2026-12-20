@@ -129,8 +129,15 @@ public static class L
     }
 
     /// <summary>The text in the app's language (the English text when there's no translation).</summary>
-    public static string T(string english) =>
-        s_table.TryGetValue(english, out var e) && e.Text is { } t ? t : english;
+    public static string T(string english)
+    {
+        if (s_table.TryGetValue(english, out var e) && e.Text is { } t) return t;
+        if (!OperatingSystem.IsAndroid()) return english;
+        // Adapt untranslated interface copy before inserting names and message text.
+        return english.Replace("this PC", "this device", StringComparison.Ordinal)
+                      .Replace("This PC", "This device", StringComparison.Ordinal)
+                      .Replace("Check that Windows shows", "Check that Android shows", StringComparison.Ordinal);
+    }
 
     /// <summary>A translated format string ("{0} is on the {1} preset.") filled in.</summary>
     public static string F(string english, params object?[] args)

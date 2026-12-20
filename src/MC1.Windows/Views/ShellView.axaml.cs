@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Animation;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -44,19 +46,17 @@ public partial class ShellView : UserControl
             FullName.IsVisible = e.NewSize.Width >= 640;
             ShortName.IsVisible = !FullName.IsVisible;
             StatusCaption.MaxWidth = e.NewSize.Width < 640 ? 92 : 159;
-            TabStrip.Classes.Set("short", e.NewSize.Height < 640);
+            TabStrip.Classes.Set("short", e.NewSize.Height < (mobile ? 480 : 640));
             if (mobile)
             {
                 // The IME can leave very little room, especially in landscape.
                 Header.IsVisible = e.NewSize.Height >= 460;
                 TabStrip.IsVisible = e.NewSize.Height >= 360;
-                ShortName.IsVisible = !FullName.IsVisible && e.NewSize.Width >= 430;
-                ConnectionArrow.IsVisible = e.NewSize.Width >= 400;
+                ShortName.IsVisible = !FullName.IsVisible && e.NewSize.Width >= 360;
+                ConnectionArrow.IsVisible = e.NewSize.Width >= 480;
+                RegionCaption.MaxWidth = Math.Clamp(e.NewSize.Width - (ShortName.IsVisible ? 268 : 224), 52, 106);
                 if (e.NewSize.Width < 640)
-                {
-                    RegionCaption.MaxWidth = Math.Clamp(e.NewSize.Width - 229, 50, 100);
-                    StatusCaption.MaxWidth = Math.Clamp(e.NewSize.Width - (ShortName.IsVisible ? 362 : 285), 47, 135);
-                }
+                    StatusCaption.MaxWidth = Math.Clamp(e.NewSize.Width - (ShortName.IsVisible ? 315 : 273), 47, 135);
             }
         };
         ConnectionLayer.PropertyChanged += (_, e) =>
@@ -80,19 +80,64 @@ public partial class ShellView : UserControl
 
     internal bool InForeground { set => Horizon.InForeground = value; }
 
+    private static void RevealMobile(Control target)
+    {
+        if (AppHost.SystemAnimationsEnabled?.Invoke() != true || !target.IsEffectivelyVisible) return;
+        target.Transitions = null;
+        target.Opacity = .78;
+        target.Transitions = new Transitions
+        {
+            new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(155) }
+        };
+        target.Opacity = 1;
+    }
+
+    private void ToastAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is not Border toast || !More.IsVisible) return;
+        toast.BoxShadow = Avalonia.Media.BoxShadows.Parse("0 0 16 1 #5766C6FF");
+        toast.BorderThickness = new Thickness(1);
+        RevealMobile(toast);
+    }
+
     private void ConfigurePhone()
     {
-        Header.Height = 52;
+        ActivePage.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ContentControl.ContentProperty && ActivePage.IsLoaded) RevealMobile(ActivePage);
+        };
+        ConnectionLayer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ConnectionLayer.IsVisible) RevealMobile(ConnectionCard);
+        };
+        Header.Height = 56;
         Header.Margin = new Thickness(10, 0);
-        ConnectionButton.Padding = new Thickness(9, 6);
+        BrandMark.Width = BrandMark.Height = 30;
+        BrandMark.Margin = new Thickness(0, 0, 6, 0);
+        ShortName.FontSize = 15;
+        SearchButton.Margin = new Thickness(0, 0, 6, 0);
+        ConnectionButton.Padding = new Thickness(8, 6);
+        LinkHalo.IsVisible = true;
         RegionCaption.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
         ConnectionDetails.Spacing = 5;
-        SearchButton.MinHeight = SearchButton.MinWidth = ConnectionButton.MinHeight = 44;
-        TabStrip.Margin = new Thickness(6, 2, 6, 6);
-        TabStrip.Padding = new Thickness(3);
+        SearchButton.MinHeight = SearchButton.MinWidth = ConnectionButton.MinHeight = 48;
+        TabStrip.Margin = new Thickness(8, 2, 8, 8);
+        TabStrip.Padding = new Thickness(4);
+        TabStrip.CornerRadius = new CornerRadius(28);
+        TabBar.ItemTemplate = (IDataTemplate)Resources["PhoneTab"]!;
+        // Re-read the motion preference on interaction, including after a settings change.
+        void UpdateMotion() => TabStrip.Classes.Set("motion",
+            Horizon.InForeground && AppHost.SystemAnimationsEnabled?.Invoke() == true);
+        TabStrip.AddHandler(PointerPressedEvent, (_, _) => UpdateMotion(), RoutingStrategies.Tunnel);
+        MobileActions.AddHandler(PointerPressedEvent, (_, _) => UpdateMotion(), RoutingStrategies.Tunnel);
+        TabBar.SelectionChanged += (_, _) => More.Classes.Set("chosen",
+            TabBar.SelectedItem is NavItem { Page: Page.Tools or Page.Radio or Page.Settings or Page.CoreScope });
         TabColumns.ColumnDefinitions = new ColumnDefinitions("4*,*");
         More.IsVisible = MobileActions.IsVisible = true;
         RadioLink.IsVisible = false;
+        MenuTitle.Text = L.T("More");
+        MenuContent.Spacing = 8;
+        ClosePanel.MinWidth = ClosePanel.MinHeight = 48;
         // Preserve the desktop selection and unread bindings. Less frequent pages live in More.
         TabBar.ContainerPrepared += (_, e) =>
         {

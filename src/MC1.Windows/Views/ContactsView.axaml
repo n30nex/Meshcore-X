@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="using:MC1.Windows.Localization"
+             xmlns:views="using:MC1.Windows.Views"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:m="using:MC1.Core.Models"
              xmlns:conv="using:MC1.Windows.Converters"
@@ -33,6 +34,22 @@
       <Setter Property="MinHeight" Value="33"/>
       <Setter Property="CornerRadius" Value="17"/>
     </Style>
+    <Style Selector="TextBlock.personTitle"><Setter Property="FontSize" Value="15"/></Style>
+    <Style Selector="TextBlock.filterName"><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="views|MobileShell ToggleButton.directorySegment">
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="CornerRadius" Value="21"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell ToggleButton.directorySegment:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
+    </Style>
+    <Style Selector="views|MobileShell TextBox">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="10,6"/>
+    </Style>
+    <StyleInclude Source="avares://MeshCoreOne/Views/PhoneDirectoryStyles.axaml"/>
   </UserControl.Styles>
   <Grid x:Name="Split" ColumnDefinitions="380,10,*" Margin="12,6,12,12">
     <Border x:Name="DirectoryPane" Classes="glass" ClipToBounds="True">
@@ -95,10 +112,10 @@
             </TextBox.InnerLeftContent>
           </TextBox>
           <!-- Filter bubbles, like the Chats list -->
-          <ListBox DockPanel.Dock="Top" Classes="filterchips" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding TypeFilter}" Margin="10,0,10,6">
+          <ListBox DockPanel.Dock="Top" Classes="filterchips phoneStrip" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding TypeFilter}" Margin="10,0,10,6">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" FontSize="12" />
+                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" Classes="filterName" />
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
@@ -139,13 +156,13 @@
                   <StackPanel Grid.Column="1" Margin="12,0,6,0" Spacing="2" VerticalAlignment="Center">
                     <Grid ColumnDefinitions="Auto,*">
                       <PathIcon Classes="tiny" Margin="0,0,4,0" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" Classes="personTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     </Grid>
                     <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="3">
                     <TextBlock Text="{Binding Heard}" Classes="tertiary" HorizontalAlignment="Right" />
-                    <Border Classes="badge" HorizontalAlignment="Right" IsVisible="{Binding HasUnread}" ToolTip.Tip="{l:T 'Unread messages'}">
+                    <Border Classes="badge unread" HorizontalAlignment="Right" IsVisible="{Binding HasUnread}" ToolTip.Tip="{l:T 'Unread messages'}">
                       <TextBlock Text="{Binding UnreadText}" />
                     </Border>
                   </StackPanel>
@@ -205,7 +222,7 @@
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <ctl:Avatar Size="42" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" Opacity="0.85" />
                   <StackPanel Grid.Column="1" Margin="12,0,6,0" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Text="{Binding Name}" Classes="personTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">

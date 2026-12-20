@@ -31,6 +31,8 @@ public partial class ConversationView : UserControl
         };
         AttachedToVisualTree += (_, _) =>
         {
+            if (OperatingSystem.IsAndroid() || this.FindAncestorOfType<MobileShell>() is not null)
+                UsePhoneLayout();
             _clock.Start();
             if (_vm != null) _vm.LeavingChat += RememberPosition;
         };
@@ -62,6 +64,34 @@ public partial class ConversationView : UserControl
             UpdateJump(distance);
         };
         Scroller.SizeChanged += (_, _) => { if (_stickToBottom && !_placingMessage) ScrollToEnd(); };
+    }
+
+    private bool _phoneLayout;
+
+    private void UsePhoneLayout()
+    {
+        if (_phoneLayout) return;
+        _phoneLayout = true;
+        ThreadHeader.Padding = new Thickness(4, 6);
+        MessageList.Margin = new Thickness(10, 0);
+        JumpButton.Height = 44;
+        JumpButton.CornerRadius = new CornerRadius(22);
+        PlusMenu.MaxWidth = ContactPanel.MaxWidth = EmojiPanel.MaxWidth = 256;
+
+        // Keep the type in the header. Slot, scope and route remain in conversation details.
+        ChatSubtitle.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(ConversationViewModel.Subtitle))
+        {
+            Converter = new Avalonia.Data.Converters.FuncValueConverter<string, string>(
+                text => text?.Split(" · ", 2)[0] ?? "")
+        });
+
+        // Advanced mode gets its own status line instead of squeezing it between actions.
+        AdvancedBar.Padding = new Thickness(7, 2);
+        AdvancedActions.RowDefinitions = new RowDefinitions("Auto,Auto");
+        Grid.SetRow(AdvancedStatus, 1);
+        Grid.SetColumn(AdvancedStatus, 0);
+        Grid.SetColumnSpan(AdvancedStatus, 5);
+        AdvancedStatus.Margin = new Thickness(6, 0, 6, 5);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

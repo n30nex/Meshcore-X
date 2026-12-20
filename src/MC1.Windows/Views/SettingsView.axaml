@@ -100,6 +100,34 @@
     <Style Selector="ListBox.catnav ListBoxItem:selected TextBlock">
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <!-- The picker supplies the page title. Keep named jump targets in the tree. -->
+    <Style Selector="Grid.phone StackPanel.page > TextBlock.h2">
+      <Setter Property="FontSize" Value="20"/>
+      <Setter Property="Margin" Value="4,0"/>
+    </Style>
+    <Style Selector="Grid.phone ctl|SettingRow">
+      <Setter Property="WrapWidth" Value="220"/>
+    </Style>
+    <Style Selector="Grid.phone ToggleSwitch">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="Margin" Value="0,0,-8,0"/>
+      <Setter Property="RenderTransform" Value="scale(1.08)"/>
+    </Style>
+    <Style Selector="Grid.phone Border.group">
+      <Setter Property="Padding" Value="14,4"/>
+    </Style>
+    <Style Selector="Grid.phone ctl|SettingRow > ComboBox, Grid.phone ctl|SettingRow Button">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="Grid.phone ctl|SettingRow > ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Grid.phone NumericUpDown">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="Grid.phone TextBlock.hint">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
   </UserControl.Styles>
 
   <Grid x:Name="Root" ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
@@ -315,7 +343,7 @@
           <TextBlock Classes="h2" Text="{l:T 'Chats'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_SendOnEnter" Title="{l:T 'Enter sends'}" Hint="{l:T 'Off: Ctrl+Enter sends'}"><ToggleSwitch IsChecked="{Binding SendOnEnter}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_SendOnEnter" Title="{l:T 'Enter sends'}" Hint="{Binding SendOnEnterHint}"><ToggleSwitch IsChecked="{Binding SendOnEnter}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowLinkPreviews" Title="{l:T 'Link previews'}"><ToggleSwitch IsChecked="{Binding ShowLinkPreviews}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowInlineImages" Title="{l:T 'Pictures in chats'}" Hint="{l:T 'Show linked images'}"><ToggleSwitch IsChecked="{Binding ShowInlineImages}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowMapPreviews" Title="{l:T 'Map previews'}" Hint="{l:T 'For shared coordinates'}"><ToggleSwitch IsChecked="{Binding ShowMapPreviews}" /></ctl:SettingRow>

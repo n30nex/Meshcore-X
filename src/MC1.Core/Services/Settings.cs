@@ -58,7 +58,7 @@ public sealed class AppSettings
     public bool ShowInlineImages { get; set; } = true;
     public bool ShowMapPreviews { get; set; } = true;
     public bool ShowHeardRepeats { get; set; } = true;
-    public bool SendOnEnter { get; set; } = true;
+    public bool SendOnEnter { get; set; } = !OperatingSystem.IsAndroid();
     public bool UseTwentyFourHourTime { get; set; }
     /// <summary>Direct message attempts on the contact's known path (1–4), see <see cref="DmSendBudget"/>.</summary>
     public int DmDirectAttempts { get; set; } = DmSendBudget.DefaultDirectAttempts;

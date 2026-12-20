@@ -28,6 +28,17 @@ internal static class AndroidShellChecks
             Check(!dialogs.DataTemplates.Any(t => t.Match(null)),
                 "An empty radio preset does not open a nested region picker");
             Capture("home");
+            var connect = new ConnectViewModel { TabIndex = 0 };
+            var prompt = dialogs.ShowDialog(connect, "Connect to a radio");
+            pump(200);
+            Check(window.GetVisualDescendants().OfType<MC1.Windows.Views.Mobile.Connect>().Any(),
+                "Phone uses its compact radio picker");
+            Capture("connect");
+            connect.BleDevices.Add(new BleDeviceRow { Address = "001122334455", Name = "Maple Base", Signal = "-54 dBm" });
+            connect.SelectedBle = connect.BleDevices[0];
+            Capture("scan");
+            dialogs.DismissTop();
+            Until(() => prompt.IsCompleted, "Close the connection sheet");
             Tap(Named("More"));
             Check(vm.ConnectionOpen, "More opens the radio menu");
             Capture("menu");
@@ -76,6 +87,16 @@ internal static class AndroidShellChecks
                 Tap(window.GetVisualDescendants().OfType<Button>().Single(b => b.Tag as string == page.ToString()));
                 Check(vm.SelectedNav.Page == page, "More opens " + page);
                 Capture(page.ToString());
+                if (page == Page.Settings)
+                {
+                    var previous = vm.Settings.SelectedCategory;
+                    foreach (var section in vm.Settings.Categories)
+                    {
+                        vm.Settings.SelectedCategory = section;
+                        Capture("settings-" + section.Id);
+                    }
+                    vm.Settings.SelectedCategory = previous;
+                }
             }
             foreach (var tool in vm.Tools.Items)
             {
@@ -134,6 +155,8 @@ internal static class AndroidShellChecks
 
         void Dock(Page page)
         {
+            // Let any pending profile or inspection dismissal finish layout before hit testing.
+            pump(150);
             Tap(Named("TabBar").GetVisualDescendants().OfType<ListBoxItem>()
                 .Single(item => item.DataContext is NavItem tab && tab.Page == page));
             Check(vm.SelectedNav.Page == page, "Dock opens " + page);

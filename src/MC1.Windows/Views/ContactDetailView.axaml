@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="using:MC1.Windows.Localization"
+             xmlns:views="using:MC1.Windows.Views"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:conv="using:MC1.Windows.Converters"
              xmlns:ctl="using:MC1.Windows.Controls"
@@ -33,19 +34,42 @@
     <Style Selector="Button.link">
       <Setter Property="MinHeight" Value="38"/>
     </Style>
+    <Style Selector="views|MobileShell Button.link">
+      <Setter Property="MinHeight" Value="44"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell WrapPanel.profileActions > Button">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="MinHeight" Value="64"/>
+      <Setter Property="Padding" Value="4,6"/>
+    </Style>
+    <Style Selector="views|MobileShell WrapPanel.profileActions TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="views|MobileShell Grid.setting TextBlock, views|MobileShell TextBlock.caption">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="views|MobileShell TextBlock.caption">
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.profileRing">
+      <Setter Property="BoxShadow" Value="0 0 12 2 #374799FF"/>
+    </Style>
   </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="10,12,14,12" MaxWidth="760" HorizontalAlignment="Stretch" Spacing="6">
       <!-- Header -->
-      <Grid ColumnDefinitions="Auto,*" Margin="2,0,40,0">
-        <Border Background="{DynamicResource Glass.Panel}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Rim}"
+      <Grid x:Name="ProfileHeader" ColumnDefinitions="Auto,*" Margin="2,0,40,0">
+        <Border Classes="profileRing" Background="{DynamicResource Glass.Panel}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Rim}"
                 Padding="4" CornerRadius="40" VerticalAlignment="Center">
           <ctl:Avatar Size="66" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
         </Border>
         <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
           <DockPanel>
             <PathIcon DockPanel.Dock="Right" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding Name}" Classes="h1" FontSize="27" FontWeight="Bold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="ContactName" Text="{Binding Name}" Classes="h1" FontSize="27" FontWeight="Bold" TextWrapping="Wrap"/>
           </DockPanel>
           <TextBlock Text="{Binding TypeText}" Classes="secondary" TextWrapping="Wrap"/>
           <WrapPanel>
@@ -59,7 +83,7 @@
       </Grid>
 
       <!-- Actions -->
-      <WrapPanel Classes="profileActions" Margin="0,10,0,0" IsVisible="{Binding !ProfileOnly}">
+      <WrapPanel x:Name="ProfileActions" Classes="profileActions" Margin="0,10,0,0" IsVisible="{Binding !ProfileOnly}">
         <Button Classes="accent" Margin="0,0,8,8" Command="{Binding MessageCommand}" IsVisible="{Binding CanMessage}">
           <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.MessageTextOutline}" Foreground="White" />
@@ -137,7 +161,7 @@
         </DockPanel>
       </Border>
 
-      <Border Classes="card" Padding="18,10,18,14" Margin="0,2,0,4">
+      <Border x:Name="History" Classes="card" Padding="18,10,18,14" Margin="0,2,0,4">
         <StackPanel Spacing="6">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="h3" Foreground="{DynamicResource App.Local}" Text="On this radio · 7 days" TextWrapping="Wrap" VerticalAlignment="Center"/>

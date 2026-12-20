@@ -29,11 +29,27 @@
       <Setter Property="FontSize" Value="16"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style Selector="Panel.phoneComparison ComboBox, Panel.phoneComparison Button, Panel.phoneComparison CheckBox">
+      <Setter Property="MinHeight" Value="44"/>
+    </Style>
+    <Style Selector="Panel.phoneComparison Button">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Panel.phoneComparison Button.zoom">
+      <Setter Property="MinWidth" Value="44"/>
+    </Style>
+    <Style Selector="Panel.phoneComparison ComboBox">
+      <Setter Property="ItemTemplate">
+        <DataTemplate x:DataType="vm:ArrivalChoice">
+          <TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis" MaxLines="1" FontSize="14"/>
+        </DataTemplate>
+      </Setter>
+    </Style>
   </UserControl.Styles>
-  <Panel Margin="16">
+  <Panel x:Name="Surface" Margin="16">
     <ScrollViewer x:Name="Comparison" HorizontalScrollBarVisibility="Disabled">
       <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" MinHeight="560">
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+        <Grid x:Name="PathSelectors" ColumnDefinitions="*,*" ColumnSpacing="12">
           <Border Classes="glass" Padding="14,10" CornerRadius="22">
             <StackPanel Spacing="5">
               <StackPanel Orientation="Horizontal" Spacing="7">
@@ -45,7 +61,7 @@
               <TextBlock Text="{Binding A.Details}" Classes="caption" FontSize="13" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
-          <Border Classes="glass" Grid.Column="1" Padding="14,10" CornerRadius="22">
+          <Border x:Name="SecondPath" Classes="glass" Grid.Column="1" Padding="14,10" CornerRadius="22">
             <StackPanel Spacing="5">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <StackPanel Orientation="Horizontal" Spacing="4">
@@ -68,7 +84,7 @@
                        ToolTip.Tip="Green links connect shared repeaters in the same direction. S numbers identify verified repeaters."/>
           </Grid>
           <TextBlock Text="{Binding Pair.Split}" TextWrapping="Wrap" />
-          <CheckBox IsVisible="{Binding HasEstimates}" IsChecked="{Binding ShowEstimates}"
+          <CheckBox x:Name="Estimates" IsVisible="{Binding HasEstimates}" IsChecked="{Binding ShowEstimates}"
                     Content="Show estimated repeater locations"
                     ToolTip.Tip="These unverified candidates never count as shared relays or appear as identified relays in the PNG."/>
         </StackPanel>

@@ -64,6 +64,44 @@
     <Style Selector="Border.bubble.highlight">
       <Setter Property="BoxShadow" Value="0 0 0 2 #40C8B4" />
     </Style>
+    <Style Selector="TextBlock.messageStamp">
+      <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style Selector="views|MobileShell TextBlock.messageStamp">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell TextBlock.sender, views|MobileShell TextBlock.chatName">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="MaxLines" Value="1"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.reception, views|MobileShell Button.reaction, views|MobileShell Button.link">
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="MinWidth" Value="42"/>
+      <Setter Property="CornerRadius" Value="21"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.reception">
+      <Setter Property="Padding" Value="12,2"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.bubble">
+      <Setter Property="Padding" Value="13,10"/>
+      <Setter Property="MinHeight" Value="42"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.mapBubble">
+      <Setter Property="MaxWidth" Value="202"/>
+      <Setter Property="MaxHeight" Value="128"/>
+    </Style>
+    <!-- Hover buttons shift the text under a fingertip. All actions are in the message menu. -->
+    <Style Selector="StackPanel.hoverActions">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="StackPanel.hoverActions.hovered">
+      <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="views|MobileShell StackPanel.hoverActions.hovered">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
   </UserControl.Styles>
   <Grid x:Name="Workspace" ColumnDefinitions="*,0,0">
   <Border x:Name="ThreadCanvas" ClipToBounds="True" CornerRadius="24" Background="{DynamicResource Glass.Thread}">
@@ -76,7 +114,7 @@
     </Panel>
 
   <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="glassChrome chathead" Padding="9,8" Margin="0,0,0,5">
+    <Border DockPanel.Dock="Top" x:Name="ThreadHeader" Classes="glassChrome chathead" Padding="9,8" Margin="0,0,0,5">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Button x:Name="BackToChats" Classes="icon" IsVisible="{Binding $parent[views:ChatsView].IsNarrow}"
                 Click="BackToChats_OnClick" ToolTip.Tip="Back to chats (Esc)" AutomationProperties.Name="Back to chats">
@@ -92,7 +130,7 @@
                 <PathIcon DockPanel.Dock="Left" Data="{StaticResource Icon.Lock}" Classes="tiny" Margin="0,0,5,0"
                           IsVisible="{Binding !IsBeaconChannel}" AutomationProperties.Name="Beacon unavailable for private chats"
                           ToolTip.Tip="Beacon only checks Public and standard hashtag channels. Direct messages, rooms and custom keys stay private." />
-                <TextBlock Text="{Binding Subtitle}" Classes="caption headsub" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subtitle}" />
+                <TextBlock x:Name="ChatSubtitle" Text="{Binding Subtitle}" Classes="caption headsub" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subtitle}" />
               </DockPanel>
             </StackPanel>
           </Grid>
@@ -136,14 +174,14 @@
       </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Top" Classes="glassChrome" Margin="0,2" Padding="13,4">
+    <Border DockPanel.Dock="Top" x:Name="AdvancedBar" Classes="glassChrome" Margin="0,2" Padding="13,4">
       <Border.IsVisible>
         <MultiBinding Converter="{x:Static BoolConverters.And}">
           <Binding Path="IsBeaconChannel"/>
           <Binding Path="AdvancedMode"/>
         </MultiBinding>
       </Border.IsVisible>
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+      <Grid x:Name="AdvancedActions" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
         <Button Classes="link" Command="{Binding ChooseBeaconRegionCommand}" ToolTip.Tip="Change Beacon region"
                 AutomationProperties.Name="Change Beacon region" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="6">
@@ -151,7 +189,7 @@
             <TextBlock Text="{Binding BeaconRegionLabel}" FontWeight="SemiBold" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <TextBlock Grid.Column="1" Classes="hint" Text="{Binding BeaconStatus}" TextWrapping="NoWrap"
+        <TextBlock x:Name="AdvancedStatus" Grid.Column="1" Classes="hint" Text="{Binding BeaconStatus}" TextWrapping="NoWrap"
                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BeaconStatus}" VerticalAlignment="Center" Margin="8,0" />
         <Button Grid.Column="2" Classes="link" IsVisible="{Binding HasBeaconMatch}" Content="Latest" FontSize="13"
                 ToolTip.Tip="Compare the newest matched message in this chat" Command="{Binding CompareBeaconCommand}"
@@ -182,7 +220,7 @@
           <Grid ColumnDefinitions="Auto,*,Auto">
             <PathIcon Classes="small" Data="{StaticResource Icon.Reply}" Foreground="{DynamicResource App.Accent}" Margin="0,0,8,0" />
             <StackPanel Grid.Column="1">
-              <TextBlock Text="{Binding ReplyingTo.SenderDisplay, StringFormat={l:T 'Replying to {0}'}}" FontWeight="SemiBold" FontSize="12" />
+              <TextBlock Classes="chatName" Text="{Binding ReplyingTo.SenderDisplay, StringFormat={l:T 'Replying to {0}'}}" FontWeight="SemiBold" FontSize="12" />
               <TextBlock Text="{Binding ReplyingTo.Body}" Classes="caption" TextTrimming="CharacterEllipsis" MaxLines="1" />
             </StackPanel>
             <Button Grid.Column="2" Classes="icon" Command="{Binding CancelReplyCommand}" ToolTip.Tip="{l:T 'Cancel reply'}">
@@ -313,7 +351,7 @@
                               <TextBlock Classes="caption" Text="{Binding Name}" Margin="4,6,0,2" />
                               <ItemsControl ItemsSource="{Binding Emoji}">
                                 <ItemsControl.ItemsPanel>
-                                  <ItemsPanelTemplate><WrapPanel Width="330" /></ItemsPanelTemplate>
+                                  <ItemsPanelTemplate><WrapPanel MaxWidth="330" /></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                   <DataTemplate x:DataType="x:String">
@@ -448,7 +486,7 @@
                           <Border IsVisible="{Binding HasQuote}" BorderThickness="3,0,0,0" BorderBrush="{Binding SenderColor, Converter={x:Static conv:HexBrushConverter.Instance}}"
                                   Background="#14000000" CornerRadius="4" Padding="8,4">
                             <StackPanel>
-                              <TextBlock Text="{Binding QuoteName}" FontWeight="SemiBold" FontSize="12" />
+                              <TextBlock Classes="chatName" Text="{Binding QuoteName}" FontWeight="SemiBold" FontSize="12" />
                               <TextBlock Text="{Binding QuoteText}" FontSize="12" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" Opacity="0.85" />
                             </StackPanel>
                           </Border>
@@ -466,12 +504,12 @@
                               <Image Source="{Binding LinkImage}" MaxHeight="180" Stretch="UniformToFill" IsVisible="{Binding LinkImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
                               <StackPanel Margin="10,6">
                                 <TextBlock Text="{Binding LinkTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding LinkHost}" FontSize="11" Opacity="0.75" />
+                                <TextBlock Classes="chatName" Text="{Binding LinkHost}" FontSize="11" Opacity="0.75" />
                               </StackPanel>
                             </StackPanel>
                           </Border>
                           <!-- Map preview -->
-                          <Border IsVisible="{Binding HasMap}" CornerRadius="8" ClipToBounds="True" Width="280" Height="150" HorizontalAlignment="Left"
+                          <Border Classes="mapBubble" IsVisible="{Binding HasMap}" CornerRadius="8" ClipToBounds="True" Width="280" Height="150" HorizontalAlignment="Left"
                                   Cursor="Hand" PointerPressed="MapPreview_OnPointerPressed">
                             <ctl:MapControl IsInteractive="False" ShowAttribution="False" Zoom="13" CenterLatitude="{Binding MapLat, Mode=OneWay}"
                                             CenterLongitude="{Binding MapLon, Mode=OneWay}" Markers="{Binding MapMarkers}" />
@@ -487,7 +525,7 @@
                               <StackPanel Orientation="Horizontal" Spacing="5">
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanBeacon}" IsVisible="{Binding !ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
-                                <TextBlock Text="{Binding ReceptionBadge.Label}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}" />
+                                <TextBlock Text="{Binding ReceptionBadge.Label}" Classes="messageStamp" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}" />
                               </StackPanel>
                             </Button>
                             <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Conversation.AdvancedMode}" Opacity="0.86" VerticalAlignment="Center">
@@ -512,7 +550,7 @@
                               </StackPanel>
                             </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" FontSize="11" Margin="4,0" Foreground="{DynamicResource App.TextSecondary}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" Classes="messageStamp" Margin="4,0" Foreground="{DynamicResource App.TextSecondary}" VerticalAlignment="Center"/>
                             <PathIcon Classes="tiny" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" IsVisible="{Binding IsOutgoing}"
                                       ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding StatusText}" />
                           </WrapPanel>
@@ -543,7 +581,7 @@
                     </Grid>
                     <!-- Hover actions -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0" Spacing="0"
-                                IsVisible="{Binding #Row.IsPointerOver}">
+                                Classes="hoverActions" Classes.hovered="{Binding #Row.IsPointerOver}">
                       <Button Classes="icon" ToolTip.Tip="{l:T 'React'}" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}">
                         <PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" />
                         <Button.Flyout>
@@ -610,7 +648,7 @@
       <Panel>
         <ScrollViewer IsVisible="{Binding Reception, Converter={x:Static ObjectConverters.IsNull}}">
           <StackPanel Spacing="9" Margin="14,8">
-            <TextBlock Text="{Binding InspectedMessage.SenderDisplay}" FontWeight="SemiBold" Foreground="{DynamicResource Xcan.Cyan}"/>
+            <TextBlock Classes="chatName" Text="{Binding InspectedMessage.SenderDisplay}" FontWeight="SemiBold" Foreground="{DynamicResource Xcan.Cyan}"/>
             <TextBlock Text="{Binding InspectedMessage.Body}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
             <TextBlock Text="{Binding InspectedMessage.ReceptionBadge.Label}" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding InspectedMessage.ReceptionBadge.Hint}" Classes="hint" TextWrapping="Wrap"/>

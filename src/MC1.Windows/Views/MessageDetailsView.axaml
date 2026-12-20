@@ -4,8 +4,20 @@
              xmlns:vm="using:MC1.Windows.ViewModels"
              x:Class="MC1.Windows.Views.MessageDetailsView"
              x:DataType="vm:MessageDetailsViewModel">
+  <UserControl.Styles>
+    <Style Selector="StackPanel.phoneDetails TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="StackPanel.phoneDetails Button">
+      <Setter Property="MinHeight" Value="44"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="StackPanel.phoneDetails Border.group">
+      <Setter Property="Padding" Value="12,8"/>
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer>
-    <StackPanel Margin="20,16" Spacing="6">
+    <StackPanel x:Name="Details" Margin="20,16" Spacing="6">
       <Border Classes="card" Padding="12,10">
         <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
       </Border>
@@ -14,7 +26,7 @@
         <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:DetailRow">
-              <Grid ToolTip.Tip="{Binding Hint}" ColumnDefinitions="150,*" MinHeight="30">
+              <Grid Loaded="FitDetailRow" ToolTip.Tip="{Binding Hint}" ColumnDefinitions="150,*" MinHeight="30">
                 <TextBlock Text="{Binding Label}" Classes="secondary" VerticalAlignment="Center" />
                 <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" TextWrapping="Wrap" />
               </Grid>

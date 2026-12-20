@@ -71,7 +71,7 @@ public sealed partial class WorkspaceSearchViewModel : ViewModelBase
         var radio = _radio;
         Selected = null;
         Results = [];
-        Hint = "Searching this PC…";
+        Hint = "Searching…";
         try
         {
             if (q.Length > 0) await Task.Delay(160, token);
@@ -125,7 +125,7 @@ public sealed partial class WorkspaceSearchViewModel : ViewModelBase
             Selected = rows.FirstOrDefault();
             Hint = rows.Count == 0 ? "No matches. Try a different name or phrase."
                 : radio is null ? "Pages and settings · connect a radio to search its history"
-                : "On this PC · up to 5,000 recent messages per chat";
+                : "Up to 5,000 recent messages per chat";
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)

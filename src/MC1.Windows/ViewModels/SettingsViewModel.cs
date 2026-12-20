@@ -344,6 +344,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <summary>Restoring works disconnected, or connected once the radio has synced (its part is then written right away).</summary>
     public bool CanRestore => !IsRadioConnected || Core.Status == LinkStatus.Ready;
     public bool HasPendingRadioWrite => PendingSummary is not null;
+    public string SendOnEnterHint => OperatingSystem.IsAndroid() ? "Turn off to use Enter for a new line." : L.T("Off: Ctrl+Enter sends");
     public bool IsDesktop => !OperatingSystem.IsAndroid();
     public bool HasWindowsIntegration => OperatingSystem.IsWindows();
     public string PlatformDescription => HasWindowsIntegration

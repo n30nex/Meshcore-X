@@ -1,11 +1,59 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="using:MC1.Windows.Localization"
+             xmlns:views="using:MC1.Windows.Views"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:conv="using:MC1.Windows.Converters"
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.ChatsView"
              x:DataType="vm:ChatsViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.personTitle"><Setter Property="FontSize" Value="15"/></Style>
+    <Style Selector="TextBlock.filterName"><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="Border.initialChats"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="views|MobileShell Border.initialChats"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="ListBox#FilterStrip">
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox#FilterStrip.wideFilters">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox#FilterStrip ListBoxItem">
+      <Setter Property="Padding" Value="6,4" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox#FilterStrip.wideFilters ListBoxItem">
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="CornerRadius" Value="20"/>
+    </Style>
+    <Style Selector="ListBox#FilterStrip ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ListBox#FilterStrip ListBoxItem:selected">
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}" />
+    </Style>
+    <StyleInclude Source="avares://MeshCoreOne/Views/PhoneDirectoryStyles.axaml"/>
+    <Style Selector="views|MobileShell ListBox#FilterStrip ListBoxItem">
+      <Setter Property="Padding" Value="6,3"/>
+    </Style>
+    <Style Selector="views|MobileShell ListBox#FilterStrip TextBlock.filterName">
+      <Setter Property="FontSize" Value="12.5"/>
+    </Style>
+  </UserControl.Styles>
   <Grid x:Name="Split" ColumnDefinitions="310,8,*" Margin="12,6,12,12">
     <!-- Conversation list -->
     <Border x:Name="ChatListPane" Classes="glass" ClipToBounds="True" Padding="2,0,2,8">
@@ -13,7 +61,7 @@
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="16,11,10,9">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" ToolTip.Tip="{Binding UnreadSummary}">
             <TextBlock Text="{l:T 'Chats'}" FontSize="28" FontWeight="Bold" LetterSpacing="-0.6" VerticalAlignment="Center" />
-            <Border Classes="badge" Height="22" CornerRadius="11" Padding="7,0" Background="{DynamicResource Glass.Blue}" VerticalAlignment="Center"
+            <Border Classes="badge unread" Height="22" CornerRadius="11" Padding="7,0" Background="{DynamicResource Glass.Blue}" VerticalAlignment="Center"
                     IsVisible="{Binding TotalUnread, Converter={x:Static conv:PositiveConverter.Instance}}">
               <TextBlock Text="{Binding TotalUnread}" FontSize="12" />
             </Border>
@@ -43,46 +91,11 @@
           </TextBox.InnerRightContent>
         </TextBox>
         <Border DockPanel.Dock="Top" Margin="10,0,10,6" CornerRadius="21" Background="{DynamicResource Glass.Field}" Padding="3">
-          <ListBox x:Name="FilterStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
-                   Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
-            <ListBox.Styles>
-              <Style Selector="ListBox">
-                <Setter Property="HorizontalAlignment" Value="Center"/>
-                <Setter Property="ItemsPanel">
-                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                </Setter>
-              </Style>
-              <Style Selector="ListBox.wideFilters">
-                <Setter Property="HorizontalAlignment" Value="Stretch"/>
-                <Setter Property="ItemsPanel">
-                  <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
-                </Setter>
-              </Style>
-              <Style Selector="ListBoxItem">
-                <Setter Property="Padding" Value="6,4" />
-                <Setter Property="CornerRadius" Value="18" />
-                <Setter Property="MinHeight" Value="36" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}" />
-                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                <Setter Property="VerticalContentAlignment" Value="Center" />
-              </Style>
-              <Style Selector="ListBox.wideFilters ListBoxItem">
-                <Setter Property="MinHeight" Value="40"/>
-                <Setter Property="CornerRadius" Value="20"/>
-              </Style>
-              <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-                <Setter Property="Background" Value="{DynamicResource Glass.Selection}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}" />
-                <Setter Property="BorderThickness" Value="1" />
-              </Style>
-              <Style Selector="ListBoxItem:selected">
-                <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}" />
-              </Style>
-            </ListBox.Styles>
+          <ListBox x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
+                   Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" Classes="filterName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
@@ -112,7 +125,7 @@
                     <PathIcon Classes="small" IsVisible="{Binding !Expanded}" Data="{StaticResource Icon.ChevronRight}" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Margin="7,0" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Text="{Binding Count}" Classes="caption" VerticalAlignment="Center" />
-                    <Border Grid.Column="3" Classes="badge" IsVisible="{Binding HasUnread}" ToolTip.Tip="Unread in this group">
+                    <Border Grid.Column="3" Classes="badge unread" IsVisible="{Binding HasUnread}" ToolTip.Tip="Unread in this group">
                       <TextBlock Text="{Binding Unread}" />
                     </Border>
                   </Grid>
@@ -154,7 +167,7 @@
                   <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Spacing="3">
                     <DockPanel>
                       <PathIcon DockPanel.Dock="Right" Classes="tiny" Data="{StaticResource Icon.BellOffOutline}" Foreground="{DynamicResource App.TextTertiary}" IsVisible="{Binding IsMuted}" />
-                      <TextBlock Text="{Binding Title}" Classes="chattitle" FontSize="15" TextTrimming="CharacterEllipsis" Classes.unread="{Binding HasUnreadActive}" />
+                      <TextBlock Text="{Binding Title}" Classes="chattitle personTitle" TextTrimming="CharacterEllipsis" Classes.unread="{Binding HasUnreadActive}" />
                     </DockPanel>
                     <TextBlock Text="{Binding Preview}" Classes="caption" FontSize="13" TextTrimming="CharacterEllipsis" MaxLines="1" Classes.unreadpreview="{Binding HasUnreadActive}" />
                   </StackPanel>
@@ -164,7 +177,7 @@
                       <Border Classes="badge" Background="{DynamicResource App.Warning}" IsVisible="{Binding HasMentions}">
                         <TextBlock Text="@" />
                       </Border>
-                      <Border Classes="badge" IsVisible="{Binding ShowCountBadge}" ToolTip.Tip="{l:T 'Unread messages'}">
+                      <Border Classes="badge unread" IsVisible="{Binding ShowCountBadge}" ToolTip.Tip="{l:T 'Unread messages'}">
                         <TextBlock Text="{Binding UnreadText}" />
                       </Border>
                       <Border Classes="badge" Background="{DynamicResource App.TextTertiary}" IsVisible="{Binding HasUnreadMuted}" ToolTip.Tip="{l:T 'Unread (muted)'}">
@@ -178,6 +191,13 @@
           </ListBox>
           <StackPanel IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="24">
             <PathIcon Classes="large" Data="{StaticResource Icon.ChatOutline}" Foreground="{DynamicResource App.TextTertiary}" HorizontalAlignment="Center" />
+            <Border Classes="initialChats">
+              <StackPanel Spacing="8" IsVisible="{Binding EmptyTitle, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+                <TextBlock Text="{l:T 'No conversations yet'}" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock Text="{l:T 'Connect your radio, then start a chat with a contact or join a channel.'}" Classes="hint" FontSize="14" TextAlignment="Center"/>
+                <Button Classes="accent" HorizontalAlignment="Center" Content="{l:T 'New chat'}" MinHeight="44" Margin="0,6,0,0" Command="{Binding NewChatCommand}"/>
+              </StackPanel>
+            </Border>
             <TextBlock Text="{Binding EmptyTitle}" HorizontalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
             <TextBlock Classes="hint" TextAlignment="Center" Text="{Binding EmptyHint}" />
             <Button Classes="accent" HorizontalAlignment="Center" Content="{l:T 'New chat'}" Command="{Binding NewChatCommand}" Margin="0,6,0,0" IsVisible="{Binding EmptyOffersNewChat}" />

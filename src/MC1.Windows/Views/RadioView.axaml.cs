@@ -13,7 +13,14 @@ public partial class RadioView : UserControl
         AttachedToVisualTree += (_, _) =>
         {
             if (this.FindAncestorOfType<MobileShell>() == null) return;
+            RadioPage.Classes.Set("phone", true);
+            RadioPage.Margin = new Thickness(12, 6, 12, 20);
+            PageTitle.FontSize = 24;
             RadioIcon.IsVisible = false;
+            DeviceSummary.Margin = new Thickness(0, 0, 8, 0);
+            KnownRadiosTitle.Text = "SAVED RADIOS";
+            SyncClockButton.Content = "Sync clock to phone";
+            NewVariable.ColumnDefinitions = new ColumnDefinitions("*,*,Auto");
             ActivePreset.Margin = RepeatHint.Margin = new Thickness(0, 0, 0, 6);
             Recommendation.ColumnDefinitions[0].Width = new GridLength(0);
 
@@ -28,6 +35,18 @@ public partial class RadioView : UserControl
                 Grid.SetColumnSpan(label, row.ColumnDefinitions.Count);
                 foreach (var field in row.Children.Skip(1)) Grid.SetRow(field, 1);
             }
+            // Longitude needs more space than half of a phone row alongside Apply.
+            Coordinates.ColumnDefinitions = new ColumnDefinitions("*,Auto");
+            Coordinates.RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
+            Grid.SetColumnSpan(Coordinates.Children[0], 2);
+            for (int i = 1; i <= 2; i++)
+            {
+                Grid.SetColumn(Coordinates.Children[i], 0);
+                Grid.SetRow(Coordinates.Children[i], i);
+                Coordinates.Children[i].Margin = default;
+            }
+            Grid.SetColumn(Coordinates.Children[3], 1);
+            Grid.SetRowSpan(Coordinates.Children[3], 2);
             AreaFields.RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
             AreaFields.ColumnDefinitions = new ColumnDefinitions("*");
             for (var i = 0; i < AreaFields.Children.Count; i++)

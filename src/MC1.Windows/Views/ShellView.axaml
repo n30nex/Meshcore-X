@@ -6,6 +6,24 @@
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.ShellView"
              x:DataType="vm:MainWindowViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="PhoneTab" x:DataType="vm:NavItem">
+      <Grid Background="Transparent" AutomationProperties.Name="{Binding Label}">
+        <StackPanel VerticalAlignment="Center" Spacing="1">
+          <Panel Height="26">
+            <Border Classes="navHalo"/>
+            <PathIcon Classes="navGlyph" Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}"/>
+          </Panel>
+          <TextBlock Classes="navlabel" Text="{Binding Label}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <Border Classes="badge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,1,0"
+                Background="{DynamicResource App.Danger}" BoxShadow="0 0 7 1 #70F64B73"
+                IsVisible="{Binding Badge, Converter={x:Static conv:PositiveConverter.Instance}}">
+          <TextBlock Text="{Binding Badge}"/>
+        </Border>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
   <Grid Background="{DynamicResource Glass.Sky}" ClipToBounds="True">
     <!-- Fixed vector light field. No backdrop captures or per-frame blur on chat/map scroll. -->
     <Viewbox Stretch="Fill" IsHitTestVisible="False">
@@ -30,7 +48,7 @@
         </MultiBinding>
       </DockPanel.IsEnabled>
       <Grid x:Name="Header" DockPanel.Dock="Top" Height="60" Margin="16,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto">
-        <Image Source="/Assets/Xcan.png" Width="36" Height="36" Margin="0,0,10,0"/>
+        <Image x:Name="BrandMark" Source="/Assets/Xcan.png" Width="36" Height="36" Margin="0,0,10,0"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <TextBlock x:Name="FullName" Text="MeshCore-XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
           <TextBlock x:Name="ShortName" IsVisible="False" Text="XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
@@ -51,6 +69,10 @@
                 ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">
           <StackPanel x:Name="ConnectionDetails" Orientation="Horizontal" Spacing="8">
             <Panel VerticalAlignment="Center">
+              <Panel x:Name="LinkHalo" IsVisible="False" Width="9" Height="9">
+                <Border Margin="-4" CornerRadius="9" Background="{DynamicResource App.Success}" Opacity="0.2" IsVisible="{Binding RadioReady}"/>
+                <Border Margin="-4" CornerRadius="9" Background="{DynamicResource App.Warning}" Opacity="0.2" IsVisible="{Binding NeedsAttention}"/>
+              </Panel>
               <Ellipse Width="9" Height="9" Fill="{DynamicResource App.TextTertiary}"/>
               <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Success}" IsVisible="{Binding RadioReady}"/>
               <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Warning}" IsVisible="{Binding NeedsAttention}"/>
@@ -96,10 +118,13 @@
         <Button x:Name="More" IsVisible="False" Grid.Column="1" Command="{Binding ToggleConnectionCommand}"
                 CornerRadius="28" Padding="0" Background="Transparent" BorderThickness="0"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center"
-                AutomationProperties.Name="More">
-          <StackPanel Spacing="2">
-            <PathIcon Data="{StaticResource Icon.DotsHorizontal}" Width="22" Height="22" HorizontalAlignment="Center"/>
-            <TextBlock Classes="navlabel" Text="{l:T 'More'}" FontSize="11" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
+                VerticalContentAlignment="Center" AutomationProperties.Name="More">
+          <StackPanel Spacing="1">
+            <Panel Height="26">
+              <Border Classes="navHalo"/>
+              <PathIcon Classes="navGlyph" Data="{StaticResource Icon.DotsHorizontal}"/>
+            </Panel>
+            <TextBlock Classes="navlabel" Text="{l:T 'More'}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
           </StackPanel>
         </Button>
         </Grid>
@@ -107,7 +132,7 @@
 
       <Grid RowDefinitions="*,Auto">
     <!-- Page content -->
-    <ContentControl Grid.Row="0" Content="{Binding PageContent}" />
+    <ContentControl x:Name="ActivePage" Grid.Row="0" Content="{Binding PageContent}" />
     <!-- CoreScope keeps its own area once opened, hidden while other pages show, so its page isn't reloaded -->
     <ContentControl Grid.Row="0" Content="{Binding CoreScopePage}" IsVisible="{Binding IsCoreScopeShown}" />
 
@@ -119,7 +144,7 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ToastItem">
           <Border Classes="glassChrome" Margin="0,6,0,0" Padding="14,10" BoxShadow="0 6 20 0 #33000000" Cursor="Hand"
-                  PointerPressed="Toast_OnPointerPressed">
+                  PointerPressed="Toast_OnPointerPressed" AttachedToVisualTree="ToastAttached">
             <StackPanel Spacing="2">
               <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               <TextBlock Text="{Binding Body}" Classes="secondary" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" FontSize="13" />
@@ -135,9 +160,9 @@
     <Border x:Name="ConnectionCard" Width="364" HorizontalAlignment="Right" Margin="8,62,14,14" VerticalAlignment="Top" Padding="18"
             Classes="glassChrome" BoxShadow="0 12 38 0 #48000000">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="12">
+        <StackPanel x:Name="MenuContent" Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h2" Text="Radio and Beacon" VerticalAlignment="Center"/>
+            <TextBlock x:Name="MenuTitle" Classes="h2" Text="Radio and Beacon" VerticalAlignment="Center"/>
             <Button x:Name="ClosePanel" Classes="icon" Command="{Binding CloseConnectionCommand}" Grid.Column="1"
                     ToolTip.Tip="Close (Esc)" AutomationProperties.Name="Close connection panel">
               <PathIcon Data="{StaticResource Icon.Close}" Classes="small"/>

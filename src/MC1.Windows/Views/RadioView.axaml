@@ -26,17 +26,38 @@
       <Setter Property="Margin" Value="12,14,0,4"/>
       <Setter Property="LetterSpacing" Value="0.65"/>
     </Style>
+    <Style Selector="StackPanel.phone Grid.setting > TextBox, StackPanel.phone ComboBox, StackPanel.phone Button">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="StackPanel.phone ToggleSwitch, StackPanel.phone CheckBox, StackPanel.phone NumericUpDown">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="StackPanel.phone Border.group">
+      <Setter Property="Padding" Value="14,8"/>
+    </Style>
+    <Style Selector="StackPanel.phone TextBlock.section">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="6,14,0,4"/>
+    </Style>
+    <Style Selector="StackPanel.phone Grid.setting > TextBlock.label">
+      <Setter Property="FontWeight" Value="Medium"/>
+    </Style>
+    <Style Selector="StackPanel.phone TextBlock.hint, StackPanel.phone TextBlock.caption">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
   </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="16,8,16,16" MaxWidth="860" HorizontalAlignment="Stretch" Spacing="5">
-      <TextBlock Text="{l:T 'Radio'}" FontSize="30" FontWeight="Bold" LetterSpacing="-0.6" Margin="6,0,0,8"/>
+    <StackPanel x:Name="RadioPage" Margin="16,8,16,16" MaxWidth="860" HorizontalAlignment="Stretch" Spacing="5">
+      <TextBlock x:Name="PageTitle" Text="{l:T 'Radio'}" FontSize="30" FontWeight="Bold" LetterSpacing="-0.6" Margin="6,0,0,8"/>
       <!-- Device header -->
       <Border Classes="glass" Padding="18,15">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <Border x:Name="RadioIcon" Width="56" Height="56" CornerRadius="28" VerticalAlignment="Center" Background="{DynamicResource App.LocalTint}">
             <PathIcon Width="28" Height="28" Data="{StaticResource Icon.XcanRadio}" Foreground="{DynamicResource App.Local}" />
           </Border>
-          <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="1">
+          <StackPanel x:Name="DeviceSummary" Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="1">
             <TextBlock Text="{Binding DeviceName}" Classes="h2" FontSize="21" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Model}" TextWrapping="Wrap" Classes="secondary" />
             <TextBlock Text="{Binding Firmware}" TextWrapping="Wrap" Classes="caption" />
@@ -81,7 +102,7 @@
               <TextBox Grid.Column="1" Text="{Binding EditName}" MaxLength="31" VerticalAlignment="Center" />
               <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyNameCommand}" VerticalAlignment="Center" />
             </Grid>
-            <Grid ColumnDefinitions="158,*,*,Auto" Classes="setting">
+            <Grid x:Name="Coordinates" ColumnDefinitions="158,*,*,Auto" Classes="setting">
               <TextBlock Classes="label" Text="{l:T 'Position (lat, lon)'}" />
               <TextBox Grid.Column="1" Text="{Binding EditLat}" Watermark="{l:T 'Latitude'}" Margin="0,0,4,0" VerticalAlignment="Center" />
               <TextBox Grid.Column="2" Text="{Binding EditLon}" Watermark="{l:T 'Longitude'}" Margin="4,0,0,0" VerticalAlignment="Center" />
@@ -334,7 +355,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <Grid ColumnDefinitions="158,*,Auto" Classes="setting">
+              <Grid x:Name="NewVariable" ColumnDefinitions="158,*,Auto" Classes="setting">
                 <TextBox Text="{Binding NewVarKey}" Watermark="{l:T 'key'}" Margin="0,0,8,0" VerticalAlignment="Center" />
                 <TextBox Grid.Column="1" Text="{Binding NewVarValue}" Watermark="{l:T 'value'}" VerticalAlignment="Center" />
                 <Button Grid.Column="2" Content="{l:T 'Set'}" Margin="8,0,0,0" Command="{Binding SetVarCommand}" VerticalAlignment="Center" />
@@ -398,7 +419,7 @@
 
           <TextBlock Classes="section" Text="{l:T 'MAINTENANCE'}" />
           <WrapPanel>
-            <Button Content="{l:T 'Sync clock to this PC'}" Command="{Binding SyncClockCommand}" Margin="0,0,8,8" />
+            <Button x:Name="SyncClockButton" Content="{l:T 'Sync clock to this PC'}" Command="{Binding SyncClockCommand}" Margin="0,0,8,8" />
             <Button Content="{l:T 'Reboot radio…'}" Command="{Binding RebootCommand}" Margin="0,0,8,8" />
             <Button Classes="danger" Content="{l:T 'Factory reset…'}" Command="{Binding FactoryResetCommand}" Margin="0,0,8,8" />
           </WrapPanel>
@@ -406,7 +427,7 @@
       </Expander>
 
       <!-- Known radios -->
-      <TextBlock Classes="section" Text="{l:T 'RADIOS USED ON THIS PC'}" />
+      <TextBlock x:Name="KnownRadiosTitle" Classes="section" Text="{l:T 'RADIOS USED ON THIS PC'}" />
       <Border Classes="group">
         <ItemsControl ItemsSource="{Binding KnownRadios}" IsEnabled="{Binding !ClockWork}">
           <ItemsControl.ItemTemplate>
