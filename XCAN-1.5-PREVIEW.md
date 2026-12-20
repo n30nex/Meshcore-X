@@ -8,7 +8,7 @@ This Windows x64 preview is based on the optimized 1.4 branch. The preview uses 
 - Narrow the window to try the single-pane layout. In Chats, open a conversation, then a message. Close Reception to get back to the thread. Tap the selected Chats tab again or use the back arrow to return to the list.
 - Open Contacts and select a profile. The directory stays beside it on wider screens. Use the back arrow on smaller screens.
 - The sliders button in the top right of Map hides or shows the tools. The map stays in place while you switch.
-- Use Settings to try the light and dark themes, change the accent and adjust interface size. The glass effect uses translucent gradients over a fixed vector background.
+- Use Settings to try the light and dark themes, change the accent and adjust interface size. Under **Workspace → Appearance → Background** choose Canadaverse for the animated solar horizon, Still horizon to freeze it, or Glass waves for the original background. Ctrl+K also finds “animated background”. The horizon runs locally and respects Windows animation settings. Motion pauses when XCAN is inactive, minimized or hidden, and while Map or CoreScope is open.
 
 ## Explore reception
 

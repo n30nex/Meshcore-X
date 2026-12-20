@@ -258,6 +258,11 @@
               <ctl:SettingRow x:Name="Setting_Theme" Title="{l:T 'Theme'}">
                 <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" MinWidth="160" />
               </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_BackgroundStyle" Title="{l:T 'Background'}"
+                              Hint="Canadaverse follows Windows animation settings.">
+                <ComboBox ItemsSource="{Binding BackgroundChoices}" SelectedIndex="{Binding BackgroundIndex, Mode=TwoWay}"
+                          MinWidth="160" AutomationProperties.Name="Background" />
+              </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_Accent" Title="Accent colour" ToolTip.Tip="Buttons, highlights and default outgoing messages.">
                 <ComboBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" MinWidth="160"
                           AutomationProperties.HelpText="Buttons, highlights and default outgoing messages.">

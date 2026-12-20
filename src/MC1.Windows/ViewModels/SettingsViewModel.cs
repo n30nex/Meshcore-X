@@ -25,12 +25,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
         Action settingsChanged = () => Ui(() =>
         {
             OnPropertyChanged(nameof(RegionLabel));
-            // The command palette can change these even when Settings isn't open.
-            if (Core.Settings.Current.AdvancedMode != AdvancedMode || Core.Settings.Current.CompactLayout != CompactLayout)
+            // A command or settings import can change these while Settings is closed.
+            var current = Core.Settings.Current;
+            if (current.AdvancedMode != AdvancedMode || current.CompactLayout != CompactLayout ||
+                current.BackgroundStyle != BackgroundStyle)
             {
                 _loading = true;
-                AdvancedMode = Core.Settings.Current.AdvancedMode;
-                CompactLayout = Core.Settings.Current.CompactLayout;
+                AdvancedMode = current.AdvancedMode;
+                CompactLayout = current.CompactLayout;
+                BackgroundStyle = current.BackgroundStyle;
                 _loading = false;
             }
         });
@@ -131,6 +134,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     /// <summary>The theme picker's options (shown text, same order as <see cref="ThemeValues"/>).</summary>
     public IReadOnlyList<string> Themes => _themeLabels;
+    public IReadOnlyList<string> BackgroundChoices { get; } =
+        ["Canadaverse", L.T("Still horizon"), L.T("Glass waves")];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BackgroundIndex))]
+    private WorkspaceBackdrop _backgroundStyle;
+    public int BackgroundIndex
+    {
+        get => Enum.IsDefined(BackgroundStyle) ? (int)BackgroundStyle : 0;
+        set
+        {
+            if (value >= 0 && value < BackgroundChoices.Count) BackgroundStyle = (WorkspaceBackdrop)value;
+        }
+    }
     public IReadOnlyList<int> DirectAttemptOptions { get; } = DmSendBudget.DirectChoices;
     public IReadOnlyList<int> FloodAttemptOptions { get; } = DmSendBudget.FloodChoices;
 
@@ -389,6 +404,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _loading = true;
         var s = Core.Settings.Current;
         Theme = ThemeLabel(s.Theme);
+        BackgroundStyle = s.BackgroundStyle;
         Accent = WorkspaceAccent.Resolve(s.AccentColor);
         AdvancedMode = s.AdvancedMode;
         CompactLayout = s.CompactLayout;
@@ -454,6 +470,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 AppHost.UnreadChanged?.Invoke(Core.RadioId is null ? 0 : Core.Messages.TotalUnread());
                 break;
             case nameof(Theme): s.Theme = ThemeValue; break;
+            case nameof(BackgroundStyle): s.BackgroundStyle = BackgroundStyle; break;
             case nameof(Accent): s.AccentColor = Accent.Hex; break;
             case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;
             case nameof(CompactLayout): s.CompactLayout = CompactLayout; break;

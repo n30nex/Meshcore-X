@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:MC1.Windows.Localization"
              xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:ctl="using:MC1.Windows.Controls"
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.ShellView"
              x:DataType="vm:MainWindowViewModel">
@@ -21,6 +22,7 @@
         <Path Data="M 469,912 C 881,719 1017,922 1450,533 L 1450,911 Z" Fill="{DynamicResource Glass.Swell}"/>
       </Canvas>
     </Viewbox>
+    <ctl:CanadaverseHorizon Mode="{Binding Settings.BackgroundStyle}" Tab="{Binding SelectedNav.Page}"/>
     <DockPanel>
       <DockPanel.IsEnabled>
         <MultiBinding Converter="{x:Static BoolConverters.And}">

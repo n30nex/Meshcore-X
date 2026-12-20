@@ -125,6 +125,8 @@ internal static class WorkspaceChecks
         Check(main.CurrentPage == main.Home, "Home startup");
         Until(() => main.Home.Received == "4", "Home reflects offline radio");
         Check(main.Home.ShowMap && main.Home.Stations.Count > 0, "Local activity preview includes heard stations");
+        var mobile = new MobileChecks(window, main, pump, Check, capture);
+        mobile.Horizon();
         capture("home");
         Query("Cedar");
         capture("search");
@@ -133,7 +135,6 @@ internal static class WorkspaceChecks
         Check(main.Contacts.Detail is { HasLocation: true, Beacon.Opened: false }, "Location shown without automatic public key lookup");
         capture("contact");
         ContactProfileChecks.Run(main, Check);
-        var mobile = new MobileChecks(window, main, pump, Check, capture);
         mobile.Contact();
         Query("Waterloo");
         Press(Key.Enter);

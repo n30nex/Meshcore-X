@@ -68,6 +68,7 @@ public sealed partial class SettingsViewModel
         Add("workspace", "CompactSidebar", "Compact tab bar", "bottom navigation dock slim sidebar icons labels Ctrl+B");
         Add("workspace", "ResetPaneWidths", "Reset panel widths", "chat contacts reception sidebar size layout splitter");
         Add("workspace", "Theme", "Theme", "appearance light dark system");
+        Add("workspace", "BackgroundStyle", "Background", "appearance animated background animation Canadaverse still horizon glass waves wallpaper reduced motion");
         Add("workspace", "Accent", "Accent colour", "appearance color glacier maple spruce pacific aurora autumn");
         Add("workspace", "InterfaceScale", "Interface size", "appearance zoom display scale text font larger smaller accessibility UI");
         Add("workspace", "ChatFontSize", "Chat text size", "messages font readability larger");

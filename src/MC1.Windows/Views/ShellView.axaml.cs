@@ -13,20 +13,23 @@ public partial class ShellView : UserControl
         InitializeComponent();
         // The second tap on Chats steps back. A first tap from another tab must
         // still return to the same conversation, so capture the selection before it changes.
-        IPointer? returning = null;
+        (IPointer Pointer, NavItem Tab, bool Reselected)? press = null;
         TabBar.AddHandler(PointerPressedEvent, (_, e) =>
         {
-            returning = TabBar.SelectedItem is NavItem { Page: Page.Chats } item &&
-                (e.Source as Control)?.DataContext == item && e.GetCurrentPoint(TabBar).Properties.IsLeftButtonPressed
-                ? e.Pointer : null;
+            press = (e.Source as Control)?.DataContext is NavItem item &&
+                e.GetCurrentPoint(TabBar).Properties.IsLeftButtonPressed
+                ? (e.Pointer, item, item == TabBar.SelectedItem) : null;
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         // A rapid pair of taps can produce DoubleTapped in place of Tapped.
         TabBar.AddHandler(PointerReleasedEvent, (_, e) =>
         {
-            if (returning != e.Pointer) return;
-            returning = null;
-            if (TabBar.InputHitTest(e.GetPosition(TabBar)) is Control { DataContext: NavItem { Page: Page.Chats } })
+            if (press is not { } down || down.Pointer != e.Pointer) return;
+            press = null;
+            if ((TabBar.InputHitTest(e.GetPosition(TabBar)) as Control)?.DataContext != down.Tab) return;
+            if (down.Reselected && down.Tab.Page == Page.Chats)
                 this.GetVisualDescendants().OfType<ChatsView>().FirstOrDefault(v => v.IsNarrow)?.BackToList();
+            else if (DataContext is MainWindowViewModel main && main.SelectedNav != down.Tab)
+                main.Navigate(down.Tab.Page);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {

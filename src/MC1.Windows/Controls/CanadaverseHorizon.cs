@@ -1,0 +1,243 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Rendering.SceneGraph;
+using Avalonia.Skia;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using MC1.Core.Services;
+using MC1.Windows.ViewModels;
+using SkiaSharp;
+using Page = MC1.Windows.ViewModels.Page;
+
+namespace MC1.Windows.Controls;
+
+/// <summary>A native interpretation of the solar horizon on canadaverse.org. The colour
+/// field comes from the shell. Only the particle layer changes between frames.</summary>
+public sealed class CanadaverseHorizon : Control
+{
+    public static readonly StyledProperty<WorkspaceBackdrop> ModeProperty =
+        AvaloniaProperty.Register<CanadaverseHorizon, WorkspaceBackdrop>(nameof(Mode));
+    public static readonly StyledProperty<Page> TabProperty =
+        AvaloniaProperty.Register<CanadaverseHorizon, Page>(nameof(Tab));
+
+    public WorkspaceBackdrop Mode { get => GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
+    public Page Tab { get => GetValue(TabProperty); set => SetValue(TabProperty, value); }
+
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private readonly Stopwatch _elapsed = new();
+    private Window? _host;
+    private long _checkAfter;
+    private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / 24);
+    private static readonly TimeSpan CheckMotion = TimeSpan.FromSeconds(2);
+
+    public CanadaverseHorizon()
+    {
+        IsHitTestVisible = false;
+        Focusable = false;
+        _timer.Tick += Tick;
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    }
+
+    internal bool HorizonRunning => _elapsed.IsRunning;
+    internal double? SampleSeconds { get; private set; }
+
+    // The screen harness can advance the same renderer without a wall-clock dependency.
+    internal void Sample(double? seconds)
+    {
+        SampleSeconds = seconds;
+        UpdatePlayback();
+        InvalidateVisual();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _host = TopLevel.GetTopLevel(this) as Window;
+        if (_host != null) _host.PropertyChanged += WindowChanged;
+        UpdatePlayback();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (_host != null) _host.PropertyChanged -= WindowChanged;
+        _host = null;
+        UpdatePlayback();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ModeProperty || change.Property == TabProperty || change.Property == IsVisibleProperty)
+        {
+            UpdatePlayback();
+            InvalidateVisual();
+        }
+    }
+
+    private void WindowChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property == Window.IsActiveProperty || change.Property == Window.WindowStateProperty ||
+            change.Property == IsVisibleProperty) UpdatePlayback();
+    }
+
+    internal static bool CanPlay(WorkspaceBackdrop mode, Page tab, bool visible, bool active, bool minimized) =>
+        mode == WorkspaceBackdrop.Horizon && tab is not (Page.Map or Page.CoreScope) &&
+        visible && active && !minimized;
+
+    private void UpdatePlayback()
+    {
+        if (_host == null || SampleSeconds.HasValue ||
+            !CanPlay(Mode, Tab, IsEffectivelyVisible && _host.IsVisible, _host.IsActive, _host.WindowState == WindowState.Minimized))
+        {
+            _timer.Stop();
+            _elapsed.Stop();
+            return;
+        }
+        // Changes to Windows' animation preference take effect while the app is open.
+        var motion = AppHost.SystemAnimationsEnabled?.Invoke() ?? true;
+        if (motion) _elapsed.Start();
+        else _elapsed.Stop();
+        _timer.Interval = motion ? Frame : CheckMotion;
+        _checkAfter = Environment.TickCount64 + 1900;
+        _timer.Start();
+    }
+
+    private void Tick(object? sender, EventArgs args)
+    {
+        if (Environment.TickCount64 >= _checkAfter) UpdatePlayback();
+        if (_elapsed.IsRunning) InvalidateVisual();
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        if (Mode == WorkspaceBackdrop.Glass || Bounds.Width < 1 || Bounds.Height < 1) return;
+        var seconds = SampleSeconds ?? _elapsed.Elapsed.TotalSeconds;
+        context.Custom(new SkyFrame(new Rect(Bounds.Size), (float)(seconds % 86400), ActualThemeVariant == ThemeVariant.Dark));
+    }
+
+    private sealed class SkyFrame(Rect bounds, float time, bool dark) : ICustomDrawOperation
+    {
+        public Rect Bounds => bounds;
+        public bool HitTest(Point point) => false;
+        public void Dispose() { }
+        public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
+
+        public void Render(ImmediateDrawingContext context)
+        {
+            // On backends without Skia the original glass waves remain available.
+            using var surface = context.TryGetFeature<ISkiaSharpApiLeaseFeature>()?.Lease();
+            if (surface == null) return;
+            Draw(surface.SkCanvas, (float)bounds.Width, (float)bounds.Height, time, dark);
+        }
+    }
+
+    // One scratch batch per render thread. Each band is submitted in a single draw call.
+    // All seeds are fixed, so pausing, resizing and theme changes never reshuffle the sky.
+    [ThreadStatic] private static SKPoint[]? _points;
+    private const int Batch = 224;
+    private static readonly float[] Noise = MakeNoise();
+    private static float[] MakeNoise()
+    {
+        var random = new Random(7329);
+        var result = new float[4096];
+        for (var i = 0; i < result.Length; i++) result[i] = random.NextSingle();
+        return result;
+    }
+
+    internal static void Draw(SKCanvas canvas, float w, float h, float seconds, bool dark)
+    {
+        var points = _points ??= new SKPoint[Batch];
+        float t = seconds * .36f;
+        float x0 = w * (w < 760 ? .70f : .67f);
+        float y0 = h * .955f;
+        float radius = Math.Min(w * .415f, h * .54f);
+        float scale = Math.Clamp(w / 1160, .84f, 1.35f);
+        float intensity = dark ? 1f : .78f;
+        using var pen = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round };
+        void Band(SKColor color, float size, float opacity)
+        {
+            pen.Color = color.WithAlpha((byte)Math.Clamp(opacity * intensity, 0, 255));
+            pen.StrokeWidth = size * scale;
+            canvas.DrawPoints(SKPointMode.Points, points, pen);
+        }
+
+        canvas.Save();
+        canvas.ClipRect(new SKRect(0, 0, w, h));
+        // A broad corona and a much narrower band of light where the arc crosses the waves.
+        var sun = new SKPoint(x0, y0);
+        using (var light = SKShader.CreateRadialGradient(sun, radius * 1.47f,
+            [new SKColor(244, 86, 23, 0), new SKColor(249, 72, 34, 18), new SKColor(255, 133, 46, dark ? (byte)68 : (byte)86),
+             new SKColor(253, 109, 58, 19), new SKColor(241, 85, 37, 0)],
+            [0f, .53f, .68f, .76f, 1f], SKShaderTileMode.Clamp))
+        {
+            pen.Shader = light;
+            canvas.DrawCircle(sun, radius * 1.47f, pen);
+            pen.Shader = null;
+        }
+        var amber = new SKColor(255, 151, 57);
+        var gold = new SKColor(255, 203, 112);
+        var fire = new SKColor(255, 91, 43);
+        var aqua = dark ? new SKColor(70, 240, 237) : new SKColor(0, 154, 192);
+        var ocean = dark ? new SKColor(54, 153, 255) : new SKColor(38, 115, 214);
+        var violet = dark ? new SKColor(159, 128, 255) : new SKColor(108, 83, 211);
+
+        // Rotate the prominence pattern at the rim independently of the points inside it.
+        for (int k = 0; k < 22; k++)
+        {
+            bool rim = k < 10;
+            for (int i = 0; i < Batch; i++)
+            {
+                int n = (k * Batch + i) & 4095;
+                float angle = MathF.PI * (.026f + .948f * (i + Noise[n]) / Batch);
+                float heat = .5f + .5f * MathF.Sin(12 * angle + t + 1.7f * MathF.Sin(7 * angle - t * .57f));
+                float d = Noise[(n + 1159) & 4095];
+                float r = rim ? .988f + d * d * d * d * (.03f + heat * (k < 6 ? .055f : .21f))
+                              : .99f - (k - 9) * .031f + .012f * MathF.Sin(8 * angle + t * .6f + k);
+                var (s, c) = MathF.SinCos(angle);
+                points[i] = new SKPoint(x0 + c * radius * r, y0 - s * radius * r);
+            }
+            Band(k < 2 ? gold : k < 9 ? amber : fire, k < 2 ? 1.95f : 1.35f, rim ? 115 - 5 * k : 42 - k);
+        }
+
+        // Two independent travelling wave fronts, with sparse motes carried beyond each crest.
+        for (int row = 0; row < 32; row++)
+        {
+            float depth = (row % 16) / 15f;
+            bool far = row >= 16;
+            float drift = t * (.018f + depth * .009f);
+            for (int i = 0; i < Batch; i++)
+            {
+                int n = (row * 173 + i) & 4095;
+                float u = (i + Noise[n]) / Batch + drift;
+                u -= MathF.Floor(u);
+                float phase = 10 * u + depth * 2.3f + t * .85f;
+                float rise = far
+                    ? .70f + .155f * MathF.Sin(11 * u - t + depth * 2.2f) + depth * .14f + .033f * MathF.Sin(27 * u + t)
+                    : .585f + depth * .30f + .115f * MathF.Sin(phase) + .089f * MathF.Sin(phase * 1.75f - depth * 3.2f - t * 1.31f);
+                float scatter = Noise[(n + 821) & 4095] - .5f;
+                float spread = Noise[(n + 1607) & 4095];
+                rise += scatter * (.007f + .22f * spread * spread * spread * spread * spread);
+                points[i] = new SKPoint(w * u, h * rise);
+            }
+            float spark = .5f + .5f * MathF.Cos(depth * 6f + t * 2);
+            var tint = far ? (row % 3 == 0 ? ocean : violet) : (row % 4 == 0 ? ocean : aqua);
+            Band(tint, 1.25f + .7f * spark, 45 + 58 * spark);
+        }
+        for (int k = 0; k < 3; k++)
+        {
+            for (int i = 0; i < Batch; i++)
+            {
+                int n = k * Batch + i;
+                float y = Noise[n] - t * .018f;
+                y -= MathF.Floor(y);
+                points[i] = new SKPoint(w * Noise[n + 1740], h * y);
+            }
+            Band(k == 0 ? gold : aqua, k == 1 ? 1.15f : 1.85f, 52 + 25 * MathF.Sin(t * 2 + k * 2));
+        }
+        canvas.Restore();
+    }
+}

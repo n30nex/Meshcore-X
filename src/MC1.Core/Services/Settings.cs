@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 namespace MC1.Core.Services;
 
 public enum ConnectionKind { Serial, Tcp, Bluetooth, Simulator }
+public enum WorkspaceBackdrop { Horizon, Still, Glass }
 
 /// <summary>Where to find a radio. <see cref="Address"/> is a COM port, "host:port", a Bluetooth address or "demo".</summary>
 public sealed record ConnectionTarget(ConnectionKind Kind, string Address, string? DisplayName = null, int Port = 5000)
@@ -41,6 +42,7 @@ public sealed class AppSettings
     /// <summary>The app's language ("es", "zh-Hans", …); null follows Windows' display language.</summary>
     public string? Language { get; set; }
     public string Theme { get; set; } = "Dark";
+    public WorkspaceBackdrop BackgroundStyle { get; set; } = WorkspaceBackdrop.Horizon;
     public string AccentColor { get; set; } = "#06788B";
     public double FontScale { get; set; } = 1.0;
     public bool CompactChatList { get; set; }
