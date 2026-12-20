@@ -112,8 +112,13 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grants)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grants);
-        if (requestCode == AlertsRequest && (grants.Length == 0 || grants[0] != Permission.Granted))
-            MC1.Windows.ViewModels.AppHost.Main?.ShowToast("Alerts are off", "Bluetooth stays connected. Enable alerts in Settings → Notifications.");
+        if (requestCode == AlertsRequest)
+        {
+            if (grants.Length == 0 || grants[0] != Permission.Granted)
+                MC1.Windows.ViewModels.AppHost.Main?.ShowToast("Alerts are off", "Bluetooth stays connected. Enable alerts in Settings → Notifications.");
+            else if (_resumed) RadioService.OnVisibilityChanged(true);
+            return;
+        }
         if (requestCode != RadioRequest) return;
         var pending = _permission;
         _permission = null;

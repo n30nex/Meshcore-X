@@ -15,6 +15,7 @@ internal sealed class AndroidAlerts : INotifier
     private const int ChatId = 200, InfoId = 201, TestId = 202;
     private static Context Context => Application.Context;
     private static NotificationManager Manager => (NotificationManager)Context.GetSystemService(Context.NotificationService!)!;
+    internal static bool Enabled => Manager.AreNotificationsEnabled();
     private readonly MeshApp _core;
     private readonly INotifier _inApp;
     private readonly ConcurrentDictionary<(string Radio, string Key), string> _routes = new();
@@ -88,7 +89,7 @@ internal sealed class AndroidAlerts : INotifier
         try
         {
             var channel = _core.Settings.Current.NotificationSound ? Messages : Silent;
-            if (!Manager.AreNotificationsEnabled() || Manager.GetNotificationChannel(channel)?.Importance == NotificationImportance.None)
+            if (!Enabled || Manager.GetNotificationChannel(channel)?.Importance == NotificationImportance.None)
             {
                 if (id == TestId) AppHost.Main?.ShowToast("Alerts are off", "Open Android notifications to allow alerts.");
                 return;

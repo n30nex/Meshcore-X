@@ -19,6 +19,7 @@ public sealed class RadioService : Service
     private static bool _starting, _resumed, _startFailed;
     private static int _generation;
     private string? _displayed;
+    private bool _postedWithPermission;
 
     internal static void Attach(MeshApp core)
     {
@@ -32,6 +33,10 @@ public sealed class RadioService : Service
         _resumed = resumed;
         if (!resumed) return;
         _startFailed = false;
+        // Android can suppress the initial service card while its permission
+        // prompt is open. Granting permission does not replay that card.
+        if (_running is { _postedWithPermission: false } active && AndroidAlerts.Enabled)
+            active._displayed = null;
         Refresh();
     }
 
@@ -133,6 +138,7 @@ public sealed class RadioService : Service
             if (OperatingSystem.IsAndroidVersionAtLeast(31))
                 builder.SetForegroundServiceBehavior((int)NotificationForegroundService.Immediate);
             var card = builder.Build();
+            _postedWithPermission = AndroidAlerts.Enabled;
             if (OperatingSystem.IsAndroidVersionAtLeast(29))
                 StartForeground(StatusId, card, ForegroundService.TypeConnectedDevice);
             else StartForeground(StatusId, card);
