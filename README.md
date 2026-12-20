@@ -1,6 +1,6 @@
 # MeshCore-XCAN
 
-![A radio tower above a Canadian lake at sunset](src/MC1.Windows/Assets/XcanHorizon.png)
+[![MeshCore-XCAN 1.6 showing the desktop reception map and Android Home screen](docs/images/xcan-1.6.png)](https://canadaverse.org/meshcore-xcan/)
 
 A Canadian community edition of MeshCore-X for Windows, macOS, Linux and Android. Choose a local IATA region, browse repeaters without a radio and compare receptions in Public and standard hashtag channels with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
