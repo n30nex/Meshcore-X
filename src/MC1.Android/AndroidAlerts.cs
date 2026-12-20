@@ -51,7 +51,7 @@ internal sealed class AndroidAlerts : INotifier
         }
         catch (Java.Lang.RuntimeException)
         {
-            AppHost.Main?.ShowToast("Android settings", "Open Settings → Apps → XCAN Preview → Notifications.");
+            AppHost.Main?.ShowToast("Android settings", "Open Settings → Apps → MeshCore-XCAN → Notifications.");
         }
     }
 

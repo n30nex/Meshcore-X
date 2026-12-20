@@ -12,7 +12,7 @@ using Permissions = Android.Manifest.Permission;
 
 namespace Xcan.Mobile;
 
-[Activity(Label = "XCAN Preview", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+[Activity(Label = "MeshCore-XCAN", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
     LaunchMode = LaunchMode.SingleTop, WindowSoftInputMode = SoftInput.AdjustResize,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
                            ConfigChanges.SmallestScreenSize | ConfigChanges.KeyboardHidden | ConfigChanges.UiMode |

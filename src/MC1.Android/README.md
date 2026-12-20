@@ -1,14 +1,20 @@
 # MeshCore-XCAN 1.5 for Android
 
-**Preview 4** runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan.preview`. Install over an earlier preview with the same signing key to keep your profile, chats and RX logs.
+**Public Preview 1** runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
+
+## Install the preview
+
+1. Download the APK from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1-android-preview.1). The release includes a SHA-256 checksum for verification.
+2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
+3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
 
 Chat now shows the sender, count and time together. A number beside the antenna counts Beacon stations. A number beside the handheld radio counts local paths. Tap the count or message to see who heard it, view the map and compare paths. Turn on **Advanced mode** for the extra signal and hop details.
 
-In **More → Settings**, search for **Chat text size** or **Bubble spacing** to adjust the layout. Preview 4 changes the previous default pair of 15 and 10 to 13 and 4. If you already changed either setting, both values stay as you set them.
+In **More → Settings**, search for **Chat text size** or **Bubble spacing** to adjust the layout.
 
 ## First connection
 
-1. Open **XCAN Preview**. Choose the region your mesh uses, for example **YKF** for Waterloo Region. You can skip Beacon, change regions later, or opt in to an IP-based suggestion.
+1. Choose the region your mesh uses, for example **YKF** for Waterloo Region. You can skip Beacon, change regions later, or opt in to an IP-based suggestion.
 2. Disconnect the companion from other apps. In XCAN, choose **Bluetooth → Scan**. Allow **Nearby devices** when asked. Android 8–11 uses Location permission for BLE discovery and may require Location to be on.
 3. Select your own MeshCore radio, tap **Connect** and confirm any pairing request on Android. Keep XCAN open for the initial contact, channel and message sync. A WiFi connection and a demo radio are also available.
 4. Open **Chats** and select a Public or standard hashtag message. **Reception** shows local repeats, matched Beacon observations and the timeline. Tap **Compare** for two available paths. A missing location or an unmatched packet can leave the map empty. Android Back closes the details before leaving a chat.
@@ -31,7 +37,11 @@ Tap **Disconnect** on the connection notification or in XCAN to stop listening. 
 - The radio delivers queued messages to the connected app. Another app may not receive that history when you switch back. Contacts, history and RX logs use app-private storage. Android automatic backup is disabled. Uninstalling the preview removes that local data.
 - The phone does not request the radio's private key for RX logging during sync. Normal direct messages still arrive through the companion. The RX packet inspector cannot decode private message bodies that require that key.
 - Keep RX logging on for local path comparisons. Beacon uses [live.meshcore.ca](https://live.meshcore.ca/) with your selected region. See [XCAN network access and privacy](../../XCAN.md). The IP suggestion is optional.
-- To switch back to a computer, disconnect XCAN on Android first. To remove the test build, uninstall **XCAN Preview** from Android Settings.
+- To switch back to a computer, disconnect XCAN on Android first.
+
+## Release process
+
+The Android workflow runs the phone UI tests and produces a ZIP-aligned, unsigned APK and a SHA-256 manifest for the commit. Verify both before signing this exact APK offline using the public app's persistent signing key. Verify with `apksigner verify --verbose --print-certs` and `zipalign -c -P 16 4`. Compare the SHA-256 of each payload entry before and after signing. Keep the signing key outside Git and Actions. Publish the signed APK, checksum and notices against the build commit as a GitHub prerelease.
 
 ## Build a local APK
 
