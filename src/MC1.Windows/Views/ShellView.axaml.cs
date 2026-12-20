@@ -20,8 +20,8 @@ public partial class ShellView : UserControl
         if (mobile) ConfigurePhone();
         else
         {
-            Loaded += (_, _) => QueueChatList();
-            DataContextChanged += (_, _) => QueueChatList();
+            Loaded += (_, _) => QueueChats();
+            DataContextChanged += (_, _) => QueueChats();
         }
         // Re-read the motion preference on interaction, including after a settings change.
         void UpdateMotion() => TabStrip.Classes.Set("motion",
@@ -96,9 +96,9 @@ public partial class ShellView : UserControl
         };
     }
 
-    // Wait for Home's first layout and the optional splash to finish. Keep the
-    // host hidden throughout, so this cannot affect focus or mark a chat read.
-    private void QueueChatList()
+    // AutoConnectOnLaunch may already have restored a conversation on Home.
+    // Prepare that same view while idle, without opening a chat or marking it read.
+    private void QueueChats()
     {
         if (!IsLoaded || DataContext is not MainWindowViewModel main ||
             TopLevel.GetTopLevel(this) is not Window window || main.ChatsPage != null) return;
@@ -111,7 +111,7 @@ public partial class ShellView : UserControl
         void Queue() => DispatcherTimer.RunOnce(() =>
         {
             if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || window.WindowState == WindowState.Minimized ||
-                main.CurrentPage != main.Home || main.ChatsPage != null || main.Chats.Active != null ||
+                main.CurrentPage != main.Home || main.ChatsPage != null ||
                 main.Chats.ListRows.Count == 0 || main.ConnectionOpen || main.Search.IsOpen) return;
             main.ChatsPage = main.Chats;
             ChatsHost.ApplyTemplate();
@@ -120,8 +120,23 @@ public partial class ShellView : UserControl
             {
                 list.Measure(size);
                 list.Arrange(new Rect(size));
+                // The normal focus request from a restored thread occurs while
+                // the host is hidden. Repeat it once on the first actual visit.
+                if (main.Chats.Active != null && !ChatsHost.IsVisible)
+                    ChatsHost.PropertyChanged += OnFirstShow;
             }
         }, TimeSpan.FromMilliseconds(150), DispatcherPriority.ApplicationIdle);
+
+        void OnFirstShow(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible) return;
+            ChatsHost.PropertyChanged -= OnFirstShow;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ChatsHost.IsEffectivelyVisible && DataContext == main && !main.Search.IsOpen && !main.ConnectionOpen)
+                    ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.FocusComposer();
+            }, DispatcherPriority.Background);
+        }
     }
 
     internal bool InForeground { set => Horizon.InForeground = value; }

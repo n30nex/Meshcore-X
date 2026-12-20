@@ -591,7 +591,7 @@ public partial class ConversationView : UserControl
         Dispatcher.UIThread.Post(End, DispatcherPriority.ContextIdle);
     }
 
-    private void FocusComposer()
+    internal void FocusComposer()
     {
         if (Composer.IsEnabled && Composer.IsEffectivelyVisible)
         {

@@ -199,6 +199,42 @@ internal static class ChatNavigationChecks
         ChatReadingChecks.Run(window, main, Check);
         CheckFollowingLatest(window, main, pump);
         CheckChatMenu(window, prepared);
+
+        // Reattach the desktop shell as on a fresh launch with a saved channel.
+        // The demo profile disables auto-connect and uses the sandbox database.
+        main.Navigate(Page.Home);
+        main.Chats.CloseActive();
+        window.DataContext = null;
+        Paint(window);
+        main.ChatsPage = null;
+        main.Chats.ReadingPositions.Clear();
+        var core = AppHost.Core;
+        core.Db.ClearChannelUnread("demo", 2);
+        for (int i = 0; i < 12; i++) core.Db.IncrementChannelUnread("demo", 2, false);
+        core.Settings.SetLastConversation("demo|ch:2");
+        main.AutoConnectOnLaunch().GetAwaiter().GetResult();
+        window.DataContext = main;
+        Paint(window);
+        for (int i = 0; i < 30 && main.ChatsPage == null; i++) pump(50);
+        Paint(window);
+        var restored = window.GetVisualDescendants().OfType<ConversationView>().SingleOrDefault();
+        Check(main.CurrentPage == main.Home && main.Chats.Active?.Key == "ch:2" &&
+            restored is { IsEffectivelyVisible: false } && restored.DataContext == main.Chats.Active &&
+            !core.Messages.IsConversationOpen("ch:2") && core.Messages.UnreadCount("ch:2") == 12,
+            "Home prepares the saved #ykf thread without reading its messages");
+        var warmed = restored!.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "Scroller");
+        var tab = Named<ListBox>("TabBar").GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(i => i.DataContext is NavItem { Page: Page.Chats });
+        var center = tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(center);
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+        Paint(window);
+        Check(main.CurrentPage == main.Chats && main.Chats.Active is { Key: "ch:2" } opened &&
+            core.Messages.IsConversationOpen("ch:2") && core.Messages.UnreadCount("ch:2") == 0 &&
+            opened.Messages.SingleOrDefault(m => m.ShowNewDivider) is { } boundary && InView(boundary.Id) &&
+            Named<ScrollViewer>("Scroller") == warmed,
+            "The first Chats click reuses the saved #ykf viewport and shows the unread divider");
     }
 
     private static void CheckChatMenu(MainWindow win, ChatsView prepared)

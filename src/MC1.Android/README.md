@@ -1,16 +1,16 @@
-# MeshCore-XCAN 1.6 for Android
+# MeshCore-XCAN 1.6.1 for Android
 
-XCAN 1.6 runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
+XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
 ## Install or update
 
-If you have the 1.5 public preview, install 1.6 over it to keep your local data.
+If you have 1.6 or the 1.5 public preview, install 1.6.1 over your existing copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
 
-1. Download the APK from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.0-xcan.1). The release includes a SHA-256 checksum for verification.
+1. Download **MeshCore-XCAN-1.6.1-Android.apk** from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.1-xcan.1). The release includes a SHA-256 checksum for verification.
 2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
 3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
 
-Chat now shows the sender, count and time together. A number beside the antenna counts Beacon stations. A number beside the handheld radio counts local paths. Tap the count or message to see who heard it, view the map and follow the timeline. Turn on **Advanced mode** for the extra signal and hop details.
+Chats keep your place when new messages arrive. Tap the new-message count or scroll to the bottom to catch up. The antenna counts Beacon stations and the handheld radio counts local paths. Tap a reception count or message to see the map and timeline. Turn on **Radio details** for signal and hop information.
 
 In **More → Settings**, search for **Chat text size** or **Bubble spacing** to adjust the layout.
 
@@ -43,7 +43,7 @@ Tap **Disconnect** on the connection notification or in XCAN to stop listening. 
 
 ## Release process
 
-The Android workflow runs the phone UI tests and produces a ZIP-aligned, unsigned APK and a SHA-256 manifest for the commit. Verify both before signing this exact APK offline using the public app's persistent signing key. Verify with `apksigner verify --verbose --print-certs` and `zipalign -c -P 16 4`. Compare the SHA-256 of each payload entry before and after signing. Keep the signing key outside Git and Actions. Publish the signed APK, checksum and notices against the build commit as a GitHub prerelease.
+The Android workflow runs the phone UI tests and produces a ZIP-aligned, unsigned APK and a SHA-256 manifest for the commit. Verify both before signing this exact APK offline using the public app's persistent signing key. Verify with `apksigner verify --verbose --print-certs` and `zipalign -c -P 16 4`. Compare the SHA-256 of each payload entry before and after signing. Keep the signing key outside Git and Actions. Publish the signed APK, notices and checksums with the GitHub release for the same commit.
 
 ## Build a local APK
 

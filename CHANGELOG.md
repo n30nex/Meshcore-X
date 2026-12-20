@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1-xcan.1
+
+- Chats keep the same message in view when you load earlier history, switch channels or return after new traffic arrives.
+- The new-message count clears when you catch up. The latest message stays visible as reception counts and bubble heights change.
+- The desktop Chats icon responds across its full button. Chat lists and messages now defer hidden menus and radio details to reduce work when opening a channel.
+- Manage Repeater and its sign-in screen follow the app theme. The controls fit smaller screens and the selected section stays open when resizing.
+
 ## 1.6.0-xcan.1
 
 - Windows, macOS, Linux and Android share navigation icons, badges and alert styling. The recent activity map on Home uses the style selected on Map.
