@@ -177,7 +177,15 @@ internal static class AndroidShellChecks
             Capture("contacts");
             var types = (ComboBox)Named("ContactTypePicker");
             Check(types.IsEffectivelyVisible && types.ItemCount == 7 && types.Bounds.Height >= 48 &&
-                  types.Bounds.Top == Named("ContactQuery").Bounds.Top, "Contact type menu fits beside search");
+                  types.Bounds.Top == Named("ContactQuery").Bounds.Top &&
+                  types.TranslatePoint(new Point(types.Bounds.Width, 0), window) is { X: > 330 and <= 360 },
+                "Contact type menu fits beside search and fills the available row");
+            window.Width = 320;
+            types.SelectedItem = ContactTypeFilter.Companions;
+            Capture("contacts-narrow");
+            Check(Named("ContactQuery").Bounds.Width >= 115 && types.Bounds.Width >= 100,
+                "Search stays usable with a long filter name on a narrow phone");
+            window.Width = 360;
             types.SelectedItem = ContactTypeFilter.Repeaters;
             pump(100);
             Check(vm.Contacts.TypeFilter == ContactTypeFilter.Repeaters, "Phone type menu filters the directory");

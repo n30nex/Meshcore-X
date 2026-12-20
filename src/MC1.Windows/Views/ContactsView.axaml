@@ -123,6 +123,9 @@
             <PathIcon Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
           </Button>
         </Grid>
+        <!-- Both segments need the remaining area. Without this shared host the
+             first segment docks left and shrinks to the shortest contact list. -->
+        <Panel>
         <!-- Contacts segment -->
         <DockPanel IsVisible="{Binding IsContactsSegment}">
           <Grid DockPanel.Dock="Top" Classes="directoryQuery" ColumnDefinitions="*,Auto">
@@ -275,7 +278,7 @@
             </ListBox.ItemTemplate>
           </ListBox>
         </DockPanel>
-
+        </Panel>
       </DockPanel>
     </Border>
 
