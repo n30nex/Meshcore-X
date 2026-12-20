@@ -8,7 +8,7 @@
              x:DataType="vm:MainWindowViewModel">
   <UserControl.Resources>
     <DataTemplate x:Key="WorkspaceTab" x:DataType="vm:NavItem">
-      <Grid Background="Transparent" ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
+      <Grid Classes="tabTarget" Background="Transparent" AutomationProperties.Name="{Binding Label}">
         <!-- The tab's transparent grid owns the whole hit area, even during icon animation. -->
         <StackPanel VerticalAlignment="Center" Spacing="1" IsHitTestVisible="False">
           <Panel Height="26">
@@ -28,6 +28,12 @@
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
+    <!-- At the bottom edge a pointer-positioned hint can cover the pressed tab.
+         Only icon-only tabs need a hint. Keep it above the button. -->
+    <Style Selector="Border.tabStrip.collapsed Grid.tabTarget, Border.tabStrip.short Grid.tabTarget" x:DataType="vm:NavItem">
+      <Setter Property="ToolTip.Placement" Value="Top"/>
+      <Setter Property="ToolTip.Tip" Value="{Binding Label}"/>
+    </Style>
     <Style Selector="Border.tabStrip TextBlock.navlabel">
       <Setter Property="FontSize" Value="11"/>
       <Setter Property="FontWeight" Value="Medium"/>

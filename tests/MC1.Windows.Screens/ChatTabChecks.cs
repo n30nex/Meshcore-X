@@ -15,13 +15,24 @@ internal static class ChatTabChecks
         var tab = bar.GetVisualDescendants().OfType<ListBoxItem>().Single(i => i.DataContext == chats);
         var icon = tab.GetVisualDescendants().OfType<PathIcon>().Single(i => i.Classes.Contains("navGlyph"));
 
-        void ClickIcon()
+        void ClickIcon(bool collapsed = false)
         {
             // The missed mouse click was just below and left of the glyph centre.
             var point = icon.TranslatePoint(new Point(icon.Bounds.Width / 2 - 2, icon.Bounds.Height / 2 + 4), window)!.Value;
             window.MouseMove(point);
             if (window.InputHitTest(point) is not Grid grid || grid.DataContext != chats)
                 throw new InvalidOperationException("Chats decoration intercepted the tab hit area");
+            if (!collapsed && ToolTip.GetTip(grid) != null)
+                throw new InvalidOperationException("A labelled tab should not open a duplicate hover popup");
+            if (collapsed)
+            {
+                if (!Equals(ToolTip.GetTip(grid), chats.Label))
+                    throw new InvalidOperationException("Icon-only Chats needs its accessible hint");
+                ToolTip.SetIsOpen(grid, true);
+                ChatNavigationChecks.Paint(window);
+                if (window.InputHitTest(point) != grid)
+                    throw new InvalidOperationException("Chats hint covered the tab");
+            }
             window.MouseDown(point, MouseButton.Left);
             var opened = main.CurrentPage == main.Chats;
             window.MouseUp(point, MouseButton.Left);
@@ -35,5 +46,12 @@ internal static class ChatTabChecks
         main.Navigate(Page.Home);
         ChatNavigationChecks.Paint(window);
         Console.WriteLine("PASS First and repeated clicks on the Chats icon select the correct tab");
+        main.NavCollapsed = true;
+        ChatNavigationChecks.Paint(window);
+        ClickIcon(collapsed: true);
+        main.NavCollapsed = false;
+        main.Navigate(Page.Home);
+        ChatNavigationChecks.Paint(window);
+        Console.WriteLine("PASS Icon-only tab hints leave the Chats hit area clickable");
     }
 }
