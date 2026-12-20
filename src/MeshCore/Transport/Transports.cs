@@ -242,6 +242,11 @@ public sealed class TcpTransport(string host, int port) : StreamTransportBase
             client.Dispose();
             throw new TransportException($"Could not connect to {Description}: {ex.Message}", ex);
         }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
         _client = client;
         return client.GetStream();
     }
@@ -262,9 +267,38 @@ public sealed class SerialTransport(string portName, int baudRate = 115200) : St
 
     public static string[] AvailablePorts()
     {
-        try { return SerialPort.GetPortNames().Distinct().OrderBy(p => p.Length).ThenBy(p => p).ToArray(); }
-        catch { return []; }
+        string[] ports;
+        try { ports = SerialPort.GetPortNames(); }
+        catch { ports = []; }
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
+            return ports.Distinct().OrderBy(p => p.Length).ThenBy(p => p).ToArray();
+
+        // Some drivers expose callout devices that aren't returned by GetPortNames.
+        string[] extra;
+        try
+        {
+            extra = OperatingSystem.IsMacOS()
+                ? Directory.GetFiles("/dev", "cu.*")
+                : [.. Directory.GetFiles("/dev", "ttyACM*"), .. Directory.GetFiles("/dev", "ttyUSB*")];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { extra = []; }
+        return UnixPorts(ports.Concat(extra));
     }
+
+    internal static string[] UnixPorts(IEnumerable<string> names)
+    {
+        // On macOS cu.* is the outgoing side of tty.* and won't wait for carrier.
+        var ports = names.ToHashSet(StringComparer.Ordinal);
+        return ports.Where(p => !p.StartsWith("/dev/tty.", StringComparison.Ordinal) || !ports.Contains("/dev/cu." + p[9..]))
+            .Where(p => p is not ("/dev/cu.Bluetooth-Incoming-Port" or "/dev/tty.Bluetooth-Incoming-Port"
+                or "/dev/cu.debug-console" or "/dev/tty.debug-console"))
+            .OrderByDescending(IsUsbPort)
+            .ThenBy(p => p.Length).ThenBy(p => p, StringComparer.Ordinal).ToArray();
+    }
+
+    public static bool IsUsbPort(string name) =>
+        name.StartsWith("/dev/ttyACM", StringComparison.Ordinal) || name.Contains("usb", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("/dev/cu.SLAB_", StringComparison.Ordinal);
 
     protected override Task<Stream> OpenAsync(CancellationToken ct)
     {
@@ -276,15 +310,18 @@ public sealed class SerialTransport(string portName, int baudRate = 115200) : St
             ReadTimeout = SerialPort.InfiniteTimeout,
             WriteTimeout = 5000,
         };
-        try { port.Open(); }
+        try
+        {
+            port.Open();
+            port.DiscardInBuffer();
+            _port = port;
+            return Task.FromResult(port.BaseStream);
+        }
         catch (Exception ex)
         {
             port.Dispose();
             throw new TransportException($"Could not open {PortName}: {ex.Message}", ex);
         }
-        port.DiscardInBuffer();
-        _port = port;
-        return Task.FromResult(port.BaseStream);
     }
 
     protected override void Close()

@@ -88,7 +88,7 @@
               <Button Grid.Column="3" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyLocationCommand}" VerticalAlignment="Center" />
             </Grid>
             <WrapPanel HorizontalAlignment="Right" Margin="0,0,0,6">
-              <Button Content="{l:T 'Use this PC\'s location'}" Margin="0,0,8,4" Command="{Binding UsePcLocationCommand}" />
+              <Button Content="{l:T 'Use this PC\'s location'}" Margin="0,0,8,4" IsVisible="{Binding CanUsePcLocation}" Command="{Binding UsePcLocationCommand}" />
               <Button Content="{l:T 'Clear position'}" Margin="0,0,0,4" Command="{Binding ClearLocationCommand}" />
             </WrapPanel>
             <Grid ColumnDefinitions="*,Auto" Classes="setting">

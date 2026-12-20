@@ -37,11 +37,11 @@
     </StackPanel>
 
     <TabControl Grid.Row="1" Classes="pages" SelectedIndex="{Binding TabIndex}" IsEnabled="{Binding !IsConnecting}">
-      <TabItem Header="Bluetooth">
+      <TabItem Header="Bluetooth" IsVisible="{Binding BluetoothSupported}">
         <DockPanel Margin="0,10,0,0">
           <StackPanel DockPanel.Dock="Top" Spacing="6">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{Binding BleStatus}" Classes="hint" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding BleStatus}" Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                 <ProgressBar IsIndeterminate="{Binding IsScanning}" Width="50" IsVisible="{Binding IsScanning}" VerticalAlignment="Center" />
                 <Button Content="{l:T 'Scan'}" Command="{Binding ScanCommand}" IsVisible="{Binding !IsScanning}" IsEnabled="{Binding BluetoothSupported}" />
@@ -50,8 +50,10 @@
             </Grid>
           </StackPanel>
           <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,120,*,Auto" Margin="0,8,0,0">
-            <TextBlock Text="{l:T 'Pairing PIN'}" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <TextBox Grid.Column="1" Text="{Binding BluetoothPin}" Watermark="123456" MaxLength="6" />
+            <TextBlock Text="{l:T 'Pairing PIN'}" VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="{Binding UsesSavedPin}" />
+            <TextBox Grid.Column="1" Text="{Binding BluetoothPin}" Watermark="123456" MaxLength="6" IsVisible="{Binding UsesSavedPin}" />
+            <TextBlock Grid.ColumnSpan="3" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
+                       Text="{l:T 'Enter the radio PIN when your computer asks.'}" IsVisible="{Binding !UsesSavedPin}" />
             <Button Grid.Column="3" Classes="accent" Content="{l:T 'Connect'}" Command="{Binding ConnectBluetoothCommand}" />
           </Grid>
           <ListBox Classes="plain" ItemsSource="{Binding BleDevices}" SelectedItem="{Binding SelectedBle}" Margin="0,8,0,0" MinHeight="120">
@@ -77,7 +79,7 @@
         <StackPanel Margin="0,12,0,0" Spacing="8">
           <TextBlock Classes="hint" Text="{l:T 'Connect the radio with a USB data cable. It must run MeshCore companion USB (serial) firmware.'}" />
           <Grid ColumnDefinitions="*,Auto">
-            <ComboBox ItemsSource="{Binding Ports}" SelectedItem="{Binding SelectedPort}" HorizontalAlignment="Stretch" PlaceholderText="{l:T 'No serial ports found'}">
+            <ComboBox ItemsSource="{Binding Ports}" SelectedItem="{Binding SelectedPort}" HorizontalAlignment="Stretch" PlaceholderText="{Binding PortPrompt}">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:SerialPortRow">
                   <StackPanel Orientation="Horizontal" Spacing="8">
@@ -117,7 +119,7 @@
         <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
         <Button Classes="link" Content="{l:T 'Cancel'}" Command="{Binding CancelConnectCommand}" />
       </StackPanel>
-      <TextBlock Text="{Binding Error}" Classes="error" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <!-- Pairing with the same radio failed again -->
       <Border Classes="banner" IsVisible="{Binding ShowPairingHelp}">
         <StackPanel Spacing="6">

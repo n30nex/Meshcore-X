@@ -343,6 +343,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <summary>Restoring works disconnected, or connected once the radio has synced (its part is then written right away).</summary>
     public bool CanRestore => !IsRadioConnected || Core.Status == LinkStatus.Ready;
     public bool HasPendingRadioWrite => PendingSummary is not null;
+    public bool HasWindowsIntegration => OperatingSystem.IsWindows();
+    public string PlatformDescription => HasWindowsIntegration
+        ? L.T("A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.")
+        : L.F("MeshCore LoRa companion for {0}", OperatingSystem.IsMacOS() ? "macOS" : "Linux");
     public bool CanAutoStart => AppHost.GetAutoStart is not null;
 
     partial void OnIsRadioConnectedChanged(bool value)

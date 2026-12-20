@@ -40,7 +40,7 @@ public sealed partial class MeshApp : IAsyncDisposable
     public MeshApp(string? dataRoot = null, INotifier? notifier = null)
     {
         if (dataRoot is not null) AppPaths.Root = dataRoot;
-        Directory.CreateDirectory(AppPaths.Root);
+        AppPaths.EnsureRoot();
         Log = new AppLog();
         Settings = new SettingsStore(AppPaths.Settings);
         Log.DebugEnabled = Settings.Current.DebugLogging;

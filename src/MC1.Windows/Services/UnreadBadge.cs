@@ -27,7 +27,7 @@ public static class UnreadBadge
         var window = (app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         var title = app.Name ?? "MeshCore-XCAN";
         if (window is not null) window.Title = unread > 0 ? $"{title} ({unread})" : title;
-        if (TrayIcon.GetIcons(app) is { Count: > 0 } icons)
+        if (OperatingSystem.IsWindows() && TrayIcon.GetIcons(app) is { Count: > 0 } icons)
         {
             icons[0].ToolTipText = unread > 0 ? title + " — " + L.Plural(unread, "{0} unread message", "{0} unread messages") : title;
             if (shown != _last)

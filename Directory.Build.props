@@ -6,9 +6,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>1.5.0-xcan.preview.3</Version>
-    <!-- This branch is a side-by-side preview, including plain publish and CI builds. -->
-    <Preview15 Condition="'$(Preview15)' == '' and '$(MapLab)' != 'true' and '$(WorkspacePreview)' != 'true' and '$(PerformancePreview)' != 'true'">true</Preview15>
+    <Version>1.5.0-xcan.1</Version>
     <Authors>MeshCore contributors</Authors>
     <Product>MeshCore-XCAN</Product>
   </PropertyGroup>

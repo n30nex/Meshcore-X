@@ -1,12 +1,14 @@
-# MeshCore-XCAN for Windows
+# MeshCore-XCAN 1.5
 
-**Windows x64 · 1.4**
+**Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64**
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
 ## Get started
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.4.0-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+On **Mac and Linux**, follow the [installation guide](https://github.com/n30nex/Meshcore-X/blob/v1.5.0-xcan.1/packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
+
+1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.
@@ -16,7 +18,7 @@ The app remembers your choice. The top-right region button and **Settings → Ge
 
 ## Upgrade from an earlier XCAN version
 
-Exit XCAN completely, including the tray icon. Back up the entire `%APPDATA%\MeshCore-XCAN` folder and extract the new ZIP into a fresh application folder. Open the new executable. It reuses the regular XCAN profile, including your contacts, chats and RX log. The 1.4 test previews, Map Lab and legacy MeshCore profiles stay separate. Exit preview builds before connecting the same radio. Keep the previous application folder and backup in case you need to roll back.
+Exit XCAN completely, including the tray icon. Back up the entire `%APPDATA%\MeshCore-XCAN` folder and extract the new ZIP into a fresh application folder. Open the new executable. It reuses the regular XCAN profile, including your contacts, chats and RX log. The isolated Windows test previews, Map Lab and legacy MeshCore profiles stay separate. Exit preview builds before connecting the same radio. Keep the previous application folder and backup in case you need to roll back.
 
 ## Démarrage rapide
 
@@ -24,9 +26,17 @@ Décompressez le fichier ZIP et lancez **MeshCore-XCAN-x64.exe**. Choisissez la 
 
 La suggestion par IP est facultative. Elle envoie une requête à **ipwho.is**, qui voit votre adresse IP publique. Seul le code régional confirmé est enregistré par XCAN. Vous pouvez aussi choisir votre région manuellement ou ignorer cette étape.
 
-Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Dans **Public** ou un canal à mot-clic comme **#ykf**, sélectionnez un message pour voir les réceptions, la carte et la chronologie. Choisissez **Compare paths** puis **View on map** pour comparer deux trajets.
+Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Dans **Public** ou un canal à mot-clic comme **#ykf**, sélectionnez un message pour voir les réceptions, la carte et la chronologie. Choisissez **Compare** puis **View on map** pour comparer deux trajets.
 
-## What's new in 1.4
+## What's new in 1.5
+
+- **Glass layout** adapts to the window. On a narrow screen, use the back arrow to return from a conversation or contact. Ctrl+B switches the floating navigation labels. The Map controls can collapse to give you more room.
+- **Reception** puts local repeats and Beacon reports together. Pick a timeline entry to highlight its route, filter by receiver, or compare two reports. Use **Radio details** for signal and path data.
+- **Contacts** bring together recent receptions, typical signal and frequent routes. Open a known relay from the timeline to inspect its profile.
+- **Radio and Beacon** brings connection, battery and clock status together with the region picker. Compatible firmware offers a radio buzzer switch.
+- **Background** in Settings offers an animated Canadaverse horizon, a still horizon and glass waves. The animation reuses frames and pauses when hidden. Chat refreshes, history search and map updates also do less work in the background.
+
+## Finding your way around
 
 - **Home** opens by default. See traffic totals, active final-hop repeaters, routes and the local activity map. The totals cover the last 24 hours. Choose **Settings → General → Open Home on startup** to start in Chats instead. **Ctrl+0** opens Home. The existing Ctrl+1 through Ctrl+6 shortcuts are unchanged.
 - **Connect → Demo → Start demo radio** lets you try the interface with simulated activity while another installation uses your hardware.
@@ -34,20 +44,20 @@ Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDA
 - **Chats** groups pinned chats, channels, direct messages and rooms. Click a group heading to collapse it. Right-click a channel message for replay, relay inspection or diagram export when enough data is available.
 - **Contacts** shows the latest three incoming advert paths and up to 24 SNR readings from the last 50 local receptions over seven days. Select **Load Beacon** to check the public record. An unresolved relay is marked with a question mark.
 - **Map** combines 24-hour RX heat, recent live traffic, two selected routes and regional Beacon repeaters. **Fit layers** frames the visible data. Compare two receptions of the same message from Chats when you need an exact packet match.
-- **Settings → Workspace** controls Advanced mode, text size, spacing, compact layout, sidebar and accent colour. Resize panels by dragging their divider. The app remembers window size, position and map view. **Settings → Notifications** includes per-channel levels, mentions, favourite contacts and quiet hours in local time.
-- The **status bar** shows your radio, battery, latest sync in this session and most recent Beacon response. Hover for details. Reconnect uses the selected radio’s last saved connection. Connect lets you pick a different one.
+- **Settings → Workspace** controls Advanced mode, text size, spacing, compact layout, tab labels and accent colour. Resize panels by dragging their divider. The app remembers window size, position and map view. **Settings → Notifications** includes per-channel levels, mentions, favourite contacts and quiet hours in local time.
+- Select the radio at the top right to check the latest sync or reconnect using its saved connection. Choose **Connect** to select a different radio.
 
 Home and the regional map layer can fetch a regional repeater sample while open, with a five-minute refresh interval. The activity map follows the map preview preference. Local contact history and search stay on this PC.
 
 ## Compare messages in Public and hashtag channels
 
-Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hashtag channel such as **#ykf**, **#test** or **#sstv**. Click a message or its receiver count to open the reception panel. **Latest** jumps to the newest match. Local paths are available even when Beacon has no report.
+Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hashtag channel such as **#ykf**, **#test** or **#sstv**. Click a message or its receiver count to open the reception panel. Local paths are available even when Beacon has no report.
 
-1. **Heard by** lists the final repeaters heard by your radio, plus the stations that reported the packet to Beacon over MQTT. A question mark marks an uncertain relay. Station counts say nothing about who read the message.
+1. **Who heard it?** lists the final repeaters heard by your radio, plus the stations that reported the packet to Beacon over MQTT. A question mark marks an uncertain relay. Station counts say nothing about who read the message.
 2. **Paths** maps known positions. Green marks your radio and blue marks Beacon stations. Missing positions leave gaps. Click the map for replay.
 3. **Timeline** shows each recorded arrival in local time, with the repeaters in path order. Intermediate repeaters have no individual timestamps unless they also report a reception. Receiver clocks can differ.
 
-Use **Compare paths** to pick two arrivals. Select **Details** for signal readings, relay history and terrain. Compact windows put the panel below the chat.
+Use **Compare** to pick two arrivals. Select **Full comparison** for details. On narrow screens close Reception to return to chat.
 
 - **Replay** animates the recorded routes. Hop timing is illustrative. Switch to **Route list** for missing positions. Gaps stay unconnected on the map.
 - **View on map** distinguishes the paths in solid blue and dashed orange. Verified shared links appear in green. Local estimates are optional and never count as verified matches.
@@ -56,7 +66,7 @@ Use **Compare paths** to pick two arrivals. Select **Details** for signal readin
 XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf** leaves that setting unchanged. The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies each packet locally using the current channel key and matches a packet hash and nearby reception time. Messages need a matching RX capture, including an echo for outgoing messages. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
 
 
-## Bluetooth, history and time
+## Windows Bluetooth, history and time
 
 XCAN tries a fresh Windows service lookup when reconnecting a saved Bluetooth radio. This second attempt starts without the background connection loop. The last attempt still waits for a steady link. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
 
@@ -98,10 +108,10 @@ After a power cycle the T1000-E may start behind. Let XCAN reconnect and verify 
 - Contact or repeater lookups use a public key. Packet requests use IDs already published by Beacon. These features never upload your message text, RX database, contact list or channel secrets. Private channels and direct messages are excluded from Beacon matching.
 - **Suggest by IP** sends a request to [ipwho.is](https://ipwhois.io/privacy) only when you press it. The provider sees your public IP. XCAN compares the approximate location with available Canadian region centres locally. A VPN or mobile connection can make the suggestion inaccurate. No region is applied without your confirmation. The IP and estimated coordinates are not saved by XCAN.
 - Map tiles may be requested for the displayed area. **Check terrain** sends sampled coordinates along the selected link to Open-Meteo. Other optional services, such as link previews, are separate from Beacon.
-- Local history is in `%APPDATA%\MeshCore-XCAN`. WebView data uses `%LOCALAPPDATA%\MeshCore-XCAN`. The download contains no user data. To return to a previous client, disconnect and exit XCAN, then reconnect the radio in that client.
+- On Windows, local history is in `%APPDATA%\MeshCore-XCAN`. WebView data uses `%LOCALAPPDATA%\MeshCore-XCAN`. The download contains no user data. To return to a previous client, disconnect and exit XCAN, then reconnect the radio in that client.
 
 ## Source and credits
 
-The ZIP includes **BUILD.txt**, **SHA256SUMS.txt**, the corresponding source archive, GPL-3.0 and third-party notices. To build on Windows with the .NET 10 SDK, extract the source archive and run `.\publish.ps1 -Runtimes win-x64`. The executable is written to `dist`.
+Each package includes **BUILD.txt**, **SHA256SUMS.txt**, the corresponding source archive, GPL-3.0 and third-party notices. To build on Windows with the .NET 10 SDK, extract the source archive and run `.\publish.ps1 -Runtimes win-x64`. The executable is written to `dist`.
 
 Based on [MeshCore-X v1.2.0](https://github.com/Yandi9/Meshcore-X) by YndreW and [MeshCore One](https://github.com/Avi0n/MeshCoreOne) by Avi0n and contributors. XCAN adds a Canadian region picker, Beacon integration, message replay and a Canadaverse interface with original AI-generated artwork. See LICENSE and THIRD-PARTY-NOTICES.md.

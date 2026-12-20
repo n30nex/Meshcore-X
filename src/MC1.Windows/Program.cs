@@ -50,6 +50,7 @@ public static class Program
         [
             new FontFallback { FontFamily = new FontFamily("Segoe UI Emoji") },
             new FontFallback { FontFamily = new FontFamily("Noto Color Emoji") },
+            new FontFallback { FontFamily = new FontFamily("Apple Color Emoji") },
             new FontFallback { FontFamily = new FontFamily("Segoe UI Symbol") },
         ],
     };

@@ -1,0 +1,67 @@
+"""BlueZ via the distribution's python3-bleak. No network listener or on-disk traffic."""
+import asyncio
+import base64
+import json
+import re
+import sys
+
+SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+WRITE = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+NOTIFY = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+
+
+def emit(event, **values):
+    print(json.dumps(dict(event=event, **values)), flush=True)
+
+
+def found(device, advertisement):
+    name = advertisement.local_name or device.name or ""
+    if "meshcore" in name.lower() or SERVICE in advertisement.service_uuids:
+        emit("device", address=device.address, name=name or "MeshCore", rssi=advertisement.rssi)
+
+
+async def run(args, reader):
+    from bleak import BleakClient, BleakScanner
+
+    if args == ["scan"]:
+        async with BleakScanner(detection_callback=found):
+            await reader.read()  # EOF cancels discovery.
+        return
+    if len(args) != 2 or args[0] != "connect" or not re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", args[1]):
+        raise ValueError("Invalid Bluetooth address")
+
+    def receive(_, payload):
+        emit("rx", data=base64.b64encode(payload).decode("ascii"))
+
+    async with BleakClient(args[1], disconnected_callback=lambda _: reader.feed_eof(), timeout=25) as client:
+        service = client.services.get_service(SERVICE)
+        if service is None or (tx := service.get_characteristic(WRITE)) is None:
+            emit("error", message="Select a MeshCore companion running Bluetooth firmware.")
+            return
+        await client.start_notify(NOTIFY, receive)
+        emit("ready")
+        while line := await reader.readline():
+            data = base64.b64decode(line.strip(), validate=True)
+            await client.write_gatt_char(tx, data, response="write" in tx.properties)
+            emit("sent")
+
+
+async def main():
+    reader = asyncio.StreamReader(limit=4096)
+    pipe, _ = await asyncio.get_running_loop().connect_read_pipe(
+        lambda: asyncio.StreamReaderProtocol(reader), sys.stdin.buffer)
+    try:
+        await run(sys.argv[1:], reader)
+    finally:
+        pipe.close()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except ImportError:
+        emit("error", message="Install python3-bleak and BlueZ to use Bluetooth on Linux.")
+        sys.exit(1)
+    except Exception:
+        emit("error", message="Check Bluetooth is on and the radio is free. Pair in system Bluetooth settings if prompted, then retry.")
+        sys.exit(1)

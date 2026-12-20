@@ -35,7 +35,7 @@ public sealed class LanguageOption
     }
 
     public static LanguageOption WindowsDefault() =>
-        new(null, L.T("Windows default"), L.Languages.First(l => l.Code == L.SystemLanguageCode).NativeName);
+        new(null, OperatingSystem.IsWindows() ? L.T("Windows default") : L.T("System default"), L.Languages.First(l => l.Code == L.SystemLanguageCode).NativeName);
 
     /// <summary>The languages, in the order the iOS app lists them; with "Windows default" first when asked for.</summary>
     public static List<LanguageOption> All(bool withWindowsDefault)

@@ -8,7 +8,7 @@
     <TextBlock Text="{Binding Title}" Classes="h2" />
     <TextBlock Text="{Binding Hint}" Classes="hint" />
     <TextBox x:Name="PasswordBox" Text="{Binding Password}" PasswordChar="•" Watermark="{l:T 'Password'}" RevealPassword="False" />
-    <CheckBox Content="{l:T 'Remember password on this PC (encrypted)'}" IsChecked="{Binding Remember}" />
+    <CheckBox Content="{Binding RememberLabel}" IsChecked="{Binding Remember}" />
     <TextBlock Text="{Binding Progress}" Classes="caption" IsVisible="{Binding Busy}" />
     <ProgressBar IsIndeterminate="{Binding Busy}" IsVisible="{Binding Busy}" Height="4" />
     <TextBlock Text="{Binding Error}" Classes="error" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

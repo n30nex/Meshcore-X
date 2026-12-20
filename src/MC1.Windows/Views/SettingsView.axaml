@@ -212,7 +212,7 @@
                   <ToggleSwitch IsChecked="{Binding StartupAnimation}" AutomationProperties.HelpText="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}" />
                 </StackPanel>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartupSound" Title="{l:T 'Start-up sound'}" ToolTip.Tip="{l:T 'Sound effects with the start-up animation'}" IsEnabled="{Binding StartupAnimation}">
+              <ctl:SettingRow x:Name="Setting_StartupSound" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Start-up sound'}" ToolTip.Tip="{l:T 'Sound effects with the start-up animation'}" IsEnabled="{Binding StartupAnimation}">
                 <ToggleSwitch IsChecked="{Binding StartupSound}" AutomationProperties.HelpText="{l:T 'Sound effects with the start-up animation'}" />
               </ctl:SettingRow>
             </StackPanel>
@@ -223,8 +223,8 @@
               <!-- The radio's Bluetooth and WiFi links: switch between them -->
               <ContentControl Content="{Binding Links}" IsVisible="{Binding Links.HasRows}" />
               <ctl:SettingRow x:Name="Setting_AutoReconnect" Title="{l:T 'Reconnect automatically'}" Hint="{l:T 'If the link drops'}"><ToggleSwitch IsChecked="{Binding AutoReconnect}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_MinimizeToTray" Title="{l:T 'Keep running in the tray when closed'}" Hint="{l:T 'Messages keep arriving'}"><ToggleSwitch IsChecked="{Binding MinimizeToTray}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_BluetoothPin" Title="{l:T 'Bluetooth PIN'}" Hint="{l:T 'Default 123456, or the PIN on the radio\'s screen'}">
+              <ctl:SettingRow x:Name="Setting_MinimizeToTray" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Keep running in the tray when closed'}" Hint="{l:T 'Messages keep arriving'}"><ToggleSwitch IsChecked="{Binding MinimizeToTray}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_BluetoothPin" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Bluetooth PIN'}" Hint="{l:T 'Default 123456, or the PIN on the radio\'s screen'}">
                 <TextBox Text="{Binding BluetoothPin}" MaxLength="6" Width="120" />
               </ctl:SettingRow>
             </StackPanel>
@@ -409,7 +409,7 @@
           <Border Classes="group">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_NotificationsEnabled" Title="{l:T 'In-app notifications'}" Hint="{l:T 'Shown only inside MeshCore-XCAN'}"><ToggleSwitch IsChecked="{Binding NotificationsEnabled}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ShowUnreadOnTaskbar" Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_ShowUnreadOnTaskbar" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
           <TextBlock Classes="groupname" Text="Schedule" />
@@ -549,7 +549,7 @@
               <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3">
                 <TextBlock Text="MeshCore-XCAN" FontWeight="SemiBold" FontSize="16" />
                 <TextBlock Text="{Binding Version, StringFormat={l:T 'Version {0}'}}" Classes="caption" />
-                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.'}" />
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding PlatformDescription}" />
                 <WrapPanel Margin="0,4,0,0">
                   <Button Classes="link" Content="meshcore.io" ToolTip.Tip="{l:T 'The official MeshCore website'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://meshcore.io" Margin="0,0,16,0" />
                   <Button Classes="link" Content="XCAN source" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/n30nex/Meshcore-X" Margin="0,0,16,0" />

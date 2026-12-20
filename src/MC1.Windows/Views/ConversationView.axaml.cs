@@ -522,7 +522,9 @@ public partial class ConversationView : UserControl
         finally { ShareLocationOption.IsEnabled = true; }
         if (location is not { } l)
         {
-            ShowPlusStatus(L.T("No location yet: allow location for this PC (Windows Settings → Privacy & security → Location), or set your radio's position on the Radio page."));
+            ShowPlusStatus(AppHost.GetPcLocation is null
+                ? L.T("Set your radio's position on the Radio page.")
+                : L.T("No location yet: allow location for this PC (Windows Settings → Privacy & security → Location), or set your radio's position on the Radio page."));
             return;
         }
         PlusStatus.IsVisible = false;

@@ -57,10 +57,10 @@ public sealed partial class SettingsViewModel
         if (CanAutoStart) Add("general", "StartMinimized", "Start in the notification area", "startup minimized tray");
         Add("general", "ConnectOnLaunch", "Connect to the last radio on start", "startup auto connect launch");
         Add("general", "StartupAnimation", "Start-up animation", "startup splash");
-        Add("general", "StartupSound", "Start-up sound", "startup audio sound effects");
+        if (HasWindowsIntegration) Add("general", "StartupSound", "Start-up sound", "startup audio sound effects");
         Add("general", "AutoReconnect", "Reconnect automatically", "connection wireless link bluetooth wifi USB");
-        Add("general", "MinimizeToTray", "Keep running in the tray when closed", "background minimize close");
-        Add("general", "BluetoothPin", "Bluetooth PIN", "pairing code radio connection");
+        if (HasWindowsIntegration) Add("general", "MinimizeToTray", "Keep running in the tray when closed", "background minimize close");
+        if (HasWindowsIntegration) Add("general", "BluetoothPin", "Bluetooth PIN", "pairing code radio connection");
         Add("general", "CoreScope", "CoreScope", "network analyzer URL");
 
         Add("workspace", "AdvancedMode", "Advanced mode", "simple mode details telemetry radio controls");
@@ -89,7 +89,7 @@ public sealed partial class SettingsViewModel
         Add("looks", "ResetChatLooks", "Reset all chat looks…", "restore appearance themes");
 
         Add("notifications", "NotificationsEnabled", "In-app notifications", "alerts banners");
-        Add("notifications", "ShowUnreadOnTaskbar", "Unread badge", "taskbar tray icons");
+        if (HasWindowsIntegration) Add("notifications", "ShowUnreadOnTaskbar", "Unread badge", "taskbar tray icons");
         Add("notifications", "QuietHours", "Quiet hours", "do not disturb dnd schedule silence snooze start end pause night");
         Add("notifications", "NotifyDirectMessages", "Direct messages", "private alerts DM");
         Add("notifications", "NotifyFavoritesOnly", "Direct messages from favourites only", "favorite stations starred contacts");
