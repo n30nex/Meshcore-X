@@ -13,7 +13,13 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="StackPanel.phoneDetails Border.group">
-      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="Padding" Value="10,5"/>
+    </Style>
+    <Style Selector="StackPanel.phoneDetails TextBlock.secondary">
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="StackPanel.phoneDetails SelectableTextBlock">
+      <Setter Property="FontSize" Value="13"/>
     </Style>
   </UserControl.Styles>
   <ScrollViewer>

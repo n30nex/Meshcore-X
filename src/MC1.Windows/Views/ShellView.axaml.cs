@@ -110,19 +110,20 @@ public partial class ShellView : UserControl
         {
             if (e.Property == IsVisibleProperty && ConnectionLayer.IsVisible) RevealMobile(ConnectionCard);
         };
-        Header.Height = 56;
-        Header.Margin = new Thickness(10, 0);
-        BrandMark.Width = BrandMark.Height = 30;
+        Header.Height = 50;
+        Header.Margin = new Thickness(8, 0);
+        BrandMark.Width = BrandMark.Height = 26;
         BrandMark.Margin = new Thickness(0, 0, 6, 0);
-        ShortName.FontSize = 15;
+        ShortName.FontSize = 14;
+        StatusCaption.FontSize = RegionCaption.FontSize = 12;
         SearchButton.Margin = new Thickness(0, 0, 6, 0);
         ConnectionButton.Padding = new Thickness(8, 6);
         LinkHalo.IsVisible = true;
         RegionCaption.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
         ConnectionDetails.Spacing = 5;
         SearchButton.MinHeight = SearchButton.MinWidth = ConnectionButton.MinHeight = 48;
-        TabStrip.Margin = new Thickness(8, 2, 8, 8);
-        TabStrip.Padding = new Thickness(4);
+        TabStrip.Margin = new Thickness(6, 2, 6, 4);
+        TabStrip.Padding = new Thickness(3);
         TabStrip.CornerRadius = new CornerRadius(28);
         TabBar.ItemTemplate = (IDataTemplate)Resources["PhoneTab"]!;
         // Re-read the motion preference on interaction, including after a settings change.
@@ -136,7 +137,7 @@ public partial class ShellView : UserControl
         More.IsVisible = MobileActions.IsVisible = true;
         RadioLink.IsVisible = false;
         MenuTitle.Text = L.T("More");
-        MenuContent.Spacing = 8;
+        MenuContent.Spacing = 5;
         ClosePanel.MinWidth = ClosePanel.MinHeight = 48;
         // Preserve the desktop selection and unread bindings. Less frequent pages live in More.
         TabBar.ContainerPrepared += (_, e) =>
@@ -149,7 +150,7 @@ public partial class ShellView : UserControl
         ConnectionCard.MaxWidth = Notifications.MaxWidth = 420;
         ConnectionCard.HorizontalAlignment = Notifications.HorizontalAlignment = HorizontalAlignment.Stretch;
         ConnectionCard.VerticalAlignment = VerticalAlignment.Bottom;
-        ConnectionCard.Padding = new Thickness(14);
+        ConnectionCard.Padding = new Thickness(10);
         Notifications.Margin = new Thickness(8);
         CloseSearch.Content = L.T("Close");
         Query.Watermark = L.T("Search");

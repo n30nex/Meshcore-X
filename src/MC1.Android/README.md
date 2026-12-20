@@ -1,8 +1,10 @@
 # MeshCore-XCAN 1.5 for Android
 
-**Preview 3** runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan.preview`. Install over Preview 1 or 2 with the same signing key to keep your profile, chats and RX logs.
+**Preview 4** runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan.preview`. Install over an earlier preview with the same signing key to keep your profile, chats and RX logs.
 
-This preview reduces background redraws, pauses hidden screens while Bluetooth keeps listening and makes typing easier on narrow screens. Android frame diagnostics record command codes and sizes without the raw radio payload.
+Chat now shows the sender, count and time together. A number beside the antenna counts Beacon stations. A number beside the handheld radio counts local paths. Tap the count or message to see who heard it, view the map and compare paths. Turn on **Advanced mode** for the extra signal and hop details.
+
+In **More → Settings**, search for **Chat text size** or **Bubble spacing** to adjust the layout. Preview 4 changes the previous default pair of 15 and 10 to 13 and 4. If you already changed either setting, both values stay as you set them.
 
 ## First connection
 

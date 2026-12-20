@@ -9,31 +9,32 @@
   <UserControl.Styles>
     <Style Selector="ListBoxItem">
       <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="Padding" Value="9,4"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="CornerRadius" Value="12"/>
     </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,*" Background="{DynamicResource App.Surface}">
-    <Grid x:Name="Banner" Height="100" ClipToBounds="True" Background="#080E12">
+    <Grid x:Name="Banner" Height="74" ClipToBounds="True" Background="#080E12">
       <Image Source="/Assets/XcanHorizon.png" Stretch="UniformToFill"/>
-      <StackPanel VerticalAlignment="Center" Margin="18,0" Spacing="3">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Image Source="/Assets/Xcan.png" Width="22" Height="22"/>
-          <TextBlock VerticalAlignment="Center" Foreground="#71DFED" FontSize="12" LetterSpacing="2"
+      <StackPanel VerticalAlignment="Center" Margin="14,0" Spacing="2">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Image Source="/Assets/Xcan.png" Width="18" Height="18"/>
+          <TextBlock VerticalAlignment="Center" Foreground="#71DFED" FontSize="12" LetterSpacing="1.5"
                      FontWeight="SemiBold" Text="CANADAVERSE"/>
         </StackPanel>
         <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
-          <TextBlock FontSize="29" FontWeight="Bold" Foreground="#F1FFF9" Text="MeshCore-XCAN"/>
+          <TextBlock FontSize="22" FontWeight="Bold" Foreground="#F1FFF9" Text="MeshCore-XCAN"/>
         </Viewbox>
       </StackPanel>
       <Border Height="2" VerticalAlignment="Bottom" Classes="spectrum"/>
     </Grid>
     <!-- Only the list scrolls. Search, the selected code and the action stay above the IME. -->
-    <Grid Grid.Row="1" Margin="14,8,14,10" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="6">
-      <StackPanel x:Name="Heading" Spacing="4">
+    <Grid Grid.Row="1" Margin="12,6,12,8" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="5">
+      <StackPanel x:Name="Heading" Spacing="3">
         <TextBlock Classes="h2" Text="{l:T 'Choose your Beacon region'}" TextWrapping="Wrap"/>
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="Choose your local mesh for reports from live.meshcore.ca. Your radio settings stay the same."/>
+                   Text="See local reports from live.meshcore.ca. Your radio settings stay the same."/>
       </StackPanel>
       <TextBox x:Name="RegionSearch" Grid.Row="1" Text="{Binding Search, Mode=TwoWay}" MaxLength="80"
                Watermark="City, province or IATA code" AutomationProperties.Name="{l:T 'Find a Canadian region'}"
@@ -45,10 +46,10 @@
                    AutomationProperties.Name="{l:T 'Canadian regions'}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="core:BeaconRegion">
-                <Grid ColumnDefinitions="54,*,Auto" VerticalAlignment="Center">
-                  <TextBlock Classes="mono" FontWeight="Bold" Foreground="{DynamicResource Xcan.Cyan}" Text="{Binding Code}"/>
+                <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center" ColumnSpacing="6">
+                  <TextBlock Classes="mono" MinWidth="34" FontWeight="Bold" Foreground="{DynamicResource Xcan.Cyan}" Text="{Binding Code}"/>
                   <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
-                  <TextBlock Grid.Column="2" Text="{Binding Province}" Classes="caption" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Province}" Classes="caption" VerticalAlignment="Center"/>
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -57,15 +58,15 @@
                      IsVisible="{Binding NoMatches}" VerticalAlignment="Center" HorizontalAlignment="Center" Classes="secondary"/>
         </Panel>
       </Border>
-      <StackPanel Grid.Row="3" x:Name="Suggestion" Spacing="4">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <StackPanel Grid.Row="3" x:Name="Suggestion" Spacing="3">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
           <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
-                     Text="Optional. Shares your IP with ipwho.is to suggest a nearby region."/>
+                     Text="Optional. Shares your IP with ipwho.is to suggest a region."/>
           <Button Grid.Column="1" Command="{Binding SuggestCommand}" MinHeight="48" VerticalAlignment="Center"
                   Content="{l:T 'Suggest by IP'}"/>
         </Grid>
         <TextBlock Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                   Foreground="{DynamicResource Xcan.Cyan}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" FontSize="13"/>
+                   Foreground="{DynamicResource Xcan.Cyan}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" FontSize="12"/>
         <Button Classes="link" Command="{Binding DisableCommand}" IsVisible="{Binding CanDisable}"
                 Content="{l:T 'Turn off Beacon'}" MinHeight="48"/>
       </StackPanel>

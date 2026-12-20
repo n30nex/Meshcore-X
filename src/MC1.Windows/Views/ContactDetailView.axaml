@@ -40,19 +40,20 @@
     </Style>
     <Style Selector="views|MobileShell WrapPanel.profileActions > Button">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="MinHeight" Value="64"/>
-      <Setter Property="Padding" Value="4,6"/>
+      <Setter Property="MinHeight" Value="50"/>
+      <Setter Property="Padding" Value="4,4"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="views|MobileShell WrapPanel.profileActions TextBlock">
       <Setter Property="TextWrapping" Value="Wrap"/>
       <Setter Property="TextAlignment" Value="Center"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="views|MobileShell Grid.setting TextBlock, views|MobileShell TextBlock.caption">
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="views|MobileShell TextBlock.caption">
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="views|MobileShell Border.profileRing">
       <Setter Property="BoxShadow" Value="0 0 12 2 #374799FF"/>
@@ -64,7 +65,7 @@
       <Grid x:Name="ProfileHeader" ColumnDefinitions="Auto,*" Margin="2,0,40,0">
         <Border Classes="profileRing" Background="{DynamicResource Glass.Panel}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Rim}"
                 Padding="4" CornerRadius="40" VerticalAlignment="Center">
-          <ctl:Avatar Size="66" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
+          <ctl:Avatar x:Name="ContactAvatar" Size="66" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
         </Border>
         <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
           <DockPanel>

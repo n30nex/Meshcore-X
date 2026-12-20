@@ -24,6 +24,25 @@ public sealed record ConnectionTarget(ConnectionKind Kind, string Address, strin
 /// <summary>User preferences persisted as JSON under the current AppPaths root.</summary>
 public sealed class AppSettings
 {
+    public const int PhoneChatSize = 13;
+    public const int PhoneBubbleSpacing = 4;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PhoneChatDefaultsApplied { get; set; }
+
+    // Upgrade the previous pair of defaults only. If either slider has been
+    // customized, keep both choices. Later changes back to 15/10 must stick.
+    internal void ApplyPhoneChatDefaults()
+    {
+        if (PhoneChatDefaultsApplied) return;
+        if (ChatFontSize == 15 && BubbleSpacing == 10)
+        {
+            ChatFontSize = PhoneChatSize;
+            BubbleSpacing = PhoneBubbleSpacing;
+        }
+        PhoneChatDefaultsApplied = true;
+    }
+
     // Beacon filters only. The companion's radio preset and flood scope are independent.
     public string? BeaconRegion { get; set; }
     public bool BeaconRegionPrompted { get; set; }
@@ -233,6 +252,7 @@ public sealed class SettingsStore
             Current.ChatFontSize = 15;
             Current.BubbleSpacing = 10;
         }
+        if (OperatingSystem.IsAndroid()) Current.ApplyPhoneChatDefaults();
     }
 
     public AppSettings Current { get; private set; }

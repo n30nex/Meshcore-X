@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MC1.Core.Services;
 using MC1.Windows.ViewModels;
 
 namespace MC1.Windows.Views;
@@ -97,15 +98,17 @@ public partial class SettingsView : UserControl
             if (phone)
             {
                 Root.Classes.Set("phone", true);
+                Setting_ChatFontSize.Hint = $"Default {AppSettings.PhoneChatSize}";
+                Setting_BubbleSpacing.Hint = $"Default {AppSettings.PhoneBubbleSpacing}";
                 // Give search its own line so it stays usable even with the clear button visible.
                 DockPanel.SetDock(CompactCategory, Dock.Top);
                 CompactCategory.Width = double.NaN;
                 CompactCategory.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
                 CompactCategory.MinHeight = SettingSearch.MinHeight = 48;
-                CompactCategory.Margin = new Thickness(0, 0, 0, 6);
+                CompactCategory.Margin = new Thickness(0, 0, 0, 3);
                 SettingSearch.VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center;
-                NavHost.Padding = new Thickness(6);
-                PageHost.Margin = new Thickness(12, 10, 12, 24);
+                NavHost.Padding = new Thickness(4);
+                PageHost.Margin = new Thickness(12, 6, 12, 16);
             }
         }
         else

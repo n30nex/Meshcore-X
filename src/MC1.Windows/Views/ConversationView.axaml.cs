@@ -72,8 +72,11 @@ public partial class ConversationView : UserControl
     {
         if (_phoneLayout) return;
         _phoneLayout = true;
-        ThreadHeader.Padding = new Thickness(4, 6);
-        MessageList.Margin = new Thickness(10, 0);
+        ThreadHeader.Padding = new Thickness(2, 1);
+        ThreadHeader.Margin = new Thickness(0, 0, 0, 2);
+        MessageList.Margin = new Thickness(7, 0);
+        Composer.Padding = new Thickness(9, 3, 5, 3);
+        PlusButton.Margin = new Thickness(0, 0, 4, 3);
         JumpButton.Height = SendButton.Height = SendButton.Width = PlusButton.Height = PlusButton.Width = 48;
         CloseReception.MinWidth = CloseReception.MinHeight = Composer.MinHeight = 48;
         JumpButton.CornerRadius = SendButton.CornerRadius = PlusButton.CornerRadius =
@@ -88,7 +91,7 @@ public partial class ConversationView : UserControl
         {
             Composer.MaxHeight = Math.Clamp(height * .22, 48, 132);
             MentionList.MaxHeight = Math.Clamp(height * .26, 58, 180);
-            ComposerBar.Padding = height < 320 ? new Thickness(5, 2) : new Thickness(10, 8, 10, 10);
+            ComposerBar.Padding = height < 320 ? new Thickness(4, 1) : new Thickness(5, 3);
         }
         SizeComposer(Workspace.Bounds.Height);
         Workspace.SizeChanged += (_, e) => SizeComposer(e.NewSize.Height);
@@ -475,17 +478,20 @@ public partial class ConversationView : UserControl
         JumpButton.IsVisible = false;
     }
 
-    private void Bubble_OnTapped(object? sender, TappedEventArgs e)
+    private void MessageBody_OnTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is not Border { DataContext: MessageItemViewModel item } || !item.Conversation.IsBeaconChannel) return;
+        if (sender is not Grid { DataContext: MessageItemViewModel item } || !item.Conversation.IsBeaconChannel) return;
+        // On a phone the header and bubble form one large target for the compact count.
+        var open = _phoneLayout;
         // Let text selection, links, embedded maps and the reception button keep their own gestures.
         for (var source = e.Source as Visual; source is not null && source != sender; source = source.GetVisualParent())
         {
             if (source is Button or Controls.MapControl or Border { Cursor: not null }) return;
+            if (source is Border bubble && bubble.Classes.Contains("bubble")) open = true;
             if (source is Controls.MessageText text && (text.SelectionEnd != text.SelectionStart ||
                 text.LinkAt(e.GetPosition(text)) != null)) return;
         }
-        item.Conversation.CompareBeaconCommand.Execute(item);
+        if (open) item.Conversation.CompareBeaconCommand.Execute(item);
     }
 
     private static T? FindContext<T>(StyledElement? start) where T : class

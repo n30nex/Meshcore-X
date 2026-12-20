@@ -14,16 +14,16 @@
     </Style>
     <Style Selector="TabItem">
       <Setter Property="MinHeight" Value="48"/>
-      <Setter Property="Padding" Value="6,6"/>
+      <Setter Property="Padding" Value="6,4"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Margin" Value="0,0,10,0"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
     </Style>
     <Style Selector="ListBox.radios ListBoxItem">
-      <Setter Property="MinHeight" Value="62"/>
-      <Setter Property="Padding" Value="10,7"/>
-      <Setter Property="Margin" Value="0,2"/>
-      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="MinHeight" Value="52"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="CornerRadius" Value="13"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
     </Style>
@@ -33,7 +33,7 @@
       <Setter Property="BorderThickness" Value="1"/>
     </Style>
   </UserControl.Styles>
-  <Grid Margin="16,2,16,10" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+  <Grid Margin="12,0,12,6" RowDefinitions="Auto,*,Auto" RowSpacing="4">
     <ScrollViewer x:Name="RecentPanel" IsVisible="{Binding HasRecent}" MaxHeight="168"
                   HorizontalScrollBarVisibility="Disabled" IsEnabled="{Binding !IsConnecting}">
       <StackPanel>
@@ -41,14 +41,14 @@
         <ItemsControl ItemsSource="{Binding Recent}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:RecentConnectionRow">
-              <Border Classes="card" Padding="4" Margin="0,0,0,5">
+              <Border Classes="card" Padding="2" Margin="0,0,0,3">
                 <Grid ColumnDefinitions="*,Auto,Auto">
-                  <Button Classes="row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  <Button Classes="row" Padding="6,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                           AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{l:T 'Reconnect'}"
                           Command="{Binding $parent[UserControl].((vm:ConnectViewModel)DataContext).ConnectRecentCommand}" CommandParameter="{Binding}">
-                    <Grid ColumnDefinitions="32,*">
+                    <Grid ColumnDefinitions="24,*">
                       <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource Xcan.Cyan}"/>
-                      <StackPanel Grid.Column="1" Margin="6,0,0,0" Spacing="2">
+                      <StackPanel Grid.Column="1" Margin="5,0,0,0" Spacing="1">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{l:T 'Reconnect'}" FontSize="12" Foreground="{DynamicResource Xcan.Cyan}"/>
                       </StackPanel>
@@ -71,20 +71,20 @@
     </ScrollViewer>
     <TabControl Grid.Row="1" SelectedIndex="{Binding TabIndex, Mode=TwoWay}" IsEnabled="{Binding !IsConnecting}">
       <TabItem Header="Bluetooth">
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Margin="0,6,0,0">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="5" Margin="0,2,0,0">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Text="{Binding BleStatus}" Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" x:Name="ScanAction" Content="{l:T 'Scan'}" IsVisible="{Binding !IsScanning}" Command="{Binding ScanCommand}" Padding="20,6"/>
-            <Button Grid.Column="1" Content="{l:T 'Stop'}" IsVisible="{Binding IsScanning}" Command="{Binding StopScanCommand}" Padding="20,6"/>
+            <Button Grid.Column="1" x:Name="ScanAction" Content="{l:T 'Scan'}" IsVisible="{Binding !IsScanning}" Command="{Binding ScanCommand}" Padding="14,4"/>
+            <Button Grid.Column="1" Content="{l:T 'Stop'}" IsVisible="{Binding IsScanning}" Command="{Binding StopScanCommand}" Padding="14,4"/>
           </Grid>
           <Panel Grid.Row="1">
-            <StackPanel VerticalAlignment="Center" Spacing="10" IsVisible="{Binding !HasBluetoothDevices}">
-              <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Glass.Selection}"
+            <StackPanel VerticalAlignment="Center" Spacing="6" IsVisible="{Binding !HasBluetoothDevices}">
+              <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource Glass.Selection}"
                       BoxShadow="0 0 22 0 #302787FF">
-                <PathIcon Data="{StaticResource Icon.Bluetooth}" Width="30" Height="30" Foreground="{DynamicResource Xcan.Cyan}"/>
+                <PathIcon Data="{StaticResource Icon.Bluetooth}" Width="24" Height="24" Foreground="{DynamicResource Xcan.Cyan}"/>
               </Border>
               <TextBlock Text="Find your companion" Classes="h3" TextAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock x:Name="EmptyHint" Text="Turn on your radio and disconnect other apps before scanning." Classes="caption" MaxWidth="248"
+              <TextBlock x:Name="EmptyHint" Text="Turn on your radio and disconnect other apps before scanning." Classes="caption" MaxWidth="272"
                          TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
               <ProgressBar IsIndeterminate="{Binding IsScanning}" IsVisible="{Binding IsScanning}" Width="128" MinWidth="0"/>
             </StackPanel>
@@ -94,11 +94,11 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:BleDeviceRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                    <StackPanel VerticalAlignment="Center" Spacing="3">
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
                       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
                       <TextBlock Text="{Binding AddressText}" Classes="caption"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                       <TextBlock Text="{Binding Signal}" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Xcan.Cyan}"/>
                       <TextBlock Text="{l:T 'Paired'}" IsVisible="{Binding IsPaired}" Classes="caption" HorizontalAlignment="Right"/>
                     </StackPanel>
@@ -115,9 +115,9 @@
       <TabItem IsVisible="False"/>
       <TabItem Header="WiFi">
         <ScrollViewer>
-          <StackPanel Margin="0,14" Spacing="10">
+          <StackPanel Margin="0,8" Spacing="6">
             <TextBlock Classes="h3" Text="On your local network"/>
-            <Grid ColumnDefinitions="*,82" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,74" ColumnSpacing="6">
               <TextBox Watermark="{l:T 'IP address or host name'}" Text="{Binding Host}" MinHeight="48"
                        ime:TextInputOptions.ContentType="Url" AutomationProperties.Name="{l:T 'IP address or host name'}"/>
               <TextBox Grid.Column="1" Watermark="5000" Text="{Binding Port}" MinHeight="48" AutomationProperties.Name="Port"
@@ -129,7 +129,7 @@
       </TabItem>
       <TabItem Header="{l:T 'Demo'}">
         <ScrollViewer>
-          <StackPanel Margin="0,14" Spacing="14">
+          <StackPanel Margin="0,8" Spacing="8">
             <TextBlock Text="Explore chats, contacts and maps with a simulated radio." TextWrapping="Wrap"/>
             <Button Classes="accent" Content="{l:T 'Start demo radio'}" Command="{Binding ConnectDemoCommand}" HorizontalAlignment="Stretch"/>
           </StackPanel>

@@ -211,7 +211,7 @@ public sealed partial class ConversationViewModel
                 var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
                 item.ReceptionBadge = new(label,
                     $"Beacon reporting stations across all regions, not read receipts. {LocalDescription(item, packet)}" +
-                    (_networkError == null ? "" : " Cached results. Refresh Beacon to retry."), Matched: true);
+                    (_networkError == null ? "" : " Cached results. Refresh Beacon to retry."), Matched: true, Count: count);
                 if (latest is null || item.Time >= latest.Time) latest = item;
                 matched++;
             }
@@ -220,7 +220,7 @@ public sealed partial class ConversationViewModel
                 var reason = _beacon.Region.Length == 0 ? "Choose a region to compare with Beacon."
                     : _networkError ?? (_fetched == default ? "Checking Beacon…" : $"No match in recent {_beacon.Region} reports.");
                 item.ReceptionBadge = new(packet.Receptions.Count == 1 ? "1 local path" : $"{packet.Receptions.Count} local paths",
-                    $"{LocalDescription(item, packet)} {reason}", LocalOnly: true);
+                    $"{LocalDescription(item, packet)} {reason}", LocalOnly: true, Count: packet.Receptions.Count);
             }
         }
         // Rebind only when the selected packet changes. An unrelated RX or repeat must

@@ -13,11 +13,12 @@ public partial class ContactDetailView : UserControl
         {
             if (!OperatingSystem.IsAndroid() && this.FindAncestorOfType<MobileShell>() is null) return;
             ProfileHeader.Margin = new Thickness(2, 0);
-            ContactName.FontSize = 23;
+            ContactName.FontSize = 19;
+            ContactAvatar.Size = 48;
             ContactName.MaxLines = 2;
             ContactName.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
-            History.Padding = new Thickness(12, 6, 12, 12);
-            ProfileActions.Margin = new Thickness(0, 8, -8, 0);
+            History.Padding = new Thickness(10, 3, 10, 8);
+            ProfileActions.Margin = new Thickness(0, 4, -8, 0);
             ProfileActions.SizeChanged -= FitActions;
             ProfileActions.SizeChanged += FitActions;
         };

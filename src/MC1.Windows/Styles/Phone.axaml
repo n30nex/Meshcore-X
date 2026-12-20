@@ -1,32 +1,32 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Scoped to MobileDialogs so the same views retain their desktop sizing. -->
   <Style Selector="TextBlock.h1">
-    <Setter Property="FontSize" Value="23"/>
+    <Setter Property="FontSize" Value="20"/>
     <Setter Property="FontWeight" Value="Bold"/>
     <Setter Property="LetterSpacing" Value="-0.4"/>
   </Style>
   <Style Selector="TextBlock.h2">
-    <Setter Property="FontSize" Value="19"/>
+    <Setter Property="FontSize" Value="17"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="LetterSpacing" Value="-0.25"/>
   </Style>
   <Style Selector="TextBlock.h3">
-    <Setter Property="FontSize" Value="16"/>
+    <Setter Property="FontSize" Value="15"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style Selector="TextBlock.section">
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="LetterSpacing" Value="0.7"/>
-    <Setter Property="Margin" Value="4,8,0,6"/>
+    <Setter Property="Margin" Value="4,6,0,4"/>
   </Style>
   <Style Selector="TextBlock.hint, TextBlock.caption">
-    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontSize" Value="12"/>
   </Style>
   <Style Selector="TextBlock.hint">
     <Setter Property="TextWrapping" Value="Wrap"/>
   </Style>
   <Style Selector="Button.accent, Button.xcan">
-    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="FontSize" Value="13"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="MinHeight" Value="48"/>
     <Setter Property="CornerRadius" Value="24"/>

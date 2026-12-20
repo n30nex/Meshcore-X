@@ -44,23 +44,26 @@
       <Setter Property="IsVisible" Value="True"/>
     </Style>
     <Style Selector="Grid.phone TextBlock.metric">
-      <Setter Property="FontSize" Value="23"/>
+      <Setter Property="FontSize" Value="20"/>
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
       <Setter Property="LetterSpacing" Value="-0.5"/>
     </Style>
     <Style Selector="Grid.phone TextBlock.secondary">
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontSize" Value="12"/>
       <Setter Property="FontWeight" Value="Medium"/>
+    </Style>
+    <Style Selector="StackPanel.phone TextBlock.h3">
+      <Setter Property="FontSize" Value="15"/>
     </Style>
     <Style Selector="StackPanel.phone Button.homeAction">
       <Setter Property="MinHeight" Value="48"/>
-      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="Padding" Value="10,5"/>
     </Style>
     <Style Selector="StackPanel.phone Button.homeRow">
       <Setter Property="MinHeight" Value="50"/>
     </Style>
     <Style Selector="StackPanel.phone Border.card">
-      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Padding" Value="10,6"/>
       <Setter Property="CornerRadius" Value="20"/>
     </Style>
   </UserControl.Styles>
@@ -101,7 +104,7 @@
         </Grid>
       </Border>
       <Grid x:Name="Summary" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-        <TextBlock Classes="h3" FontSize="18" Margin="4,0" Text="Last 24 hours" VerticalAlignment="Center" />
+        <TextBlock x:Name="SummaryTitle" Classes="h3" FontSize="18" Margin="4,0" Text="Last 24 hours" VerticalAlignment="Center" />
         <TextBlock x:Name="Updated" Grid.Column="1" Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Right"/>
       </Grid>
       <Grid x:Name="Metrics" ColumnDefinitions="*,*,*" ColumnSpacing="12">

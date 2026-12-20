@@ -24,6 +24,5 @@ public partial class MessageDetailsView : UserControl
         if (sender is not Grid row || !Details.Classes.Contains("phoneDetails")) return;
         row.ColumnDefinitions = new ColumnDefinitions("2*,3*");
         row.ColumnSpacing = 8;
-        row.MinHeight = 40;
     }
 }

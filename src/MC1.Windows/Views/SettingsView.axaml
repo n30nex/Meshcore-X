@@ -101,9 +101,20 @@
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <!-- The picker supplies the page title. Keep named jump targets in the tree. -->
+    <Style Selector="Grid.phone StackPanel.page">
+      <Setter Property="Spacing" Value="5"/>
+    </Style>
     <Style Selector="Grid.phone StackPanel.page > TextBlock.h2">
-      <Setter Property="FontSize" Value="20"/>
+      <Setter Property="FontSize" Value="18"/>
       <Setter Property="Margin" Value="4,0"/>
+    </Style>
+    <Style Selector="Grid.phone TextBlock.groupname">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="6,7,0,0"/>
+    </Style>
+    <Style Selector="Grid.phone TextBlock.pagehint">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="4,0,4,3"/>
     </Style>
     <Style Selector="Grid.phone ctl|SettingRow">
       <Setter Property="WrapWidth" Value="220"/>
@@ -111,10 +122,10 @@
     <Style Selector="Grid.phone ToggleSwitch">
       <Setter Property="MinHeight" Value="48"/>
       <Setter Property="Margin" Value="0,0,-8,0"/>
-      <Setter Property="RenderTransform" Value="scale(1.08)"/>
+      <Setter Property="RenderTransform" Value="scale(1)"/>
     </Style>
     <Style Selector="Grid.phone Border.group">
-      <Setter Property="Padding" Value="14,4"/>
+      <Setter Property="Padding" Value="11,2"/>
     </Style>
     <Style Selector="Grid.phone ctl|SettingRow > ComboBox, Grid.phone ctl|SettingRow Button">
       <Setter Property="MinHeight" Value="48"/>
@@ -127,6 +138,13 @@
     </Style>
     <Style Selector="Grid.phone TextBlock.hint">
       <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="Border.previewBubble">
+      <Setter Property="Padding" Value="12,8"/>
+    </Style>
+    <Style Selector="Grid.phone Border.previewBubble">
+      <Setter Property="Padding" Value="9,5"/>
     </Style>
   </UserControl.Styles>
 
@@ -328,10 +346,10 @@
           </Border>
           <Border Classes="group" Background="{DynamicResource App.Background}" Padding="12" Margin="0,6,0,0">
             <StackPanel Spacing="{Binding PreviewSpacing}">
-              <Border HorizontalAlignment="Left" Background="{DynamicResource App.BubbleIn}" CornerRadius="4,12,12,12" Padding="12,8">
+              <Border Classes="previewBubble" HorizontalAlignment="Left" Background="{DynamicResource App.BubbleIn}" CornerRadius="4,12,12,12">
                 <TextBlock FontSize="{Binding ChatFontSize}" Text="How's the signal?" TextWrapping="Wrap" />
               </Border>
-              <Border HorizontalAlignment="Right" Background="{DynamicResource App.BubbleOut}" CornerRadius="12,4,12,12" Padding="12,8">
+              <Border Classes="previewBubble" HorizontalAlignment="Right" Background="{DynamicResource App.BubbleOut}" CornerRadius="12,4,12,12">
                 <TextBlock FontSize="{Binding ChatFontSize}" Foreground="{DynamicResource App.BubbleOutText}" Text="Loud and clear!" TextWrapping="Wrap" />
               </Border>
             </StackPanel>

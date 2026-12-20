@@ -10,19 +10,16 @@
     <!-- Only phone tabs use the compact, illuminated selection. No idle animation clock. -->
     <Style Selector="Border.tabStrip ListBoxItem">
       <Setter Property="CornerRadius" Value="23"/>
-      <Setter Property="Height" Value="56"/>
-    </Style>
-    <Style Selector="Border.tabStrip.short ListBoxItem">
       <Setter Property="Height" Value="48"/>
     </Style>
     <Style Selector="Border.tabStrip TextBlock.navlabel">
-      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="FontSize" Value="11"/>
       <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
     </Style>
     <Style Selector="Border.tabStrip PathIcon.navGlyph">
-      <Setter Property="Width" Value="21"/>
-      <Setter Property="Height" Value="21"/>
+      <Setter Property="Width" Value="19"/>
+      <Setter Property="Height" Value="19"/>
       <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
       <Setter Property="RenderTransform" Value="scale(1)"/>
     </Style>
@@ -128,7 +125,7 @@
     <!-- The desktop tools sidebar leaves too little working space on a phone. -->
     <DataTemplate DataType="vm:ToolsViewModel" x:DataType="vm:ToolsViewModel">
       <Grid Classes="phoneTools" RowDefinitions="Auto,*">
-        <ComboBox Margin="12,6" MinHeight="48" HorizontalAlignment="Stretch"
+        <ComboBox Margin="8,3" MinHeight="48" HorizontalAlignment="Stretch"
                   ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}"
                   AutomationProperties.Name="Tool">
           <ComboBox.ItemTemplate>

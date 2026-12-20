@@ -6,8 +6,17 @@
              xmlns:vm="using:MC1.Windows.ViewModels"
              x:Class="MC1.Windows.Views.Mobile.PacketLog"
              x:DataType="vm:RxLogViewModel">
-  <Grid Margin="12,2,12,8">
-    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="6" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}">
+  <UserControl.Styles>
+    <Style Selector="ListBox#Packets ListBoxItem">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="6,0"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid Margin="10,0,10,6">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="4" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
         <ToggleSwitch OnContent="{l:T 'Logging'}" MinHeight="48" MinWidth="0" OffContent="{l:T 'Logging'}" IsChecked="{Binding LoggingEnabled}" AutomationProperties.Name="{l:T 'Logging'}"/>
         <ToggleButton Grid.Column="1" IsChecked="{Binding Paused}" AutomationProperties.Name="{l:T 'Pause live updates'}"
@@ -23,7 +32,7 @@
         </Button>
         <Button Grid.Column="3" Content="{l:T 'Clear'}" Classes="danger" Command="{Binding ClearCommand}" MinHeight="48" VerticalContentAlignment="Center"/>
       </Grid>
-      <Grid Grid.Row="1" ColumnDefinitions="0.9*,1.1*" ColumnSpacing="8">
+      <Grid Grid.Row="1" ColumnDefinitions="0.9*,1.1*" ColumnSpacing="6">
         <ComboBox ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Packet type" HorizontalAlignment="Stretch" MinHeight="48" VerticalContentAlignment="Center" CornerRadius="16">
           <ComboBox.ItemTemplate>
             <DataTemplate><TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" TextTrimming="CharacterEllipsis"/></DataTemplate>
@@ -32,25 +41,25 @@
         <TextBox Grid.Column="1" Watermark="{l:T 'Search'}" Text="{Binding Search}" MinHeight="48" VerticalContentAlignment="Center" CornerRadius="16"
                  AutomationProperties.Name="Search packets" ime:TextInputOptions.ContentType="Search"/>
       </Grid>
-      <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+      <WrapPanel Grid.Row="2">
         <TextBlock Classes="caption" Text="{Binding CountText}"/>
         <TextBlock Classes="caption" Text="{Binding PendingCount, StringFormat={l:T '+{0} new'}}"
-                   Foreground="{DynamicResource App.Warning}" IsVisible="{Binding PendingCount, Converter={x:Static conv:PositiveConverter.Instance}}"/>
-      </StackPanel>
+                   Margin="8,0,0,0" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding PendingCount, Converter={x:Static conv:PositiveConverter.Instance}}"/>
+      </WrapPanel>
       <Border Grid.Row="3" Classes="glass" CornerRadius="18" ClipToBounds="True">
       <Panel>
       <ListBox x:Name="Packets" Classes="plain" AutomationProperties.Name="Received packets" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:RxLogRow">
-            <Border BorderBrush="{DynamicResource Glass.Hairline}" BorderThickness="0,0,0,1" Padding="2,4,2,9">
-            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                <Ellipse Width="9" Height="9" Fill="{Binding TypeColor, Converter={x:Static conv:HexBrushConverter.Instance}}"/>
-                <TextBlock Grid.Column="1" Text="{Binding Type}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <Border BorderBrush="{DynamicResource Glass.Hairline}" BorderThickness="0,0,0,1" Padding="6,6">
+            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="2">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
+                <Ellipse Width="7" Height="7" Fill="{Binding TypeColor, Converter={x:Static conv:HexBrushConverter.Instance}}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Type}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Grid.Column="2" Text="{Binding Time}" FontSize="12" VerticalAlignment="Center" Classes="mono caption"/>
               </Grid>
-              <TextBlock Grid.Row="1" Text="{Binding Summary}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Row="1" Text="{Binding Summary}" FontSize="13" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
               <WrapPanel Grid.Row="2">
                 <TextBlock Text="{Binding Route}" Classes="caption" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding Hops, StringFormat='Hops {0}'}" Classes="caption" Margin="0,0,8,0"/>
@@ -67,8 +76,8 @@
       </Panel>
       </Border>
     </Grid>
-    <Border Classes="card" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Grid RowDefinitions="Auto,*" RowSpacing="10">
+    <Border Classes="card" Padding="10,6,10,10" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Grid RowDefinitions="Auto,*" RowSpacing="4">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
           <Button Classes="icon" MinWidth="48" MinHeight="48" VerticalContentAlignment="Center" Click="Back" AutomationProperties.Name="{l:T 'Back'}">
             <PathIcon Data="{StaticResource Icon.ArrowLeft}"/>
@@ -77,7 +86,7 @@
           <Button Grid.Column="2" Classes="link" MinHeight="48" VerticalContentAlignment="Center" Content="{l:T 'Copy'}" Command="{Binding CopyDetailCommand}"/>
         </Grid>
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-          <SelectableTextBlock Text="{Binding DetailText}" Classes="mono" FontSize="13" TextWrapping="Wrap"/>
+          <SelectableTextBlock Text="{Binding DetailText}" Classes="mono" FontSize="12" TextWrapping="Wrap"/>
         </ScrollViewer>
       </Grid>
     </Border>

@@ -15,12 +15,17 @@ public partial class RadioView : UserControl
             if (this.FindAncestorOfType<MobileShell>() == null) return;
             RadioPage.Classes.Set("phone", true);
             RadioPage.Margin = new Thickness(12, 6, 12, 20);
-            PageTitle.FontSize = 24;
+            RadioPage.Spacing = 3;
+            PageTitle.FontSize = 20;
+            PageTitle.Margin = new Thickness(4, 0, 0, 4);
+            DeviceTitle.FontSize = 18;
+            DeviceCard.Padding = new Thickness(12, 9);
+            DeviceMetrics.Spacing = 2;
             RadioIcon.IsVisible = false;
             // Keep the device name and model above the live stats, even on narrow phones.
             DeviceHeader.ColumnDefinitions = new ColumnDefinitions("*");
             DeviceHeader.RowDefinitions = new RowDefinitions("Auto,Auto");
-            DeviceHeader.RowSpacing = 12;
+            DeviceHeader.RowSpacing = 6;
             Grid.SetColumn(DeviceSummary, 0);
             DeviceSummary.Margin = default;
             Grid.SetColumn(DeviceStatus, 0);
@@ -45,8 +50,8 @@ public partial class RadioView : UserControl
             foreach (var row in this.GetLogicalDescendants().OfType<Grid>().Where(g => g.Classes.Contains("setting")))
             {
                 if (row.Children.FirstOrDefault() is not TextBlock label || !label.Classes.Contains("label")) continue;
-                row.RowSpacing = 4;
-                row.Margin = new Thickness(0, 6);
+                row.RowSpacing = 3;
+                row.Margin = new Thickness(0, 3);
                 row.RowDefinitions = new RowDefinitions("Auto,Auto");
                 row.ColumnDefinitions[0].Width = new GridLength(0);
                 Grid.SetColumnSpan(label, row.ColumnDefinitions.Count);

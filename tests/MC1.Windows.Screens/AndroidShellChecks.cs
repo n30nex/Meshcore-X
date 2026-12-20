@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using MC1.Core.Models;
+using MC1.Core.Services;
 using MC1.Windows;
 using MC1.Windows.Controls;
 using MC1.Windows.Services;
@@ -15,6 +17,12 @@ internal static class AndroidShellChecks
     // Uses WorkspaceChecks.Seed's offline fixture. Native Android, permissions and BLE need device tests.
     public static void Run(MainWindowViewModel vm, Action<int> pump, string outDir)
     {
+        // The harness runs on a desktop runtime. Use the same defaults as a new phone.
+        AppHost.Core.Settings.Update(s =>
+        {
+            s.ChatFontSize = AppSettings.PhoneChatSize;
+            s.BubbleSpacing = AppSettings.PhoneBubbleSpacing;
+        });
         var shell = new MobileShell { DataContext = vm };
         var dialogs = new MobileDialogs(shell);
         AppHost.Dialogs = dialogs;
@@ -74,17 +82,83 @@ internal static class AndroidShellChecks
             Capture("thread");
             var chat = vm.Chats.Active!;
             var match = chat.Messages.Single(m => m.Id == "m3");
+            T Part<T>(MessageItemViewModel item, string cls) where T : Control =>
+                window.GetVisualDescendants().OfType<T>().Single(t => t.DataContext == item && t.Classes.Contains(cls));
+            var meta = Part<Border>(match, "messageMeta");
+            var sender = Part<TextBlock>(match, "sender");
+            var body = Part<Grid>(match, "messageBody");
+            var badge = Part<Button>(match, "reception");
+            Check(chat.ChatFontSize == 13 && chat.BubbleMargin.Bottom == 4 && body.Bounds.Height is >= 48 and <= 62,
+                "A short message uses a compact layout with a full-size tap area");
+            Check(sender.Bounds.Right <= meta.Bounds.Left && sender.Bounds.Bottom > meta.Bounds.Top &&
+                  !Part<Panel>(match, "senderInitials").IsEffectivelyVisible &&
+                  Part<TextBlock>(match, "receiptNumber").Text == "2" && !Part<TextBlock>(match, "receiptLabel").IsEffectivelyVisible,
+                "Name, numeric local path count and time share one line without an avatar gutter");
+            var local = match.ReceptionBadge;
+            match.ReceptionBadge = new("12 Beacon stations", "Reception report", Matched: true, Count: 12);
+            pump(100);
+            Check(Part<TextBlock>(match, "receiptNumber").Text == "12" &&
+                Avalonia.Automation.AutomationProperties.GetName(badge)?.Contains("12 Beacon stations") == true,
+                "A numeric Beacon badge keeps the full screen reader description");
+            Tap(badge);
+            Until(() => chat.InspectionOpen, "Tapping the compact count opens reception");
+            shell.HandleBack();
+            match.ReceptionBadge = local;
+            pump(160);
             Tap(window.GetVisualDescendants().OfType<MessageText>().Single(t => t.DataContext == match));
             Until(() => chat.InspectionOpen && chat.Reception is { Busy: false, Timeline.Count: 2 },
                 "Tap a #ykf message to see two local receptions");
             Capture("inspector");
             var reception = chat.Reception;
+            reception!.Comparing = true;
+            Capture("compare");
+            Check(reception.Comparison != null && reception.Comparing, "Compare opens with two local paths");
+            reception.Comparing = false;
             shell.IsForeground = false;
             shell.IsForeground = true;
             shell.IsForeground = true;
             Check(chat.InspectionOpen && ReferenceEquals(chat.Reception, reception),
                 "Returning to an inspected message preserves the selected packet");
             Check(shell.HandleBack() && !chat.InspectionOpen, "Back closes reception details");
+            // Display-only samples. Never transmit or persist these synthetic messages.
+            MessageItemViewModel Sample(string name, string text, bool outgoing, int count)
+            {
+                var row = MessageItemViewModel.From(new MessageRecord
+                {
+                    SenderName = name, Text = text, ChannelIndex = 2, Timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    Direction = (int)(outgoing ? MessageDirection.Outgoing : MessageDirection.Incoming),
+                    Status = (int)MessageStatus.Sent, IsRead = true
+                }, chat);
+                row.ShowSender = !outgoing;
+                row.ReceptionBadge = new($"{count} Beacon stations", "Reception report", Matched: true, Count: count);
+                chat.Messages.Add(row);
+                return row;
+            }
+            // Pause the live local RX scan while rendering the test-only Beacon counts.
+            shell.IsForeground = false;
+            var sent = Sample("", "Great! I’ll try again from the bridge.", true, 12);
+            var longer = Sample("Waterloo Region Trail Station", "We can hear you all the way across the river. Signal is steady here.", false, 123);
+            foreach (var width in new[] { 320, 390, 430 })
+            {
+                window.Width = width;
+                Capture("thread-" + width);
+                var title = Part<TextBlock>(longer, "sender");
+                var header = Part<Border>(longer, "messageMeta");
+                var row = Part<Grid>(longer, "messageBody");
+                Check(title.Bounds.Width > 60 && title.Bounds.Right <= header.Bounds.Left + 1 &&
+                      header.Bounds.Right <= row.Bounds.Width + 1 && row.Bounds.Width <= width &&
+                      !Part<Border>(sent, "delivery").IsEffectivelyVisible &&
+                      Part<TextBlock>(longer, "receiptNumber").Text == "123",
+                    $"Long names leave space for the count and time at {width}");
+            }
+            chat.Messages.Remove(longer);
+            chat.Messages.Remove(sent);
+            shell.IsForeground = true;
+            window.Width = 360;
+            chat.AdvancedMode = true;
+            Capture("thread-advanced");
+            Check(meta.Bounds.Top >= Part<Border>(match, "bubble").Bounds.Bottom - 1, "Advanced signal chips get a separate line");
+            chat.AdvancedMode = false;
             window.Height = 255;
             chat.Draft = "First line\nSecond line\nThird line\nFourth line";
             Capture("keyboard");
@@ -101,6 +175,14 @@ internal static class AndroidShellChecks
 
             Dock(Page.Contacts);
             Capture("contacts");
+            var types = (ComboBox)Named("ContactTypePicker");
+            Check(types.IsEffectivelyVisible && types.ItemCount == 7 && types.Bounds.Height >= 48 &&
+                  types.Bounds.Top == Named("ContactQuery").Bounds.Top, "Contact type menu fits beside search");
+            types.SelectedItem = ContactTypeFilter.Repeaters;
+            pump(100);
+            Check(vm.Contacts.TypeFilter == ContactTypeFilter.Repeaters, "Phone type menu filters the directory");
+            types.SelectedItem = ContactTypeFilter.All;
+            pump(100);
             vm.Contacts.Select("relay");
             Capture("profile");
             Check(shell.HandleBack() && vm.Contacts.Detail == null, "Back closes a contact");

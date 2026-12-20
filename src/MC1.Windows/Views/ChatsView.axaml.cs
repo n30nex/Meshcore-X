@@ -28,6 +28,13 @@ public partial class ChatsView : UserControl
         void UpdateWidth() => Dispatcher.UIThread.Post(ApplyLayout);
         AttachedToVisualTree += (_, _) =>
         {
+            if (this.FindAncestorOfType<MobileShell>() != null)
+            {
+                Split.Margin = new Thickness(6, 3, 6, 4);
+                ListHeading.Margin = new Thickness(10, 3, 5, 2);
+                ListTitle.FontSize = 20;
+                ChatSearch.Margin = new Thickness(6, 1, 6, 5);
+            }
             AppHost.Core.Settings.Changed += UpdateWidth;
             BindChats(DataContext as ChatsViewModel);
         };
