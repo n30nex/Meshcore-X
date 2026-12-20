@@ -108,6 +108,8 @@ if (workspaceCheck)
 {
     TileService.Instance.OfflineOnly = true;
     WorkspaceChecks.Seed(core);
+    if (Directory.Exists(Environment.GetEnvironmentVariable("MC1_MVT_SEED")))
+        core.Settings.Update(s => s.MapLayer = "Dark");
 }
 
 // MC1_LANG=es renders everything in that language.

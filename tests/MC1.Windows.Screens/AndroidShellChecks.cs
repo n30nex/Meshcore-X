@@ -199,6 +199,19 @@ internal static class AndroidShellChecks
             Check(shell.HandleBack() && vm.Contacts.Detail == null, "Back closes a contact");
             Dock(Page.Map);
             Capture("map");
+            var styles = (ComboBox)Named("MapStylePicker");
+            Check(styles.IsEffectivelyVisible && styles.Bounds.Height >= 44, "Map themes are within reach with tools closed");
+            var initialLayer = vm.Map.SelectedLayer;
+            styles.SelectedItem = vm.Map.Layers.Single(l => l.Id == "Liberty");
+            pump(180);
+            Check(vm.Map.LayerId == "Liberty" && AppHost.Core.Settings.Current.MapLayer == "Liberty",
+                "Phone style picker switches to Liberty and saves the selection");
+            Capture("liberty");
+            styles.SelectedItem = vm.Map.Layers.Single(l => l.Id == "Dark");
+            pump(180);
+            Check(vm.Map.LayerId == "Dark", "Switching from Liberty to Dark doesn't need a restart");
+            Capture("dark");
+            styles.SelectedItem = initialLayer;
             vm.Map.ShowRegional = true;
             shell.IsForeground = false;
             Check(!vm.Map.Regional.IsRunning, "No background regional map polling");
@@ -285,6 +298,9 @@ internal static class AndroidShellChecks
         void Capture(string name)
         {
             pump(140);
+            // Optional offline screenshots include a cold vector render on worker threads.
+            if (name is "home" or "liberty" or "dark" && Directory.Exists(Environment.GetEnvironmentVariable("MC1_MVT_SEED")))
+                pump(1500);
             using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("No frame for " + name);
             frame.Save(Path.Combine(outDir, "android-" + name + ".png"));
         }

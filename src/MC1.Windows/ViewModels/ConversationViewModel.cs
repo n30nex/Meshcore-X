@@ -534,8 +534,33 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     // MARK: Composing
 
+    private readonly InputHistory _sent = new();
+
+    // Use the outgoing bubbles already loaded for this conversation. Do not duplicate the message database.
+    private IEnumerable<string> SentLines()
+    {
+        for (var i = Messages.Count - 1; i >= 0; i--)
+        {
+            var m = Messages[i];
+            if (m.IsOutgoing && !m.IsMecp && !CommandHistory.SensitiveChat(m.Body)) yield return m.Body;
+        }
+    }
+
+    internal InputEntry? Recall(bool older, int caret)
+    {
+        if (_retired || _radioId != (Core.RadioId ?? "") || ShowMentions || !CanPost) return null;
+        var entry = _sent.Move(older, Draft ?? "", caret, SentLines());
+        if (entry is { } line)
+        {
+            Draft = line.Text;
+            if (older || _sent.Browsing) ShowMentions = false;
+        }
+        return entry;
+    }
+
     partial void OnDraftChanged(string value)
     {
+        _sent.Edited(value);
         UpdateCounter();
         UpdateMentions();
         // Kept as it's typed (like the iPhone app), so it survives leaving the chat, a lost connection or a crash.
@@ -639,7 +664,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public void SaveDraft()
     {
         if (_retired) return;
-        var d = string.IsNullOrWhiteSpace(Draft) ? null : Draft;
+        var draft = _sent.DraftForSave(Draft ?? "");
+        var d = string.IsNullOrWhiteSpace(draft) ? null : draft;
         if (d == _savedDraft) return;
         switch (Kind)
         {

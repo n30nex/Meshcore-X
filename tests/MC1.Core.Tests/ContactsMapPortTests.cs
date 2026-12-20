@@ -356,6 +356,19 @@ public class ContactsMapPortTests
         Assert.Equal("Detailed (zoom 13)", OfflineMapPolicy.DetailName(13));
     }
 
+    [Fact]
+    public void LibertyAndDarkUseTheSameOfflineVectorTiles()
+    {
+        var area = new GeoBounds(43.49, 43.47, -80.55, -80.51);
+        var dark = OfflineMapPolicy.Profile("Dark");
+        var street = OfflineMapPolicy.Profile("Liberty");
+        Assert.Equal("Liberty", street.LayerId);
+        Assert.True(street.IsVector && street.AllowsDownload);
+        Assert.Equal(dark with { LayerId = "Liberty" }, street);
+        Assert.Equal(OfflineMapPolicy.Tiles(area, OfflineMapPolicy.DownloadZooms(dark, 19)),
+            OfflineMapPolicy.Tiles(area, OfflineMapPolicy.DownloadZooms(street, 19)));
+    }
+
     // MARK: Map labels in the app's language (54d7b7e9)
 
     private static JsonObject BundledDarkStyle()

@@ -98,6 +98,7 @@ public static class OfflineMapPolicy
         new("Standard", true, 1, 16, false, OsmPng, 10_000, 0, RasterTileLimit),
         // Vector data: the map draws zoom Z from data zoom Z−1 (512-px tiles), so zoom 15 is the most detailed data.
         new("Dark", true, 1, VectorDataMaxZoom + 1, true, OpenMapTiles, 10_000, 60_000, VectorTileLimit),
+        new("Liberty", true, 1, VectorDataMaxZoom + 1, true, OpenMapTiles, 10_000, 60_000, VectorTileLimit),
         new("Satellite", true, 1, 17, false, SatelliteJpeg, 10_000, 0, RasterTileLimit),
         // OpenTopoMap's terms don't clearly allow bulk downloads: viewing only (saved areas keep working).
         new("Topo", false, 1, 15, false, OsmPng, 10_000, 0, RasterTileLimit),

@@ -14,14 +14,16 @@ public partial class NodeManagementView : UserControl
     public NodeManagementView()
     {
         InitializeComponent();
-        CliBox.KeyDown += (_, e) =>
+        CliBox.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key == Key.Enter && DataContext is NodeManagementViewModel vm)
+            if (DataContext is not NodeManagementViewModel vm) return;
+            if (e.Key == Key.Enter)
             {
                 vm.Admin.SendCliCommand.Execute(null);
                 e.Handled = true;
             }
-        };
+            else if (e.Key is Key.Up or Key.Down) HistoryKeys.Handle(CliBox, e, vm.Admin.Recall);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
     private void OnCliLinesChanged(object? sender, NotifyCollectionChangedEventArgs e) =>

@@ -516,8 +516,7 @@ public sealed partial class RemoteCliContactsViewModel : ViewModelBase
 /// <summary>A CLI console for a chat contact's radio. Closing it cancels a command that's still waiting.</summary>
 public sealed partial class RemoteCliConsoleViewModel : ViewModelBase
 {
-    private readonly List<string> _history = new();
-    private int _historyIndex = -1;
+    private readonly CommandHistory _history = new();
     private List<string> _matches = [];
     private CancellationTokenSource? _cts;
     private int _epoch;
@@ -542,6 +541,7 @@ public sealed partial class RemoteCliConsoleViewModel : ViewModelBase
 
     partial void OnInputChanged(string value)
     {
+        _history.Edited(value);
         Suggestions.Clear();
         _matches = [];
         var q = value.TrimStart();
@@ -565,19 +565,12 @@ public sealed partial class RemoteCliConsoleViewModel : ViewModelBase
         if (prefix.Length > Input.Length) Input = prefix;
     }
 
-    public void HistoryPrevious()
+    internal InputEntry? Recall(bool older, int caret)
     {
-        if (_history.Count == 0) return;
-        _historyIndex = _historyIndex < 0 ? _history.Count - 1 : Math.Max(0, _historyIndex - 1);
-        Input = _history[_historyIndex];
-    }
-
-    public void HistoryNext()
-    {
-        if (_historyIndex < 0) return;
-        _historyIndex++;
-        if (_historyIndex >= _history.Count) { _historyIndex = -1; Input = ""; }
-        else Input = _history[_historyIndex];
+        _history.Select(Core.RadioId, Contact.PublicKey);
+        var entry = _history.Move(older, Input, caret);
+        if (entry is { } line) Input = line.Text;
+        return entry;
     }
 
     private void Append(string text, CliLineKind kind)
@@ -597,14 +590,13 @@ public sealed partial class RemoteCliConsoleViewModel : ViewModelBase
         var normalized = original.Trim();
         if (normalized.Length == 0) return;
         Input = "";
-        _historyIndex = -1;
         var parts = normalized.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var verb = parts[0].ToLowerInvariant();
         var appCommand = verb == "help" || (verb == "clear" && parts.Length == 1);
         // The radio gets the line as typed; help and clear are the console's own.
         var transmitted = appCommand ? normalized : original.TrimEnd('\r', '\n');
-        if (_history.Count == 0 || _history[^1] != transmitted) _history.Add(transmitted);
-        Append($"{Prompt} {transmitted}", CliLineKind.Input);
+        _history.Select(Core.RadioId, Contact.PublicKey);
+        Append($"{Prompt} {_history.Record(transmitted)}", CliLineKind.Input);
         if (verb == "help" && appCommand)
         {
             Append(L.T("Commands for this radio:") + "\n" + """
@@ -630,7 +622,7 @@ public sealed partial class RemoteCliConsoleViewModel : ViewModelBase
             var reply = await Core.Remote.SendRadioCliAsync(Contact, command, noReply is null ? null : RemoteNodeService.RadioCliNoReplyTimeout, cts.Token);
             if (epoch != _epoch) return;
             if (reply.Length == 0 && noReply is { } k) Append(SentLine(k), CliLineKind.Info);
-            else Append(reply.Length == 0 ? L.T("(empty reply)") : reply, CliLineKind.Output);
+            else Append(reply.Length == 0 ? L.T("(empty reply)") : CommandHistory.Transcript(command, reply), CliLineKind.Output);
         }
         catch (OperationCanceledException) { }
         catch (TimeoutException)
@@ -641,7 +633,7 @@ public sealed partial class RemoteCliConsoleViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            if (epoch == _epoch) Append(L.F("Error: {0}", ex.Message), CliLineKind.Error);
+            if (epoch == _epoch) Append(L.F("Error: {0}", CommandHistory.Transcript(command, ex.Message)), CliLineKind.Error);
         }
         finally
         {

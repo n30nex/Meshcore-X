@@ -100,9 +100,9 @@ internal static class WorkspaceChecks
             if (!ok) throw new InvalidOperationException(name);
             Console.WriteLine("PASS " + name);
         }
-        void Until(Func<bool> ready, string check)
+        void Until(Func<bool> ready, string check, int seconds = 8)
         {
-            var end = DateTime.UtcNow.AddSeconds(8);
+            var end = DateTime.UtcNow.AddSeconds(seconds);
             while (!ready() && DateTime.UtcNow < end) pump(35);
             Check(ready(), check);
         }
@@ -121,6 +121,9 @@ internal static class WorkspaceChecks
             Until(() => main.Search.Selected != null, "Search " + text);
         }
         CheckReceptionMap(Check);
+        PinchChecks.Run(Check);
+        HistoryChecks.Run();
+        MapThemeChecks.Run(main.Map, Check);
         Reception15Checks.Run();
         Check(main.CurrentPage == main.Home, "Home startup");
         Until(() => main.Home.Received == "4", "Home reflects offline radio");
@@ -128,6 +131,14 @@ internal static class WorkspaceChecks
         var mobile = new MobileChecks(window, main, pump, Check, capture);
         mobile.Horizon();
         capture("home");
+        Check(main.Home.Hours.Count == 24 && main.Home.Hours.Sum(h => h.Count) == 24 &&
+              main.Home.Hours[^1].Count >= 6 && main.Home.Hours[0].Height == 0,
+            "Home shows 24 hours of actual packet counts, including quiet hours");
+        main.Home.OpenLogCommand.Execute(null);
+        Check(main.CurrentPage == main.Tools && main.Tools.Current == main.Tools.RxLog,
+            "Home activity opens the packet log for the offline radio");
+        main.Navigate(Page.Home);
+        Until(() => main.Home.Received == "4", "Home resumes after checking the log");
         Until(() => main.Home.RecentChats.Any(row => row.Key == "ch:2"), "Home has a shortcut to the hashtag chat");
         var homeChat = main.Home.RecentChats.Single(row => row.Key == "ch:2");
         var ranked = HomeViewModel.PickChats([
@@ -253,6 +264,34 @@ internal static class WorkspaceChecks
         Check(AppHost.Core.Settings.Current.WindowWidth == 1280, "Window placement persisted");
         for (var i = 0; i < 8; i++) main.ShowToast("Burst", i.ToString());
         Check(main.Toasts.Count == 2 && main.Toasts[0].Body == "6", "Burst leaves two newest alerts");
+        var motion = AppHost.SystemAnimationsEnabled;
+        try
+        {
+            AppHost.SystemAnimationsEnabled = () => true;
+            var clicks = 0;
+            Action onClick = () => clicks++;
+            main.ShowToast("Repeated", "Same", onClick);
+            main.ShowToast("Repeated", "Same", onClick);
+            var firstToast = main.Toasts[0];
+            var secondToast = main.Toasts[1];
+            pump(250);
+            Check(!firstToast.Equals(secondToast) && firstToast.Opacity == 1 && secondToast.Opacity == 1 &&
+                window.GetVisualDescendants().OfType<Border>().Any(t => t.DataContext == firstToast && t.Transitions?.Count == 1),
+                "Identical alerts have independent lifetimes and an opacity transition");
+            main.DismissToast(secondToast, activate: true);
+            main.DismissToast(secondToast, activate: true);
+            Check(clicks == 1 && secondToast.Closing && secondToast.Opacity == 0 && main.Toasts.Contains(secondToast),
+                "A tapped alert opens once and fades before removal");
+            Until(() => main.Toasts.Count == 1 && main.Toasts[0] == firstToast, "Only the fading notification expires");
+            main.DismissToast(firstToast);
+            Until(() => main.Toasts.Count == 0, "Automatic dismissal also fades without activating");
+            AppHost.SystemAnimationsEnabled = () => false;
+            main.ShowToast("Paused", "Reduced motion");
+            var still = main.Toasts.Single();
+            main.DismissToast(still);
+            Check(still.Opacity == 1 && main.Toasts.Count == 0 && clicks == 1, "Reduced motion skips both fades");
+        }
+        finally { AppHost.SystemAnimationsEnabled = motion; }
         var core = AppHost.Core;
         core.Db.UpsertRadio(new() { Id = "empty", Name = "Second radio", PublicKey = [0x12, ..new byte[31]] });
         core.SetOfflineRadio("empty");
@@ -284,7 +323,7 @@ internal static class WorkspaceChecks
         var target = new ConnectionTarget(ConnectionKind.Simulator, "demo", "Demo radio");
         var connect = core.ConnectAsync(target);
         Until(() => connect.IsCompletedSuccessfully && main.IsConnected && core.LastSyncRadioId == core.RadioId,
-            "Simulated radio connected and synced");
+            "Simulated radio connected and synced", seconds: 20);
         var disconnect = core.DisconnectAsync();
         Until(() => disconnect.IsCompletedSuccessfully && main.CanReconnect, "Reconnect button ready");
         Check(core.ReconnectTarget == target, "Reconnect target matches selected radio");

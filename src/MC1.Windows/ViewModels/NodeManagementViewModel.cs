@@ -504,20 +504,33 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
 
     // ---- inline CLI ----
 
+    private readonly CommandHistory _history = new();
+
+    partial void OnCliInputChanged(string value) => _history.Edited(value);
+
+    internal InputEntry? Recall(bool older, int caret)
+    {
+        _history.Select(Core.RadioId, _contact.PublicKey);
+        var entry = _history.Move(older, CliInput, caret);
+        if (entry is { } line) CliInput = line.Text;
+        return entry;
+    }
+
     [RelayCommand]
     private async Task SendCli()
     {
         var cmd = CliInput.Trim();
         if (cmd.Length == 0) return;
         CliInput = "";
-        CliLines.Add(new CliLine("> " + cmd, CliLineKind.Input));
+        _history.Select(Core.RadioId, _contact.PublicKey);
+        CliLines.Add(new CliLine("> " + _history.Record(cmd), CliLineKind.Input));
         if (!Core.IsConnected) { CliLines.Add(new CliLine(L.T("Not connected."), CliLineKind.Error)); return; }
         try
         {
             var reply = await Core.Remote.SendCliAsync(_contact, cmd, TimeSpan.FromSeconds(12));
-            foreach (var l in reply.Replace("\r", "").Split('\n')) CliLines.Add(new CliLine(l, CliLineKind.Output));
+            foreach (var l in CommandHistory.Transcript(cmd, reply).Replace("\r", "").Split('\n')) CliLines.Add(new CliLine(l, CliLineKind.Output));
         }
-        catch (Exception ex) { CliLines.Add(new CliLine(ex.Message, CliLineKind.Error)); }
+        catch (Exception ex) { CliLines.Add(new CliLine(CommandHistory.Transcript(cmd, ex.Message), CliLineKind.Error)); }
     }
 
     [RelayCommand]

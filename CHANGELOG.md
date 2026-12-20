@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Pinch and pan the interactive map with two fingers. A second touch no longer opens a marker by accident.
+- Choose **Dark** or **Street · Liberty** from the top left of the map. Both styles use the same offline vector data.
+- Home shows hourly packet counts, when the last packet arrived and a shortcut to the RX log.
+- In-app alerts fade in and out. Devices with reduced motion enabled skip the fades.
+- Use **Up** and **Down** to recall your own chat messages or recent CLI commands. Going back to the newest entry restores your draft. Recalling text never sends it.
 - Home puts unread conversations first, with shortcuts to recent chats, individual routes and repeater history.
 - Compact chat rows and reception counts now work on Windows, macOS, Linux and Android.
 - Select a local or Beacon arrival in the packet timeline to expand its route and highlight it on the map. This replaces the two-route comparison and its diagram export.

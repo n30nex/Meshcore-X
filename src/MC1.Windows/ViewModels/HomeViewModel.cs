@@ -8,6 +8,7 @@ using MC1.Windows.Services;
 namespace MC1.Windows.ViewModels;
 
 public sealed record HomeRepeater(ActivityStation Station, int Count, string Heard, double Share);
+public sealed record HomeHour(int Count, double Height, string Description);
 
 public sealed partial class HomeViewModel : ViewModelBase
 {
@@ -27,6 +28,8 @@ public sealed partial class HomeViewModel : ViewModelBase
     [ObservableProperty] private string _sent = "—";
     [ObservableProperty] private string _heard = "—";
     [ObservableProperty] private string _packets = "—";
+    [ObservableProperty] private IReadOnlyList<HomeHour> _hours = [];
+    [ObservableProperty] private string _lastHeard = "";
     [ObservableProperty] private bool _hasRadio;
     [ObservableProperty] private IReadOnlyList<ConversationListItem> _recentChats = [];
     [ObservableProperty] private string _status = "";
@@ -99,6 +102,8 @@ public sealed partial class HomeViewModel : ViewModelBase
         {
             RefreshChats();
             Received = Sent = Heard = Packets = "—";
+            Hours = [];
+            LastHeard = "";
             Status = notice;
             Routes = [];
             Stations = [];
@@ -112,6 +117,16 @@ public sealed partial class HomeViewModel : ViewModelBase
         Sent = data.Messages.Tx.ToString("N0");
         var packets = report.A.Counts.Total;
         Packets = packets.ToString("N0");
+        LastHeard = packets == 0 ? "No packets yet" : $"Last heard {Formatters.AgoMs(report.A.Counts.LastMs)}";
+        var hourly = report.A.HourlyPackets;
+        var peak = Math.Max(1, hourly.DefaultIfEmpty().Max());
+        var next = hourly.Select((count, i) =>
+        {
+            var from = Time.FromMs(report.A.Window.StartMs + i * 3_600_000L);
+            return new HomeHour(count, count == 0 ? 0 : Math.Max(3, count * 30d / peak),
+                $"{from.LocalDateTime:t} – {from.AddHours(1).LocalDateTime:t} · {count:N0} {(count == 1 ? "packet" : "packets")}");
+        }).ToArray();
+        if (!Hours.SequenceEqual(next)) Hours = next;
         Status = $"Updated {Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime:t}";
         Stations = repeaters.Take(4).Select(r => new HomeRepeater(r.Station, r.A!.Total,
             Formatters.AgoMs(r.A.LastMs), 100d * r.A.Total / repeaters[0].A!.Total)).ToArray();
@@ -128,7 +143,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         var rows = !_usingDailyActivity ? live : report.Rows.Where(r => r.Station.Located).ToArray();
         if (rows.Length == 0 && lines.Length == 0)
         {
-            HideMap("Waiting for a station with a known location.");
+            HideMap("No known locations yet.");
             return;
         }
         var markers = rows.Select(r => new MapMarker
@@ -147,13 +162,21 @@ public sealed partial class HomeViewModel : ViewModelBase
         var west = points.Min(p => p.Lon);
         Longitude = (west + east) / 2;
         Latitude = (north + south) / 2;
-        Zoom = Math.Min(12, MapMath.FitZoom(north, south, west, east, 280, 190, 24));
+        // Leave room for marker radii and two lines of attribution on a narrow map.
+        Zoom = Math.Min(12, MapMath.FitZoom(north, south, west, east, 280, 162, 44));
         Lines = lines;
         Markers = markers;
         ShowMap = true;
     }
 
     [RelayCommand] private void OpenChats() => Main.Navigate(Page.Chats);
+    [RelayCommand]
+    private void OpenLog()
+    {
+        if (Core.RadioId is null) return;
+        Main.Tools.OpenRxLog();
+        Main.Navigate(Page.Tools);
+    }
     [RelayCommand] private void OpenRadio() => Main.Navigate(Page.Radio);
     [RelayCommand] private void OpenMap() => Main.Navigate(Page.Map);
     [RelayCommand] private void ViewActivity()

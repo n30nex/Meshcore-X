@@ -4,6 +4,18 @@
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
+## Testing 1.6 Preview 2
+
+These changes are available in the development builds. The public downloads below are still for 1.5.
+
+- **Home** shows what your radio heard over the past 24 hours. Select the chart to open the RX log. Open a recent chat, repeater or route directly from its row.
+- **Map** supports two-finger zoom and pan. Use the style picker at the top left for **Dark** or **Street · Liberty**. Both use the same saved vector tiles. The 2D Liberty view omits 3D buildings and shaded relief.
+- **Chat and command lines** support keyboard history. Press **Up** to recall an earlier entry or **Down** to move forward. In a multiline draft, use the first or last line respectively. Go past the newest entry to return to your draft. Recalling text never sends it.
+- Chat uses up to 50 of your own loaded messages in that conversation. The radio and repeater consoles keep a short history in memory per target and omit recognized credential commands.
+- In-app alerts fade unless the platform reports reduced motion. Android system notifications keep their normal behaviour.
+
+Build with `-p:Preview16=true` for a separate desktop profile or the Android development package. Android Preview 2 updates the private preview when signed with the same development key.
+
 ## Get started
 
 On **Mac and Linux**, follow the [installation guide](https://github.com/n30nex/Meshcore-X/blob/v1.5.0-xcan.1/packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.

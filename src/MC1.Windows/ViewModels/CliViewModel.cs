@@ -33,8 +33,7 @@ public sealed record CliTarget(string Name, ContactRecord? Contact)
 public sealed partial class CliViewModel : ToolPage
 {
     private readonly MainWindowViewModel _main;
-    private readonly List<string> _history = new();
-    private int _historyIndex = -1;
+    private readonly CommandHistory _history = new();
     private string? _pendingConfirm;
     private List<string> _matches = [];
     private bool _contactRadioTargets;
@@ -118,6 +117,7 @@ public sealed partial class CliViewModel : ToolPage
     {
         _pendingConfirm = null;
         if (value is null) return;
+        if (_history.Select(Core.RadioId, value.Contact?.PublicKey)) Input = "";
         if (value.IsLocal)
         {
             Prompt = $"{(Core.SelfName is { Length: > 0 } n ? n : "radio")}>";
@@ -151,7 +151,11 @@ public sealed partial class CliViewModel : ToolPage
         UpdateSuggestions();
     }
 
-    partial void OnInputChanged(string value) => UpdateSuggestions();
+    partial void OnInputChanged(string value)
+    {
+        _history.Edited(value);
+        UpdateSuggestions();
+    }
 
     /// <summary>The completion lines for the selected target. Lines end with a space only while they need an argument.</summary>
     private IEnumerable<string> CompletionSource()
@@ -195,19 +199,12 @@ public sealed partial class CliViewModel : ToolPage
         if (prefix.Length > Input.Length) Input = prefix;
     }
 
-    public void HistoryPrevious()
+    internal InputEntry? Recall(bool older, int caret)
     {
-        if (_history.Count == 0) return;
-        _historyIndex = _historyIndex < 0 ? _history.Count - 1 : Math.Max(0, _historyIndex - 1);
-        Input = _history[_historyIndex];
-    }
-
-    public void HistoryNext()
-    {
-        if (_historyIndex < 0) return;
-        _historyIndex++;
-        if (_historyIndex >= _history.Count) { _historyIndex = -1; Input = ""; }
-        else Input = _history[_historyIndex];
+        _history.Select(Core.RadioId, Target?.Contact?.PublicKey);
+        var entry = _history.Move(older, Input, caret);
+        if (entry is { } line) Input = line.Text;
+        return entry;
     }
 
     private void Append(string text, CliLineKind kind)
@@ -253,12 +250,11 @@ public sealed partial class CliViewModel : ToolPage
         var original = Input;
         var command = original.Trim();
         Input = "";
-        _historyIndex = -1;
         if (command.Length == 0) return;
 
         if (_pendingConfirm is not null)
         {
-            Append($"{Prompt} {command}", CliLineKind.Input);
+            Append($"{Prompt} {CommandHistory.Transcript(command, command)}", CliLineKind.Input);
             var confirmed = command.Equals("y", StringComparison.OrdinalIgnoreCase) || command.Equals("yes", StringComparison.OrdinalIgnoreCase);
             var pending = _pendingConfirm;
             _pendingConfirm = null;
@@ -267,8 +263,8 @@ public sealed partial class CliViewModel : ToolPage
             return;
         }
         var transmitted = TransmittedLine(original, command);
-        if (_history.Count == 0 || _history[^1] != transmitted) _history.Add(transmitted);
-        Append($"{Prompt} {transmitted}", CliLineKind.Input);
+        _history.Select(Core.RadioId, Target?.Contact?.PublicKey);
+        Append($"{Prompt} {_history.Record(transmitted)}", CliLineKind.Input);
         if (command.Equals("clear", StringComparison.OrdinalIgnoreCase)) { Lines.Clear(); return; }
         if (TryHandleSession(command)) return;
         await Execute(transmitted, confirmed: false);
@@ -331,7 +327,7 @@ public sealed partial class CliViewModel : ToolPage
             if (Target?.Contact is { } contact) await ExecuteRemote(contact, command, confirmed, Target.IsContactRadio);
             else await ExecuteLocal(command, confirmed);
         }
-        catch (Exception ex) { Append(L.F("Error: {0}", ex.Message), CliLineKind.Error); }
+        catch (Exception ex) { Append(L.F("Error: {0}", CommandHistory.Transcript(command, ex.Message)), CliLineKind.Error); }
         finally { IsBusy = false; }
     }
 
@@ -346,7 +342,7 @@ public sealed partial class CliViewModel : ToolPage
         {
             _pendingConfirm = command;
             // The answer is still checked against 'y' / 'yes' (see Submit).
-            Append(L.F("'{0}' can take the node off the air. Type 'y' to confirm.", command), CliLineKind.Info);
+            Append(L.F("'{0}' can take the node off the air. Type 'y' to confirm.", CommandHistory.Transcript(command, command)), CliLineKind.Info);
             return;
         }
         _awaiting = true;
@@ -358,7 +354,7 @@ public sealed partial class CliViewModel : ToolPage
                 return;
             }
             var reply = await Core.Remote.SendCliAsync(contact, command, TimeSpan.FromSeconds(12));
-            Append(reply.Length == 0 ? L.T("(empty reply)") : reply, CliLineKind.Output);
+            Append(reply.Length == 0 ? L.T("(empty reply)") : CommandHistory.Transcript(command, reply), CliLineKind.Output);
         }
         finally { _awaiting = false; }
     }
@@ -372,7 +368,7 @@ public sealed partial class CliViewModel : ToolPage
         {
             var reply = await Core.Remote.SendRadioCliAsync(contact, command, noReply is null ? null : RemoteNodeService.RadioCliNoReplyTimeout);
             if (reply.Length == 0 && noReply is { } k) Append(NoReplySentLine(k), CliLineKind.Info);
-            else Append(reply.Length == 0 ? L.T("(empty reply)") : reply, CliLineKind.Output);
+            else Append(reply.Length == 0 ? L.T("(empty reply)") : CommandHistory.Transcript(command, reply), CliLineKind.Output);
         }
         catch (TimeoutException)
         {
@@ -390,7 +386,7 @@ public sealed partial class CliViewModel : ToolPage
         if (Core.Device.SupportsRadioCli && RadioCliPassthrough.ShouldSend(command))
         {
             var reply = await Core.Device.RunRadioCliAsync(command);
-            Append(reply.Length == 0 ? L.T("(empty reply)") : reply, CliLineKind.Output);
+            Append(reply.Length == 0 ? L.T("(empty reply)") : CommandHistory.Transcript(command, reply), CliLineKind.Output);
             return;
         }
         var parts = command.Trim().Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
@@ -485,7 +481,7 @@ public sealed partial class CliViewModel : ToolPage
                 break;
             case "vars":
                 var vars = await Core.Device.GetCustomVarsAsync();
-                Append(vars.Count == 0 ? L.T("(no custom variables)") : string.Join("\n", vars.Select(kv => $"{kv.Key} = {kv.Value}")), CliLineKind.Output);
+                Append(vars.Count == 0 ? L.T("(no custom variables)") : string.Join("\n", vars.Select(kv => $"{kv.Key} = {CommandHistory.Transcript(kv.Key, kv.Value)}")), CliLineKind.Output);
                 break;
             default: Append(L.F("Unknown key '{0}'.", key), CliLineKind.Error); break;
         }

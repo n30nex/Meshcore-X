@@ -44,14 +44,8 @@ public partial class RemoteCliConsoleView : UserControl
                 e.Handled = true;
                 break;
             case Key.Up:
-                _vm.HistoryPrevious();
-                InputBox.CaretIndex = InputBox.Text?.Length ?? 0;
-                e.Handled = true;
-                break;
             case Key.Down:
-                _vm.HistoryNext();
-                InputBox.CaretIndex = InputBox.Text?.Length ?? 0;
-                e.Handled = true;
+                HistoryKeys.Handle(InputBox, e, _vm.Recall);
                 break;
             case Key.Tab:
                 _vm.Complete();

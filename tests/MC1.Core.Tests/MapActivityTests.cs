@@ -20,6 +20,27 @@ public sealed class MapActivityTests
     };
 
     [Fact]
+    public async Task DayCountsAllReceptionsInAdjacentHoursForOneRadio()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        const long start = 1000, hour = 3_600_000;
+        var other = Packet(start, "other", 9);
+        other.RadioId = "other";
+        db.SaveRxLog(other);
+        foreach (var offset in new[] { -1, 0, hour - 1, hour, 24 * hour - 1, 24 * hour })
+            db.SaveRxLog(Packet(start + offset, "repeat", 9));
+        var day = MapActivity.Read(db, "r", new(start, start + 24 * hour)).A;
+        Assert.Equal(24, day.HourlyPackets.Count);
+        Assert.Equal(2, day.HourlyPackets[0]);
+        Assert.Equal(1, day.HourlyPackets[1]);
+        Assert.Equal(1, day.HourlyPackets[^1]);
+        Assert.Equal(4, day.HourlyPackets.Sum());
+        Assert.Equal(day.Counts.Total, day.HourlyPackets.Sum());
+        Assert.Empty(MapActivity.Read(db, "r", new(start, start + hour)).A.HourlyPackets);
+    }
+
+    [Fact]
     public async Task AnchorsToLastOnThisRadioAndKeepsBoundaryRepeats()
     {
         await using var f = new AppFixture();

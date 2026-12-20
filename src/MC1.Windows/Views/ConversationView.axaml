@@ -526,7 +526,7 @@
                           <!-- Map preview -->
                           <Border Classes="mapBubble" IsVisible="{Binding HasMap}" CornerRadius="8" ClipToBounds="True" Width="280" Height="150" HorizontalAlignment="Left"
                                   Cursor="Hand" PointerPressed="MapPreview_OnPointerPressed">
-                            <ctl:MapControl IsInteractive="False" ShowAttribution="False" Zoom="13" CenterLatitude="{Binding MapLat, Mode=OneWay}"
+                            <ctl:MapControl IsInteractive="False" Focusable="False" Zoom="13" CenterLatitude="{Binding MapLat, Mode=OneWay}"
                                             CenterLongitude="{Binding MapLon, Mode=OneWay}" Markers="{Binding MapMarkers}" />
                           </Border>
                         </StackPanel>

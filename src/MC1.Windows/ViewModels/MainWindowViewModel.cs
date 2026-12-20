@@ -154,6 +154,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private ViewModelBase _currentPage;
 
     [ObservableProperty] private string _radioName = L.T("No radio");
+    [ObservableProperty] private string _radioTitle = L.T("No radio");
     [ObservableProperty] private string _statusText = L.T("Not connected");
     [ObservableProperty] private string _statusIcon = "Icon.LanDisconnect";
     [ObservableProperty] private bool _isConnected;
@@ -252,7 +253,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var c = Core;
         MaybeOfferRadioSetup();
         IsConnected = c.IsConnected;
-        RadioName = c.SelfInfo?.Name is { Length: > 0 } n ? n : c.Radio?.Name is { Length: > 0 } rn ? L.F("{0} (offline)", rn) : L.T("No radio");
+        RadioTitle = c.SelfInfo?.Name is { Length: > 0 } n ? n : c.Radio?.Name is { Length: > 0 } rn ? rn : L.T("No radio");
+        RadioName = c.SelfInfo?.Name is not { Length: > 0 } && c.Radio?.Name is { Length: > 0 }
+            ? L.F("{0} (offline)", RadioTitle) : RadioTitle;
         ShowReconnecting = c.Status == LinkStatus.Reconnecting;
         (StatusText, StatusIcon) = c.Status switch
         {
@@ -481,12 +484,33 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         Ui(() =>
         {
-            var t = new ToastItem(title, body, onClick);
+            var t = new ToastItem(title, body, onClick, WorkspaceVisible && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true));
             // A burst of messages after a sync must leave the composer accessible.
-            while (Toasts.Count >= 2) Toasts.RemoveAt(0);
+            while (Toasts.Count >= 2) RemoveToast(Toasts[0]);
             Toasts.Add(t);
-            _ = Task.Delay(5000).ContinueWith(_ => Ui(() => Toasts.Remove(t)));
+            t.Timer = DispatcherTimer.RunOnce(() => DismissToast(t), TimeSpan.FromSeconds(5));
         });
+    }
+
+    internal void DismissToast(ToastItem item, bool activate = false)
+    {
+        if (item.Closing || !Toasts.Contains(item)) return;
+        item.Closing = true;
+        item.Timer?.Dispose();
+        if (item.Animated && WorkspaceVisible && item.Opacity > 0)
+        {
+            item.Opacity = 0;
+            item.Timer = DispatcherTimer.RunOnce(() => RemoveToast(item), ToastItem.FadeDuration);
+        }
+        else RemoveToast(item);
+        if (activate) item.Activate();
+    }
+
+    private void RemoveToast(ToastItem item)
+    {
+        item.Timer?.Dispose();
+        item.Timer = null;
+        Toasts.Remove(item);
     }
 
     /// <summary>Handles a notification activation (toast click / quick reply).</summary>
@@ -523,7 +547,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 }
 
-public sealed record ToastItem(string Title, string Body, Action? OnClick)
+// Reference identity keeps the lifetime of each repeated notification independent.
+public sealed partial class ToastItem(string title, string body, Action? onClick, bool animated) : ObservableObject
 {
-    public void Activate() => OnClick?.Invoke();
+    internal static readonly TimeSpan FadeDuration = TimeSpan.FromMilliseconds(180);
+    internal IDisposable? Timer { get; set; }
+    internal bool Animated { get; } = animated;
+    public string Title { get; } = title;
+    public string Body { get; } = body;
+    [ObservableProperty] private double _opacity = animated ? 0 : 1;
+    [ObservableProperty] private bool _closing;
+    internal void Activate() => onClick?.Invoke();
 }

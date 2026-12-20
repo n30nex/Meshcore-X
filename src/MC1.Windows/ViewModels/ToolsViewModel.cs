@@ -57,6 +57,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
     }
 
     private void Show(string id) => Selected = Items.First(i => i.Id == id);
+    public void OpenRxLog() => Show("rxlog");
 
     public void OpenLineOfSight((double Lat, double Lon)? from, (double Lat, double Lon) to, string toLabel)
     {

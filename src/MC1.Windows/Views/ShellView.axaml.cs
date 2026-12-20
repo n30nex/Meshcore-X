@@ -92,12 +92,20 @@ public partial class ShellView : UserControl
         target.Opacity = 1;
     }
 
-    private void ToastAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    private void ToastLoaded(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Border toast || !More.IsVisible) return;
-        toast.BoxShadow = Avalonia.Media.BoxShadows.Parse("0 0 16 1 #5766C6FF");
-        toast.BorderThickness = new Thickness(1);
-        RevealMobile(toast);
+        if (sender is not Border { DataContext: ToastItem item } toast || item.Closing) return;
+        if (More.IsVisible)
+        {
+            toast.BoxShadow = Avalonia.Media.BoxShadows.Parse("0 0 16 1 #5766C6FF");
+            toast.BorderThickness = new Thickness(1);
+        }
+        if (item.Animated)
+            toast.Transitions = new Transitions
+            {
+                new DoubleTransition { Property = OpacityProperty, Duration = ToastItem.FadeDuration }
+            };
+        item.Opacity = 1;
     }
 
     private void ConfigurePhone()
@@ -198,8 +206,8 @@ public partial class ShellView : UserControl
     {
         if (sender is Control { DataContext: ToastItem t } && DataContext is MainWindowViewModel vm)
         {
-            t.Activate();
-            vm.Toasts.Remove(t);
+            vm.DismissToast(t, activate: true);
+            e.Handled = true;
         }
     }
 }

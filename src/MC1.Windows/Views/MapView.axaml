@@ -114,15 +114,32 @@
                     ShowSelection="{Binding ShowSelection}" SelectionInset="40,40,424,40" HighlightArea="{Binding DownloadArea}" />
 
     <!-- Keep every tool accessible even with a short window or enlarged text. -->
-    <!-- The wrapper measures zero while hidden, so fit-to-bounds can use the entire map. -->
-    <Panel x:Name="MapTools" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,14,76,40">
-    <Border x:Name="ToolCard" Classes="glassChrome" Padding="11" Width="342" CornerRadius="30">
-      <Border.IsVisible>
-        <MultiBinding Converter="{x:Static BoolConverters.And}">
-          <Binding Path="!IsDownloadPanelOpen"/>
-          <Binding ElementName="ShowTools" Path="IsChecked"/>
-        </MultiBinding>
-      </Border.IsVisible>
+    <!-- Keep the basemap available when the mobile tools are collapsed. The whole overlay
+         steps aside during offline area selection, preserving the map's selection frame. -->
+    <Grid x:Name="MapTools" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,14,76,40"
+          RowDefinitions="Auto,*" IsVisible="{Binding !IsDownloadPanelOpen}">
+      <ComboBox x:Name="MapStylePicker" AutomationProperties.Name="Map style" ToolTip.Tip="Change map style"
+                ItemsSource="{Binding Layers}" SelectedItem="{Binding SelectedLayer, Mode=TwoWay}"
+                Background="{DynamicResource Glass.Chrome}" Foreground="{DynamicResource Glass.Ink}"
+                BorderBrush="{DynamicResource Glass.Rim}" HorizontalAlignment="Left" MinWidth="186"
+                CornerRadius="22" Padding="13,6">
+        <ComboBox.Styles>
+          <Style Selector="ComboBoxItem">
+            <Setter Property="MinHeight" Value="48"/>
+          </Style>
+        </ComboBox.Styles>
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="svc:MapLayerInfo">
+            <StackPanel Orientation="Horizontal" Spacing="8" AutomationProperties.Name="{Binding Name}">
+              <PathIcon Classes="small" IsVisible="{Binding IsDark}" Data="{StaticResource Icon.WeatherNight}"/>
+              <PathIcon Classes="small" IsVisible="{Binding !IsDark}" Data="{StaticResource Icon.MapOutline}"/>
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+            </StackPanel>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    <Border Grid.Row="1" x:Name="ToolCard" Classes="glassChrome" Padding="11" Width="342" CornerRadius="30"
+            Margin="0,6,0,0" IsVisible="{Binding #ShowTools.IsChecked}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8">
         <Button Classes="link" IsVisible="{Binding ShowReturnToChat}" Command="{Binding ReturnToChatCommand}" MinHeight="38">
@@ -271,16 +288,6 @@
         </ItemsControl>
         <StackPanel Spacing="7" IsVisible="{Binding LayersOpen}">
         <Separator />
-        <ComboBox AutomationProperties.Name="Map style" ItemsSource="{Binding Layers}" SelectedValue="{Binding LayerId}" SelectedValueBinding="{Binding Id, DataType=svc:MapLayerInfo}" HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="svc:MapLayerInfo">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <PathIcon Classes="small" Data="{StaticResource Icon.LayersOutline}" />
-                <TextBlock Text="{Binding Name}" />
-              </StackPanel>
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="4" IsVisible="{Binding !IsPaths}">
           <CheckBox Content="Heatmap" IsChecked="{Binding ShowHeat}" ToolTip.Tip="Receptions in the last 24 hours" />
           <CheckBox Grid.Column="1" Content="Live paths" IsChecked="{Binding ShowLive}" ToolTip.Tip="Stations and paths heard in the last 15 minutes" />
@@ -341,7 +348,7 @@
       </ScrollViewer>
     </Border>
 
-    </Panel>
+    </Grid>
 
     <!-- The tools switch leaves a full-width map on phone-sized layouts. -->
     <Border x:Name="MapRail" Classes="glassChrome" CornerRadius="27" Padding="4" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top">

@@ -102,9 +102,11 @@ public sealed class MapControl : Control
     private static readonly Typeface SmallFace = new(FontFamily.Default);
     private static readonly Typeface EmojiFace = new(new FontFamily("Segoe UI Emoji, Noto Color Emoji, Segoe UI Symbol"));
     private readonly Dictionary<string, Geometry?> _iconCache = new();
-    private Point? _dragStart;
-    private (double X, double Y) _dragCenterPx;
-    private bool _dragged;
+    private IPointer? _first, _second;
+    private Point _firstPosition, _secondPosition, _pressPosition;
+    private (double X, double Y) _anchor;
+    private double _pinchSpan, _pinchZoom;
+    private bool _dragged, _doubleTap;
     private INotifyCollectionChanged? _markersIncc, _linesIncc;
     private ActivityHeatRaster? _heat;
 
@@ -165,6 +167,7 @@ public sealed class MapControl : Control
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        CancelGesture();
         base.OnDetachedFromVisualTree(e);
         TileService.Instance.TilesLoaded -= OnTilesLoaded;
         _missingTiles.Clear();
@@ -176,6 +179,7 @@ public sealed class MapControl : Control
         base.OnPropertyChanged(change);
         if (change.Property == MarkersProperty) Rewire(ref _markersIncc, change.NewValue);
         else if (change.Property == LinesProperty) Rewire(ref _linesIncc, change.NewValue);
+        else if (change.Property == IsInteractiveProperty && !IsInteractive) CancelGesture();
     }
 
     private void Rewire(ref INotifyCollectionChanged? field, object? value)
@@ -245,16 +249,27 @@ public sealed class MapControl : Control
     public void ZoomBy(double delta, Point? around = null)
     {
         var anchor = around ?? new Point(Bounds.Width / 2, Bounds.Height / 2);
-        var (lat, lon) = FromScreen(anchor);
-        var newZoom = ClampZoom(Zoom + delta);
-        // keep the anchor's geo position under the same screen point
-        var (ax, ay) = MapMath.ToPixel(lat, lon, newZoom);
-        var cx = ax - (anchor.X - Bounds.Width / 2);
-        var cy = ay - (anchor.Y - Bounds.Height / 2);
-        var (clat, clon) = MapMath.FromPixel(cx, cy, newZoom);
-        Zoom = newZoom;
-        CenterLatitude = Math.Clamp(clat, -MapMath.MaxLatitude, MapMath.MaxLatitude);
-        CenterLongitude = NormalizeLon(clon);
+        PlaceAt(WorldPoint(anchor), anchor, ClampZoom(Zoom + delta));
+    }
+
+    // Store the anchor in zoom-zero pixels, including blank space beyond the poles.
+    // This avoids reprojecting geographic coordinates at every pointer move.
+    private (double X, double Y) WorldPoint(Point position)
+    {
+        var (cx, cy) = CenterPx(0);
+        var scale = Math.Pow(2, -Zoom);
+        return (cx + (position.X - Bounds.Width / 2) * scale, cy + (position.Y - Bounds.Height / 2) * scale);
+    }
+
+    private void PlaceAt((double X, double Y) anchor, Point position, double zoom)
+    {
+        var scale = Math.Pow(2, zoom);
+        var cx = anchor.X * scale - (position.X - Bounds.Width / 2);
+        var cy = anchor.Y * scale - (position.Y - Bounds.Height / 2);
+        var (lat, lon) = MapMath.FromPixel(cx, cy, zoom);
+        SetCurrentValue(ZoomProperty, zoom);
+        SetCurrentValue(CenterLatitudeProperty, Math.Clamp(lat, -MapMath.MaxLatitude, MapMath.MaxLatitude));
+        SetCurrentValue(CenterLongitudeProperty, NormalizeLon(lon));
     }
 
     private static double NormalizeLon(double lon)
@@ -522,9 +537,12 @@ public sealed class MapControl : Control
     {
         var fg = new SolidColorBrush(Color.Parse("#333333"));
         var ft = new FormattedText(layer.Attribution, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, SmallFace, 10, fg);
-        var rect = new Rect(w - ft.Width - 10, h - ft.Height - 4, ft.Width + 10, ft.Height + 4);
-        ctx.DrawRectangle(new SolidColorBrush(Colors.White, 0.75), null, rect);
-        ctx.DrawText(ft, new Point(rect.X + 5, rect.Y + 2));
+        // Narrow chat and contact maps wrap the provider credits inside their rounded corners.
+        var inset = IsInteractive ? 5 : 10;
+        ft.MaxTextWidth = Math.Max(1, w - 2 * inset);
+        var rect = new Rect(w - ft.Width - 2 * inset, h - ft.Height - 4, ft.Width + 2 * inset, ft.Height + 4);
+        ctx.DrawRectangle(new SolidColorBrush(Colors.White, 0.85), null, rect);
+        ctx.DrawText(ft, new Point(rect.X + inset, rect.Y + 2));
 
         if (!IsInteractive) return;
         // scale bar
@@ -545,7 +563,7 @@ public sealed class MapControl : Control
             else { var f = Nice(feet); niceUnits = f / 3.28084; label = $"{f:0} ft"; }
         }
         var len = niceUnits / metersPerPixel;
-        var y = h - 26;
+        var y = Math.Min(h - 26, rect.Top - 10);
         var pen = new Pen(new SolidColorBrush(Color.Parse("#333333")), 2);
         ctx.DrawRectangle(new SolidColorBrush(Colors.White, 0.7), null, new Rect(8, y - 16, len + 8, 24), 3, 3);
         ctx.DrawLine(pen, new Point(12, y), new Point(12 + len, y));
@@ -584,26 +602,48 @@ public sealed class MapControl : Control
         base.OnPointerPressed(e);
         if (!IsInteractive) return;
         var point = e.GetCurrentPoint(this);
+        var touch = e.Pointer.Type == PointerType.Touch;
+        if (touch) e.PreventGestureRecognition();
+        if (_first is not null)
+        {
+            // Only a second distinct touch can turn a drag into a pinch.
+            e.Handled = true;
+            if (!touch || _first.Type != PointerType.Touch || e.Pointer == _first || _second is not null) return;
+            _second = e.Pointer;
+            _secondPosition = point.Position;
+            _dragged = true;
+            _anchor = WorldPoint(Midpoint);
+            _pinchZoom = Zoom;
+            _pinchSpan = FingerSpan;
+            e.Pointer.Capture(this);
+            return;
+        }
         if (point.Properties.IsRightButtonPressed)
         {
             var (lat, lon) = FromScreen(point.Position);
             MapContextRequested?.Invoke(lat, lon);
             return;
         }
-        if (!point.Properties.IsLeftButtonPressed) return;
+        if (!touch && !point.Properties.IsLeftButtonPressed) return;
         Focus();
-        if (e.ClickCount == 2)
+        if (!touch && e.ClickCount == 2)
         {
             ZoomBy(1, point.Position);
             e.Handled = true;
             return;
         }
-        _dragStart = point.Position;
-        _dragCenterPx = CenterPx(Zoom);
+        _first = e.Pointer;
+        _firstPosition = _pressPosition = point.Position;
+        _anchor = WorldPoint(point.Position);
         _dragged = false;
+        // A second finger may still arrive. Wait for release before zooming on a double tap.
+        _doubleTap = touch && e.ClickCount == 2;
         e.Pointer.Capture(this);
         e.Handled = true;
     }
+
+    private Point Midpoint => new((_firstPosition.X + _secondPosition.X) / 2, (_firstPosition.Y + _secondPosition.Y) / 2);
+    private double FingerSpan => Math.Max(8, Point.Distance(_firstPosition, _secondPosition));
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -614,27 +654,71 @@ public sealed class MapControl : Control
             var (lat, lon) = FromScreen(pos);
             PointerLocationChanged(lat, lon);
         }
-        if (_dragStart is not { } start) return;
-        var dx = pos.X - start.X;
-        var dy = pos.Y - start.Y;
-        if (!_dragged && Math.Abs(dx) + Math.Abs(dy) < 4) return;
-        _dragged = true;
-        Cursor = new Cursor(StandardCursorType.SizeAll);
-        var (lat2, lon2) = MapMath.FromPixel(_dragCenterPx.X - dx, _dragCenterPx.Y - dy, Zoom);
-        CenterLatitude = Math.Clamp(lat2, -MapMath.MaxLatitude, MapMath.MaxLatitude);
-        CenterLongitude = NormalizeLon(lon2);
+        if (e.Pointer == _first) _firstPosition = pos;
+        else if (e.Pointer == _second) _secondPosition = pos;
+        else return;
+        e.Handled = true;
+        if (_second is not null)
+        {
+            // Work from the initial span, avoiding accumulated error and drift at zoom limits.
+            PlaceAt(_anchor, Midpoint, ClampZoom(_pinchZoom + Math.Log2(FingerSpan / _pinchSpan)));
+            return;
+        }
+        if (!_dragged)
+        {
+            if (Math.Abs(pos.X - _pressPosition.X) + Math.Abs(pos.Y - _pressPosition.Y) < 4) return;
+            _dragged = true;
+            if (e.Pointer.Type != PointerType.Touch) Cursor = new Cursor(StandardCursorType.SizeAll);
+        }
+        PlaceAt(_anchor, pos, Zoom);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_dragStart is null) return;
+        if (e.Pointer != _first && e.Pointer != _second) return;
+        var tap = !_dragged;
         var pos = e.GetPosition(this);
-        if (!_dragged) SelectedMarker = HitTestMarker(pos);
-        _dragStart = null;
-        _dragged = false;
-        Cursor = new Cursor(StandardCursorType.Hand);
-        e.Pointer.Capture(null);
+        EndPointer(e.Pointer);
+        if (e.Pointer.Captured == this) e.Pointer.Capture(null);
+        e.Handled = true;
+        if (!tap) return;
+        if (_doubleTap) ZoomBy(1, pos);
+        else SetCurrentValue(SelectedMarkerProperty, HitTestMarker(pos));
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        if (e.Pointer == _first || e.Pointer == _second) EndPointer(e.Pointer);
+    }
+
+    private void EndPointer(IPointer pointer)
+    {
+        if (_second is null)
+        {
+            _first = null;
+            if (_dragged && pointer.Type != PointerType.Touch) Cursor = new Cursor(StandardCursorType.Hand);
+            return;
+        }
+        // Continue panning from the surviving finger. Neither release is a tap.
+        if (pointer == _first)
+        {
+            _first = _second;
+            _firstPosition = _secondPosition;
+        }
+        _second = null;
+        _anchor = WorldPoint(_firstPosition);
+    }
+
+    private void CancelGesture()
+    {
+        var first = _first;
+        var second = _second;
+        _first = _second = null;
+        if (first is not null && _dragged && first.Type != PointerType.Touch) Cursor = new Cursor(StandardCursorType.Hand);
+        if (first?.Captured == this) first.Capture(null);
+        if (second?.Captured == this) second.Capture(null);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

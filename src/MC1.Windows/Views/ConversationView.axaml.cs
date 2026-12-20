@@ -446,6 +446,10 @@ public partial class ConversationView : UserControl
                 e.Handled = true;
             }
         }
+        else if (e.Key is Key.Up or Key.Down && !_vm.ShowMentions)
+        {
+            HistoryKeys.Handle(Composer, e, _vm.Recall);
+        }
         else if (e.Key == Key.Tab && _vm.ShowMentions && _vm.MentionSuggestions.Count > 0)
         {
             _vm.InsertMentionCommand.Execute(_vm.MentionSuggestions[0]);
