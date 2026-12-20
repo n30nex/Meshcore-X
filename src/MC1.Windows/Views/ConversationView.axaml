@@ -9,6 +9,37 @@
              x:Class="MC1.Windows.Views.ConversationView"
              x:DataType="vm:ConversationViewModel">
   <UserControl.Resources>
+    <!-- Build only for the message that receives a context request. -->
+    <DataTemplate x:Key="MessageMenuTemplate" x:DataType="vm:MessageItemViewModel">
+      <ContextMenu>
+        <MenuItem Header="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}" IsEnabled="{Binding Conversation.CanPost}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Reply}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'React'}" Tag="react" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'Copy text'}" Command="{Binding Conversation.CopyCommand}" CommandParameter="{Binding}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.ContentCopy}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'Mention sender'}" Command="{Binding Conversation.MentionSenderCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanShowSender}" />
+        <MenuItem Header="{l:T 'Send again'}" Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanResend}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Reception" Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}" IsVisible="{Binding Conversation.IsBeaconChannel}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'Details (path, repeats, SNR)'}" Command="{Binding Conversation.ShowDetailsCommand}" CommandParameter="{Binding}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.InformationOutline}" /></MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="{l:T 'Block sender'}" Command="{Binding Conversation.BlockSenderCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsChannelIncoming}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Cancel}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'Delete'}" Command="{Binding Conversation.DeleteCommand}" CommandParameter="{Binding}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.DeleteOutline}" /></MenuItem.Icon>
+        </MenuItem>
+      </ContextMenu>
+    </DataTemplate>
     <!-- Emoji grid used for reactions (sends ReactCommand on the message) -->
     <DataTemplate x:Key="EmojiGroupTemplate" x:DataType="svc:EmojiGroup">
       <StackPanel Spacing="2">
@@ -189,7 +220,7 @@
                   ToolTip.Tip="{Binding BeaconStatus}" AutomationProperties.Name="Refresh Beacon" Command="{Binding RefreshBeaconCommand}">
             <PathIcon Data="{StaticResource Icon.XcanRefresh}" Foreground="{DynamicResource App.Beacon}" />
           </Button>
-          <Button Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}" Background="{DynamicResource Glass.Field}">
+          <Button x:Name="MoreButton" Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}" Background="{DynamicResource Glass.Field}">
             <PathIcon Data="{StaticResource Icon.DotsHorizontal}" Foreground="{DynamicResource Glass.Ink}" />
             <Button.Flyout>
               <MenuFlyout>
@@ -434,6 +465,9 @@
         <StackPanel Margin="0,6,0,12">
           <Button Classes="link" HorizontalAlignment="Center" Margin="0,8" Content="{l:T 'Load earlier messages'}" IsVisible="{Binding CanLoadOlder}" Command="{Binding LoadOlderCommand}" />
           <ItemsControl x:Name="MessageList" ItemsSource="{Binding Messages}" Margin="16,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MessageItemViewModel">
                 <StackPanel Margin="{Binding Conversation.BubbleMargin}">
@@ -449,38 +483,8 @@
                     </Border>
                     <Border Grid.Column="2" Classes="newline" Height="1" VerticalAlignment="Center" />
                   </Grid>
-                  <Grid x:Name="Row" Background="Transparent" ColumnDefinitions="*,Auto" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
-                    <Grid.ContextMenu>
-                      <ContextMenu Opened="MessageMenu_OnOpened">
-                        <MenuItem Header="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}" IsEnabled="{Binding Conversation.CanPost}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Reply}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'React'}" Tag="react" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" /></MenuItem.Icon>
-                          <MenuItem Header="👍" />
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'Copy text'}" Command="{Binding Conversation.CopyCommand}" CommandParameter="{Binding}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.ContentCopy}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'Mention sender'}" Command="{Binding Conversation.MentionSenderCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanShowSender}" />
-                        <MenuItem Header="{l:T 'Send again'}" Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanResend}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="Reception" Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}" IsVisible="{Binding Conversation.IsBeaconChannel}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'Details (path, repeats, SNR)'}" Command="{Binding Conversation.ShowDetailsCommand}" CommandParameter="{Binding}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.InformationOutline}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <Separator />
-                        <MenuItem Header="{l:T 'Block sender'}" Command="{Binding Conversation.BlockSenderCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsChannelIncoming}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Cancel}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'Delete'}" Command="{Binding Conversation.DeleteCommand}" CommandParameter="{Binding}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.DeleteOutline}" /></MenuItem.Icon>
-                        </MenuItem>
-                      </ContextMenu>
-                    </Grid.ContextMenu>
+                  <Grid x:Name="Row" Background="Transparent" ColumnDefinitions="*,Auto" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}"
+                        ContextRequested="MessageRow_OnContextRequested" DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
 
                     <Grid Classes="messageBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto"
                           Tapped="MessageBody_OnTapped" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
@@ -598,7 +602,8 @@
                     <!-- Hover actions -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0" Spacing="0"
                                 Classes="hoverActions" Classes.hovered="{Binding #Row.IsPointerOver}">
-                      <Button Classes="icon" ToolTip.Tip="{l:T 'React'}" AutomationProperties.Name="{l:T 'React'}" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}">
+                      <Button Classes="icon" ToolTip.Tip="{l:T 'React'}" AutomationProperties.Name="{l:T 'React'}" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}"
+                              DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
                         <PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" />
                         <Button.Flyout>
                           <Flyout Placement="Top">

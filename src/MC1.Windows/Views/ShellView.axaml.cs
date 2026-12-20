@@ -109,6 +109,10 @@ public partial class ShellView : UserControl
 
     private void ConfigurePhone()
     {
+        ChatsHost.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ChatsHost.IsLoaded && ChatsHost.IsVisible) RevealMobile(ChatsHost);
+        };
         ActivePage.PropertyChanged += (_, e) =>
         {
             if (e.Property == ContentControl.ContentProperty && ActivePage.IsLoaded) RevealMobile(ActivePage);

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.LogicalTree;
@@ -105,6 +106,20 @@ public partial class ConversationView : UserControl
         AdvancedStatus.Margin = new Thickness(6, 0, 6, 5);
     }
 
+    // Bindings can supply the next draft after the parent's DataContextChanged.
+    // Suppress undo snapshots throughout the entire transition between chats.
+    protected override void OnDataContextBeginUpdate()
+    {
+        base.OnDataContextBeginUpdate();
+        if (Composer is { } editor) editor.IsUndoEnabled = false;
+    }
+
+    protected override void OnDataContextEndUpdate()
+    {
+        base.OnDataContextEndUpdate();
+        if (Composer is { } editor) editor.IsUndoEnabled = true;
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -112,6 +127,14 @@ public partial class ConversationView : UserControl
         _placingMessage = false;
         if (_vm is not null)
         {
+            // Drafts belong to each conversation. Undo, selections and the contact
+            // picker must never expose an earlier conversation after recycling.
+            PlusButton.Flyout?.Hide();
+            MoreButton.Flyout?.Hide();
+            Composer.ClearSelection();
+            _selStart = _selEnd = 0;
+            _shareContacts.Clear();
+            ContactList.ItemsSource = null;
             _vm.LeavingChat -= RememberPosition;
             _vm.MessagesAppended -= OnMessagesAppended;
             _vm.ReadingRestored -= RestoreReading;
@@ -204,7 +227,17 @@ public partial class ConversationView : UserControl
         // Preserve its viewport position unless a header shortcut selected a distant row.
         // Reopening a docked inspector also changes the available width. Its selected
         // packet need not be the row the reader scrolled to before leaving this chat.
-        if (anchor == null || position == null || _restoringRequest == _scrollRequest) return;
+        if (anchor == null || _restoringRequest == _scrollRequest) return;
+        if (position == null)
+        {
+            // A header action can select a packet outside the realized window.
+            if (newSelection)
+            {
+                _stickToBottom = false;
+                PlaceMessage(anchor, 30);
+            }
+            return;
+        }
         var y = position.Value.Y;
         var visible = y >= -40 && y < Scroller.Viewport.Height;
         // The sheet covers the document without resizing it. Avoid snapping a partially
@@ -215,10 +248,16 @@ public partial class ConversationView : UserControl
         PlaceMessage(anchor, visible ? Math.Max(0, y) : 30);
     }
 
-    private Control? MessageContainer(MessageItemViewModel message)
+    private Control? MessageContainer(MessageItemViewModel message, bool realize = false)
     {
         var index = _vm?.Messages.IndexOf(message) ?? -1;
-        return index < 0 ? null : MessageList.ContainerFromIndex(index);
+        if (index < 0) return null;
+        if (realize && MessageList.ContainerFromIndex(index) == null)
+        {
+            MessageList.ScrollIntoView(index);
+            MessageList.UpdateLayout();
+        }
+        return MessageList.ContainerFromIndex(index);
     }
 
     private void Reveal(MessageItemViewModel message)
@@ -239,21 +278,21 @@ public partial class ConversationView : UserControl
             _vm.RememberPosition(selected == null ? null : new ChatsViewModel.ReadingPosition(null, 0, depth, selected.Id));
             return;
         }
-        int lo = 0, hi = _vm.Messages.Count;
-        while (lo < hi)
+        // Off-screen rows have no container. Save the first visible message, including
+        // the clipped part of the bubble, independent of estimated off-screen heights.
+        int first = _vm.Messages.Count;
+        double top = 0;
+        foreach (var row in MessageList.GetRealizedContainers())
         {
-            int mid = lo + (hi - lo) / 2;
-            if (MessageList.ContainerFromIndex(mid) is not { } row ||
-                row.TranslatePoint(default, Scroller) is not { } point) return;
-            if (point.Y + row.Bounds.Height <= 0) lo = mid + 1;
-            else hi = mid;
+            var index = MessageList.IndexFromContainer(row);
+            if (index < 0 || index >= first || row.TranslatePoint(default, Scroller) is not { } point ||
+                point.Y >= Scroller.Viewport.Height || point.Y + row.Bounds.Height <= 0) continue;
+            first = index;
+            top = point.Y;
         }
-        // Keep the visible row and offset in viewport coordinates together. A margin on
-        // the scroll content can leave just a few pixels of this row showing at the top.
-        if (lo < _vm.Messages.Count && MessageList.ContainerFromIndex(lo) is { } first &&
-            first.TranslatePoint(default, Scroller) is { } position)
-            _vm.RememberPosition(new ChatsViewModel.ReadingPosition(_vm.Messages[lo].Id, position.Y,
-                Math.Max(depth, _vm.Messages.Count - lo), selected?.Id));
+        if (first < _vm.Messages.Count)
+            _vm.RememberPosition(new ChatsViewModel.ReadingPosition(_vm.Messages[first].Id, top,
+                Math.Max(depth, _vm.Messages.Count - first), selected?.Id));
     }
 
     private void PlaceMessage(MessageItemViewModel message, double y, bool restoring = false)
@@ -264,7 +303,7 @@ public partial class ConversationView : UserControl
         void Place()
         {
             if (request != _scrollRequest) return;
-            if (MessageContainer(message) is not { } row) return;
+            if (MessageContainer(message, realize: true) is not { } row) return;
             if (!restoring && row.Bounds.Height > Scroller.Viewport.Height)
                 row = row.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("bubble")) ?? row;
             if (row.TranslatePoint(default, Scroller) is not { } point) return;
@@ -298,7 +337,7 @@ public partial class ConversationView : UserControl
             var index = -1;
             for (var i = 0; i < _vm.Messages.Count; i++)
                 if (_vm.Messages[i].ShowNewDivider) { index = i; break; }
-            if (index < 0 || MessageList.ContainerFromIndex(index) is not Control container || Scroller.Content is not Visual content)
+            if (index < 0 || MessageContainer(_vm.Messages[index], realize: true) is not { } container || Scroller.Content is not Visual content)
             {
                 Scroller.ScrollToEnd();
                 return;
@@ -419,7 +458,7 @@ public partial class ConversationView : UserControl
 
     private void FocusComposer()
     {
-        if (Composer.IsEnabled)
+        if (Composer.IsEnabled && Composer.IsEffectivelyVisible)
         {
             Composer.Focus();
             Composer.CaretIndex = Composer.Text?.Length ?? 0;
@@ -554,6 +593,7 @@ public partial class ConversationView : UserControl
 
     private async void ShareLocation_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        var target = _vm;
         ShowPlusStatus(L.T("Getting your location…"));
         ShareLocationOption.IsEnabled = false;
         (double Lat, double Lon)? location = null;
@@ -567,6 +607,7 @@ public partial class ConversationView : UserControl
             if (location is null && AppHost.Core.SelfInfo is { } self && (self.Latitude != 0 || self.Longitude != 0)) location = (self.Latitude, self.Longitude);
         }
         finally { ShareLocationOption.IsEnabled = true; }
+        if (target == null || target != _vm) return;
         if (location is not { } l)
         {
             ShowPlusStatus(AppHost.GetPcLocation is null
@@ -616,7 +657,10 @@ public partial class ConversationView : UserControl
         ContactPanel.IsVisible = true;
         ContactSearch.Text = "";
         FilterShareContacts();
-        Dispatcher.UIThread.Post(() => ContactSearch.Focus(), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (PlusButton.Flyout?.IsOpen == true && ContactSearch.IsEffectivelyVisible) ContactSearch.Focus();
+        }, DispatcherPriority.Background);
     }
 
     private void ContactSearch_OnTextChanged(object? sender, TextChangedEventArgs e) => FilterShareContacts();
@@ -644,9 +688,11 @@ public partial class ConversationView : UserControl
 
     private async void OpenMeshPic_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        var target = _vm;
         PlusButton.Flyout?.Hide();
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
         var link = await MeshPicWindow.PickAsync(owner);
+        if (target == null || target != _vm) return;
         if (!string.IsNullOrWhiteSpace(link)) InsertAtCaret(Services.MeshPicLinks.Normalize(link));
         else FocusComposer();
     }
@@ -658,7 +704,14 @@ public partial class ConversationView : UserControl
         Composer.Text = value;
         _selStart = _selEnd = caret;
         Composer.CaretIndex = caret;
-        if (!keepFocusInFlyout) Dispatcher.UIThread.Post(() => { Composer.Focus(); Composer.CaretIndex = caret; }, DispatcherPriority.Background);
+        if (keepFocusInFlyout) return;
+        var target = _vm;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (target != _vm || !Composer.IsEffectivelyVisible) return;
+            Composer.Focus();
+            Composer.CaretIndex = caret;
+        }, DispatcherPriority.Background);
     }
 
     private void LinkPreview_OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -671,13 +724,39 @@ public partial class ConversationView : UserControl
         if (sender is Control { DataContext: MessageItemViewModel { MapUri: { } uri } m }) m.Conversation.ShowOnMapCommand.Execute(uri);
     }
 
-    private void MessageMenu_OnOpened(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void MessageOwner_OnDetached(object? sender, VisualTreeAttachmentEventArgs e) =>
+        MessageOwner_OnChanged(sender, e);
+
+    // Recycling can replace a message without detaching its controls.
+    private void MessageOwner_OnChanged(object? sender, EventArgs e)
     {
-        if (sender is not ContextMenu { DataContext: MessageItemViewModel m } menu) return;
-        var react = menu.Items.OfType<MenuItem>().FirstOrDefault(i => (i.Tag as string) == "react");
-        if (react is null) return;
-        react.Items.Clear();
-        foreach (var emoji in m.Conversation.QuickEmoji)
-            react.Items.Add(new MenuItem { Header = emoji, Command = m.ReactCommand, CommandParameter = emoji, FontSize = 16 });
+        if (sender is Grid { ContextMenu: { IsOpen: true } menu }) menu.Close();
+        if (sender is Button { Flyout: { IsOpen: true } flyout }) flyout.Hide();
+    }
+
+    private void MessageRow_OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (e.Handled || sender is not Grid { DataContext: MessageItemViewModel message, ContextMenu: null } row ||
+            Resources["MessageMenuTemplate"] is not IDataTemplate template || template.Build(message) is not ContextMenu menu) return;
+
+        var react = menu.Items.OfType<MenuItem>().Single(i => i.Tag is "react");
+        foreach (var emoji in message.Conversation.QuickEmoji)
+            react.Items.Add(new MenuItem { Header = emoji, Command = message.ReactCommand, CommandParameter = emoji, FontSize = 16 });
+
+        // Match Avalonia's context request placement, including keyboard invocation.
+        row.ContextMenu = menu;
+        menu.PlacementTarget = e.Source as Control ?? row;
+        if (!e.TryGetPosition(null, out _)) menu.Placement = PlacementMode.Bottom;
+        menu.Closed += OnClosed;
+        e.Handled = true;
+        menu.Open(row);
+
+        void OnClosed(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+        {
+            menu.Closed -= OnClosed;
+            foreach (var item in react.Items.OfType<MenuItem>()) item.Command = null;
+            menu.PlacementTarget = null;
+            row.ContextMenu = null;
+        }
     }
 }

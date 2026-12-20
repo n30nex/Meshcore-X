@@ -239,7 +239,15 @@
     <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
                   Background="Transparent" AutomationProperties.Name="Resize chat list" ToolTip.Tip="Resize chat list" />
     <Panel x:Name="ThreadPane" Grid.Column="2">
-      <ContentControl Content="{Binding Active}" />
+      <!-- Rebind one thread view instead of reconstructing the composer and all
+           of the visible message controls on every channel change. -->
+      <ContentControl Content="{Binding Active}">
+        <ContentControl.DataTemplates>
+          <DataTemplate DataType="vm:ConversationViewModel">
+            <views:ConversationView />
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
       <Border IsVisible="{Binding Active, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" Margin="18"
               MaxWidth="380" Classes="glass" Padding="22">
         <StackPanel Spacing="14" HorizontalAlignment="Center">

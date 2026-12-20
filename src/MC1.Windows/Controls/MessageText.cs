@@ -33,6 +33,17 @@ public sealed class MessageText : SelectableTextBlock
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == DataContextProperty || change.Property == TokensProperty)
+        {
+            // A recycled row can change messages between pointer down and up.
+            _pressAt = null;
+            if (SelectionStart != 0 || SelectionEnd != 0) SelectionStart = SelectionEnd = 0;
+            if (_pointerKind is not null)
+            {
+                _pointerKind = null;
+                ClearValue(CursorProperty);
+            }
+        }
         if (change.Property == TokensProperty || change.Property == LinkBrushProperty) Rebuild();
     }
 

@@ -164,6 +164,7 @@
       <Grid RowDefinitions="*,Auto">
     <!-- Page content -->
     <ContentControl x:Name="ActivePage" Grid.Row="0" Content="{Binding PageContent}" />
+    <ContentControl x:Name="ChatsHost" Grid.Row="0" Content="{Binding ChatsPage}" IsVisible="{Binding IsChatsShown}" />
     <!-- CoreScope keeps its own area once opened, hidden while other pages show, so its page isn't reloaded -->
     <ContentControl Grid.Row="0" Content="{Binding CoreScopePage}" IsVisible="{Binding IsCoreScopeShown}" />
 

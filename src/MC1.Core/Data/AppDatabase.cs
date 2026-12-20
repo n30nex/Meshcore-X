@@ -51,6 +51,14 @@ public sealed partial class AppDatabase
         }
         // New and existing databases take the same steps, so every migration also runs on each fresh database.
         Migrate(c, version);
+        // Marking a chat read should visit only its unread rows, even with years of history.
+        // Add these optional indexes to existing profiles without changing the file format.
+        c.Execute("""
+            CREATE INDEX IF NOT EXISTS IX_Messages_UnreadChannel ON Messages(RadioId, ChannelIndex)
+                WHERE IsRead=0 AND ChannelIndex IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS IX_Messages_UnreadContact ON Messages(ContactId)
+                WHERE IsRead=0 AND ContactId IS NOT NULL;
+            """);
     }
 
     public void Checkpoint()
