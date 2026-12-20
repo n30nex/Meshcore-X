@@ -155,7 +155,7 @@ internal static class ChatNavigationChecks
         Check(!window.GetVisualDescendants().OfType<TextBox>().Any(c => c.Name == "Composer" && c.IsEffectivelyVisible),
             "Closing the conversation hides the composer");
         ChatReadingChecks.Run(window, main, Check);
-        CheckFollowingLatest(window, main);
+        CheckFollowingLatest(window, main, pump);
         CheckChatMenu(window, prepared);
     }
 
@@ -179,7 +179,7 @@ internal static class ChatNavigationChecks
         Console.WriteLine("PASS On-demand chat menu targets the requested row and releases it on close");
     }
 
-    private static void CheckFollowingLatest(MainWindow window, MainWindowViewModel main)
+    private static void CheckFollowingLatest(MainWindow window, MainWindowViewModel main, Action<int> pump)
     {
         // Reuse the sandbox channels after the long-history checks. Different message
         // counts and heights force the virtual panel to revise its extent estimates.
@@ -242,14 +242,32 @@ internal static class ChatNavigationChecks
         }
         // Changing the realized range can change the extent during wheel input too.
         // A reader moving up must not be pulled back to the end by that reflow.
+        pump(550);
         var viewer = window.GetVisualDescendants().OfType<ScrollViewer>()
             .Single(v => v.Name == "Scroller" && v.IsEffectivelyVisible);
-        var point = viewer.TranslatePoint(new Point(60, viewer.Viewport.Height / 2), window)!.Value;
+        var messages = viewer.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+        double Remaining() => viewer.Extent.Height - viewer.Offset.Y - viewer.Viewport.Height;
+        int FirstVisible() => messages.GetRealizedContainers()
+            .Where(row => row.TranslatePoint(default, viewer) is { } pos && pos.Y + row.Bounds.Height > 0 && pos.Y < viewer.Viewport.Height)
+            .Min(row => messages.IndexFromContainer(row));
+        int first = FirstVisible();
+        var bubble = messages.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("bubble") &&
+            b.IsEffectivelyVisible && b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), viewer) is { } p &&
+            p.Y > 40 && p.Y < viewer.Viewport.Height - 40);
+        var point = bubble.TranslatePoint(new Point(bubble.Bounds.Width / 2, bubble.Bounds.Height / 2), window)!.Value;
+        int wheels = 0;
+        viewer.AddHandler(InputElement.PointerWheelChangedEvent, (_, _) => wheels++, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         window.MouseMove(point);
-        window.MouseWheel(point, new Vector(0, 5));
-        Paint(window);
-        if (viewer.Extent.Height - viewer.Offset.Y - viewer.Viewport.Height < 80)
-            throw new InvalidOperationException("Scrolling up to read previous messages must leave the end");
+        for (int i = 0; i < 6; ++i)
+        {
+            window.MouseWheel(point, new Vector(0, 1));
+            Paint(window);
+        }
+        pump(150);
+        int current = FirstVisible();
+        if (wheels == 0 || Remaining() < 80 || current >= first)
+            throw new InvalidOperationException($"Scrolling up must leave the end (events {wheels}, rows {first}->{current}, " +
+                $"offset {viewer.Offset.Y:F1}, remaining {Remaining():F1})");
         Console.WriteLine("PASS A wheel scroll can leave the end of a virtualized channel");
         Console.WriteLine("PASS Public and #ykf keep the newest message fully visible through channel switches, reception updates and resizing");
     }

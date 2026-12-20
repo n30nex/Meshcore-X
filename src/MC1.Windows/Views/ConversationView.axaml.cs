@@ -79,7 +79,9 @@ public partial class ConversationView : UserControl
                 if (distance > 1) Scroller.ScrollToEnd();
                 return;
             }
-            _stickToBottom = distance < 80;
+            // Even one small wheel step can mean the reader has left the end.
+            // Resume following only when the viewport actually reaches it.
+            _stickToBottom = distance <= 1;
             if (_stickToBottom) _newMessages = 0;
             UpdateJump(distance);
         };
