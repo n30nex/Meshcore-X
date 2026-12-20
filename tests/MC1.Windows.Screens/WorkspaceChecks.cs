@@ -133,6 +133,8 @@ internal static class WorkspaceChecks
         Check(main.Contacts.Detail is { HasLocation: true, Beacon.Opened: false }, "Location shown without automatic public key lookup");
         capture("contact");
         ContactProfileChecks.Run(main, Check);
+        var mobile = new MobileChecks(window, main, pump, Check, capture);
+        mobile.Contact();
         Query("Waterloo");
         Press(Key.Enter);
         Check(main.Chats.Active?.Key == "ch:2", "Selected message thread");
@@ -185,6 +187,7 @@ internal static class WorkspaceChecks
         window.Height = 540;
         capture("narrow");
         Reception15Checks.CheckRefresh(window, chat, reception, match, packet, http, pump);
+        mobile.Thread();
         window.Width = 1280;
         window.Height = 820;
         pump(120);
@@ -195,6 +198,7 @@ internal static class WorkspaceChecks
         Query("Advanced mode");
         Press(Key.Enter);
         capture("appearance");
+        mobile.Settings();
         InterfaceScaleChecks.Run(window, main, pump, Check);
         Press(Key.K, RawInputModifiers.Control);
         Press(Key.Down);

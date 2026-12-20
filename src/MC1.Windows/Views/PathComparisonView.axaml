@@ -4,38 +4,64 @@
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.PathComparisonView"
              x:DataType="vm:PathComparisonViewModel">
+  <UserControl.Styles>
+    <Style Selector="ComboBox">
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Hairline}"/>
+      <Setter Property="CornerRadius" Value="15"/>
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="22"/>
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="Padding" Value="14,7"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.zoom">
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="MinWidth" Value="40"/>
+      <Setter Property="MinHeight" Value="40"/>
+    </Style>
+    <Style Selector="TextBlock.pathTitle">
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+  </UserControl.Styles>
   <Panel Margin="16">
     <ScrollViewer x:Name="Comparison" HorizontalScrollBarVisibility="Disabled">
       <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" MinHeight="560">
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-          <Border Classes="card" Padding="12,8">
+          <Border Classes="glass" Padding="14,10" CornerRadius="22">
             <StackPanel Spacing="5">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <Border Background="#2563EB" Width="26" Height="4" CornerRadius="2"/>
-                <TextBlock Text="Path A" FontWeight="SemiBold"/>
+                <TextBlock Text="Path A" Classes="pathTitle"/>
               </StackPanel>
               <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival A"
                         ItemsSource="{Binding Choices}" SelectedIndex="{Binding IndexA, Mode=TwoWay}"/>
-              <TextBlock Text="{Binding A.Details}" FontSize="13" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding A.Details}" Classes="caption" FontSize="13" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
-          <Border Classes="card" Grid.Column="1" Padding="12,8">
+          <Border Classes="glass" Grid.Column="1" Padding="14,10" CornerRadius="22">
             <StackPanel Spacing="5">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <StackPanel Orientation="Horizontal" Spacing="4">
                   <Border Background="#CC5800" Width="11" Height="4" CornerRadius="2"/>
                   <Border Background="#CC5800" Width="11" Height="4" CornerRadius="2"/>
                 </StackPanel>
-                <TextBlock Text="Path B" FontWeight="SemiBold"/>
+                <TextBlock Text="Path B" Classes="pathTitle"/>
               </StackPanel>
               <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival B"
                         ItemsSource="{Binding Choices}" SelectedIndex="{Binding IndexB, Mode=TwoWay}"/>
-              <TextBlock Text="{Binding B.Details}" FontSize="13" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding B.Details}" Classes="caption" FontSize="13" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
         </Grid>
-        <StackPanel Grid.Row="1" Spacing="4" Margin="0,10">
-          <TextBlock Text="{Binding Pair.Insight}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="16"/>
+        <StackPanel Grid.Row="1" Spacing="5" Margin="6,14">
+          <TextBlock Text="{Binding Pair.Insight}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="18"/>
           <Grid IsVisible="{Binding Pair.HasCommon}" ColumnDefinitions="Auto,*" ColumnSpacing="8">
             <Border Background="#008660" Width="26" Height="5" CornerRadius="2"/>
             <TextBlock Grid.Column="1" Text="{Binding Pair.Common}" TextWrapping="Wrap" FontWeight="SemiBold"
@@ -46,27 +72,39 @@
                     Content="Show estimated repeater locations"
                     ToolTip.Tip="These unverified candidates never count as shared relays or appear as identified relays in the PNG."/>
         </StackPanel>
-        <Border Grid.Row="2" CornerRadius="10" ClipToBounds="True" MinHeight="240"
-                Background="{DynamicResource App.SurfaceAlt}" BorderBrush="{DynamicResource App.Border}" BorderThickness="1">
+        <Border Grid.Row="2" CornerRadius="22" ClipToBounds="True" MinHeight="240"
+                Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1">
           <Panel>
             <Panel x:Name="MapPanel">
               <ctl:MapControl x:Name="Map" Markers="{Binding Pair.Markers}" Lines="{Binding Pair.Lines}"
                               AutomationProperties.Name="A and B routes. Drag to pan and scroll to zoom."/>
-              <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8">
-                <Button Click="ZoomOut" Content="−" AutomationProperties.Name="Zoom out"/>
-                <Button Click="ZoomIn" Content="+" AutomationProperties.Name="Zoom in"/>
-                <Button Click="FitAll" Content="Fit both"/>
-              </StackPanel>
+              <Border Classes="glassChrome" CornerRadius="24" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="3">
+                <StackPanel Orientation="Horizontal" Spacing="1">
+                  <Button Classes="zoom" Click="ZoomOut" AutomationProperties.Name="Zoom out">
+                    <PathIcon Width="17" Height="17" Data="{StaticResource Icon.Minus}"/>
+                  </Button>
+                  <Border Background="{DynamicResource Glass.Hairline}" Width="1" Height="18"/>
+                  <Button Classes="zoom" Click="ZoomIn" AutomationProperties.Name="Zoom in">
+                    <PathIcon Width="17" Height="17" Data="{StaticResource Icon.Plus}"/>
+                  </Button>
+                  <Border Background="{DynamicResource Glass.Hairline}" Width="1" Height="18"/>
+                  <Button Classes="zoom" Click="FitAll" Content="Fit both" FontWeight="SemiBold"/>
+                </StackPanel>
+              </Border>
             </Panel>
             <Image x:Name="Schematic" AutomationProperties.Name="Schematic of both paths in hop order" Stretch="Uniform"/>
           </Panel>
         </Border>
-        <StackPanel Grid.Row="3" Spacing="5" Margin="0,10">
+        <StackPanel Grid.Row="3" Spacing="6" Margin="6,12">
           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="5" ColumnSpacing="10">
-            <TextBlock Text="A" FontWeight="Bold"/>
-            <TextBlock Grid.Column="1" Text="{Binding Pair.PathA}" TextWrapping="Wrap"/>
-            <TextBlock Grid.Row="1" Text="B" FontWeight="Bold"/>
-            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Pair.PathB}" TextWrapping="Wrap"/>
+            <Border CornerRadius="11" Width="22" Height="22" Background="#225BD1" VerticalAlignment="Top">
+              <TextBlock Text="A" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" FontWeight="Bold" FontSize="12"/>
+            </Border>
+            <TextBlock Grid.Column="1" Text="{Binding Pair.PathA}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Border Grid.Row="1" CornerRadius="11" Width="22" Height="22" Background="#AD4800" VerticalAlignment="Top">
+              <TextBlock Text="B" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" FontWeight="Bold" FontSize="12"/>
+            </Border>
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Pair.PathB}" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </Grid>
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Pair.Summary}"/>
           <TextBlock Classes="hint" TextWrapping="Wrap" Text="(?) Location unavailable  ·  Receiver clocks may differ"/>
@@ -77,13 +115,13 @@
           <Button Classes="accent" Command="{Binding ReplayCommand}" AutomationProperties.Name="Replay paths" Margin="0,0,6,6">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Classes="small" Data="{StaticResource Icon.XcanReplay}"/>
-              <TextBlock Text="Replay paths"/>
+              <TextBlock Text="Replay paths" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
           <Button Command="{Binding InspectCommand}" AutomationProperties.Name="Terrain and repeaters" Margin="0,0,6,6">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Classes="small" Data="{StaticResource Icon.XcanTerrain}"/>
-              <TextBlock Text="Terrain &amp; repeaters"/>
+              <TextBlock Text="Terrain &amp; repeaters" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
           <Button x:Name="SwitchView" Click="ToggleDiagram" IsVisible="{Binding Pair.HasMap}" Margin="0,0,6,6"/>
@@ -93,9 +131,9 @@
     </ScrollViewer>
     <ScrollViewer x:Name="Preview" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
       <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" MinHeight="430">
-        <TextBlock Text="Discord PNG preview" Classes="h2"/>
+        <TextBlock Text="Export preview" Classes="h2"/>
         <TextBlock Grid.Row="1" Margin="0,6,0,12" TextWrapping="Wrap"
-                   Text="Only the diagram below goes into the PNG. Hop counts and patterns may be recognizable. Names, keys, positions, exact times and message text are hidden. Nothing is uploaded."/>
+                   Text="The PNG hides names, keys, locations, exact times and message text. Hop patterns may still be recognizable. XCAN does not upload the file."/>
         <Image Grid.Row="2" x:Name="PreviewImage" MinHeight="170" AutomationProperties.Name="Anonymous PNG preview" Stretch="Uniform"/>
         <CheckBox Grid.Row="3" x:Name="Delay" Content="Include arrival difference rounded to 0.1 s" IsCheckedChanged="ChangeDelay" Margin="0,8"/>
         <WrapPanel Grid.Row="4">

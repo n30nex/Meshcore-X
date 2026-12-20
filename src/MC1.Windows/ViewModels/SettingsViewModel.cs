@@ -96,7 +96,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         if (Categories.FirstOrDefault(c => c.Id == id) is { } c) SelectedCategory = c;
     }
 
-    /// <summary>The navigation rail is shown as a slim icon strip.</summary>
+    /// <summary>The tab bar is shown as a slim icon strip.</summary>
     public bool CompactSidebar
     {
         get => _main.NavCollapsed;
@@ -508,7 +508,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     private CoreScopeLinkViewModel? _coreScope;
 
-    /// <summary>The link to the user's state or region CoreScope (its tab appears in the sidebar once linked).</summary>
+    /// <summary>The link to the user's state or region CoreScope (its tab appears in the tab bar once linked).</summary>
     public CoreScopeLinkViewModel CoreScope => _coreScope ??= new CoreScopeLinkViewModel(_main);
 
     public void OnShown()

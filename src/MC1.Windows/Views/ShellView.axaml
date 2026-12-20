@@ -5,100 +5,107 @@
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.ShellView"
              x:DataType="vm:MainWindowViewModel">
-  <!-- The app's content: navigation rail, the current page, status bar and toasts. Rebuilt when the language changes. -->
-  <Grid>
-  <DockPanel>
-    <DockPanel.IsEnabled>
-      <MultiBinding Converter="{x:Static BoolConverters.And}">
-        <Binding Path="!Search.IsOpen"/><Binding Path="!ConnectionOpen"/>
-      </MultiBinding>
-    </DockPanel.IsEnabled>
-    <Border DockPanel.Dock="Top" Background="{DynamicResource App.SurfaceAlt}"
-            BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1">
-      <Grid Height="58" Margin="16,0" ColumnDefinitions="Auto,*,Auto,Auto">
-        <Image Source="/Assets/Xcan.png" Width="33" Height="33" Margin="0,0,10,0"/>
+  <Grid Background="{DynamicResource Glass.Sky}" ClipToBounds="True">
+    <!-- Fixed vector light field. No backdrop captures or per-frame blur on chat/map scroll. -->
+    <Viewbox Stretch="Fill" IsHitTestVisible="False">
+      <Canvas Width="1440" Height="900">
+        <Ellipse Canvas.Left="-370" Canvas.Top="-670" Width="1180" Height="1100" Fill="{DynamicResource Glass.Light}"/>
+        <Path Data="M 430,-6 C 990,112 892,532 1460,520 L 1460,-6 Z"
+              Fill="{DynamicResource Glass.Tide}" Opacity=".62"/>
+        <Path Data="M 958,-4 C 1130,240 1324,174 1452,404 L 1452,-4 Z"
+              Fill="{DynamicResource Glass.Tide}" Stroke="{DynamicResource Glass.Rim}" Opacity=".56"/>
+        <Path Data="M -6,460 C 330,505 481,889 859,676 S 1242,355 1450,416 L 1450,905 L -6,905 Z"
+              Fill="{DynamicResource Glass.Swell}" Opacity=".80"/>
+        <Path Data="M -6,570 C 320,548 456,996 941,722 S 1206,481 1450,421 L 1450,905 L -6,905 Z"
+              Fill="{DynamicResource Glass.Tide}" Stroke="{DynamicResource Glass.Rim}" Opacity=".42"/>
+        <Path Data="M 469,912 C 881,719 1017,922 1450,533 L 1450,911 Z" Fill="{DynamicResource Glass.Swell}"/>
+      </Canvas>
+    </Viewbox>
+    <DockPanel>
+      <DockPanel.IsEnabled>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="!Search.IsOpen"/><Binding Path="!ConnectionOpen"/>
+        </MultiBinding>
+      </DockPanel.IsEnabled>
+      <Grid DockPanel.Dock="Top" Height="60" Margin="16,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto">
+        <Image Source="/Assets/Xcan.png" Width="36" Height="36" Margin="0,0,10,0"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <TextBlock Text="MeshCore-XCAN" FontWeight="SemiBold" FontSize="17" Foreground="{DynamicResource App.Text}"/>
-          <Border x:Name="VersionTag" Classes="chip" VerticalAlignment="Center">
-            <TextBlock Text="{Binding ProductCaption}" Classes="caption" FontSize="11"/>
+          <TextBlock x:Name="FullName" Text="MeshCore-XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
+          <TextBlock x:Name="ShortName" IsVisible="False" Text="XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
+          <Border x:Name="VersionTag" Background="{DynamicResource Glass.Field}" CornerRadius="12" Padding="9,3" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ProductCaption}" Classes="caption" FontSize="11" FontWeight="SemiBold"/>
           </Border>
         </StackPanel>
-        <Button Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="row" Padding="10,6"
-                Margin="4,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Search'}"
+        <Button Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="topControl" Margin="0,0,8,0"
+                VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Search'}"
                 ToolTip.Tip="Search messages, stations, channels and settings (Ctrl+K)">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <PathIcon Data="{StaticResource Icon.Magnify}" Classes="small" Foreground="{DynamicResource App.TextSecondary}"/>
-            <TextBlock x:Name="SearchHint" Text="Ctrl+K" Classes="caption"/>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <PathIcon Data="{StaticResource Icon.Magnify}" Width="17" Height="17" Foreground="{DynamicResource App.Text}"/>
+            <TextBlock x:Name="SearchHint" Text="Search   Ctrl+K" Classes="caption" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
-        <Button x:Name="ConnectionButton" Grid.Column="3" CornerRadius="10" Padding="12,8" MinHeight="36"
-                Background="{DynamicResource App.Surface}" BorderBrush="{DynamicResource App.Border}"
+        <Button x:Name="ConnectionButton" Grid.Column="3" Classes="topControl"
                 Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="Radio and Beacon"
                 ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="9">
+          <StackPanel Orientation="Horizontal" Spacing="8">
             <Panel VerticalAlignment="Center">
-              <Ellipse Width="8" Height="8" Fill="{DynamicResource App.TextTertiary}"/>
-              <Ellipse Width="8" Height="8" Fill="{DynamicResource App.Success}" IsVisible="{Binding RadioReady}"/>
-              <Ellipse Width="8" Height="8" Fill="{DynamicResource App.Warning}" IsVisible="{Binding NeedsAttention}"/>
+              <Ellipse Width="9" Height="9" Fill="{DynamicResource App.TextTertiary}"/>
+              <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Success}" IsVisible="{Binding RadioReady}"/>
+              <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Warning}" IsVisible="{Binding NeedsAttention}"/>
             </Panel>
-            <TextBlock MaxWidth="159" Text="{Binding ConnectionSummary}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
-            <StackPanel x:Name="HeaderBattery">
+            <TextBlock x:Name="StatusCaption" MaxWidth="159" Text="{Binding ConnectionSummary}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+            <StackPanel x:Name="HeaderBattery" VerticalAlignment="Center">
               <TextBlock Text="{Binding BatteryText}" Classes="caption" IsVisible="{Binding HasBattery}" ToolTip.Tip="{Binding BatteryHint}"/>
             </StackPanel>
-            <Border Width="1" Background="{DynamicResource App.Border}" Margin="2,1"/>
-            <PathIcon Classes="small" Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
+            <Border Width="1" Height="16" Background="{DynamicResource Glass.Hairline}"/>
+            <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
             <TextBlock Text="{Binding RegionCode}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <PathIcon Classes="tiny" Data="{StaticResource Icon.ChevronDown}" Foreground="{DynamicResource App.TextSecondary}"/>
           </StackPanel>
         </Button>
       </Grid>
-    </Border>
-    <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*">
 
-    <!-- Navigation rail (can be minimised to a slim icon strip) -->
-    <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" Classes="rail" Classes.collapsed="{Binding NavCollapsed}" Background="{DynamicResource App.Sidebar}"
-            BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,1,0">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Margin="0,12,0,6" Spacing="6">
-          <Button Classes="icon" HorizontalAlignment="Center" Command="{Binding ToggleNavCommand}" MinWidth="38" MinHeight="34"
-                  ToolTip.Tip="{Binding NavToggleTip}" AutomationProperties.Name="{Binding NavToggleTip}">
-            <PathIcon Classes="small" Data="{Binding NavToggleIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.TextSecondary}" />
-          </Button>
-        </StackPanel>
-        <ListBox Classes="navrail" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}">
+      <!-- Reserve space for the dock so it never covers the composer or map controls. -->
+      <Border DockPanel.Dock="Bottom" x:Name="TabStrip" Classes="glass tabStrip" Classes.collapsed="{Binding NavCollapsed}"
+              CornerRadius="36" Margin="12,2,12,12" Padding="5" BoxShadow="0 5 18 0 #2806152D">
+        <ListBox x:Name="TabBar" Classes="tabs" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
+                 AutomationProperties.Name="Navigation" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NavItem">
               <Grid Background="Transparent" ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="3">
-                  <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Width="22" Height="22" HorizontalAlignment="Center" />
-                  <TextBlock Classes="navlabel" Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+                  <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Width="22" Height="22" HorizontalAlignment="Center"/>
+                  <TextBlock Classes="navlabel" Text="{Binding Label}" FontSize="11" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
                 </StackPanel>
-                <Border Classes="badge navbadge" Background="{DynamicResource App.Danger}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                <Border Classes="badge" Background="{DynamicResource App.Danger}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,6,0"
                         IsVisible="{Binding Badge, Converter={x:Static conv:PositiveConverter.Instance}}">
-                  <TextBlock Text="{Binding Badge}" />
+                  <TextBlock Text="{Binding Badge}"/>
                 </Border>
-                <Ellipse Classes="navalert" Width="9" Height="9" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top"
-                         IsVisible="{Binding Alert}" />
+                <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
+                         IsVisible="{Binding Alert}"/>
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-      </DockPanel>
-    </Border>
+      </Border>
 
+      <Grid RowDefinitions="*,Auto">
     <!-- Page content -->
-    <ContentControl Grid.Row="0" Grid.Column="1" Content="{Binding PageContent}" />
+    <ContentControl Grid.Row="0" Content="{Binding PageContent}" />
     <!-- CoreScope keeps its own area once opened, hidden while other pages show, so its page isn't reloaded -->
-    <ContentControl Grid.Row="0" Grid.Column="1" Content="{Binding CoreScopePage}" IsVisible="{Binding IsCoreScopeShown}" />
+    <ContentControl Grid.Row="0" Content="{Binding CoreScopePage}" IsVisible="{Binding IsCoreScopeShown}" />
 
-    <ProgressBar Grid.Row="1" Grid.Column="1" Height="3" IsVisible="{Binding IsSyncing}"
+    <ProgressBar Grid.Row="1" Height="3" IsVisible="{Binding IsSyncing}"
                  IsIndeterminate="{Binding SyncIndeterminate}" Value="{Binding SyncProgress}"/>
     <!-- Toasts -->
-    <ItemsControl Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                  Margin="0,0,20,80" Width="340" ZIndex="10">
+    <ItemsControl Grid.Row="0" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Margin="0,0,20,20" Width="340" ZIndex="10">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ToastItem">
-          <Border Classes="card" Margin="0,6,0,0" Padding="14,10" BoxShadow="0 6 20 0 #33000000" Cursor="Hand"
+          <Border Classes="glassChrome" Margin="0,6,0,0" Padding="14,10" BoxShadow="0 6 20 0 #33000000" Cursor="Hand"
                   PointerPressed="Toast_OnPointerPressed">
             <StackPanel Spacing="2">
               <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -112,8 +119,8 @@
   </DockPanel>
   <Grid x:Name="ConnectionLayer" IsVisible="{Binding ConnectionOpen}" KeyboardNavigation.TabNavigation="Cycle">
     <Border Background="#48050E19" PointerPressed="DismissConnection"/>
-    <Border Width="364" HorizontalAlignment="Right" Margin="8,54,14,14" VerticalAlignment="Top" Padding="16"
-            Classes="card" CornerRadius="14" BoxShadow="0 12 38 0 #48000000">
+    <Border Width="364" HorizontalAlignment="Right" Margin="8,62,14,14" VerticalAlignment="Top" Padding="18"
+            Classes="glassChrome" BoxShadow="0 12 38 0 #48000000">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
@@ -183,7 +190,7 @@
   </Grid>
   <Grid x:Name="SearchLayer" IsVisible="{Binding Search.IsOpen}" KeyboardNavigation.TabNavigation="Cycle">
     <Border Background="#A1040E14" PointerPressed="DismissSearch"/>
-    <Border MaxWidth="640" Margin="30,44,30,26" Classes="card" Padding="14" VerticalAlignment="Top"
+    <Border MaxWidth="640" Margin="16,58,16,20" Classes="glassChrome" Padding="14" VerticalAlignment="Top"
             BoxShadow="0 12 40 0 #66000000">
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -192,7 +199,7 @@
                    AutomationProperties.Name="Search this workspace" />
           <Button Grid.Column="1" Content="Esc" Command="{Binding Search.CloseCommand}" VerticalAlignment="Center" />
         </Grid>
-        <ListBox Grid.Row="1" x:Name="Matches" MaxHeight="410" ItemsSource="{Binding Search.Results}"
+        <ListBox Grid.Row="1" x:Name="Matches" MaxHeight="410" Classes="plain" ItemsSource="{Binding Search.Results}"
                  SelectedItem="{Binding Search.Selected, Mode=TwoWay}" AutoScrollToSelectedItem="True">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:WorkspaceResult">

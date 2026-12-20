@@ -121,10 +121,23 @@ public sealed partial class ChatsViewModel : ViewModelBase
     {
         if (_rebuilding) return;
         if (newValue is not null && Active is not null && Active.Key == newValue.Key) return;
+        SwitchChat(newValue);
+    }
+
+    private void SwitchChat(ConversationListItem? row)
+    {
         Active?.Deactivate();
-        Active = newValue is null ? null : ConversationViewModel.Create(newValue.Key, _main);
+        Active = row is null ? null : ConversationViewModel.Create(row.Key, _main);
         Active?.Activate(_visible);
         if (Active is null && Core.Settings.Current.LastConversation is not null) Core.Settings.Update(s => s.LastConversation = null);
+    }
+
+    // An active chat may have disappeared from Unread after opening. Back must still save
+    // its draft and stop treating incoming messages as read even when Selected is null.
+    internal void CloseActive()
+    {
+        if (Selected != null) Selected = null;
+        else SwitchChat(null);
     }
 
     public void SetVisible(bool visible)

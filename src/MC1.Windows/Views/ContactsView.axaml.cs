@@ -9,17 +9,37 @@ public partial class ContactsView : UserControl
     public ContactsView()
     {
         InitializeComponent();
-        Split.SizeChanged += (_, e) =>
+        // Keep the existing list and its scroll position when an inspector takes the whole page.
+        void LayoutPanes()
         {
+            var compact = Split.Bounds.Width < 760;
+            var hasProfile = ProfileContent.Content != null;
+            DirectoryPane.IsVisible = !compact || !hasProfile;
+            ProfilePane.IsVisible = !compact || hasProfile;
+            ResizeList.IsVisible = !compact;
+            BackToContacts.IsVisible = compact && hasProfile;
+            CloseProfile.IsVisible = !compact && hasProfile;
+
             var list = Split.ColumnDefinitions[0];
-            list.MinWidth = 266;
-            list.MaxWidth = Math.Clamp(e.NewSize.Width - 420, 266, 580);
-            list.Width = new GridLength(Math.Clamp(AppHost.Core.Settings.Current.ContactPanelWidth, list.MinWidth, list.MaxWidth));
+            var divider = Split.ColumnDefinitions[1];
+            var detail = Split.ColumnDefinitions[2];
+            list.MinWidth = compact ? 0 : 286;
+            list.MaxWidth = compact ? double.PositiveInfinity : Math.Clamp(Split.Bounds.Width - 430, 286, 580);
+            list.Width = compact
+                ? (hasProfile ? new GridLength(0) : GridLength.Star)
+                : new GridLength(Math.Clamp(AppHost.Core.Settings.Current.ContactPanelWidth, list.MinWidth, list.MaxWidth));
+            divider.Width = new GridLength(compact ? 0 : 10);
+            detail.Width = ProfilePane.IsVisible ? GridLength.Star : new GridLength(0);
+        }
+        Split.SizeChanged += (_, _) => LayoutPanes();
+        ProfileContent.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ContentControl.ContentProperty) LayoutPanes();
         };
         void SaveWidth()
         {
             var width = Math.Round(Split.ColumnDefinitions[0].ActualWidth);
-            if (width >= 266 && AppHost.Core.Settings.Current.ContactPanelWidth != width)
+            if (ResizeList.IsVisible && width >= 286 && AppHost.Core.Settings.Current.ContactPanelWidth != width)
                 AppHost.Core.Settings.Update(s => s.ContactPanelWidth = width);
         }
         ResizeList.DragCompleted += (_, _) => SaveWidth();

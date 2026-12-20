@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using MC1.Windows.ViewModels;
 
 namespace MC1.Windows.Views;
@@ -9,11 +11,32 @@ public partial class ShellView : UserControl
     public ShellView()
     {
         InitializeComponent();
+        // The second tap on Chats steps back. A first tap from another tab must
+        // still return to the same conversation, so capture the selection before it changes.
+        IPointer? returning = null;
+        TabBar.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            returning = TabBar.SelectedItem is NavItem { Page: Page.Chats } item &&
+                (e.Source as Control)?.DataContext == item && e.GetCurrentPoint(TabBar).Properties.IsLeftButtonPressed
+                ? e.Pointer : null;
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        // A rapid pair of taps can produce DoubleTapped in place of Tapped.
+        TabBar.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (returning != e.Pointer) return;
+            returning = null;
+            if (TabBar.InputHitTest(e.GetPosition(TabBar)) is Control { DataContext: NavItem { Page: Page.Chats } })
+                this.GetVisualDescendants().OfType<ChatsView>().FirstOrDefault(v => v.IsNarrow)?.BackToList();
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {
             VersionTag.IsVisible = e.NewSize.Width >= 900;
             SearchHint.IsVisible = e.NewSize.Width >= 800;
             HeaderBattery.IsVisible = e.NewSize.Width >= 840;
+            FullName.IsVisible = e.NewSize.Width >= 640;
+            ShortName.IsVisible = !FullName.IsVisible;
+            StatusCaption.MaxWidth = e.NewSize.Width < 640 ? 92 : 159;
+            TabStrip.Classes.Set("short", e.NewSize.Height < 640);
         };
         ConnectionLayer.PropertyChanged += (_, e) =>
         {

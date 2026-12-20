@@ -79,7 +79,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public string RegionLabel => RegionPickerViewModel.CurrentLabel;
     [RelayCommand] private Task ChangeRegion() => RegionPickerViewModel.ChooseAsync();
     [RelayCommand] private Task BrowseRegion() => BeaconViewModel.BrowseAsync();
-    /// <summary>The sidebar's pages; CoreScope is there only while a CoreScope link is saved.</summary>
+    /// <summary>The tab bar's pages; CoreScope is there only while a CoreScope link is saved.</summary>
     public ObservableCollection<NavItem> NavItems { get; }
 
     /// <summary>The CoreScope tab, while a link is saved (null otherwise).</summary>
@@ -137,16 +137,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty] private NavItem _selectedNav;
 
-    /// <summary>The navigation rail is minimised to an icon strip.</summary>
+    /// <summary>The tab bar shows only icons.</summary>
     [ObservableProperty] private bool _navCollapsed;
-
-    public string NavToggleIcon => NavCollapsed ? "Icon.Forwardburger" : "Icon.Backburger";
-    public string NavToggleTip => NavCollapsed ? L.T("Expand the sidebar (Ctrl+B)") : L.T("Minimise the sidebar (Ctrl+B)");
 
     partial void OnNavCollapsedChanged(bool value)
     {
-        OnPropertyChanged(nameof(NavToggleIcon));
-        OnPropertyChanged(nameof(NavToggleTip));
         if (Core.Settings.Current.NavCollapsed != value) Core.Settings.Update(s => s.NavCollapsed = value);
     }
 

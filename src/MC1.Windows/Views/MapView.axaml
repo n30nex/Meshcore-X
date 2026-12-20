@@ -9,38 +9,79 @@
              x:DataType="vm:MapViewModel">
   <UserControl.Styles>
     <Style Selector="Button.icon">
-      <Setter Property="MinWidth" Value="34" />
-      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="MinWidth" Value="40"/>
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="CornerRadius" Value="22"/>
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
     </Style>
     <Style Selector="Button.mapPreset">
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}" />
-      <Setter Property="CornerRadius" Value="7" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="2,7" />
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
+      <Setter Property="CornerRadius" Value="17"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Padding" Value="2,6"/>
+      <Setter Property="MinHeight" Value="50"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.mapPreset:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource App.Hover}" />
+      <Setter Property="Background" Value="{DynamicResource App.Hover}"/>
     </Style>
     <Style Selector="Button.mapPreset.selected">
-      <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
-      <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
     </Style>
     <Style Selector="Button.mapTool">
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="Background" Value="{DynamicResource App.SurfaceAlt}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
-      <Setter Property="CornerRadius" Value="7" />
-      <Setter Property="Padding" Value="7,7" />
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="CornerRadius" Value="22"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Hairline}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.mapTool.selected">
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
     </Style>
     <Style Selector="Button.mapTool PathIcon">
-      <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
-      <Setter Property="Width" Value="16" />
-      <Setter Property="Height" Value="16" />
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+    </Style>
+    <Style Selector="Button.mapTool TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Hairline}"/>
+      <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="MinHeight" Value="38"/>
+    </Style>
+    <Style Selector="ToggleButton.toolsSwitch">
+      <Setter Property="Width" Value="42"/>
+      <Setter Property="Height" Value="42"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource App.Text}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="21"/>
+      <Setter Property="Padding" Value="8"/>
+    </Style>
+    <Style Selector="ToggleButton.toolsSwitch:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
     </Style>
   </UserControl.Styles>
   <Panel>
@@ -51,24 +92,30 @@
                     ShowSelection="{Binding ShowSelection}" SelectionInset="40,40,424,40" HighlightArea="{Binding DownloadArea}" />
 
     <!-- Keep every tool accessible even with a short window or enlarged text. -->
-    <Border x:Name="MapTools" Classes="card" Padding="11" Margin="14,14,70,40" HorizontalAlignment="Left" VerticalAlignment="Top"
-            BoxShadow="0 4 14 0 #22000000" Width="342"
-            IsVisible="{Binding !IsDownloadPanelOpen}">
+    <!-- The wrapper measures zero while hidden, so fit-to-bounds can use the entire map. -->
+    <Panel x:Name="MapTools" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,14,76,40">
+    <Border Classes="glassChrome" Padding="11" Width="342" CornerRadius="30">
+      <Border.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="!IsDownloadPanelOpen"/>
+          <Binding ElementName="ShowTools" Path="IsChecked"/>
+        </MultiBinding>
+      </Border.IsVisible>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8">
-        <Button Classes="link" IsVisible="{Binding ShowReturnToChat}" Command="{Binding ReturnToChatCommand}" MinHeight="30">
+        <Button Classes="link" IsVisible="{Binding ShowReturnToChat}" Command="{Binding ReturnToChatCommand}" MinHeight="38">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}" />
-            <TextBlock Text="Back to chat" />
+            <TextBlock Text="Back to chat" VerticalAlignment="Center" FontWeight="SemiBold"/>
           </StackPanel>
         </Button>
-        <Border Background="{DynamicResource App.SurfaceAlt}" BorderThickness="1" BorderBrush="{DynamicResource App.Border}" CornerRadius="10" Padding="3">
+        <Border Background="{DynamicResource Glass.Field}" CornerRadius="21" Padding="4">
           <Grid ColumnDefinitions="1.1*,0.8*,1.25*,0.9*" ColumnSpacing="2">
             <Button Classes="mapPreset" Classes.selected="{Binding IsExplore}" AutomationProperties.Name="Explore"
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Explore}"
                     ToolTip.Tip="Find nearby nodes and repeaters">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
-                <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanExplore}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
+                <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanExplore}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
                 <TextBlock Text="Explore" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
@@ -76,7 +123,7 @@
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Live}"
                     ToolTip.Tip="Stations and paths heard in the past 15 minutes">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
-                <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanLive}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
+                <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanLive}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
                 <TextBlock Text="Live" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
@@ -84,7 +131,7 @@
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Coverage}"
                     ToolTip.Tip="Where your radio heard activity in the last 24 hours">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
-                <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanCoverage}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
+                <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanCoverage}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
                 <TextBlock Text="Coverage" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
@@ -92,25 +139,26 @@
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Paths}"
                     ToolTip.Tip="Compare and replay recent paths">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
-                <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanPaths}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
+                <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanPaths}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
                 <TextBlock Text="Paths" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
           </Grid>
         </Border>
         <Grid ColumnDefinitions="*,Auto,Auto">
-          <TextBox x:Name="SearchBox" Watermark="{l:T 'Find a node'}" AutomationProperties.Name="{l:T 'Find a node'}" Text="{Binding Search}">
+          <TextBox x:Name="SearchBox" MinHeight="42" CornerRadius="22" Background="{DynamicResource Glass.Field}"
+                   BorderBrush="{DynamicResource Glass.Hairline}" VerticalContentAlignment="Center" Watermark="{l:T 'Find a node'}" AutomationProperties.Name="{l:T 'Find a node'}" Text="{Binding Search}">
             <TextBox.InnerLeftContent>
-              <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
+              <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="12,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
             </TextBox.InnerLeftContent>
           </TextBox>
-          <Button Grid.Column="1" Classes="icon" Margin="4,0" Command="{Binding RunSearchCommand}" ToolTip.Tip="{l:T 'Go'}" AutomationProperties.Name="{l:T 'Go'}">
+          <Button Grid.Column="1" Classes="icon" Margin="2,0" Command="{Binding RunSearchCommand}" ToolTip.Tip="{l:T 'Go'}" AutomationProperties.Name="{l:T 'Go'}">
             <PathIcon Classes="small" Data="{StaticResource Icon.ChevronRight}" />
           </Button>
-          <Button Grid.Column="2" Classes="link" MinHeight="34" Command="{Binding ToggleLayersCommand}" Classes.selected="{Binding LayersOpen}" ToolTip.Tip="Show or hide map layers and tools">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <PathIcon Classes="small" Data="{StaticResource Icon.LayersOutline}" />
-              <TextBlock Text="Layers" />
+          <Button Grid.Column="2" Classes="mapTool" MinHeight="42" Command="{Binding ToggleLayersCommand}" Classes.selected="{Binding LayersOpen}" ToolTip.Tip="Show or hide map layers and tools">
+            <StackPanel Orientation="Horizontal" Spacing="3">
+              <PathIcon Classes="small" Data="{StaticResource Icon.LayersOutline}"/>
+              <TextBlock Text="Layers"/>
               <Ellipse Width="6" Height="6" Fill="{DynamicResource Xcan.Cyan}" IsVisible="{Binding MixedLayers}" ToolTip.Tip="Multiple overlays enabled" />
               <PathIcon Classes="small" IsVisible="{Binding LayersOpen}" Data="{StaticResource Icon.ChevronUp}" />
               <PathIcon Classes="small" IsVisible="{Binding !LayersOpen}" Data="{StaticResource Icon.ChevronDown}" />
@@ -124,7 +172,7 @@
                      IsVisible="{Binding ActivitySummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Classes="caption" Text="{Binding PathSummary}" VerticalAlignment="Center" TextWrapping="Wrap"
                      IsVisible="{Binding HasPath}" />
-          <Button Grid.Column="1" Classes="link" Content="Fit" MinHeight="26" IsVisible="{Binding CanFitLayers}"
+          <Button Grid.Column="1" Classes="link" Content="Fit" MinWidth="40" IsVisible="{Binding CanFitLayers}"
                   ToolTip.Tip="Fit visible layers on the map" Command="{Binding FitLayersCommand}"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasPath}">
@@ -145,14 +193,18 @@
           <TextBlock Grid.Column="2" Classes="caption" Text="More active"/>
         </Grid>
         <StackPanel Spacing="6" IsVisible="{Binding ShowComparison}">
-          <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="8" RowSpacing="4" IsVisible="{Binding !!RouteChoices.Count}">
-            <TextBlock Text="A" FontWeight="Bold" Foreground="{DynamicResource Xcan.Cyan}" VerticalAlignment="Center"/>
+          <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="8" RowSpacing="7" IsVisible="{Binding !!RouteChoices.Count}">
+            <Border Width="26" Height="26" CornerRadius="13" Background="#225BD1">
+              <TextBlock Text="A" FontSize="13" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
             <ComboBox Grid.Column="1" ItemsSource="{Binding RouteChoices}" SelectedItem="{Binding RouteA}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding RouteA.Detail}" AutomationProperties.Name="Path A">
               <ComboBox.ItemTemplate><DataTemplate x:DataType="svc:MapRoute">
                 <TextBlock Text="{Binding Label}" MaxWidth="228" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
               </DataTemplate></ComboBox.ItemTemplate>
             </ComboBox>
-            <TextBlock Grid.Row="1" Text="B" FontWeight="Bold" Foreground="{DynamicResource App.Warning}" VerticalAlignment="Center"/>
+            <Border Grid.Row="1" Width="26" Height="26" CornerRadius="13" Background="#AD4800">
+              <TextBlock Text="B" FontSize="13" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
             <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding RouteChoices}" SelectedItem="{Binding RouteB}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding RouteB.Detail}" AutomationProperties.Name="Path B">
               <ComboBox.ItemTemplate><DataTemplate x:DataType="svc:MapRoute">
                 <TextBlock Text="{Binding Label}" MaxWidth="228" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
@@ -163,13 +215,13 @@
           <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding CanInspectRoutes}">
             <Button Classes="mapTool" Command="{Binding ReplayRoutesCommand}" ToolTip.Tip="Replay these recorded paths in time order">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource Icon.Play}" />
+                <PathIcon Data="{StaticResource Icon.XcanReplay}" />
                 <TextBlock Text="Replay" />
               </StackPanel>
             </Button>
             <Button Grid.Column="1" Classes="mapTool" Command="{Binding InspectComparisonCommand}">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource Icon.Terrain}" />
+                <PathIcon Data="{StaticResource Icon.XcanTerrain}" />
                 <TextBlock Text="Hops &amp; terrain" />
               </StackPanel>
             </Button>
@@ -187,7 +239,7 @@
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:MapFilterChip">
-              <Border Classes="card" Padding="4,2" Margin="4,0,4,6" CornerRadius="16" BoxShadow="0 2 8 0 #26000000">
+              <Border Background="{DynamicResource Glass.Field}" Padding="4,0" Margin="4,0,4,6" CornerRadius="22">
                 <StackPanel Orientation="Horizontal" Spacing="2">
                   <Button Classes="link" Command="{Binding $parent[UserControl].((vm:MapViewModel)DataContext).ShowAdvancedFiltersCommand}"
                           ToolTip.Tip="{l:T 'Opens Advanced Filters'}" Padding="8,4">
@@ -265,7 +317,7 @@
           <Button Grid.Row="1" Grid.Column="1" Classes="mapTool" Command="{Binding InspectPathCommand}"
                   ToolTip.Tip="View terrain along a selected path or a recent route">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource Icon.Terrain}" />
+              <PathIcon Data="{StaticResource Icon.XcanTerrain}" />
               <TextBlock Text="Hops &amp; terrain" />
             </StackPanel>
           </Button>
@@ -275,12 +327,18 @@
       </ScrollViewer>
     </Border>
 
-    <!-- Top-right: map controls -->
-    <Border Classes="card" Padding="4" Margin="14" HorizontalAlignment="Right" VerticalAlignment="Top" BoxShadow="0 4 14 0 #22000000">
+    </Panel>
+
+    <!-- The tools switch leaves a full-width map on phone-sized layouts. -->
+    <Border Classes="glassChrome" CornerRadius="27" Padding="4" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top">
       <StackPanel Spacing="2">
+        <ToggleButton x:Name="ShowTools" Classes="toolsSwitch" IsChecked="True" IsVisible="{Binding !IsDownloadPanelOpen}"
+                      ToolTip.Tip="Show or hide map tools" AutomationProperties.Name="Map tools">
+          <PathIcon Data="{StaticResource Icon.Tune}" Width="20" Height="20"/>
+        </ToggleButton>
         <Button Classes="icon" Command="{Binding ZoomInCommand}" ToolTip.Tip="{l:T 'Zoom in'}" AutomationProperties.Name="{l:T 'Zoom in'}"><PathIcon Data="{StaticResource Icon.Plus}" /></Button>
         <Button Classes="icon" Command="{Binding ZoomOutCommand}" ToolTip.Tip="{l:T 'Zoom out'}" AutomationProperties.Name="{l:T 'Zoom out'}"><PathIcon Data="{StaticResource Icon.Minus}" /></Button>
-        <Separator Margin="4,2" />
+        <Border Height="1" Background="{DynamicResource Glass.Hairline}" Margin="6,2"/>
         <Button Classes="icon" Command="{Binding CenterOnMeCommand}" ToolTip.Tip="{l:T 'Center on my radio'}" AutomationProperties.Name="{l:T 'Center on my radio'}"><PathIcon Data="{StaticResource Icon.CrosshairsGps}" /></Button>
         <Button Classes="icon" Command="{Binding FitAllCommand}" ToolTip.Tip="{l:T 'Show all nodes'}" AutomationProperties.Name="{l:T 'Show all nodes'}"><PathIcon Data="{StaticResource Icon.Resize}" /></Button>
         <Button Classes="icon" Command="{Binding ToggleDownloadPanelCommand}" ToolTip.Tip="{l:T 'Offline maps'}" AutomationProperties.Name="{l:T 'Offline maps'}"><PathIcon Data="{StaticResource Icon.Download}" /></Button>
@@ -288,7 +346,7 @@
     </Border>
 
     <!-- Offline download panel: saves the area inside the frame drawn on the map -->
-    <Border Classes="card" Margin="0,14,70,14" Width="330" HorizontalAlignment="Right" VerticalAlignment="Top" BoxShadow="0 4 14 0 #22000000"
+    <Border Classes="glassChrome" Padding="15" Margin="0,14,76,14" Width="330" HorizontalAlignment="Right" VerticalAlignment="Top"
             IsVisible="{Binding IsDownloadPanelOpen}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8">
@@ -342,9 +400,10 @@
     </Border>
 
     <!-- Selection card -->
-    <Border Classes="card" Margin="14,14,14,52" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom" BoxShadow="0 4 14 0 #22000000"
+    <Border Classes="glassChrome" Padding="15" Margin="14,14,76,48" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom"
             IsVisible="{Binding HasSelection}">
-      <StackPanel Spacing="6">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="8">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel>
             <TextBlock Text="{Binding SelName}" Classes="h3" TextTrimming="CharacterEllipsis" />
@@ -374,10 +433,11 @@
           <Button Content="{l:T 'Copy'}" Margin="0,4,6,0" Command="{Binding CopySelectedCoordinatesCommand}" />
         </WrapPanel>
       </StackPanel>
+      </ScrollViewer>
     </Border>
 
     <!-- Pointer readout -->
-    <Border Background="{DynamicResource App.SurfaceAlt}" CornerRadius="4" Padding="6,2" Margin="0,0,10,22" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding PointerText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+    <Border Background="{DynamicResource Glass.Chrome}" CornerRadius="12" Padding="10,4" Margin="0,0,10,22" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding PointerText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <TextBlock Text="{Binding PointerText}" FontSize="12" Classes="mono" />
     </Border>
   </Panel>

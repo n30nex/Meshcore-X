@@ -163,7 +163,7 @@ public sealed partial class CoreScopeViewModel : ViewModelBase
     private async Task Remove()
     {
         if (!await AppHost.Dialogs.Confirm(L.T("Remove CoreScope?"),
-                L.F("The CoreScope tab ({0}) is removed from the sidebar. You can link it again in Settings ▸ General.", HostLabel),
+                L.F("The CoreScope tab ({0}) is removed from the tab bar. You can link it again in Settings ▸ General.", HostLabel),
                 L.T("Remove"), destructive: true)) return;
         CoreScopeSettings.Unlink(Core.Settings);
     }
@@ -231,7 +231,7 @@ public sealed partial class CoreScopeLinkViewModel : ViewModelBase
         if (mine != _check || Core.Settings.Current.CoreScopeUrl != url) return;
         IsChecking = false;
         if (probe.IsCoreScope)
-            Say(L.F("Linked to {0}. It's in the sidebar as CoreScope.", CoreScopeLink.TabTitle(probe.SiteName)), warning: false);
+            Say(L.F("Linked to {0}. It's in the tab bar as CoreScope.", CoreScopeLink.TabTitle(probe.SiteName)), warning: false);
         else if (probe.Reached)
             Say(L.T("Linked. This site didn't answer like a CoreScope, so check the link if the CoreScope tab looks wrong."), warning: true);
         else
@@ -244,7 +244,7 @@ public sealed partial class CoreScopeLinkViewModel : ViewModelBase
         _check++;
         CoreScopeSettings.Unlink(Core.Settings);
         LinkText = "";
-        Say(L.T("CoreScope removed from the sidebar."), warning: false);
+        Say(L.T("CoreScope removed from the tab bar."), warning: false);
     }
 
     [RelayCommand] private void Open() => _main.Navigate(Page.CoreScope);

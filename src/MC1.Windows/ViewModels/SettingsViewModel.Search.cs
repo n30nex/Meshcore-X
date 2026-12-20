@@ -65,7 +65,7 @@ public sealed partial class SettingsViewModel
 
         Add("workspace", "AdvancedMode", "Advanced mode", "simple mode details telemetry radio controls");
         Add("workspace", "CompactLayout", "Compact layout", "density compact comfortable spacing chat list");
-        Add("workspace", "CompactSidebar", "Slim sidebar", "navigation rail icons labels Ctrl+B");
+        Add("workspace", "CompactSidebar", "Compact tab bar", "bottom navigation dock slim sidebar icons labels Ctrl+B");
         Add("workspace", "ResetPaneWidths", "Reset panel widths", "chat contacts reception sidebar size layout splitter");
         Add("workspace", "Theme", "Theme", "appearance light dark system");
         Add("workspace", "Accent", "Accent colour", "appearance color glacier maple spruce pacific aurora autumn");

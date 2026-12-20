@@ -6,58 +6,87 @@
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.ChatsView"
              x:DataType="vm:ChatsViewModel">
-  <Grid x:Name="Split" ColumnDefinitions="310,5,*">
+  <Grid x:Name="Split" ColumnDefinitions="310,8,*" Margin="12,6,12,12">
     <!-- Conversation list -->
-    <Border Classes="pane">
+    <Border x:Name="ChatListPane" Classes="glass" ClipToBounds="True" Padding="2,0,2,8">
       <DockPanel>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="16,14,10,6">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="16,11,10,9">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" ToolTip.Tip="{Binding UnreadSummary}">
-            <TextBlock Classes="pagetitle" Text="{l:T 'Chats'}" VerticalAlignment="Center" />
-            <Border Classes="badge" Height="22" CornerRadius="11" Padding="7,0" Background="{DynamicResource App.Accent}" VerticalAlignment="Center"
+            <TextBlock Text="{l:T 'Chats'}" FontSize="28" FontWeight="Bold" LetterSpacing="-0.6" VerticalAlignment="Center" />
+            <Border Classes="badge" Height="22" CornerRadius="11" Padding="7,0" Background="{DynamicResource Glass.Blue}" VerticalAlignment="Center"
                     IsVisible="{Binding TotalUnread, Converter={x:Static conv:PositiveConverter.Instance}}">
               <TextBlock Text="{Binding TotalUnread}" FontSize="12" />
             </Border>
           </StackPanel>
-          <Button Grid.Column="1" Classes="icon" ToolTip.Tip="{l:T 'Mark all as read'}" Command="{Binding MarkAllReadCommand}">
-            <PathIcon Data="{StaticResource Icon.CheckAll}" />
+          <Button Grid.Column="1" Classes="icon" MinHeight="42" MinWidth="42" CornerRadius="21"
+                  ToolTip.Tip="{l:T 'Mark all as read'}" AutomationProperties.Name="{l:T 'Mark all as read'}" Command="{Binding MarkAllReadCommand}">
+            <PathIcon Data="{StaticResource Icon.CheckAll}" Foreground="{DynamicResource Glass.Ink}" />
           </Button>
-          <Button Grid.Column="2" Classes="icon" ToolTip.Tip="{l:T 'New chat or channel (Ctrl+N)'}" Command="{Binding NewChatCommand}">
-            <PathIcon Data="{StaticResource Icon.Plus}" />
+          <Button Grid.Column="2" Classes="icon" MinWidth="42" MinHeight="42" CornerRadius="21"
+                  Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1"
+                  AutomationProperties.Name="{l:T 'New chat'}" ToolTip.Tip="{l:T 'New chat or channel (Ctrl+N)'}" Command="{Binding NewChatCommand}">
+            <PathIcon Data="{StaticResource Icon.Plus}" Foreground="{DynamicResource Glass.Ink}" Width="20" Height="20"/>
           </Button>
         </Grid>
-        <TextBox DockPanel.Dock="Top" Margin="14,6,14,9" MinHeight="37" CornerRadius="10" Watermark="Search chats" AutomationProperties.Name="Search chats" Text="{Binding Search}">
+        <TextBox x:Name="ChatSearch" DockPanel.Dock="Top" Margin="10,2,10,10" MinHeight="42" CornerRadius="21" Padding="10,6"
+                 VerticalContentAlignment="Center" Background="{DynamicResource Glass.Field}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Hairline}"
+                 Watermark="Search chats" AutomationProperties.Name="Search chats" Text="{Binding Search}">
           <TextBox.InnerLeftContent>
-            <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
+            <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="12,0,0,0" Foreground="{DynamicResource App.TextSecondary}" />
           </TextBox.InnerLeftContent>
+          <TextBox.InnerRightContent>
+            <Button Classes="icon" Width="40" Height="40" CornerRadius="20" Padding="0"
+                    IsVisible="{Binding Search, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Click="ClearChatSearch" ToolTip.Tip="Clear search (Esc)" AutomationProperties.Name="Clear search">
+              <PathIcon Width="14" Height="14" Data="{StaticResource Icon.Close}" Foreground="{DynamicResource App.TextSecondary}"/>
+            </Button>
+          </TextBox.InnerRightContent>
         </TextBox>
-        <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" Margin="10,0,10,6"
-                 Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-          <ListBox.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ListBox.ItemsPanel>
-          <ListBox.Styles>
-            <Style Selector="ListBoxItem">
-              <Setter Property="Padding" Value="7,3" />
-              <Setter Property="Margin" Value="2" />
-              <Setter Property="CornerRadius" Value="12" />
-              <Setter Property="MinHeight" Value="26" />
-              <Setter Property="Background" Value="{DynamicResource App.Chip}" />
-            </Style>
-            <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-              <Setter Property="Background" Value="{DynamicResource App.Accent}" />
-            </Style>
-            <Style Selector="ListBoxItem:selected">
-              <Setter Property="Foreground" Value="White" />
-            </Style>
-          </ListBox.Styles>
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" FontSize="12" />
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+        <Border DockPanel.Dock="Top" Margin="10,0,10,6" CornerRadius="21" Background="{DynamicResource Glass.Field}" Padding="3">
+          <ListBox x:Name="FilterStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
+                   Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.Styles>
+              <Style Selector="ListBox">
+                <Setter Property="HorizontalAlignment" Value="Center"/>
+                <Setter Property="ItemsPanel">
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </Setter>
+              </Style>
+              <Style Selector="ListBox.wideFilters">
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="ItemsPanel">
+                  <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                </Setter>
+              </Style>
+              <Style Selector="ListBoxItem">
+                <Setter Property="Padding" Value="6,4" />
+                <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+              </Style>
+              <Style Selector="ListBox.wideFilters ListBoxItem">
+                <Setter Property="MinHeight" Value="40"/>
+                <Setter Property="CornerRadius" Value="20"/>
+              </Style>
+              <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Glass.Selection}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}" />
+                <Setter Property="BorderThickness" Value="1" />
+              </Style>
+              <Style Selector="ListBoxItem:selected">
+                <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
         <Button DockPanel.Dock="Bottom" Classes="row" Margin="6,3,6,6" Padding="10,6"
                 IsVisible="{Binding HasArchivedDms}" Command="{Binding OpenArchivedDmsCommand}">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -76,12 +105,12 @@
             </ListBox.Styles>
             <ListBox.DataTemplates>
               <DataTemplate DataType="vm:ChatSectionHeader">
-                <Button Classes="row" Padding="6,5" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding AccessibleName}"
+                <Button Classes="row" Padding="9,5" MinHeight="40" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding AccessibleName}"
                         Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ToggleSectionCommand}" CommandParameter="{Binding}">
                   <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                     <PathIcon Classes="small" IsVisible="{Binding Expanded}" Data="{StaticResource Icon.ChevronDown}" />
                     <PathIcon Classes="small" IsVisible="{Binding !Expanded}" Data="{StaticResource Icon.ChevronRight}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Margin="7,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Margin="7,0" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Text="{Binding Count}" Classes="caption" VerticalAlignment="Center" />
                     <Border Grid.Column="3" Classes="badge" IsVisible="{Binding HasUnread}" ToolTip.Tip="Unread in this group">
                       <TextBlock Text="{Binding Unread}" />
@@ -121,13 +150,13 @@
                       </MenuItem>
                     </ContextMenu>
                   </Grid.ContextMenu>
-                  <ctl:Avatar Size="40" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
-                  <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Spacing="1">
+                  <ctl:Avatar Size="43" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
+                  <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Spacing="3">
                     <DockPanel>
                       <PathIcon DockPanel.Dock="Right" Classes="tiny" Data="{StaticResource Icon.BellOffOutline}" Foreground="{DynamicResource App.TextTertiary}" IsVisible="{Binding IsMuted}" />
-                      <TextBlock Text="{Binding Title}" Classes="chattitle" TextTrimming="CharacterEllipsis" Classes.unread="{Binding HasUnreadActive}" />
+                      <TextBlock Text="{Binding Title}" Classes="chattitle" FontSize="15" TextTrimming="CharacterEllipsis" Classes.unread="{Binding HasUnreadActive}" />
                     </DockPanel>
-                    <TextBlock Text="{Binding Preview}" Classes="caption" TextTrimming="CharacterEllipsis" MaxLines="1" Classes.unreadpreview="{Binding HasUnreadActive}" />
+                    <TextBlock Text="{Binding Preview}" Classes="caption" FontSize="13" TextTrimming="CharacterEllipsis" MaxLines="1" Classes.unreadpreview="{Binding HasUnreadActive}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="4">
                     <TextBlock Text="{Binding TimeText}" Classes="tertiary" HorizontalAlignment="Right" Classes.unreadtime="{Binding HasUnreadActive}" />
@@ -160,12 +189,11 @@
 
     <!-- Active conversation -->
     <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
-                  Background="{DynamicResource App.Border}" AutomationProperties.Name="Resize chat list" ToolTip.Tip="Resize chat list" />
-    <Panel Grid.Column="2">
+                  Background="Transparent" AutomationProperties.Name="Resize chat list" ToolTip.Tip="Resize chat list" />
+    <Panel x:Name="ThreadPane" Grid.Column="2">
       <ContentControl Content="{Binding Active}" />
       <Border IsVisible="{Binding Active, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" Margin="18"
-              MaxWidth="750" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource App.Border}"
-              Background="{DynamicResource App.Surface}" ClipToBounds="True">
+              MaxWidth="750" Classes="glass" ClipToBounds="True">
         <StackPanel>
           <Grid Height="188" Background="#080E12" ClipToBounds="True">
             <Image Source="/Assets/XcanHorizon.png" Stretch="UniformToFill"/>

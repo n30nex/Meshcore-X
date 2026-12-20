@@ -8,7 +8,7 @@ namespace MC1.Windows.ViewModels;
 public sealed partial class MainWindowViewModel
 {
 #if XCAN_15_PREVIEW
-    public string ProductCaption => "1.5 Preview";
+    public string ProductCaption => "1.5 Preview 2";
 #else
     public string ProductCaption => "1.5";
 #endif

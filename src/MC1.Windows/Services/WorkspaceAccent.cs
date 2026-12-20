@@ -19,6 +19,7 @@ public static class WorkspaceAccent
 {
     public static IReadOnlyList<AccentChoice> Choices { get; } =
     [
+        new("Lake",    "#0561D9", "#004CA8", "#9BCCFF", "#BBD9FF", "#24497A", "#DCEEFF", "#334C70"),
         new("Glacier", "#06788B", "#006579", "#53E1CE", "#D0EFEC", "#173C42", "#E7F4F3", "#1A2D3D"),
         new("Maple",   "#B33448", "#A52B3E", "#FF98A5", "#FFDCE1", "#512632", "#FCEEF0", "#3E242D"),
         new("Spruce",  "#15714E", "#126242", "#7AE4B1", "#CBEFDD", "#164336", "#E5F6EF", "#17372F"),
@@ -57,7 +58,7 @@ public static class WorkspaceAccent
                     Set(theme, "Xcan.Cyan", link);
                     Set(theme, "App.Selection", selection);
                     Set(theme, "App.Hover", hover);
-                    Set(theme, "App.BubbleOut", variant == ThemeVariant.Dark && choice == Choices[0] ? "#104947" : choice.Hex);
+                    Set(theme, "App.BubbleOut", choice.Hex);
                 }
                 foreach (var fluent in app.Styles.OfType<FluentTheme>())
                     if (fluent.Palettes.TryGetValue(variant, out var palette))

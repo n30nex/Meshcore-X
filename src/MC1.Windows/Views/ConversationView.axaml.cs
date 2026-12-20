@@ -120,6 +120,7 @@ public partial class ConversationView : UserControl
 
     private void RememberPanelWidth()
     {
+        if (!InspectorSplitter.IsVisible) return;
         var width = Math.Round(Workspace.ColumnDefinitions[2].Width.Value);
         if (width >= 330 && width != AppHost.Core.Settings.Current.ReceptionPanelWidth)
             AppHost.Core.Settings.Update(s => s.ReceptionPanelWidth = width);
@@ -132,18 +133,31 @@ public partial class ConversationView : UserControl
         var newSelection = selected != null && selected != _anchor;
         var position = anchor == null ? null : MessageContainer(anchor)?.TranslatePoint(default, Scroller);
         _anchor = selected;
-        var dockRight = selected != null && Workspace.Bounds.Width >= 730;
-        var below = selected != null && !dockRight;
-        var changingDock = below != (Grid.GetRow(Inspector) == 1);
+        var dockRight = selected != null && Workspace.Bounds.Width >= 744;
+        var overlay = selected != null && !dockRight;
+        var wasOverlay = Grid.GetColumn(Inspector) == 0;
+        var wasDocked = InspectorSplitter.IsVisible;
+        var changingDock = overlay != wasOverlay;
         var pane = Workspace.ColumnDefinitions[2];
         pane.MinWidth = dockRight ? 330 : 0;
-        pane.MaxWidth = dockRight ? Math.Min(620, Workspace.Bounds.Width - 400) : 0;
+        pane.MaxWidth = dockRight ? Math.Min(620, Workspace.Bounds.Width - 408) : 0;
         pane.Width = new GridLength(dockRight ? Math.Clamp(_vm!.ReceptionPanelWidth, pane.MinWidth, pane.MaxWidth) : 0);
-        Workspace.ColumnDefinitions[1].Width = new GridLength(dockRight ? 5 : 0);
-        Workspace.RowDefinitions[1].Height = new GridLength(below ? Math.Max(0, Math.Min(Workspace.Bounds.Height * .46, Workspace.Bounds.Height - 245)) : 0);
+        Workspace.ColumnDefinitions[1].Width = new GridLength(dockRight ? 8 : 0);
         InspectorSplitter.IsVisible = dockRight;
-        Grid.SetColumn(Inspector, below ? 0 : 2);
-        Grid.SetRow(Inspector, below ? 1 : 0);
+        Grid.SetColumn(Inspector, overlay ? 0 : 2);
+        // Keep the document laid out behind the full-height sheet to preserve its exact scroll position.
+        ThreadCanvas.Opacity = overlay ? 0 : 1;
+        ThreadCanvas.IsEnabled = !overlay;
+        ThreadCanvas.IsHitTestVisible = !overlay;
+        if (changingDock)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsEffectivelyVisible) return;
+                if (overlay && !ThreadCanvas.IsEnabled) CloseReception.Focus();
+                else if (_vm?.InspectionOpen == false && Scroller.IsEffectivelyVisible) Scroller.Focus();
+            }, DispatcherPriority.Background);
+        }
         // Rewrapping hundreds of earlier messages moves the selected one in the document.
         // Preserve its viewport position unless a header shortcut selected a distant row.
         // Reopening a docked inspector also changes the available width. Its selected
@@ -151,6 +165,9 @@ public partial class ConversationView : UserControl
         if (anchor == null || position == null || _restoringRequest == _scrollRequest) return;
         var y = position.Value.Y;
         var visible = y >= -40 && y < Scroller.Viewport.Height;
+        // The sheet covers the document without resizing it. Avoid snapping a partially
+        // clipped bubble to the top, or jumping back to it when the sheet is dismissed.
+        if ((wasOverlay && selected == null) || (overlay && !wasDocked && visible)) return;
         if (!newSelection && !changingDock && (!visible || _stickToBottom)) return;
         _stickToBottom = false;
         PlaceMessage(anchor, visible ? Math.Max(0, y) : 30);
@@ -189,10 +206,11 @@ public partial class ConversationView : UserControl
             if (point.Y + row.Bounds.Height <= 0) lo = mid + 1;
             else hi = mid;
         }
-        // Measure in the same content coordinates as PlaceMessage. The host panel has a top margin.
+        // Keep the visible row and offset in viewport coordinates together. A margin on
+        // the scroll content can leave just a few pixels of this row showing at the top.
         if (lo < _vm.Messages.Count && MessageList.ContainerFromIndex(lo) is { } first &&
-            Scroller.Content is Visual content && first.TranslatePoint(default, content) is { } position)
-            _vm.RememberPosition(new ChatsViewModel.ReadingPosition(_vm.Messages[lo].Id, position.Y - Scroller.Offset.Y,
+            first.TranslatePoint(default, Scroller) is { } position)
+            _vm.RememberPosition(new ChatsViewModel.ReadingPosition(_vm.Messages[lo].Id, position.Y,
                 Math.Max(depth, _vm.Messages.Count - lo), selected?.Id));
     }
 
@@ -204,14 +222,14 @@ public partial class ConversationView : UserControl
         void Place()
         {
             if (request != _scrollRequest) return;
-            if (Scroller.Content is not Visual content || MessageContainer(message) is not { } row) return;
+            if (MessageContainer(message) is not { } row) return;
             if (!restoring && row.Bounds.Height > Scroller.Viewport.Height)
                 row = row.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("bubble")) ?? row;
-            if (row.TranslatePoint(default, content) is not { } point) return;
+            if (row.TranslatePoint(default, Scroller) is not { } point) return;
             var max = Math.Max(0, Scroller.Extent.Height - Scroller.Viewport.Height);
             var top = restoring ? Math.Max(y, 1 - row.Bounds.Height)
                                 : Math.Min(y, Math.Max(0, Scroller.Viewport.Height - row.Bounds.Height - 6));
-            var target = Math.Clamp(point.Y - top, 0, max);
+            var target = Math.Clamp(Scroller.Offset.Y + point.Y - top, 0, max);
             Scroller.Offset = new Vector(Scroller.Offset.X, target);
             _stickToBottom = target >= max - 1;
             UpdateJump(max - target);
@@ -295,22 +313,13 @@ public partial class ConversationView : UserControl
         }
         if (a.Background is not null || a.HasImage)
         {
-            // Name bar, empty-chat text and header buttons sit directly on the background: pick a readable colour.
+            // The empty state is drawn directly on the custom background.
             var appBg = Application.Current?.TryGetResource("App.Background", Application.Current.ActualThemeVariant, out var bgr) == true && bgr is ISolidColorBrush abg
                 ? abg.Color : Colors.White;
             var tone = a.ToneOver(appBg);
             var dark = ChatAppearance.Luminance(tone) < 0.42;
             var headText = new SolidColorBrush(dark ? Color.Parse("#F5F7FA") : Color.Parse("#101722"));
             var headSub = new SolidColorBrush(dark ? Color.Parse("#D5DBE3") : Color.Parse("#3F4A5A"));
-            var chathead = Avalonia.Styling.Selectors.Class(Avalonia.Styling.Selectors.OfType(null, typeof(Border)), "chathead");
-            Add(Avalonia.Styling.Selectors.OfType(Avalonia.Styling.Selectors.Descendant(chathead), typeof(TextBlock)), (TextBlock.ForegroundProperty, headText));
-            Add(Avalonia.Styling.Selectors.Class(Avalonia.Styling.Selectors.OfType(Avalonia.Styling.Selectors.Descendant(chathead), typeof(TextBlock)), "headsub"), (TextBlock.ForegroundProperty, headSub));
-            Add(Avalonia.Styling.Selectors.OfType(Avalonia.Styling.Selectors.Descendant(Avalonia.Styling.Selectors.Class(Avalonia.Styling.Selectors.OfType(Avalonia.Styling.Selectors.Descendant(chathead), typeof(Button)), "icon")), typeof(PathIcon)), (PathIcon.ForegroundProperty, headText));
-            if (a.HasImage)
-            {
-                var shadow = new DropShadowEffect { BlurRadius = 8, OffsetX = 0, OffsetY = 1, Color = dark ? Colors.Black : Colors.White, Opacity = 0.7 };
-                Add(Avalonia.Styling.Selectors.OfType(Avalonia.Styling.Selectors.Descendant(chathead), typeof(TextBlock)), (Visual.EffectProperty, shadow));
-            }
             var empty = Avalonia.Styling.Selectors.Class(Avalonia.Styling.Selectors.OfType(null, typeof(StackPanel)), "emptystate");
             Add(Avalonia.Styling.Selectors.OfType(Avalonia.Styling.Selectors.Descendant(empty), typeof(TextBlock)), (TextBlock.ForegroundProperty, headText));
             Add(Avalonia.Styling.Selectors.OfType(Avalonia.Styling.Selectors.Descendant(empty), typeof(PathIcon)), (PathIcon.ForegroundProperty, headSub));
@@ -408,6 +417,9 @@ public partial class ConversationView : UserControl
             e.Handled = true;
         }
     }
+
+    private void BackToChats_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        => this.FindAncestorOfType<ChatsView>()?.BackToList();
 
     private void JumpButton_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

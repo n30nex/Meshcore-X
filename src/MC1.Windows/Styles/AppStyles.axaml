@@ -32,13 +32,6 @@
     <Setter Property="Background" Value="#94D75A"/>
     <Setter Property="Foreground" Value="#0E1D15"/>
   </Style>
-  <Style Selector="ListBox.navrail ListBoxItem:selected PathIcon">
-    <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}"/>
-  </Style>
-  <Style Selector="ListBox.navrail ListBoxItem:selected TextBlock.navlabel">
-    <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
-  </Style>
   <!-- Typography -->
   <Style Selector="TextBlock.h1">
     <Setter Property="FontSize" Value="24" />
@@ -81,15 +74,15 @@
 
   <!-- Cards -->
   <Style Selector="Border.card">
-    <Setter Property="Background" Value="{DynamicResource App.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+    <Setter Property="Background" Value="{DynamicResource Glass.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="20" />
     <Setter Property="Padding" Value="16" />
   </Style>
   <Style Selector="Border.pane">
-    <Setter Property="Background" Value="{DynamicResource App.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+    <Setter Property="Background" Value="{DynamicResource Glass.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}" />
     <Setter Property="BorderThickness" Value="0,0,1,0" />
   </Style>
   <Style Selector="Border.chip">
@@ -124,7 +117,7 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="TextBlock.unreadtime">
-    <Setter Property="Foreground" Value="{DynamicResource App.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
@@ -157,8 +150,8 @@
   </Style>
   <!-- Cards shown over the window (welcome guide, radio set-up) -->
   <Style Selector="Border.overlaycard">
-    <Setter Property="Background" Value="{DynamicResource App.Surface}" />
-    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Background" Value="{DynamicResource Glass.Chrome}" />
+    <Setter Property="CornerRadius" Value="26" />
     <Setter Property="BoxShadow" Value="0 12 40 0 #55000000" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
@@ -173,9 +166,9 @@
   <Style Selector="ListBox.filterchips ListBoxItem">
     <Setter Property="Padding" Value="10,3" />
     <Setter Property="Margin" Value="2" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="MinHeight" Value="26" />
-    <Setter Property="Background" Value="{DynamicResource App.Chip}" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Background" Value="{DynamicResource Glass.Field}" />
   </Style>
   <Style Selector="ListBox.filterchips ListBoxItem:selected /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource App.Accent}" />
@@ -227,58 +220,80 @@
     <Setter Property="Height" Value="28" />
   </Style>
 
-  <!-- Navigation rail -->
-  <Style Selector="ListBox.navrail">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="0" />
+  <Style Selector="Border.glass, Border.glassChrome">
+    <Setter Property="Background" Value="{DynamicResource Glass.Panel}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="24"/>
+    <Setter Property="BoxShadow" Value="0 4 14 0 #15041530"/>
   </Style>
-  <Style Selector="ListBox.navrail ListBoxItem">
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="6,2" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Height" Value="56" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  <Style Selector="Border.glassChrome">
+    <Setter Property="Background" Value="{DynamicResource Glass.Chrome}"/>
   </Style>
-  <Style Selector="ListBox.navrail ListBoxItem:selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+  <Style Selector="Button.topControl">
+    <Setter Property="Padding" Value="13,7"/>
+    <Setter Property="MinHeight" Value="42"/>
+    <Setter Property="MinWidth" Value="42"/>
+    <Setter Property="CornerRadius" Value="24"/>
+    <Setter Property="Background" Value="{DynamicResource Glass.Panel}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Foreground" Value="{DynamicResource App.Text}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
   </Style>
-  <Style Selector="Border.rail">
-    <Setter Property="Width" Value="84" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Width" Duration="0:0:0.15" />
-      </Transitions>
-    </Setter>
+  <Style Selector="Button.topControl:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Glass.Chrome}"/>
   </Style>
-  <Style Selector="Border.rail Image.raillogo">
-    <Setter Property="Width" Value="40" />
-    <Setter Property="Height" Value="40" />
+  <Style Selector="Button.topControl:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
   </Style>
-  <Style Selector="Border.rail Border.navbadge">
-    <Setter Property="Margin" Value="0,4,6,0" />
+  <Style Selector="Button.topControl:pressed, Button.sendbutton:pressed, Button.composerplus:pressed">
+    <Setter Property="RenderTransform" Value="scale(0.96)"/>
   </Style>
-  <Style Selector="Border.rail Ellipse.navalert">
-    <Setter Property="Margin" Value="0,8,12,0" />
+
+  <!-- A single selection source keeps keyboard navigation and the touch dock in step. -->
+  <Style Selector="ListBox.tabs">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Padding" Value="0"/>
   </Style>
-  <Style Selector="Border.rail.collapsed">
-    <Setter Property="Width" Value="58" />
+  <Style Selector="ListBox.tabs ListBoxItem">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Margin" Value="1,0"/>
+    <Setter Property="CornerRadius" Value="28"/>
+    <Setter Property="Height" Value="54"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
   </Style>
-  <Style Selector="Border.rail.collapsed Image.raillogo">
-    <Setter Property="Width" Value="30" />
-    <Setter Property="Height" Value="30" />
+  <Style Selector="ListBox.tabs ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
   </Style>
-  <Style Selector="Border.rail.collapsed TextBlock.navlabel">
-    <Setter Property="IsVisible" Value="False" />
+  <Style Selector="ListBox.tabs ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Glass.Tab}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
+    <Setter Property="BorderThickness" Value="1"/>
   </Style>
-  <Style Selector="Border.rail.collapsed ListBox.navrail ListBoxItem">
-    <Setter Property="Height" Value="44" />
-    <Setter Property="Margin" Value="7,2" />
+  <Style Selector="ListBox.tabs ListBoxItem:selected PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
   </Style>
-  <Style Selector="Border.rail.collapsed Border.navbadge">
-    <Setter Property="Margin" Value="0,0,0,0" />
+  <Style Selector="ListBox.tabs ListBoxItem:selected TextBlock.navlabel">
+    <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
   </Style>
-  <Style Selector="Border.rail.collapsed Ellipse.navalert">
-    <Setter Property="Margin" Value="0,4,4,0" />
+  <Style Selector="ListBox.tabs ListBoxItem:pressed PathIcon">
+    <Setter Property="RenderTransform" Value="scale(0.91)"/>
+  </Style>
+  <Style Selector="Border.tabStrip.collapsed TextBlock.navlabel, Border.tabStrip.short TextBlock.navlabel">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Border.tabStrip.collapsed ListBoxItem, Border.tabStrip.short ListBoxItem">
+    <Setter Property="Height" Value="44"/>
+  </Style>
+  <Style Selector="Border.tabStrip">
+    <Setter Property="MaxWidth" Value="674"/>
+  </Style>
+  <Style Selector="Border.tabStrip.collapsed">
+    <Setter Property="MaxWidth" Value="494"/>
   </Style>
 
   <!-- Lists -->
@@ -286,23 +301,33 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="ListBox.plain ListBoxItem">
-    <Setter Property="Padding" Value="10,8" />
-    <Setter Property="Margin" Value="6,1" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="11,10" />
+    <Setter Property="Margin" Value="7,2" />
+    <Setter Property="CornerRadius" Value="16" />
   </Style>
   <Style Selector="ListBox.plain ListBoxItem:selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+    <Setter Property="Background" Value="{DynamicResource Glass.Selection}" />
   </Style>
   <Style Selector="ListBox.plain ListBoxItem:selected">
     <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
   </Style>
 
   <!-- Buttons -->
+  <Style Selector="Button">
+    <Setter Property="CornerRadius" Value="14"/>
+  </Style>
+  <Style Selector="Button.accent">
+    <Setter Property="CornerRadius" Value="18"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="CornerRadius" Value="12"/>
+  </Style>
   <Style Selector="Button.icon">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="6" />
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="22" />
   </Style>
   <Style Selector="Button.icon:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource App.Hover}" />
@@ -326,7 +351,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="10,8" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="14" />
   </Style>
   <Style Selector="Button.row:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource App.Hover}" />
@@ -357,18 +382,18 @@
   <!-- Chat bubbles -->
   <Style Selector="Border.bubble">
     <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="Padding" Value="14,9" />
+    <Setter Property="Padding" Value="15,10" />
     <Setter Property="MaxWidth" Value="560" />
   </Style>
   <Style Selector="Border.bubble.incoming">
     <Setter Property="Background" Value="{DynamicResource App.BubbleIn}" />
     <Setter Property="BorderBrush" Value="{DynamicResource App.BubbleInBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="4,14,14,14" />
+    <Setter Property="CornerRadius" Value="20,20,20,6" />
   </Style>
   <Style Selector="Border.bubble.outgoing">
     <Setter Property="Background" Value="{DynamicResource App.BubbleOut}" />
-    <Setter Property="CornerRadius" Value="14,4,14,14" />
+    <Setter Property="CornerRadius" Value="20,20,6,20" />
   </Style>
   <Style Selector="Border.bubble.mention">
     <Setter Property="Background" Value="{DynamicResource App.Mention}" />
@@ -395,10 +420,10 @@
 
   <!-- Settings rows -->
   <Style Selector="Border.group">
-    <Setter Property="Background" Value="{DynamicResource App.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+    <Setter Property="Background" Value="{DynamicResource Glass.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="20" />
     <Setter Property="Padding" Value="16,6" />
   </Style>
   <Style Selector="Grid.setting">
@@ -421,8 +446,8 @@
     <Setter Property="TextAlignment" Value="Right" />
   </Style>
   <Style Selector="TextBlock.pagetitle">
-    <Setter Property="FontSize" Value="22" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="27" />
+    <Setter Property="FontWeight" Value="Bold" />
   </Style>
   <Style Selector="TextBlock.error">
     <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
@@ -457,7 +482,7 @@
   </Style>
 
   <Style Selector="TextBox">
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="14" />
   </Style>
   <Style Selector="TabControl.pages TabItem">
     <Setter Property="FontSize" Value="15" />

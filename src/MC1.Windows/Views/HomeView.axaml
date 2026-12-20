@@ -12,51 +12,70 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="4,7" />
-      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="4,8" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="CornerRadius" Value="13"/>
+    </Style>
+    <Style Selector="Button.homeAction">
+      <Setter Property="Padding" Value="16,8"/>
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="CornerRadius" Value="21"/>
+    </Style>
+    <Style Selector="Button.homeRow:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="CornerRadius" Value="22"/>
+      <Setter Property="Padding" Value="16,13"/>
+    </Style>
+    <Style Selector="TextBlock.h3">
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="TextBlock.metric">
-      <Setter Property="FontSize" Value="26" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="30" />
+      <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
     </Style>
   </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="14" Margin="22,18" MaxWidth="1260">
+    <StackPanel Spacing="12" Margin="18,8,18,16" MaxWidth="1120">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-        <TextBlock Classes="h1" Text="Home" VerticalAlignment="Center"/>
-        <Button Grid.Column="1" Command="{Binding OpenChatsCommand}" AutomationProperties.Name="{l:T 'Chats'}">
+        <TextBlock Classes="h1" FontSize="30" FontWeight="Bold" LetterSpacing="-0.6" Margin="4,0,0,0" Text="Home" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="homeAction" Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Rim}" Command="{Binding OpenChatsCommand}" AutomationProperties.Name="{l:T 'Chats'}">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <PathIcon Classes="small" Data="{StaticResource Icon.ChatOutline}" />
             <TextBlock Text="{l:T 'Chats'}" />
           </StackPanel>
         </Button>
-        <Button Grid.Column="2" Classes="accent" Command="{Binding OpenMapCommand}" AutomationProperties.Name="{l:T 'Map'}">
+        <Button Grid.Column="2" Classes="accent homeAction" Command="{Binding OpenMapCommand}" AutomationProperties.Name="{l:T 'Map'}">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <PathIcon Classes="small" Data="{StaticResource Icon.MapOutline}" />
             <TextBlock Text="{l:T 'Map'}" />
           </StackPanel>
         </Button>
       </Grid>
-      <Border Classes="card">
+      <Border Classes="glass" Padding="16,14">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-          <PathIcon Data="{Binding Main.StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource Xcan.Cyan}" />
+          <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource App.LocalTint}" VerticalAlignment="Center">
+            <PathIcon Data="{Binding Main.StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.Local}" Width="21" Height="21"/>
+          </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-            <TextBlock Classes="h3" Text="{Binding Main.RadioName}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="h3" TextWrapping="NoWrap" Text="{Binding Main.RadioName}" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="caption" Text="{Binding Main.StatusText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Main.StatusText}" />
             <TextBlock Classes="caption" Text="{Binding Main.Radio.ClockNotice}" TextWrapping="Wrap"
-                       Foreground="{DynamicResource Xcan.Cyan}" IsVisible="{Binding Main.Radio.ClockNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                       Foreground="{DynamicResource App.StatusAlert}" IsVisible="{Binding Main.Radio.ClockNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding Main.HasBattery}" ToolTip.Tip="{Binding Main.BatteryHint}">
             <PathIcon Classes="small" Data="{Binding Main.BatteryIcon, Converter={x:Static conv:IconConverter.Instance}}"/>
             <TextBlock Text="{Binding Main.BatteryText}" VerticalAlignment="Center"/>
           </StackPanel>
-          <Button Grid.Column="3" IsVisible="{Binding Main.IsConnected}" Content="{l:T 'Radio'}" Command="{Binding OpenRadioCommand}" VerticalAlignment="Center"/>
-          <Button Grid.Column="3" IsVisible="{Binding !Main.IsConnected}" Content="{Binding Main.ConnectButtonText}" Command="{Binding Main.ConnectOrDisconnectCommand}" VerticalAlignment="Center"/>
+          <Button Grid.Column="3" Classes="homeAction" IsVisible="{Binding Main.IsConnected}" Content="{l:T 'Radio'}" Command="{Binding OpenRadioCommand}" VerticalAlignment="Center"/>
+          <Button Grid.Column="3" Classes="accent homeAction" IsVisible="{Binding !Main.IsConnected}" Content="{Binding Main.ConnectButtonText}" Command="{Binding Main.ConnectOrDisconnectCommand}" VerticalAlignment="Center"/>
         </Grid>
       </Border>
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-        <TextBlock Classes="h3" Text="Last 24 hours" VerticalAlignment="Center" />
+        <TextBlock Classes="h3" FontSize="18" Margin="4,0" Text="Last 24 hours" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Right"/>
       </Grid>
       <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
@@ -64,10 +83,10 @@
           <StackPanel><TextBlock Classes="metric" Text="{Binding Heard}"/><TextBlock Classes="secondary" Text="Repeaters heard" TextWrapping="Wrap"/></StackPanel>
         </Border>
         <Border Grid.Column="1" Classes="card">
-          <StackPanel><TextBlock Classes="metric" Text="{Binding Received}"/><TextBlock Classes="secondary" Text="Messages received" TextWrapping="Wrap"/></StackPanel>
+          <StackPanel><TextBlock Classes="metric" Foreground="{DynamicResource Glass.Ink}" Text="{Binding Received}"/><TextBlock Classes="secondary" Text="Messages received" TextWrapping="Wrap"/></StackPanel>
         </Border>
         <Border Grid.Column="2" Classes="card" ToolTip.Tip="Sent or delivered messages, counted once">
-          <StackPanel><TextBlock Classes="metric" Text="{Binding Sent}"/><TextBlock Classes="secondary" Text="Messages sent" TextWrapping="Wrap"/></StackPanel>
+          <StackPanel><TextBlock Classes="metric" Foreground="{DynamicResource App.Text}" Text="{Binding Sent}"/><TextBlock Classes="secondary" Text="Messages sent" TextWrapping="Wrap"/></StackPanel>
         </Border>
       </Grid>
       <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
@@ -75,9 +94,9 @@
           <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="h3" Text="Local activity" VerticalAlignment="Center"/>
-              <Button Grid.Column="1" Classes="link" MinHeight="32" Content="View map" Command="{Binding ViewActivityCommand}" IsVisible="{Binding ShowMap}"/>
+              <Button Grid.Column="1" Classes="link" MinHeight="40" Content="View map" Command="{Binding ViewActivityCommand}" IsVisible="{Binding ShowMap}"/>
             </Grid>
-            <Border Grid.Row="1" CornerRadius="7" ClipToBounds="True" MinHeight="190" IsVisible="{Binding ShowMap}">
+            <Border Grid.Row="1" CornerRadius="16" ClipToBounds="True" MinHeight="190" IsVisible="{Binding ShowMap}">
               <ctl:MapControl IsInteractive="False" ShowLabels="False" Metric="{Binding Metric}"
                        CenterLatitude="{Binding Latitude, Mode=OneWay}" CenterLongitude="{Binding Longitude, Mode=OneWay}"
                        Zoom="{Binding Zoom, Mode=OneWay}" Markers="{Binding Markers}" Lines="{Binding Lines}"/>
@@ -132,20 +151,20 @@
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="h3" Text="Regional activity" VerticalAlignment="Center"/>
               <Button Grid.Column="1" Classes="icon" Command="{Binding Regional.RefreshCommand}" IsVisible="{Binding Regional.Enabled}"
-                      MinWidth="34" MinHeight="34" AutomationProperties.Name="Refresh Beacon activity"
+                      MinWidth="40" MinHeight="40" AutomationProperties.Name="Refresh Beacon activity"
                       IsEnabled="{Binding !Regional.Busy}" ToolTip.Tip="Refresh Beacon activity">
-                <PathIcon Classes="small" Data="{StaticResource Icon.Refresh}"/>
+                <PathIcon Classes="small" Data="{StaticResource Icon.XcanRefresh}" Foreground="{DynamicResource App.Beacon}"/>
               </Button>
             </Grid>
             <StackPanel Spacing="2" IsVisible="{Binding Regional.Enabled}">
-              <TextBlock Classes="metric" Text="{Binding Regional.Recent}" />
+              <TextBlock Classes="metric" Foreground="{DynamicResource App.Beacon}" Text="{Binding Regional.Recent}" />
               <TextBlock Text="{Binding Regional.Region, StringFormat='Repeaters heard in {0} · 24 h'}" TextWrapping="Wrap"/>
             </StackPanel>
             <TextBlock Classes="caption" Text="{Binding Regional.Summary}" TextWrapping="Wrap" />
             <WrapPanel>
-              <Button Classes="link" MinHeight="32" Margin="0,0,16,0" Content="{Binding Main.RegionLabel}"
+              <Button Classes="link" MinHeight="40" Margin="0,0,16,0" Content="{Binding Main.RegionLabel}"
                       ToolTip.Tip="{l:T 'Choose your Beacon region'}" Command="{Binding Main.ChangeRegionCommand}"/>
-              <Button Classes="link" MinHeight="32" Content="{l:T 'Repeaters'}" ToolTip.Tip="{l:T 'Browse regional repeaters'}"
+              <Button Classes="link" MinHeight="40" Content="{l:T 'Repeaters'}" ToolTip.Tip="{l:T 'Browse regional repeaters'}"
                       Command="{Binding Main.BrowseRegionCommand}" IsVisible="{Binding Regional.Enabled}"/>
             </WrapPanel>
           </StackPanel>

@@ -1,28 +1,50 @@
+using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MC1.Windows.ViewModels;
 
 namespace MC1.Windows.Views;
 
 public partial class ChatsView : UserControl
 {
+    public static readonly DirectProperty<ChatsView, bool> IsNarrowProperty =
+        AvaloniaProperty.RegisterDirect<ChatsView, bool>(nameof(IsNarrow), v => v.IsNarrow);
+    private bool _isNarrow;
+    public bool IsNarrow
+    {
+        get => _isNarrow;
+        private set => SetAndRaise(IsNarrowProperty, ref _isNarrow, value);
+    }
+
+    private ChatsViewModel? _vm;
+
     public ChatsView()
     {
         InitializeComponent();
-        void ApplyWidth()
+        void UpdateWidth() => Dispatcher.UIThread.Post(ApplyLayout);
+        AttachedToVisualTree += (_, _) =>
         {
-            var column = Split.ColumnDefinitions[0];
-            column.MinWidth = 232;
-            column.MaxWidth = Math.Clamp(Split.Bounds.Width - 410, 232, 470);
-            column.Width = new GridLength(Math.Clamp(AppHost.Core.Settings.Current.ChatSidebarWidth, column.MinWidth, column.MaxWidth));
-        }
-        void UpdateWidth() => Avalonia.Threading.Dispatcher.UIThread.Post(ApplyWidth);
-        AttachedToVisualTree += (_, _) => { AppHost.Core.Settings.Changed += UpdateWidth; ApplyWidth(); };
-        DetachedFromVisualTree += (_, _) => AppHost.Core.Settings.Changed -= UpdateWidth;
-        Split.SizeChanged += (_, _) => ApplyWidth();
+            AppHost.Core.Settings.Changed += UpdateWidth;
+            BindChats(DataContext as ChatsViewModel);
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            AppHost.Core.Settings.Changed -= UpdateWidth;
+            BindChats(null);
+        };
+        DataContextChanged += (_, _) =>
+        {
+            if (this.IsAttachedToVisualTree()) BindChats(DataContext as ChatsViewModel);
+        };
+        Split.SizeChanged += (_, _) => ApplyLayout();
+        ChatListPane.SizeChanged += (_, e) => FilterStrip.Classes.Set("wideFilters", e.NewSize.Width >= 395);
         void SaveWidth()
         {
+            if (IsNarrow) return;
             var width = Math.Round(Split.ColumnDefinitions[0].Width.Value);
             if (width >= 232 && width != AppHost.Core.Settings.Current.ChatSidebarWidth)
                 AppHost.Core.Settings.Update(s => s.ChatSidebarWidth = width);
@@ -43,12 +65,76 @@ public partial class ChatsView : UserControl
         }, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
+    private void BindChats(ChatsViewModel? vm)
+    {
+        if (_vm != null) _vm.PropertyChanged -= OnChatChanged;
+        _vm = vm;
+        if (vm == null) return;
+        vm.PropertyChanged += OnChatChanged;
+        ApplyLayout();
+    }
+
+    private void OnChatChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (IsNarrow && e.PropertyName == nameof(ChatsViewModel.Active)) ApplyLayout();
+    }
+
+    private void ApplyLayout()
+    {
+        var width = Split.Bounds.Width;
+        if (_vm == null || width <= 0) return;
+        IsNarrow = width < 760;
+        var listOnly = IsNarrow && _vm.Active == null;
+        ChatListPane.IsVisible = !IsNarrow || listOnly;
+        ThreadPane.IsVisible = !listOnly;
+        SidebarSplitter.IsVisible = !IsNarrow;
+        var column = Split.ColumnDefinitions[0];
+        column.MinWidth = IsNarrow ? 0 : 244;
+        column.MaxWidth = IsNarrow ? double.PositiveInfinity : Math.Min(width - 410, 470);
+        column.Width = IsNarrow
+            ? (listOnly ? new GridLength(1, GridUnitType.Star) : new GridLength(0))
+            : new GridLength(Math.Clamp(AppHost.Core.Settings.Current.ChatSidebarWidth, column.MinWidth, column.MaxWidth));
+        Split.ColumnDefinitions[1].Width = new GridLength(IsNarrow ? 0 : 8);
+        Split.ColumnDefinitions[2].Width = listOnly ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+    }
+
+    internal void BackToList()
+    {
+        if (!IsNarrow || _vm?.Active == null) return;
+        if (_vm.Active.InspectionOpen)
+        {
+            _vm.Active.CloseInspectionCommand.Execute(null);
+            return;
+        }
+        _vm.CloseActive();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ChatListPane.IsEffectivelyVisible && _vm?.Active == null) ConversationList.Focus();
+        }, DispatcherPriority.Background);
+    }
+
+    private void ClearChatSearch(object? sender, RoutedEventArgs e)
+    {
+        if (_vm == null) return;
+        _vm.Search = "";
+        ChatSearch.Focus();
+        e.Handled = true;
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && e.Key == Key.Escape && DataContext is ChatsViewModel { Active: { InspectionOpen: true } chat })
+        if (e.Handled || e.Key != Key.Escape) return;
+        if (ChatSearch.IsKeyboardFocusWithin && !string.IsNullOrEmpty(_vm?.Search))
+            ClearChatSearch(this, e);
+        else if (_vm?.Active is { InspectionOpen: true } chat)
         {
             chat.CloseInspectionCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (IsNarrow && _vm?.Active != null)
+        {
+            BackToList();
             e.Handled = true;
         }
     }

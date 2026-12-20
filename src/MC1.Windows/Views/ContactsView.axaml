@@ -7,22 +7,40 @@
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.ContactsView"
              x:DataType="vm:ContactsViewModel">
-  <Grid x:Name="Split" ColumnDefinitions="380,5,*">
-    <Border Classes="pane">
-      <Border.Styles>
-        <Style Selector="Button.icon">
-          <Setter Property="MinWidth" Value="32" />
-          <Setter Property="MinHeight" Value="32" />
-        </Style>
-        <Style Selector="ToggleButton.chip">
-          <Setter Property="MinHeight" Value="32" />
-        </Style>
-      </Border.Styles>
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.directorySegment">
+      <Setter Property="MinHeight" Value="36"/>
+      <Setter Property="CornerRadius" Value="18"/>
+      <Setter Property="Padding" Value="6,3"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleButton.directorySegment:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Chrome}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+    </Style>
+    <Style Selector="ToggleButton.directorySegment:checked">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="MinWidth" Value="42"/>
+      <Setter Property="MinHeight" Value="42"/>
+    </Style>
+    <Style Selector="ListBox.filterchips ListBoxItem">
+      <Setter Property="MinHeight" Value="33"/>
+      <Setter Property="CornerRadius" Value="17"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid x:Name="Split" ColumnDefinitions="380,10,*" Margin="12,6,12,12">
+    <Border x:Name="DirectoryPane" Classes="glass" ClipToBounds="True">
       <DockPanel>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="16,14,10,6">
-          <TextBlock Classes="pagetitle" Text="{l:T 'Contacts'}" VerticalAlignment="Center" />
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="18,10,10,7">
+          <TextBlock Classes="pagetitle" FontSize="28" FontWeight="Bold" LetterSpacing="-0.6" TextTrimming="CharacterEllipsis" Text="{l:T 'Contacts'}" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="icon" ToolTip.Tip="{l:T 'Sort'}" AutomationProperties.Name="{l:T 'Sort'}" IsVisible="{Binding IsContactsSegment}">
-            <PathIcon Data="{StaticResource Icon.SortVariant}" />
+            <PathIcon Data="{StaticResource Icon.SortVariant}" Foreground="{DynamicResource Glass.Ink}" />
             <Button.Flyout>
               <MenuFlyout>
                 <MenuItem Header="{l:T 'Last advert'}" ToggleType="Radio" IsChecked="{Binding SortByLastHeard, Mode=OneWay}"
@@ -37,40 +55,41 @@
             </Button.Flyout>
           </Button>
           <Button Grid.Column="2" Classes="icon" ToolTip.Tip="{l:T 'Share my contact (QR)'}" AutomationProperties.Name="{l:T 'Share my contact (QR)'}" Command="{Binding ShowMyCardCommand}">
-            <PathIcon Data="{StaticResource Icon.Qrcode}" />
+            <PathIcon Data="{StaticResource Icon.Qrcode}" Foreground="{DynamicResource Glass.Ink}" />
           </Button>
-          <Button Grid.Column="3" Classes="icon" ToolTip.Tip="{l:T 'Send advert'}" AutomationProperties.Name="{l:T 'Send advert'}">
-            <PathIcon Data="{StaticResource Icon.Broadcast}" />
-            <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{l:T 'Advertise to nearby nodes (zero hop)'}" Command="{Binding AdvertiseCommand}" CommandParameter="zero" />
-                <MenuItem Header="{l:T 'Advertise across the mesh (flood)'}" Command="{Binding AdvertiseCommand}" CommandParameter="flood" />
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
-          <Button Grid.Column="4" Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}">
-            <PathIcon Data="{StaticResource Icon.DotsVertical}" />
+          <Button Grid.Column="3" Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}">
+            <PathIcon Data="{StaticResource Icon.DotsHorizontal}" Foreground="{DynamicResource Glass.Ink}" />
             <Button.Flyout>
               <MenuFlyout>
                 <MenuItem Header="{l:T 'Add contact from link or code…'}" Command="{Binding AddContactCommand}" />
                 <MenuItem Header="{l:T 'Refresh from radio'}" Command="{Binding ResyncCommand}" />
+                <MenuItem Header="{l:T 'Send advert'}">
+                  <MenuItem Header="{l:T 'Advertise to nearby nodes (zero hop)'}" Command="{Binding AdvertiseCommand}" CommandParameter="zero" />
+                  <MenuItem Header="{l:T 'Advertise across the mesh (flood)'}" Command="{Binding AdvertiseCommand}" CommandParameter="flood" />
+                </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
           </Button>
         </Grid>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*" Margin="14,2,14,8">
-          <ToggleButton Classes="chip" Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{l:T 'Contacts'}"
-                        IsChecked="{Binding IsContactsSegment, Mode=OneWay}" Command="{Binding ShowContactsCommand}" Margin="0,0,3,0" />
-          <ToggleButton Classes="chip" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{l:T 'Discover'}"
-                        ToolTip.Tip="{l:T 'Nodes heard via adverts that aren\'t saved on your radio.'}"
-                        AutomationProperties.HelpText="{l:T 'Nodes heard via adverts that aren\'t saved on your radio.'}"
-                        IsChecked="{Binding IsDiscoverSegment, Mode=OneWay}" Command="{Binding ShowDiscoverCommand}" Margin="3,0,0,0" />
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="14,0,14,10">
+          <Border CornerRadius="22" Background="{DynamicResource Glass.Field}" Padding="3">
+            <Grid ColumnDefinitions="*,*">
+              <ToggleButton Classes="directorySegment" Content="{l:T 'Contacts'}"
+                            IsChecked="{Binding IsContactsSegment, Mode=OneWay}" Command="{Binding ShowContactsCommand}" />
+              <ToggleButton Classes="directorySegment" Grid.Column="1" Content="{l:T 'Discover'}"
+                            ToolTip.Tip="{l:T 'Nodes heard via adverts that aren\'t saved on your radio.'}"
+                            AutomationProperties.HelpText="{l:T 'Nodes heard via adverts that aren\'t saved on your radio.'}"
+                            IsChecked="{Binding IsDiscoverSegment, Mode=OneWay}" Command="{Binding ShowDiscoverCommand}" />
+            </Grid>
+          </Border>
+          <Button Grid.Column="1" Classes="icon" Width="42" Height="42" CornerRadius="21" Background="{DynamicResource App.BeaconTint}"
+                  ToolTip.Tip="{Binding BrowseBeaconLabel}" AutomationProperties.Name="{Binding BrowseBeaconLabel}" Command="{Binding BrowseBeaconCommand}">
+            <PathIcon Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
+          </Button>
         </Grid>
-
-        <Button DockPanel.Dock="Top" Classes="link" Content="{Binding BrowseBeaconLabel}" Margin="14,0,14,4" MinHeight="30" Command="{Binding BrowseBeaconCommand}" />
         <!-- Contacts segment -->
         <DockPanel IsVisible="{Binding IsContactsSegment}">
-          <TextBox DockPanel.Dock="Top" Watermark="{l:T 'Search name or key'}" AutomationProperties.Name="{l:T 'Search name or key'}" Text="{Binding Search}" Margin="14,0,14,4">
+          <TextBox DockPanel.Dock="Top" Watermark="{l:T 'Search name or key'}" AutomationProperties.Name="{l:T 'Search name or key'}" Text="{Binding Search}" Margin="14,0,14,6" MinHeight="42" CornerRadius="21" Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Hairline}">
             <TextBox.InnerLeftContent>
               <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
             </TextBox.InnerLeftContent>
@@ -116,11 +135,11 @@
                       </MenuItem>
                     </ContextMenu>
                   </Grid.ContextMenu>
-                  <ctl:Avatar Size="36" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
-                  <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                  <ctl:Avatar Size="42" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
+                  <StackPanel Grid.Column="1" Margin="12,0,6,0" Spacing="2" VerticalAlignment="Center">
                     <Grid ColumnDefinitions="Auto,*">
                       <PathIcon Classes="tiny" Margin="0,0,4,0" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     </Grid>
                     <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                   </StackPanel>
@@ -184,9 +203,9 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:DiscoveredRow">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <ctl:Avatar Size="36" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" Opacity="0.85" />
-                  <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                  <ctl:Avatar Size="42" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" Opacity="0.85" />
+                  <StackPanel Grid.Column="1" Margin="12,0,6,0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -214,17 +233,27 @@
 
     <GridSplitter Grid.Column="1" x:Name="ResizeList" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
                   Background="Transparent" HorizontalAlignment="Stretch" ToolTip.Tip="Resize contact list"/>
-    <Panel Grid.Column="2">
-      <ContentControl Content="{Binding Detail}" />
-      <Button Classes="icon" Command="{Binding CloseInspectorCommand}" Margin="0,8,12,0"
-              IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalAlignment="Right" VerticalAlignment="Top"
-              ToolTip.Tip="Close contact details (Esc)" AutomationProperties.Name="Close contact details">
-        <PathIcon Classes="small" Data="{StaticResource Icon.Close}"/>
+    <DockPanel x:Name="ProfilePane" Grid.Column="2">
+      <Button x:Name="BackToContacts" Classes="link" DockPanel.Dock="Top" MinHeight="42" Padding="10,0"
+              Command="{Binding CloseInspectorCommand}" Foreground="{DynamicResource Glass.Ink}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Classes="small" Data="{StaticResource Icon.ChevronLeft}"/>
+          <TextBlock Text="{l:T 'Contacts'}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+        </StackPanel>
       </Button>
-      <StackPanel IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
-        <PathIcon Classes="large" Data="{StaticResource Icon.AccountMultipleOutline}" Foreground="{DynamicResource App.TextTertiary}" HorizontalAlignment="Center" />
-        <TextBlock Classes="secondary" Text="{l:T 'Select a contact to see details.'}" HorizontalAlignment="Center" />
-      </StackPanel>
-    </Panel>
+      <Panel>
+        <ContentControl x:Name="ProfileContent" Content="{Binding Detail}" />
+        <Button x:Name="CloseProfile" Classes="icon" Command="{Binding CloseInspectorCommand}"
+                Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1" CornerRadius="24" Margin="0,8,10,0"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
+                ToolTip.Tip="Close contact details (Esc)" AutomationProperties.Name="Close contact details">
+          <PathIcon Classes="small" Data="{StaticResource Icon.Close}"/>
+        </Button>
+        <StackPanel IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+          <PathIcon Classes="large" Data="{StaticResource Icon.AccountMultipleOutline}" Foreground="{DynamicResource App.TextTertiary}" HorizontalAlignment="Center" />
+          <TextBlock Classes="secondary" Text="{l:T 'Select a contact to see details.'}" HorizontalAlignment="Center" />
+        </StackPanel>
+      </Panel>
+    </DockPanel>
   </Grid>
 </UserControl>

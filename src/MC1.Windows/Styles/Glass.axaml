@@ -1,0 +1,116 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- A single colour field under the workspace lets adjacent sheets share the same light.
+       Chrome is intentionally denser, for text that can overlap arbitrary map imagery. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <LinearGradientBrush x:Key="Glass.Thread" StartPoint="14%,0%" EndPoint="78%,100%">
+        <GradientStop Offset="0" Color="#9D0B1932" />
+        <GradientStop Offset=".57" Color="#A0081327" />
+        <GradientStop Offset="1" Color="#73091127" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Tab" StartPoint="0%,0%" EndPoint="25%,100%">
+        <GradientStop Offset="0" Color="#A074B8FC"/>
+        <GradientStop Offset=".18" Color="#763479D5"/>
+        <GradientStop Offset="1" Color="#573478BD"/>
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="Glass.Field" Color="#5C0A1429" />
+      <SolidColorBrush x:Key="Glass.Selection" Color="#524381EF" />
+      <SolidColorBrush x:Key="Glass.Ink" Color="#92CAFF" />
+      <SolidColorBrush x:Key="Glass.Blue" Color="#0764DC" />
+      <SolidColorBrush x:Key="Glass.Hairline" Color="#2ECADEF9" />
+      <LinearGradientBrush x:Key="Glass.Panel" StartPoint="0%,0%" EndPoint="94%,100%">
+        <GradientStop Offset="0" Color="#BB314666" />
+        <GradientStop Offset="0.42" Color="#C3182942" />
+        <GradientStop Offset="1" Color="#B81C253E" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Chrome" StartPoint="0%,0%" EndPoint="76%,100%">
+        <GradientStop Offset="0" Color="#EF364966" />
+        <GradientStop Offset=".45" Color="#EA22344F" />
+        <GradientStop Offset="1" Color="#E818243F" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Rim" StartPoint="0%,0%" EndPoint="74%,100%">
+        <GradientStop Offset="0" Color="#92E0FCFF" />
+        <GradientStop Offset=".32" Color="#36A5CBEF" />
+        <GradientStop Offset=".69" Color="#196C98DD" />
+        <GradientStop Offset="1" Color="#57B4D6FC" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Sky" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0" Color="#123658" />
+        <GradientStop Offset=".28" Color="#102747" />
+        <GradientStop Offset=".56" Color="#0A1429" />
+        <GradientStop Offset=".84" Color="#171F46" />
+        <GradientStop Offset="1" Color="#37265F" />
+      </LinearGradientBrush>
+      <RadialGradientBrush x:Key="Glass.Light" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+        <GradientStop Offset="0" Color="#A51ECBD1" />
+        <GradientStop Offset="1" Color="#00108EA6" />
+      </RadialGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Tide" StartPoint="12%,0%" EndPoint="63%,100%">
+        <GradientStop Offset="0" Color="#A153A9FB" />
+        <GradientStop Offset=".24" Color="#794849C8" />
+        <GradientStop Offset=".58" Color="#7D143F89" />
+        <GradientStop Offset="1" Color="#22071E41" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Swell" StartPoint="0%,50%" EndPoint="100%,90%">
+        <GradientStop Offset="0" Color="#AB116596" />
+        <GradientStop Offset=".38" Color="#95163B85" />
+        <GradientStop Offset=".65" Color="#72232265" />
+        <GradientStop Offset="1" Color="#A25F3E93" />
+      </LinearGradientBrush>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <LinearGradientBrush x:Key="Glass.Thread" StartPoint="14%,0%" EndPoint="78%,100%">
+        <GradientStop Offset="0" Color="#6EF6FAFF"/>
+        <GradientStop Offset="1" Color="#8DEDF5FF"/>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Tab" StartPoint="0%,0%" EndPoint="25%,100%">
+        <GradientStop Offset="0" Color="#EBFFFFFF"/>
+        <GradientStop Offset=".32" Color="#C1C7E4FF"/>
+        <GradientStop Offset="1" Color="#BBAFD6FF"/>
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="Glass.Field" Color="#7AD9E5F5" />
+      <SolidColorBrush x:Key="Glass.Selection" Color="#AFBEDBFF" />
+      <SolidColorBrush x:Key="Glass.Ink" Color="#004EAE" />
+      <SolidColorBrush x:Key="Glass.Blue" Color="#005ED4" />
+      <SolidColorBrush x:Key="Glass.Hairline" Color="#325675A6" />
+      <LinearGradientBrush x:Key="Glass.Panel" StartPoint="0%,0%" EndPoint="95%,100%">
+        <GradientStop Offset="0" Color="#DFFFFFFF" />
+        <GradientStop Offset=".52" Color="#B8F4FAFF" />
+        <GradientStop Offset="1" Color="#B8F9F8FF" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Chrome" StartPoint="0%,0%" EndPoint="76%,100%">
+        <GradientStop Offset="0" Color="#FAFFFFFF" />
+        <GradientStop Offset=".6" Color="#EEF4F8FF" />
+        <GradientStop Offset="1" Color="#E6F8FAFF" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Rim" StartPoint="0%,0%" EndPoint="74%,100%">
+        <GradientStop Offset="0" Color="#FFFFFFFF" />
+        <GradientStop Offset=".35" Color="#C0FFFFFF" />
+        <GradientStop Offset=".76" Color="#4EA0B9D6" />
+        <GradientStop Offset="1" Color="#EBFFFFFF" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Sky" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0" Color="#B1DBFA" />
+        <GradientStop Offset=".35" Color="#E4F1FF" />
+        <GradientStop Offset=".68" Color="#D4E6FF" />
+        <GradientStop Offset="1" Color="#D3C2FA" />
+      </LinearGradientBrush>
+      <RadialGradientBrush x:Key="Glass.Light" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+        <GradientStop Offset="0" Color="#B372F8ED" />
+        <GradientStop Offset="1" Color="#0088F6F9" />
+      </RadialGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Tide" StartPoint="12%,0%" EndPoint="63%,100%">
+        <GradientStop Offset="0" Color="#A0FFFFFF" />
+        <GradientStop Offset=".4" Color="#6DA8C8FF" />
+        <GradientStop Offset="1" Color="#89B0CCFC" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Glass.Swell" StartPoint="0%,40%" EndPoint="100%,90%">
+        <GradientStop Offset="0" Color="#ACEAFBFF" />
+        <GradientStop Offset=".38" Color="#ADABD7FF" />
+        <GradientStop Offset=".72" Color="#847E9EF5" />
+        <GradientStop Offset="1" Color="#90D39AED" />
+      </LinearGradientBrush>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

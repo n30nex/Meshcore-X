@@ -6,7 +6,7 @@
         x:DataType="vm:MainWindowViewModel"
         Title="MeshCore-XCAN"
         Icon="/Assets/Xcan.ico"
-        Width="1280" Height="820" MinWidth="720" MinHeight="540"
+        Width="1280" Height="820" MinWidth="520" MinHeight="540"
         WindowStartupLocation="CenterScreen">
   <!-- The shell (rebuilt when the language changes); overlays and the start-up animation are added on top. -->
   <Grid x:Name="Root">

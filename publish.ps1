@@ -4,7 +4,7 @@ param([string[]]$Runtimes = @("win-arm64", "win-x64"))
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $version = ([xml](Get-Content -LiteralPath "$root\Directory.Build.props" -Raw)).Project.PropertyGroup[0].Version
-$name = if ($version -like '1.5.0-xcan.preview.*') { 'MeshCore-XCAN-1.5-Preview' } else { 'MeshCore-XCAN' }
+$name = if ($version -like '1.5.0-xcan.preview.*') { 'MeshCore-XCAN-1.5-Preview-2' } else { 'MeshCore-XCAN' }
 New-Item -ItemType Directory -Force -Path "$root\dist" | Out-Null
 foreach ($rid in $Runtimes) {
     $out = "$root\artifacts\$rid"

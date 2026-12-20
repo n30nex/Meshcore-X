@@ -161,8 +161,8 @@ public partial class MainWindow : Window
         _overlayHosts.Add(host);
         var card = new Border
         {
-            Width = width,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            MaxWidth = width,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             Margin = new Thickness(16),
             Child = new ScrollViewer { Content = host },
