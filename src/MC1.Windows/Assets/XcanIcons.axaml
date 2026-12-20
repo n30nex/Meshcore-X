@@ -23,16 +23,10 @@
     Q14.4 21.5 13.6 21.5Q12.8 21.5 12.5 20.5L10 7L8 12.1Q7.7 13 6.9 13H2Q1 13 1 12Q1 11 2 11Z
   </StreamGeometry>
 
-  <!-- Route playback, A/B comparison, terrain and the three other map presets. -->
+  <!-- Route playback, terrain and the three other map presets. -->
   <StreamGeometry x:Key="Icon.XcanReplay">
     M4.5 5.8A10 10 0 1 1 2 13H4.2A7.8 7.8 0 1 0 6.2 7.2L9.4 10H2V3.5Z
     M10 7.8L17 12L10 16.2Z
-  </StreamGeometry>
-  <StreamGeometry x:Key="Icon.XcanCompare">
-    M8.3 6H18L15 3L16.5 1.5L22 7L16.5 12.5L15 11L18 8H8.3A3.5 3.5 0 1 1 8.3 6Z
-    M3.5 7A1.5 1.5 0 1 0 6.5 7A1.5 1.5 0 1 0 3.5 7Z
-    M15.7 18H6L9 21L7.5 22.5L2 17L7.5 11.5L9 13L6 16H15.7A3.5 3.5 0 1 1 15.7 18Z
-    M17.5 17A1.5 1.5 0 1 0 20.5 17A1.5 1.5 0 1 0 17.5 17Z
   </StreamGeometry>
   <StreamGeometry x:Key="Icon.XcanTerrain">
     M1 19L8 5Q9 3.1 10 5L14 13L16 9Q17 7.1 18 9L23 19Q23.6 21 22 21H2Q.4 21 1 19Z

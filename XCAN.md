@@ -26,30 +26,30 @@ Décompressez le fichier ZIP et lancez **MeshCore-XCAN-x64.exe**. Choisissez la 
 
 La suggestion par IP est facultative. Elle envoie une requête à **ipwho.is**, qui voit votre adresse IP publique. Seul le code régional confirmé est enregistré par XCAN. Vous pouvez aussi choisir votre région manuellement ou ignorer cette étape.
 
-Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Dans **Public** ou un canal à mot-clic comme **#ykf**, sélectionnez un message pour voir les réceptions, la carte et la chronologie. Choisissez **Compare** puis **View on map** pour comparer deux trajets.
+Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDATA%\MeshCore-XCAN` et décompressez la nouvelle version dans un autre dossier. Votre profil XCAN sera réutilisé. Dans **Public** ou un canal à mot-clic comme **#ykf**, sélectionnez un message pour voir les réceptions, la carte et la chronologie. Sélectionnez une réception pour afficher les relais dans l’ordre et mettre le trajet en évidence sur la carte.
 
 ## What's new in 1.5
 
 - **Glass layout** adapts to the window. On a narrow screen, use the back arrow to return from a conversation or contact. Ctrl+B switches the floating navigation labels. The Map controls can collapse to give you more room.
-- **Reception** puts local repeats and Beacon reports together. Pick a timeline entry to highlight its route, filter by receiver, or compare two reports. Use **Radio details** for signal and path data.
+- **Reception** shows local copies and Beacon reports. Choose a source to filter the timeline, then select an arrival to expand its route. Signal readings are available in the details view.
 - **Contacts** bring together recent receptions, typical signal and frequent routes. Open a known relay from the timeline to inspect its profile.
 - **Radio and Beacon** brings connection, battery and clock status together with the region picker. Compatible firmware offers a radio buzzer switch.
 - **Background** in Settings offers an animated Canadaverse horizon, a still horizon and glass waves. The animation reuses frames and pauses when hidden. Chat refreshes, history search and map updates also do less work in the background.
 
 ## Finding your way around
 
-- **Home** opens by default. See traffic totals, active final-hop repeaters, routes and the local activity map. The totals cover the last 24 hours. Choose **Settings → General → Open Home on startup** to start in Chats instead. **Ctrl+0** opens Home. The existing Ctrl+1 through Ctrl+6 shortcuts are unchanged.
+- **Home** shows the radio, battery, 24-hour totals, local map, active repeaters and recent routes. Up to four unmuted conversations appear with unread chats first. Choose a conversation to open it. **Settings → General → Open Home on startup** controls the startup page. **Ctrl+0** opens Home.
 - **Connect → Demo → Start demo radio** lets you try the interface with simulated activity while another installation uses your hardware.
 - **Ctrl+K** searches pages, settings, contacts, known repeaters, channels, rooms and up to 5,000 recent messages per visible conversation. Use the arrow keys and Enter to jump to a result. Esc clears the search. Typing does not query Beacon.
-- **Chats** groups pinned chats, channels, direct messages and rooms. Click a group heading to collapse it. Right-click a channel message for replay, relay inspection or diagram export when enough data is available.
+- **Chats** groups pins, channels, direct messages and rooms. Choose a group heading to collapse it. Select a message or its numeric badge to see Reception.
 - **Contacts** shows the latest three incoming advert paths and up to 24 SNR readings from the last 50 local receptions over seven days. Select **Load Beacon** to check the public record. An unresolved relay is marked with a question mark.
-- **Map** combines 24-hour RX heat, recent live traffic, two selected routes and regional Beacon repeaters. **Fit layers** frames the visible data. Compare two receptions of the same message from Chats when you need an exact packet match.
+- **Map** combines RX heat, live traffic, one selected route and regional repeaters. Select **Paths** and pick a recent path to follow its hops. **Fit layers** frames visible data.
 - **Settings → Workspace** controls Advanced mode, text size, spacing, compact layout, tab labels and accent colour. Resize panels by dragging their divider. The app remembers window size, position and map view. **Settings → Notifications** includes per-channel levels, mentions, favourite contacts and quiet hours in local time.
 - Select the radio at the top right to check the latest sync or reconnect using its saved connection. Choose **Connect** to select a different radio.
 
 Home and the regional map layer can fetch a regional repeater sample while open, with a five-minute refresh interval. The activity map follows the map preview preference. Local contact history and search stay on this PC.
 
-## Compare messages in Public and hashtag channels
+## View receptions in Public and hashtag channels
 
 Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hashtag channel such as **#ykf**, **#test** or **#sstv**. Click a message or its receiver count to open the reception panel. Local paths are available even when Beacon has no report.
 
@@ -57,11 +57,10 @@ Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hash
 2. **Paths** maps known positions. Green marks your radio and blue marks Beacon stations. Missing positions leave gaps. Click the map for replay.
 3. **Timeline** shows each recorded arrival in local time, with the repeaters in path order. Intermediate repeaters have no individual timestamps unless they also report a reception. Receiver clocks can differ.
 
-Use **Compare** to pick two arrivals. Select **Full comparison** for details. On narrow screens close Reception to return to chat.
+Select any timeline row to display the sender, ordered relays and receiver. Select it again to collapse the route. Missing locations leave gaps on the map, but the recorded hops remain available in the list. On narrow screens close Reception to return to chat.
 
 - **Replay** animates the recorded routes. Hop timing is illustrative. Switch to **Route list** for missing positions. Gaps stay unconnected on the map.
 - **View on map** distinguishes the paths in solid blue and dashed orange. Verified shared links appear in green. Local estimates are optional and never count as verified matches.
-- **Preview Discord PNG** creates a diagram with temporary relay numbers. It omits positions, station names, keys, exact timestamps and chat text. You can include a rounded arrival difference. Check whether the hop pattern is recognizable before sharing. The app saves the PNG locally.
 
 XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf** leaves that setting unchanged. The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies each packet locally using the current channel key and matches a packet hash and nearby reception time. Messages need a matching RX capture, including an echo for outgoing messages. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
 

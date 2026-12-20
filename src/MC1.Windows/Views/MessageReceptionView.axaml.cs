@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using MC1.Windows.ViewModels;
 
@@ -30,5 +31,17 @@ public partial class MessageReceptionView : UserControl
             }, DispatcherPriority.Loaded);
         };
         SizeChanged += (_, e) => Excerpt.IsVisible = e.NewSize.Height >= 340;
+    }
+
+    private void OnArrivalClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ReceptionRow row, Parent: StackPanel entry }) return;
+        // Reveal the opened route, keeping the selected row visible for a long path.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (entry.DataContext != row || DataContext is not MessageReceptionViewModel vm || vm.Selected != row) return;
+            var height = Math.Min(entry.Bounds.Height, DetailsScroll.Viewport.Height);
+            entry.BringIntoView(new Rect(0, 0, entry.Bounds.Width, height));
+        }, DispatcherPriority.Loaded);
     }
 }

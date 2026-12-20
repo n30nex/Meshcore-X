@@ -47,8 +47,8 @@
           <Binding Path="!Search.IsOpen"/><Binding Path="!ConnectionOpen"/>
         </MultiBinding>
       </DockPanel.IsEnabled>
-      <Grid x:Name="Header" DockPanel.Dock="Top" Height="60" Margin="16,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto">
-        <Image x:Name="BrandMark" Source="/Assets/Xcan.png" Width="36" Height="36" Margin="0,0,10,0"/>
+      <Grid x:Name="Header" DockPanel.Dock="Top" Height="54" Margin="16,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto">
+        <Image x:Name="BrandMark" Source="/Assets/Xcan.png" Width="32" Height="32" Margin="0,0,10,0"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <TextBlock x:Name="FullName" Text="MeshCore-XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
           <TextBlock x:Name="ShortName" IsVisible="False" Text="XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>

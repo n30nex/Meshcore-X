@@ -76,7 +76,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public ObservableCollection<string> QuickEmoji { get; } = new();
 
     [ObservableProperty] private string _title = "";
-    [ObservableProperty] private string _subtitle = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HeaderSubtitle))] private string _subtitle = "";
+    public string HeaderSubtitle => AdvancedMode || IsRoom ? Subtitle : Subtitle.Split(" · ", 2)[0];
     [ObservableProperty] private string _avatarText = "";
     [ObservableProperty] private string _avatarColor = "#2463EB";
     [ObservableProperty] private string _iconKey = "Icon.Account";
@@ -107,7 +108,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public event Action<MessageItemViewModel>? RevealRequested;
     public MessageItemViewModel? SearchMatch { get; private set; }
 
-    [ObservableProperty] private bool _advancedMode;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HeaderSubtitle))] private bool _advancedMode;
     [ObservableProperty] private double _chatFontSize;
     [ObservableProperty] private Avalonia.Thickness _bubbleMargin;
     [ObservableProperty] private double _receptionPanelWidth;
@@ -237,7 +238,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         else if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {
             if (saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
-                _ = InspectMessage(selected, InspectionAction.Paths);
+                _ = OpenReception(selected);
             ReadingRestored?.Invoke();
         }
     }

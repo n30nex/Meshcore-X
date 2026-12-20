@@ -26,4 +26,9 @@
     <DefineConstants>$(DefineConstants);XCAN_15_PREVIEW</DefineConstants>
     <Product>MeshCore-XCAN 1.5 Preview 3</Product>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Preview16)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_16_PREVIEW</DefineConstants>
+    <Version>1.6.0-xcan.preview.1</Version>
+    <Product>MeshCore-XCAN 1.6 Preview 1</Product>
+  </PropertyGroup>
 </Project>

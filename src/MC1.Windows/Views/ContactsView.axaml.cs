@@ -31,6 +31,8 @@ public partial class ContactsView : UserControl
             divider.Width = new GridLength(compact ? 0 : 10);
             detail.Width = ProfilePane.IsVisible ? GridLength.Star : new GridLength(0);
         }
+        // The list can be narrow even on a large display after dragging the divider.
+        DirectoryPane.SizeChanged += (_, e) => DirectoryPane.Classes.Set("slim", e.NewSize.Width < 370);
         Split.SizeChanged += (_, _) => LayoutPanes();
         ProfileContent.PropertyChanged += (_, e) =>
         {

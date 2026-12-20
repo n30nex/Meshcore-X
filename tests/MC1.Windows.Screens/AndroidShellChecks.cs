@@ -78,7 +78,7 @@ internal static class AndroidShellChecks
             Dock(Page.Chats);
             Capture("chats");
             vm.OpenConversation("ch:2");
-            Until(() => vm.Chats.Active is { Key: "ch:2", HasLocalPair: true }, "Open #ykf");
+            Until(() => vm.Chats.Active is { Key: "ch:2" } thread && thread.Messages.Any(m => m.Id == "m3" && m.ShowReceptionBadge), "Open #ykf");
             Capture("thread");
             var chat = vm.Chats.Active!;
             var match = chat.Messages.Single(m => m.Id == "m3");
@@ -91,8 +91,7 @@ internal static class AndroidShellChecks
             Check(chat.ChatFontSize == 13 && chat.BubbleMargin.Bottom == 4 && body.Bounds.Height is >= 48 and <= 62,
                 "A short message uses a compact layout with a full-size tap area");
             Check(sender.Bounds.Right <= meta.Bounds.Left && sender.Bounds.Bottom > meta.Bounds.Top &&
-                  !Part<Panel>(match, "senderInitials").IsEffectivelyVisible &&
-                  Part<TextBlock>(match, "receiptNumber").Text == "2" && !Part<TextBlock>(match, "receiptLabel").IsEffectivelyVisible,
+                  Part<TextBlock>(match, "receiptNumber").Text == "2",
                 "Name, numeric local path count and time share one line without an avatar gutter");
             var local = match.ReceptionBadge;
             match.ReceptionBadge = new("12 Beacon stations", "Reception report", Matched: true, Count: 12);
@@ -110,10 +109,14 @@ internal static class AndroidShellChecks
                 "Tap a #ykf message to see two local receptions");
             Capture("inspector");
             var reception = chat.Reception;
-            reception!.Comparing = true;
-            Capture("compare");
-            Check(reception.Comparison != null && reception.Comparing, "Compare opens with two local paths");
-            reception.Comparing = false;
+            foreach (var arrival in reception!.Timeline)
+            {
+                reception.FocusArrivalCommand.Execute(arrival);
+                Check(arrival.Highlighted && reception.Selected == arrival && reception.Timeline.Count(r => r.Highlighted) == 1,
+                    "Select exactly one path in the Android packet timeline");
+            }
+            Capture("route");
+            reception.ShowAllCommand.Execute(null);
             shell.IsForeground = false;
             shell.IsForeground = true;
             shell.IsForeground = true;

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Home puts unread conversations first, with shortcuts to recent chats, individual routes and repeater history.
+- Compact chat rows and reception counts now work on Windows, macOS, Linux and Android.
+- Select a local or Beacon arrival in the packet timeline to expand its route and highlight it on the map. This replaces the two-route comparison and its diagram export.
+- The map’s Paths tool follows one route at a time.
+
 ## 1.4.0-xcan.1
 
 - Select a message in Public or a standard hashtag channel to see local repeats, Beacon stations, a route map and the arrival timeline alongside chat. Compare two receptions and preview an anonymous diagram with a channel-neutral caption.

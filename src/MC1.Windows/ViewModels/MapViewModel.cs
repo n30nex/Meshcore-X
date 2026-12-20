@@ -567,6 +567,11 @@ public sealed partial class MapViewModel : ViewModelBase
     private Task InspectPath() => Guard(async () =>
     {
         if (_pathForInspection is { } route) { await MapLabTools.InspectAsync([route]); return; }
+        if (ShowRecentPaths)
+        {
+            if (HasRecentRoute && SelectedRoute is { } selection) await MapLabTools.InspectAsync([selection.Route]);
+            return;
+        }
         if (Core.RadioId is not { } id)
         {
             _main.ShowToast("No saved radio", "Select a radio with RX history, or open a path on the map.");

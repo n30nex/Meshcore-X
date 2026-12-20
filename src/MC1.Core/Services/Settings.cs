@@ -362,7 +362,9 @@ public sealed class SecretStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_15_PREVIEW
+#if XCAN_16_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-16Preview1";
+#elif XCAN_15_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-15Preview3";
 #elif XCAN_MAP_LAB
     public const string ProfileName = "MeshCore-XCAN-MapLab";

@@ -30,7 +30,7 @@ internal static class ChatReadingChecks
         }
         Open("ch:3");
         var chat = main.Chats.Active!;
-        chat.CompareBeaconCommand.Execute(chat.Messages[15]);
+        chat.OpenReceptionCommand.Execute(chat.Messages[15]);
         pump(200);
         var view = Viewer();
         view.Offset = new Vector(0, 415);

@@ -8,8 +8,8 @@
              x:Class="MC1.Windows.Views.ChatsView"
              x:DataType="vm:ChatsViewModel">
   <UserControl.Styles>
-    <Style Selector="TextBlock.personTitle"><Setter Property="FontSize" Value="15"/></Style>
-    <Style Selector="ctl|Avatar.listAvatar"><Setter Property="Size" Value="43"/></Style>
+    <Style Selector="TextBlock.personTitle"><Setter Property="FontSize" Value="14"/></Style>
+    <Style Selector="ctl|Avatar.listAvatar"><Setter Property="Size" Value="38"/></Style>
     <Style Selector="views|MobileShell ctl|Avatar.listAvatar"><Setter Property="Size" Value="36"/></Style>
     <Style Selector="Button.chatAction, TextBox#ChatSearch">
       <Setter Property="MinWidth" Value="42"/>
@@ -19,7 +19,15 @@
     <Style Selector="Button.chatSection">
       <Setter Property="MinHeight" Value="40"/>
     </Style>
-    <Style Selector="TextBlock.filterName"><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="TextBlock.filterName, ListBox.chatlist TextBlock.caption"><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="ListBox.chatlist ListBoxItem">
+      <Setter Property="Padding" Value="8,5"/>
+      <Setter Property="Margin" Value="4,1"/>
+      <Setter Property="MinHeight" Value="52"/>
+    </Style>
+    <Style Selector="Border.badge.unread">
+      <Setter Property="BoxShadow" Value="0 0 9 1 #554A9EFF"/>
+    </Style>
     <Style Selector="Border.initialChats"><Setter Property="IsVisible" Value="False"/></Style>
     <Style Selector="views|MobileShell Border.initialChats"><Setter Property="IsVisible" Value="True"/></Style>
     <Style Selector="ListBox#FilterStrip">
@@ -36,7 +44,8 @@
       </Setter>
     </Style>
     <Style Selector="ListBox#FilterStrip ListBoxItem">
-      <Setter Property="Padding" Value="6,4" />
+      <Setter Property="Padding" Value="4,3" />
+      <Setter Property="Margin" Value="0"/>
       <Setter Property="CornerRadius" Value="18" />
       <Setter Property="MinHeight" Value="36" />
       <Setter Property="Background" Value="Transparent" />
@@ -72,17 +81,14 @@
       <Setter Property="Padding" Value="1,3"/>
       <Setter Property="Margin" Value="0"/>
     </Style>
-    <Style Selector="views|MobileShell ListBox#FilterStrip TextBlock.filterName">
-      <Setter Property="FontSize" Value="12"/>
-    </Style>
   </UserControl.Styles>
   <Grid x:Name="Split" ColumnDefinitions="310,8,*" Margin="12,6,12,12">
     <!-- Conversation list -->
     <Border x:Name="ChatListPane" Classes="glass" ClipToBounds="True" Padding="2,0,2,8">
       <DockPanel>
-        <Grid DockPanel.Dock="Top" x:Name="ListHeading" ColumnDefinitions="*,Auto,Auto" Margin="16,11,10,9">
+        <Grid DockPanel.Dock="Top" x:Name="ListHeading" ColumnDefinitions="*,Auto,Auto" Margin="14,6,8,5">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" ToolTip.Tip="{Binding UnreadSummary}">
-            <TextBlock x:Name="ListTitle" Text="{l:T 'Chats'}" FontSize="28" FontWeight="Bold" LetterSpacing="-0.6" VerticalAlignment="Center" />
+            <TextBlock x:Name="ListTitle" Text="{l:T 'Chats'}" FontSize="23" FontWeight="Bold" LetterSpacing="-0.6" VerticalAlignment="Center" />
             <Border Classes="badge unread" Height="22" CornerRadius="11" Padding="7,0" Background="{DynamicResource Glass.Blue}" VerticalAlignment="Center"
                     IsVisible="{Binding TotalUnread, Converter={x:Static conv:PositiveConverter.Instance}}">
               <TextBlock Text="{Binding TotalUnread}" FontSize="12" />
@@ -98,7 +104,7 @@
             <PathIcon Data="{StaticResource Icon.Plus}" Foreground="{DynamicResource Glass.Ink}" Width="20" Height="20"/>
           </Button>
         </Grid>
-        <TextBox x:Name="ChatSearch" DockPanel.Dock="Top" Margin="10,2,10,10" Padding="10,6"
+        <TextBox x:Name="ChatSearch" DockPanel.Dock="Top" Margin="10,1,10,6" Padding="10,6"
                  VerticalContentAlignment="Center" Background="{DynamicResource Glass.Field}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Hairline}"
                  Watermark="Search chats" AutomationProperties.Name="Search chats" Text="{Binding Search}">
           <TextBox.InnerLeftContent>
@@ -186,12 +192,12 @@
                     </ContextMenu>
                   </Grid.ContextMenu>
                   <ctl:Avatar Classes="listAvatar" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
-                  <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Spacing="3">
+                  <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="2">
                     <DockPanel>
                       <PathIcon DockPanel.Dock="Right" Classes="tiny" Data="{StaticResource Icon.BellOffOutline}" Foreground="{DynamicResource App.TextTertiary}" IsVisible="{Binding IsMuted}" />
                       <TextBlock Text="{Binding Title}" Classes="chattitle personTitle" TextTrimming="CharacterEllipsis" Classes.unread="{Binding HasUnreadActive}" />
                     </DockPanel>
-                    <TextBlock Text="{Binding Preview}" Classes="caption" FontSize="13" TextTrimming="CharacterEllipsis" MaxLines="1" Classes.unreadpreview="{Binding HasUnreadActive}" />
+                    <TextBlock Text="{Binding Preview}" Classes="caption" TextTrimming="CharacterEllipsis" MaxLines="1" Classes.unreadpreview="{Binding HasUnreadActive}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="4">
                     <TextBlock Text="{Binding TimeText}" Classes="tertiary" HorizontalAlignment="Right" Classes.unreadtime="{Binding HasUnreadActive}" />
@@ -235,23 +241,12 @@
     <Panel x:Name="ThreadPane" Grid.Column="2">
       <ContentControl Content="{Binding Active}" />
       <Border IsVisible="{Binding Active, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" Margin="18"
-              MaxWidth="750" Classes="glass" ClipToBounds="True">
-        <StackPanel>
-          <Grid Height="188" Background="#080E12" ClipToBounds="True">
-            <Image Source="/Assets/XcanHorizon.png" Stretch="UniformToFill"/>
-            <Border Background="#75000D14" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="0,8,8,0" Padding="20,12">
-              <StackPanel Spacing="4">
-                <TextBlock Text="CANADAVERSE" Foreground="#71DFED" FontSize="11" LetterSpacing="2" FontWeight="Bold"/>
-                <TextBlock Text="MeshCore-XCAN" FontSize="26" FontWeight="Bold" Foreground="#EFFFF7"/>
-              </StackPanel>
-            </Border>
-            <Border VerticalAlignment="Bottom" Height="2" Classes="spectrum"/>
-          </Grid>
-          <StackPanel Margin="20,16" Spacing="14">
-            <TextBlock Text="{l:T 'Select a conversation to start messaging.'}" IsVisible="{Binding !IsEmpty}" TextWrapping="Wrap"/>
-            <TextBlock Text="{l:T 'Explore nearby repeaters before you connect a radio.'}" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap"/>
-            <Button Content="{l:T 'Browse regional repeaters'}" Classes="xcan" Command="{Binding BrowseRegionCommand}"/>
-          </StackPanel>
+              MaxWidth="380" Classes="glass" Padding="22">
+        <StackPanel Spacing="14" HorizontalAlignment="Center">
+          <PathIcon Data="{StaticResource Icon.ChatOutline}" Width="32" Height="32" Foreground="{DynamicResource App.Beacon}" HorizontalAlignment="Center"/>
+          <TextBlock Text="{l:T 'Select a conversation to start messaging.'}" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding !IsEmpty}"/>
+          <Button Content="{l:T 'New chat'}" Classes="accent" HorizontalAlignment="Center" Command="{Binding NewChatCommand}" ToolTip.Tip="{l:T 'New chat or channel (Ctrl+N)'}"/>
+          <Button Content="{l:T 'Browse regional repeaters'}" Classes="link" HorizontalAlignment="Center" Command="{Binding BrowseRegionCommand}"/>
         </StackPanel>
       </Border>
     </Panel>

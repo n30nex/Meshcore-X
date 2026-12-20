@@ -159,7 +159,7 @@
             </Button>
             <Button Grid.Column="3" Classes="mapPreset" Classes.selected="{Binding IsPaths}" AutomationProperties.Name="Paths"
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Paths}"
-                    ToolTip.Tip="Compare and replay recent paths">
+                    ToolTip.Tip="View one recent path at a time">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
                 <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanPaths}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
                 <TextBlock Text="Paths" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
@@ -198,7 +198,7 @@
                   ToolTip.Tip="Fit visible layers on the map" Command="{Binding FitLayersCommand}"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasPath}">
-          <Button Classes="mapTool" Content="Hops &amp; terrain" Command="{Binding InspectPathCommand}" />
+          <Button Classes="mapTool" Content="Terrain" Command="{Binding InspectPathCommand}" ToolTip.Tip="View hops and terrain for this path" />
           <Button Grid.Column="1" Classes="link" Content="Clear path" Command="{Binding ClearPathCommand}"/>
         </Grid>
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding ShowHeat}">
@@ -214,37 +214,27 @@
           </Border>
           <TextBlock Grid.Column="2" Classes="caption" Text="More active"/>
         </Grid>
-        <StackPanel Spacing="6" IsVisible="{Binding ShowComparison}">
-          <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="8" RowSpacing="7" IsVisible="{Binding !!RouteChoices.Count}">
-            <Border Width="26" Height="26" CornerRadius="13" Background="#225BD1">
-              <TextBlock Text="A" FontSize="13" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ComboBox Grid.Column="1" ItemsSource="{Binding RouteChoices}" SelectedItem="{Binding RouteA}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding RouteA.Detail}" AutomationProperties.Name="Path A">
-              <ComboBox.ItemTemplate><DataTemplate x:DataType="svc:MapRoute">
-                <TextBlock Text="{Binding Label}" MaxWidth="228" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
-              </DataTemplate></ComboBox.ItemTemplate>
-            </ComboBox>
-            <Border Grid.Row="1" Width="26" Height="26" CornerRadius="13" Background="#AD4800">
-              <TextBlock Text="B" FontSize="13" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding RouteChoices}" SelectedItem="{Binding RouteB}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding RouteB.Detail}" AutomationProperties.Name="Path B">
-              <ComboBox.ItemTemplate><DataTemplate x:DataType="svc:MapRoute">
-                <TextBlock Text="{Binding Label}" MaxWidth="228" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
-              </DataTemplate></ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <TextBlock Classes="caption" Text="{Binding ComparisonSummary}" TextWrapping="Wrap" />
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding CanInspectRoutes}">
-            <Button Classes="mapTool" Command="{Binding ReplayRoutesCommand}" ToolTip.Tip="Replay these recorded paths in time order">
+        <StackPanel Spacing="6" IsVisible="{Binding HasRecentRoute}">
+          <ComboBox ItemsSource="{Binding RouteChoices}" SelectedItem="{Binding SelectedRoute}"
+                    HorizontalAlignment="Stretch" ToolTip.Tip="{Binding SelectedRoute.Detail}"
+                    AutomationProperties.Name="Recent path">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="svc:MapRoute">
+                <TextBlock Text="{Binding Label}" MaxWidth="236" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+            <Button Classes="mapTool" Command="{Binding ReplayRouteCommand}" ToolTip.Tip="Replay this path">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource Icon.XcanReplay}" />
                 <TextBlock Text="Replay" />
               </StackPanel>
             </Button>
-            <Button Grid.Column="1" Classes="mapTool" Command="{Binding InspectComparisonCommand}">
+            <Button Grid.Column="1" Classes="mapTool" Command="{Binding InspectPathCommand}" ToolTip.Tip="View hops and terrain for this path">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource Icon.XcanTerrain}" />
-                <TextBlock Text="Hops &amp; terrain" />
+                <TextBlock Text="Terrain" />
               </StackPanel>
             </Button>
           </Grid>
@@ -281,7 +271,7 @@
         </ItemsControl>
         <StackPanel Spacing="7" IsVisible="{Binding LayersOpen}">
         <Separator />
-        <ComboBox ItemsSource="{Binding Layers}" SelectedValue="{Binding LayerId}" SelectedValueBinding="{Binding Id, DataType=svc:MapLayerInfo}" HorizontalAlignment="Stretch">
+        <ComboBox AutomationProperties.Name="Map style" ItemsSource="{Binding Layers}" SelectedValue="{Binding LayerId}" SelectedValueBinding="{Binding Id, DataType=svc:MapLayerInfo}" HorizontalAlignment="Stretch">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="svc:MapLayerInfo">
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -291,14 +281,14 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <TextBlock Text="Overlays" Classes="h3" />
-        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="4">
-          <CheckBox IsVisible="{Binding !HasPath}" Content="Heatmap" IsChecked="{Binding ShowHeat}" ToolTip.Tip="Where your radio heard the most packets in the last 24 hours, including repeats." />
-          <CheckBox IsVisible="{Binding !HasPath}" Grid.Column="1" Content="Live paths" IsChecked="{Binding ShowLive}" ToolTip.Tip="Stations and up to 12 paths heard in the last 15 minutes." />
-          <CheckBox IsVisible="{Binding !HasPath}" Grid.Row="1" Content="Compare paths" IsChecked="{Binding ShowComparison}" />
-          <CheckBox Grid.Row="1" Grid.Column="1" Content="Beacon" IsChecked="{Binding ShowRegional}" ToolTip.Tip="Public repeaters in your Beacon region" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="4" IsVisible="{Binding !IsPaths}">
+          <CheckBox Content="Heatmap" IsChecked="{Binding ShowHeat}" ToolTip.Tip="Receptions in the last 24 hours" />
+          <CheckBox Grid.Column="1" Content="Live paths" IsChecked="{Binding ShowLive}" ToolTip.Tip="Stations and paths heard in the last 15 minutes" />
         </Grid>
-        <CheckBox IsVisible="{Binding !IsExplore}" Content="Show other nodes" IsChecked="{Binding ShowOtherNodes}" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+          <CheckBox Content="Beacon" IsChecked="{Binding ShowRegional}" ToolTip.Tip="Public repeaters in your Beacon region" />
+          <CheckBox Grid.Column="1" IsVisible="{Binding !IsExplore}" Content="Other nodes" IsChecked="{Binding ShowOtherNodes}" />
+        </Grid>
         <TextBlock Text="Nodes" Classes="h3" />
         <WrapPanel>
           <CheckBox Content="{l:T 'Companions'}" IsChecked="{Binding ShowChat}" Margin="0,0,10,0" />
@@ -317,7 +307,7 @@
             </StackPanel>
           </Button>
         </Grid>
-        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
+        <Grid x:Name="ActivityTools" ColumnDefinitions="*,*" ColumnSpacing="6">
           <Button Classes="mapTool" Command="{Binding HeatmapCommand}" ToolTip.Tip="Explore your radio’s reception history">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.MapMarkerRadius}" />
@@ -330,17 +320,19 @@
               <TextBlock Text="Antennas" />
             </StackPanel>
           </Button>
-          <Button Grid.Row="1" Classes="mapTool" Command="{Binding RegionsCommand}">
+        </Grid>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+          <Button Classes="mapTool" Command="{Binding RegionsCommand}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.Earth}" />
               <TextBlock Text="Regions" />
             </StackPanel>
           </Button>
-          <Button Grid.Row="1" Grid.Column="1" Classes="mapTool" Command="{Binding InspectPathCommand}"
+          <Button Grid.Column="1" Classes="mapTool" IsVisible="{Binding !IsPaths}" Command="{Binding InspectPathCommand}"
                   ToolTip.Tip="View terrain along a selected path or a recent route">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.XcanTerrain}" />
-              <TextBlock Text="Hops &amp; terrain" />
+              <TextBlock Text="Terrain" />
             </StackPanel>
           </Button>
         </Grid>

@@ -24,8 +24,6 @@ public sealed partial class ConversationViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBeaconMatch))]
     private MessageItemViewModel? _latestBeaconMatch;
     public bool HasBeaconMatch => LatestBeaconMatch is not null;
-    private (MessageItemViewModel Item, BeaconChatLocal Packet)[] _localPairs = [];
-    [ObservableProperty] private bool _hasLocalPair;
     public string BeaconRegionLabel => _beacon.Region.Length == 0 ? "Choose region" : _beacon.Region;
 
     // RefreshHeader validates the channel once, rather than hashing its name for every bubble.
@@ -59,8 +57,6 @@ public sealed partial class ConversationViewModel
         _lastAttempt = _fetched = default;
         _networkError = null;
         LatestBeaconMatch = null;
-        _localPairs = [];
-        HasLocalPair = false;
         foreach (var item in Messages) item.ReceptionBadge = ReceptionBadge.Checking;
         BeaconStatus = "Beacon · Checking local receptions…";
     }
@@ -97,7 +93,7 @@ public sealed partial class ConversationViewModel
         _beaconTimer.Start();
     }
 
-    // Leave the selected packet and comparison intact when Android pauses.
+    // Leave the selected packet and route intact when Android pauses.
     // Resume any interrupted fetch even if the local packet has not changed.
     internal void SuspendBeacon() => StopBeacon();
 
@@ -179,7 +175,7 @@ public sealed partial class ConversationViewModel
         catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
         catch (Exception)
         {
-            BeaconStatus = "Could not compare the local RX log. Try refreshing Beacon.";
+            BeaconStatus = "Couldn’t read local receptions. Try refreshing Beacon.";
             foreach (var item in Messages.Where(m => m.ReceptionBadge == ReceptionBadge.Checking))
                 item.ReceptionBadge = new("Unavailable", BeaconStatus);
         }
@@ -194,7 +190,6 @@ public sealed partial class ConversationViewModel
     private void ShowBeaconMatches(IReadOnlyDictionary<string, BeaconChatLocal> local, bool force = false)
     {
         MessageItemViewModel? latest = null;
-        var pairs = new List<(MessageItemViewModel, BeaconChatLocal)>();
         int captured = 0, matched = 0;
         foreach (var item in Messages)
         {
@@ -204,27 +199,26 @@ public sealed partial class ConversationViewModel
                 continue;
             }
             captured++;
-            if (packet.Receptions.Count > 1) pairs.Add((item, packet));
             if (FindSummary(packet) is { } summary)
             {
                 var count = summary.ObserverCount;
                 var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
                 item.ReceptionBadge = new(label,
-                    $"Beacon reporting stations across all regions, not read receipts. {LocalDescription(item, packet)}" +
+                    $"Stations reporting this packet across all regions. {LocalDescription(item, packet)}" +
                     (_networkError == null ? "" : " Cached results. Refresh Beacon to retry."), Matched: true, Count: count);
                 if (latest is null || item.Time >= latest.Time) latest = item;
                 matched++;
             }
             else
             {
-                var reason = _beacon.Region.Length == 0 ? "Choose a region to compare with Beacon."
+                var reason = _beacon.Region.Length == 0 ? "Choose a region for Beacon reports."
                     : _networkError ?? (_fetched == default ? "Checking Beacon…" : $"No match in recent {_beacon.Region} reports.");
                 item.ReceptionBadge = new(packet.Receptions.Count == 1 ? "1 local path" : $"{packet.Receptions.Count} local paths",
                     $"{LocalDescription(item, packet)} {reason}", LocalOnly: true, Count: packet.Receptions.Count);
             }
         }
         // Rebind only when the selected packet changes. An unrelated RX or repeat must
-        // preserve the inspector's scroll position, comparison choices and network cache.
+        // preserve the inspector's scroll position, route selection and network cache.
         if (InspectedMessage is { } selected)
         {
             var evidence = local.GetValueOrDefault(selected.Id);
@@ -232,12 +226,10 @@ public sealed partial class ConversationViewModel
                     Reception?.Matches(evidence, FindSummary(evidence)) != true))
             {
                 if (_inspectionPending != null) _inspectionChanged = true;
-                else _ = CompareBeacon(selected);
+                else _ = OpenReception(selected);
             }
         }
         LatestBeaconMatch = latest;
-        _localPairs = pairs.ToArray();
-        HasLocalPair = pairs.Count > 0;
         if (_beacon.Region.Length == 0)
         {
             BeaconStatus = "Local only";
@@ -270,19 +262,6 @@ public sealed partial class ConversationViewModel
         return local.Receptions.Any(r => Math.Abs((r.ReceivedAt - s.FirstHeard).TotalSeconds) <= 120) ? s : null;
     }
 
-    [RelayCommand]
-    private Task FindLocalPair() => Guard(async () =>
-    {
-        if (!_active || !_open || !IsBeaconChannel || Core.Messages.ScreenLocked) return;
-        var pairs = _localPairs.OrderByDescending(p => p.Item.Time).ToArray();
-        if (pairs.Length == 0) return;
-        var lookup = Core.Contacts.LookupPath();
-        // On demand only. Prefer two initial arrivals with adjacent, mappable relays.
-        // This ranks examples, and does not verify their identities or turn estimates on.
-        var best = await Task.Run(() => pairs.MaxBy(p => Services.MapLabTools.MapScore(p.Packet, lookup)));
-        await InspectMessage(best.Item, InspectionAction.Compare);
-    });
-
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InspectionOpen))]
     private MessageItemViewModel? _inspectedMessage;
     [ObservableProperty] private MessageReceptionViewModel? _reception;
@@ -291,7 +270,6 @@ public sealed partial class ConversationViewModel
     private CancellationTokenSource? _inspectionPending;
     private bool _inspectionChanged;
     private bool _resumeInspection;
-    private enum InspectionAction { Paths, Compare, Replay, Repeaters, Export }
 
     [RelayCommand]
     private void CloseInspection()
@@ -306,21 +284,7 @@ public sealed partial class ConversationViewModel
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task CompareBeacon(MessageItemViewModel? item) => InspectMessage(item, InspectionAction.Paths);
-
-    [RelayCommand]
-    private Task ComparePaths(MessageItemViewModel item) => InspectMessage(item, InspectionAction.Compare);
-
-    [RelayCommand]
-    private Task ReplayMessage(MessageItemViewModel item) => InspectMessage(item, InspectionAction.Replay);
-
-    [RelayCommand]
-    private Task InspectRepeaters(MessageItemViewModel item) => InspectMessage(item, InspectionAction.Repeaters);
-
-    [RelayCommand]
-    private Task PreviewExport(MessageItemViewModel item) => InspectMessage(item, InspectionAction.Export);
-
-    private Task InspectMessage(MessageItemViewModel? item, InspectionAction action) => Guard(async () =>
+    private Task OpenReception(MessageItemViewModel? item) => Guard(async () =>
     {
         if (item?.Record is not { ContactId: null } message || item.Conversation != this) return;
         bool Current() => CanScanBeacon && message.RadioId == Core.RadioId && message.ChannelIndex == Channel?.Idx &&
@@ -350,19 +314,15 @@ public sealed partial class ConversationViewModel
             // A first click can show local results immediately. During a refresh keep
             // the current map, timeline and controls interactive while Beacon loads.
             var previous = Reception;
-            var compare = action is InspectionAction.Compare or InspectionAction.Export;
-            var vm = new MessageReceptionViewModel(item, local, FindSummary(local), _beacon) { Comparing = compare };
+            var vm = new MessageReceptionViewModel(item, local, FindSummary(local), _beacon);
             if (previous == null) Reception = vm;
             await vm.LoadAsync(ct);
             if (ct.IsCancellationRequested || !Current()) return;
             if (previous != null)
             {
-                vm.RestoreState(previous, compare);
+                vm.RestoreState(previous);
                 Reception = vm;
             }
-            if (action == InspectionAction.Replay) await vm.ReplayCommand.ExecuteAsync(null);
-            if (action == InspectionAction.Repeaters) await vm.RepeatersCommand.ExecuteAsync(null);
-            if (action == InspectionAction.Export) await vm.ExportCommand.ExecuteAsync(null);
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {

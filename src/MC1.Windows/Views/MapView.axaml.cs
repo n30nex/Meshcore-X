@@ -69,6 +69,8 @@ public partial class MapView : UserControl
         MapRail.Padding = new Thickness(2);
         MapTools.Margin = new Thickness(4, 4, 62, 6);
         ToolCard.Padding = new Thickness(5);
+        // History and antenna experiments currently require a desktop window.
+        ActivityTools.IsVisible = false;
         if (SearchRow.RowDefinitions.Count == 0)
         {
             SearchRow.RowDefinitions = new RowDefinitions("Auto,Auto");

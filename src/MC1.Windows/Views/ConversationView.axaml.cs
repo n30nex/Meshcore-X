@@ -96,19 +96,12 @@ public partial class ConversationView : UserControl
         SizeComposer(Workspace.Bounds.Height);
         Workspace.SizeChanged += (_, e) => SizeComposer(e.NewSize.Height);
 
-        // Keep the type in the header. Slot, scope and route remain in conversation details.
-        ChatSubtitle.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(ConversationViewModel.Subtitle))
-        {
-            Converter = new Avalonia.Data.Converters.FuncValueConverter<string, string>(
-                text => text?.Split(" · ", 2)[0] ?? "")
-        });
-
         // Advanced mode gets its own status line instead of squeezing it between actions.
         AdvancedBar.Padding = new Thickness(7, 2);
         AdvancedActions.RowDefinitions = new RowDefinitions("Auto,Auto");
         Grid.SetRow(AdvancedStatus, 1);
         Grid.SetColumn(AdvancedStatus, 0);
-        Grid.SetColumnSpan(AdvancedStatus, 5);
+        Grid.SetColumnSpan(AdvancedStatus, 3);
         AdvancedStatus.Margin = new Thickness(6, 0, 6, 5);
     }
 
@@ -481,17 +474,15 @@ public partial class ConversationView : UserControl
     private void MessageBody_OnTapped(object? sender, TappedEventArgs e)
     {
         if (sender is not Grid { DataContext: MessageItemViewModel item } || !item.Conversation.IsBeaconChannel) return;
-        // On a phone the header and bubble form one large target for the compact count.
-        var open = _phoneLayout;
+        // The header and bubble form one target for the compact reception count.
         // Let text selection, links, embedded maps and the reception button keep their own gestures.
         for (var source = e.Source as Visual; source is not null && source != sender; source = source.GetVisualParent())
         {
             if (source is Button or Controls.MapControl or Border { Cursor: not null }) return;
-            if (source is Border bubble && bubble.Classes.Contains("bubble")) open = true;
             if (source is Controls.MessageText text && (text.SelectionEnd != text.SelectionStart ||
                 text.LinkAt(e.GetPosition(text)) != null)) return;
         }
-        if (open) item.Conversation.CompareBeaconCommand.Execute(item);
+        item.Conversation.OpenReceptionCommand.Execute(item);
     }
 
     private static T? FindContext<T>(StyledElement? start) where T : class

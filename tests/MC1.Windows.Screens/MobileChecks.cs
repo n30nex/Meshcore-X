@@ -47,7 +47,17 @@ internal sealed class MobileChecks(MainWindow window, MainWindowViewModel main, 
         capture("mobile-contact");
         Tap(Named<Button>("BackToContacts"));
         check(Named<Control>("DirectoryPane").IsEffectivelyVisible, "Back returns to the contact directory");
+        main.Navigate(Page.Tools);
+        pump(150);
+        var picker = Named<ComboBox>("ToolPicker");
+        check(picker.IsEffectivelyVisible && !Named<Control>("ToolList").IsEffectivelyVisible,
+            "A narrow Tools page has a single compact picker");
+        picker.SelectedIndex = 1;
+        check(main.Tools.Current == main.Tools.LineOfSight, "The compact tool selector opens the chosen tool");
         Resize(1280, 820);
+        check(!picker.IsEffectivelyVisible && Named<Control>("ToolList").IsEffectivelyVisible
+            && main.Tools.Current == main.Tools.LineOfSight, "Widening Tools keeps the current tool");
+        main.Navigate(Page.Contacts);
     }
 
     public void Horizon()
