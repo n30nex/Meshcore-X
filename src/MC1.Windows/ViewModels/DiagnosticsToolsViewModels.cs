@@ -72,27 +72,56 @@ public enum RxFilter { All, Messages, Channel, Direct, Adverts, Other }
 
 public sealed partial class RxLogViewModel : ToolPage
 {
+    private const int Limit = 2000;
     private readonly MainWindowViewModel _main;
     private readonly List<RxLogRow> _all = new();
+    private readonly HashSet<string> _ids = new();
     private readonly Debouncer _refilter;
+    private string? _radio;
+    private int _missed;
+    private bool Visible => _main.WorkspaceVisible && _main.CurrentPage is ToolsViewModel tools && tools.Current == this;
 
     public RxLogViewModel(MainWindowViewModel main)
     {
         _main = main;
         _refilter = new Debouncer(TimeSpan.FromMilliseconds(150), ApplyFilter);
-        Action<MC1.Core.Models.RxLogRecord> onEntry = r => Ui(() =>
+        Core.RxLog.EntryAdded += EntryAdded;
+        Track(() => Core.RxLog.EntryAdded -= EntryAdded);
+        OnData(change =>
         {
-            if (Paused) { PendingCount++; return; }
-            _all.Insert(0, new RxLogRow(r));
-            if (_all.Count > 2000) _all.RemoveAt(_all.Count - 1);
-            if (Matches(_all[0])) { Rows.Insert(0, _all[0]); if (Rows.Count > 2000) Rows.RemoveAt(Rows.Count - 1); }
-            CountText = L.Plural(_all.Count, "{0} packet", "{0} packets");
+            if (change.Kind == DataKind.Radio && Visible && _radio != Core.RadioId) Ui(Resume);
         });
-        Core.RxLog.EntryAdded += onEntry;
-        Track(() => Core.RxLog.EntryAdded -= onEntry);
     }
 
-    public ObservableCollection<RxLogRow> Rows { get; } = new();
+    private void EntryAdded(RxLogRecord record)
+    {
+        // The core already stored the packet. A hidden tool only needs a count
+        // to catch up when shown, not a posted callback and a formatted row.
+        if (!Visible) { Interlocked.Increment(ref _missed); return; }
+        Ui(() =>
+        {
+            if (record.RadioId != Core.RadioId) return;
+            if (!Visible) { Interlocked.Increment(ref _missed); return; }
+            if (Paused) { PendingCount++; return; }
+            if (_radio != record.RadioId) Reload();
+            // A callback can be queued before a reload that already read this entry.
+            if (!_ids.Add(record.Id)) return;
+            var row = new RxLogRow(record);
+            _all.Insert(0, row);
+            if (_all.Count > Limit)
+            {
+                var expired = _all[^1];
+                _all.RemoveAt(Limit);
+                _ids.Remove(expired.Record.Id);
+                if (Rows.Count > 0 && Rows[^1] == expired) Rows.RemoveAt(Rows.Count - 1);
+            }
+            if (Matches(row)) Rows.Insert(0, row);
+            CountText = L.Plural(_all.Count, "{0} packet", "{0} packets");
+        });
+    }
+
+    private ObservableCollection<RxLogRow> _rows = new();
+    public ObservableCollection<RxLogRow> Rows { get => _rows; private set => SetProperty(ref _rows, value); }
     public IReadOnlyList<RxFilter> Filters { get; } = Enum.GetValues<RxFilter>();
 
     [ObservableProperty] private RxFilter _filter;
@@ -106,8 +135,19 @@ public sealed partial class RxLogViewModel : ToolPage
 
     public override void OnShown()
     {
+        if (!Visible) return;
         LoggingEnabled = Core.Settings.Current.RxLogEnabled;
-        Reload();
+        if (Paused && _radio == Core.RadioId) Resume();
+        else Reload();
+    }
+
+    internal void Resume()
+    {
+        if (!Visible) return;
+        var missed = Interlocked.Exchange(ref _missed, 0);
+        if (_radio != Core.RadioId) Reload();
+        else if (Paused) PendingCount += missed;
+        else if (missed > 0) Reload();
     }
 
     partial void OnLoggingEnabledChanged(bool value)
@@ -176,8 +216,14 @@ public sealed partial class RxLogViewModel : ToolPage
 
     private void Reload()
     {
+        Interlocked.Exchange(ref _missed, 0);
+        PendingCount = 0;
+        _radio = Core.RadioId;
         _all.Clear();
-        foreach (var r in Core.RxLog.Recent(2000)) _all.Add(new RxLogRow(r));
+        _ids.Clear();
+        if (_radio is { } radio)
+            foreach (var r in Core.Db.GetRxLog(radio, Limit))
+                if (_ids.Add(r.Id)) _all.Add(new RxLogRow(r));
         CountText = L.Plural(_all.Count, "{0} packet", "{0} packets");
         ApplyFilter();
     }
@@ -201,8 +247,11 @@ public sealed partial class RxLogViewModel : ToolPage
 
     private void ApplyFilter()
     {
-        Rows.Clear();
-        foreach (var r in _all.Where(Matches)) Rows.Add(r);
+        var selected = Selected?.Record;
+        // Bind once instead of raising up to 2,000 collection notifications.
+        Rows = new ObservableCollection<RxLogRow>(_all.Where(Matches));
+        if (selected != null)
+            Selected = Rows.FirstOrDefault(row => row.Record.Id == selected.Id && row.Record.RadioId == selected.RadioId);
     }
 
     [RelayCommand]
@@ -215,15 +264,32 @@ public sealed partial class RxLogViewModel : ToolPage
     }
 
     [RelayCommand]
-    private async Task Export()
+    private Task Export()
     {
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Export RX log"), $"rxlog-{DateTime.Now:yyyyMMdd-HHmm}.csv", "csv", L.T("CSV file"));
-        if (path is null) return;
-        var sb = new StringBuilder("time,type,route,hops,snr,rssi,region,path,channel,from,text,hash,raw\n");
-        foreach (var row in _all.AsEnumerable().Reverse())
+        // A document picker can pause the activity while packets keep arriving.
+        var snapshot = _all.ToArray();
+        return SaveDocument(L.T("Export RX log"), $"rxlog-{DateTime.Now:yyyyMMdd-HHmm}.csv", "csv", L.T("CSV file"), async path =>
         {
+            var bytes = await Task.Run(() => Csv(snapshot));
+            await AppHost.Dialogs.WriteBytes(path, bytes);
+            _main.ShowToast(L.T("Exported"), L.Plural(snapshot.Length, "{0} packet saved.", "{0} packets saved."));
+        });
+    }
+
+    internal static byte[] Csv(RxLogRow[] rows)
+    {
+        static string Esc(string? s)
+        {
+            if (s == null) return "";
+            // Received names and text are untrusted cells in a spreadsheet.
+            if (s.TrimStart() is ['=' or '+' or '-' or '@', ..]) s = "'" + s;
+            return "\"" + s.Replace("\"", "\"\"") + "\"";
+        }
+        var sb = new StringBuilder("time,type,route,hops,snr,rssi,region,path,channel,from,text,hash,raw\n");
+        for (int i = rows.Length - 1; i >= 0; i--)
+        {
+            var row = rows[i];
             var r = row.Record;
-            string Esc(string? s) => s is null ? "" : "\"" + s.Replace("\"", "\"\"") + "\"";
             sb.Append(DateTimeOffset.FromUnixTimeMilliseconds(r.ReceivedAt).ToString("o")).Append(',')
               .Append(row.Type).Append(',').Append(row.Route).Append(',').Append(row.Hops).Append(',')
               .Append(r.Snr?.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(r.Rssi).Append(',')
@@ -231,8 +297,7 @@ public sealed partial class RxLogViewModel : ToolPage
               .Append(Esc(r.ChannelName)).Append(',').Append(Esc(r.FromContactName)).Append(',').Append(Esc(r.DecodedText)).Append(',')
               .Append(r.PacketHash).Append(',').Append(Convert.ToHexString(r.RawPayload)).Append('\n');
         }
-        await File.WriteAllTextAsync(path, sb.ToString());
-        _main.ShowToast(L.T("Exported"), L.Plural(_all.Count, "{0} packet saved.", "{0} packets saved."));
+        return Encoding.UTF8.GetBytes(sb.ToString());
     }
 
     [RelayCommand]

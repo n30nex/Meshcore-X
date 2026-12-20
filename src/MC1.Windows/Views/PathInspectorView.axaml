@@ -4,14 +4,30 @@
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.PathInspectorView"
              x:DataType="vm:PathInspectorViewModel">
-  <Grid Margin="18" RowDefinitions="Auto,Auto,*" RowSpacing="10">
-    <TextBlock Classes="h2" Text="Hops &amp; terrain" />
+  <UserControl.Styles>
+    <Style Selector="Grid.phoneTerrain TextBlock.secondary">
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="Grid.phoneTerrain ComboBox, Grid.phoneTerrain NumericUpDown, Grid.phoneTerrain Button.link">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="Grid.phoneTerrain ComboBox">
+      <Setter Property="ItemTemplate">
+        <DataTemplate x:DataType="x:Object">
+          <TextBlock Text="{Binding}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" FontSize="13"/>
+        </DataTemplate>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
+  <Grid x:Name="InspectorLayout" Margin="18" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+    <TextBlock x:Name="InspectorTitle" Classes="h2" Text="Hops &amp; terrain" />
     <TextBlock Grid.Row="1" IsVisible="{Binding !HasRoutes}" TextWrapping="Wrap"
                Text="No relay paths in the last 256 RX packets. Try a message with recorded receptions or select a saved route on the map." />
     <ComboBox Grid.Row="1" IsVisible="{Binding HasRoutes}" HorizontalAlignment="Stretch"
               ItemsSource="{Binding Choices}" SelectedIndex="{Binding RouteIndex, Mode=TwoWay}" />
-    <ScrollViewer Grid.Row="2" IsVisible="{Binding HasRoutes}" HorizontalScrollBarVisibility="Auto">
-      <Grid ColumnDefinitions="2*,3*" ColumnSpacing="16" MinWidth="705" Width="{Binding $parent[ScrollViewer].Bounds.Width}">
+    <ScrollViewer x:Name="InspectorScroll" Grid.Row="2" IsVisible="{Binding HasRoutes}" HorizontalScrollBarVisibility="Auto">
+      <Grid x:Name="PathSections" ColumnDefinitions="2*,3*" ColumnSpacing="16" MinWidth="705" Width="{Binding $parent[ScrollViewer].Bounds.Width}">
         <StackPanel Spacing="10">
           <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontWeight="SemiBold" />
           <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Short hashes are clues. A local match alone cannot confirm a relay's identity." />
@@ -30,7 +46,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="10">
+        <StackPanel x:Name="TerrainSection" Grid.Column="1" Spacing="10">
           <TextBlock Classes="h3" Text="Terrain by link" />
           <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Only adjacent positions at least 10 m apart can be analysed. Gaps stay open. Local relay positions are estimates." />
           <Border Classes="card" Padding="16" IsVisible="{Binding !HasLinks}">
@@ -38,7 +54,7 @@
           </Border>
           <StackPanel Spacing="9" IsVisible="{Binding HasLinks}">
             <ComboBox ItemsSource="{Binding Links}" SelectedItem="{Binding SelectedLink, Mode=TwoWay}" HorizontalAlignment="Stretch" />
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <Grid x:Name="TerrainInputs" ColumnDefinitions="*,*,*" ColumnSpacing="8">
               <StackPanel Spacing="4">
                 <TextBlock Text="Start height (m)" />
                 <NumericUpDown Value="{Binding Terrain.HeightA}" Minimum="0" Maximum="500" Increment="1" FormatString="0.#" />
@@ -47,7 +63,7 @@
                 <TextBlock Text="End height (m)" />
                 <NumericUpDown Value="{Binding Terrain.HeightB}" Minimum="0" Maximum="500" Increment="1" FormatString="0.#" />
               </StackPanel>
-              <StackPanel Grid.Column="2" Spacing="4">
+              <StackPanel x:Name="FrequencyInput" Grid.Column="2" Spacing="4">
                 <TextBlock Text="Radio (MHz)" />
                 <NumericUpDown Value="{Binding Terrain.FrequencyMHz}" Minimum="1" Maximum="10000" Increment="0.1" FormatString="0.###" />
               </StackPanel>

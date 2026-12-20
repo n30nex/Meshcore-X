@@ -20,7 +20,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _main = main;
         Load();
         SearchTargets = BuildSearchTargets();
-        Version = typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+        Version = AppHost.MobileVersion ?? typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion.Split('+')[0] ?? "MeshCore-XCAN";
         Action settingsChanged = () => Ui(() =>
         {
@@ -138,6 +138,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         ["Canadaverse", L.T("Still horizon"), L.T("Glass waves")];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(BackgroundIndex))]
     private WorkspaceBackdrop _backgroundStyle;
+    [ObservableProperty] private bool _androidHorizonMotion;
     public int BackgroundIndex
     {
         get => Enum.IsDefined(BackgroundStyle) ? (int)BackgroundStyle : 0;
@@ -343,10 +344,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <summary>Restoring works disconnected, or connected once the radio has synced (its part is then written right away).</summary>
     public bool CanRestore => !IsRadioConnected || Core.Status == LinkStatus.Ready;
     public bool HasPendingRadioWrite => PendingSummary is not null;
+    public string SendOnEnterHint => OperatingSystem.IsAndroid() ? "Turn off to use Enter for a new line." : L.T("Off: Ctrl+Enter sends");
+    public bool IsDesktop => !OperatingSystem.IsAndroid();
+    private string NotificationsLabel => IsDesktop ? "In-app notifications" : "Message alerts";
+    public string NotificationsTitle => L.T(NotificationsLabel);
+    public string NotificationsHint => IsDesktop ? L.T("Shown only inside MeshCore-XCAN") : "Messages still arrive when alerts are off.";
     public bool HasWindowsIntegration => OperatingSystem.IsWindows();
     public string PlatformDescription => HasWindowsIntegration
         ? L.T("A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.")
-        : L.F("MeshCore LoRa companion for {0}", OperatingSystem.IsMacOS() ? "macOS" : "Linux");
+        : L.F("MeshCore LoRa companion for {0}", OperatingSystem.IsAndroid() ? "Android" : OperatingSystem.IsMacOS() ? "macOS" : "Linux");
     public bool CanAutoStart => AppHost.GetAutoStart is not null;
 
     partial void OnIsRadioConnectedChanged(bool value)
@@ -409,6 +415,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         var s = Core.Settings.Current;
         Theme = ThemeLabel(s.Theme);
         BackgroundStyle = s.BackgroundStyle;
+        AndroidHorizonMotion = s.AndroidHorizonMotion;
         Accent = WorkspaceAccent.Resolve(s.AccentColor);
         AdvancedMode = s.AdvancedMode;
         CompactLayout = s.CompactLayout;
@@ -475,6 +482,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 break;
             case nameof(Theme): s.Theme = ThemeValue; break;
             case nameof(BackgroundStyle): s.BackgroundStyle = BackgroundStyle; break;
+            case nameof(AndroidHorizonMotion): s.AndroidHorizonMotion = AndroidHorizonMotion; break;
             case nameof(Accent): s.AccentColor = Accent.Hex; break;
             case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;
             case nameof(CompactLayout): s.CompactLayout = CompactLayout; break;
@@ -632,21 +640,19 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private async Task BackupAppData()
     {
         if (!await RequireDisconnected()) return;
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Back up"), Mc1Backup.DefaultFileName(DateTime.Now), Mc1Backup.Extension, L.T("MeshCore backup"));
-        if (path is null) return;
-        await Guard(async () =>
+        await SaveDocument(L.T("Back up"), Mc1Backup.DefaultFileName(DateTime.Now), Mc1Backup.Extension, L.T("MeshCore backup"), async path =>
         {
             var version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0.0";
             Mc1Backup.ExportSummary? summary = null;
             var bytes = await Task.Run(() => Mc1Backup.Export(Core, version, out summary));
-            await File.WriteAllBytesAsync(path, bytes);
+            await AppHost.Dialogs.WriteBytes(path, bytes);
             var text = L.F("Backup saved as {0}: {1}, {2}, {3}, {4} and your settings.", Path.GetFileName(path),
                 L.Plural(summary!.Messages, "{0} message", "{0} messages"),
                 L.Plural(summary.Contacts, "{0} contact", "{0} contacts"),
                 L.Plural(summary.Channels, "{0} channel", "{0} channels"),
                 L.Plural(summary.SavedPaths, "{0} saved path", "{0} saved paths"));
             Message = text;
-        }, L.T("Backup"));
+        });
     }
 
     [RelayCommand]
@@ -659,11 +665,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
         var path = await AppHost.Dialogs.PickOpenFile(L.T("Restore a backup"), [Mc1Backup.Extension, "zip"], L.T("MeshCore backup (.mc1backup)"));
         if (path is null) return;
+        try { await RestoreFromPath(path); }
+        finally { AppHost.Dialogs.ReleaseImport(path); }
+    }
+
+    private async Task RestoreFromPath(string path)
+    {
         if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
             if (!await RequireDisconnected()) return;
             // Backups from earlier versions of this app.
-            if (!await AppHost.Dialogs.Confirm(L.T("Restore backup?"), L.T("This replaces all messages, contacts and settings on this PC with the backup."), L.T("Restore"), true)) return;
+            if (!await AppHost.Dialogs.Confirm(L.T("Restore backup?"), IsDesktop ? L.T("This replaces all messages, contacts and settings on this PC with the backup.") : L.T("Replace all messages, contacts and settings in this app with the backup?"), L.T("Restore"), true)) return;
             await Guard(async () =>
             {
                 await Core.Backup.ImportAsync(path);
@@ -709,10 +721,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private async Task ExportSettings()
     {
         if (!await RequireDisconnected()) return;
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Export app settings"), "MeshCore-settings.json", "json", L.T("JSON file"));
-        if (path is null) return;
-        await File.WriteAllTextAsync(path, Core.Settings.Export());
-        Message = L.T("Settings exported.");
+        await SaveDocument(L.T("Export app settings"), "MeshCore-settings.json", "json", L.T("JSON file"), async path =>
+        {
+            await AppHost.Dialogs.WriteText(path, Core.Settings.Export());
+            Message = L.T("Settings exported.");
+        });
     }
 
     [RelayCommand]
@@ -740,7 +753,14 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [RelayCommand] private void OpenUrl(string url) => AppHost.Dialogs.OpenUrl(url);
 
     [RelayCommand]
-    private void TestNotification() => Core.Notifier.ShowInfo("MeshCore", L.T("Notifications are working."));
+    private void OpenNotificationSettings() => AppHost.OpenNotificationSettings?.Invoke();
+
+    [RelayCommand]
+    private void TestNotification()
+    {
+        if (AppHost.TestSystemNotification is { } showTest) showTest();
+        else Core.Notifier.ShowInfo("MeshCore", L.T("Notifications are working."));
+    }
 }
 
 public sealed record ChatThemeRow(string Key, string Name, ChatAppearance? Appearance, string Summary);
@@ -953,12 +973,8 @@ public sealed partial class LogViewerViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task Export()
-    {
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Export log"), $"meshcoreone-log-{DateTime.Now:yyyyMMdd-HHmm}.txt", "txt", L.T("Text file"));
-        if (path is null) return;
-        await File.WriteAllTextAsync(path, Core.Log.Export());
-    }
+    private Task Export() => SaveDocument(L.T("Export log"), $"meshcoreone-log-{DateTime.Now:yyyyMMdd-HHmm}.txt",
+        "txt", L.T("Text file"), async path => await AppHost.Dialogs.WriteText(path, await Task.Run(Core.Log.Export)));
 
     [RelayCommand]
     private async Task Copy() => await AppHost.Dialogs.CopyToClipboard(string.Join(Environment.NewLine, Entries.Select(e => e.ToString())));

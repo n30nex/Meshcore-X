@@ -676,12 +676,16 @@ public sealed partial class RadioViewModel : ViewModelBase
     private async Task ExportKey()
     {
         if (!await AppHost.Dialogs.Confirm(L.T("Export private key?"), L.T("Anyone with this key can impersonate your radio and read your direct messages. Store it somewhere safe."), L.T("Export"))) return;
-        await Run(async () =>
+        var radioId = Core.RadioId;
+        await SaveDocument(L.T("Save private key"), $"{DeviceName}-private-key.txt", "txt", L.T("Text file"), async path =>
         {
-            var key = await Core.Device.ExportPrivateKeyAsync();
-            var path = await AppHost.Dialogs.PickSaveFile(L.T("Save private key"), $"{DeviceName}-private-key.txt", "txt", L.T("Text file"));
-            if (path is not null) await File.WriteAllTextAsync(path, Convert.ToHexString(key));
-        }, L.T("Export key"), L.T("Private key exported."));
+            if (radioId == null || radioId != Core.RadioId) throw new InvalidOperationException(L.T("Connect to your radio first."));
+            await Run(async () =>
+            {
+                var key = await Core.Device.ExportPrivateKeyAsync();
+                await AppHost.Dialogs.WriteText(path, Convert.ToHexString(key));
+            }, L.T("Export key"), L.T("Private key exported."));
+        });
     }
 
     [RelayCommand]

@@ -74,12 +74,16 @@ public sealed partial class MeshApp
         try
         {
             RxLog.Configure(RequireRadioId());
-            try
+            // The phone can compare channel paths without requesting the radio's identity key.
+            if (!OperatingSystem.IsAndroid())
             {
-                var key = await session.ExportPrivateKeyAsync(ct).ConfigureAwait(false);
-                RxLog.SetPrivateKey(key);
+                try
+                {
+                    var key = await session.ExportPrivateKeyAsync(ct).ConfigureAwait(false);
+                    RxLog.SetPrivateKey(key);
+                }
+                catch (Exception ex) { Log.Info("Sync", "Private key export unavailable (DM decoding in RX log disabled): " + ex.Message); }
             }
-            catch (Exception ex) { Log.Info("Sync", "Private key export unavailable (DM decoding in RX log disabled): " + ex.Message); }
 
             SetSync(new SyncProgress("Contacts", 0, 0));
             await SyncContactsAsync(force: false, ct).ConfigureAwait(false);

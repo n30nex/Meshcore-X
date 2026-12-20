@@ -1,5 +1,8 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using MC1.Windows.ViewModels;
 
@@ -21,6 +24,11 @@ public partial class MapView : UserControl
                 vm.PointerText = string.Create(CultureInfo.InvariantCulture, $"{lat:0.00000}, {lon:0.00000}");
         };
         Map.MapContextRequested += ShowContextMenu;
+        SizeChanged += (_, e) =>
+        {
+            if (this.FindAncestorOfType<MobileShell>() != null)
+                FitPhone(e.NewSize, e.PreviousSize.Width);
+        };
         SearchBox.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter && DataContext is MapViewModel vm) vm.RunSearchCommand.Execute(null);
@@ -50,6 +58,47 @@ public partial class MapView : UserControl
             vm.ViewportSize = () => (Map.Bounds.Width, Map.Bounds.Height);
             vm.ToolbarSize = () => (MapTools.Bounds.Width, MapTools.Bounds.Height);
         }
+    }
+
+    private void FitPhone(Size size, double previousWidth)
+    {
+        if (size.Width <= 0 || size.Height <= 0) return;
+        if (previousWidth <= 0) ShowTools.IsChecked = false;
+        MapPage.Classes.Set("phone", true);
+        MapRail.Margin = new Thickness(4);
+        MapRail.Padding = new Thickness(2);
+        MapTools.Margin = new Thickness(4, 4, 62, 6);
+        ToolCard.Padding = new Thickness(5);
+        if (SearchRow.RowDefinitions.Count == 0)
+        {
+            SearchRow.RowDefinitions = new RowDefinitions("Auto,Auto");
+            SearchRow.RowSpacing = 4;
+            SearchBox.MinHeight = LayersButton.MinHeight = 48;
+            Grid.SetColumn(LayersButton, 0);
+            Grid.SetColumnSpan(LayersButton, 3);
+            Grid.SetRow(LayersButton, 1);
+        }
+        ToolCard.Width = Math.Clamp(size.Width - MapTools.Margin.Left - MapTools.Margin.Right, 1, 342);
+        SelectionCard.Width = Math.Clamp(size.Width - 16, 1, 340);
+        SelectionCard.Margin = new Thickness(8);
+        SelectionCard.MaxHeight = size.Height * 0.55;
+
+        // On a phone the download frame must stay visible above the sheet.
+        var narrow = size.Width < 650;
+        DownloadCard.Width = Math.Clamp(size.Width - 16, 1, 330);
+        DownloadCard.MaxHeight = narrow ? size.Height * 0.48 : Math.Max(1, size.Height - 16);
+        DownloadCard.VerticalAlignment = narrow ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        DownloadCard.Margin = narrow ? new Thickness(8) : new Thickness(8, 8, 76, 8);
+        Map.SelectionInset = narrow
+            ? new Thickness(12, 12, 76, DownloadCard.MaxHeight + 16)
+            : new Thickness(24, 24, 424, 24);
+    }
+
+    internal bool CloseMobileTools()
+    {
+        if (ShowTools.IsChecked != true) return false;
+        ShowTools.IsChecked = false;
+        return true;
     }
 
     private void ShowContextMenu(double lat, double lon)

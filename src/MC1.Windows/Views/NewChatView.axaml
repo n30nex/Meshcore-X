@@ -5,7 +5,28 @@
              xmlns:m="using:MC1.Core.Models"
              x:Class="MC1.Windows.Views.NewChatView"
              x:DataType="vm:NewChatViewModel">
-  <TabControl Classes="pages" Margin="12,8">
+  <UserControl.Styles>
+    <Style Selector="TabControl.phoneChat Button, TabControl.phoneChat TextBox, TabControl.phoneChat TabItem">
+      <Setter Property="MinHeight" Value="44"/>
+    </Style>
+    <Style Selector="TabControl.phoneChat Button">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TabControl.phoneChat Button.row">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="TabControl.phoneChat Button.row TextBlock">
+      <Setter Property="MaxLines" Value="1"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TabControl.phoneChat TextBlock.h3, TabControl.phoneChat TextBlock.error">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TabControl.phoneChat TextBlock.hint">
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+  </UserControl.Styles>
+  <TabControl x:Name="Pages" Classes="pages" Margin="12,8">
     <TabItem Header="{l:T 'Direct message'}">
       <DockPanel Margin="4,10,4,4">
         <TextBox DockPanel.Dock="Top" Watermark="{l:T 'Search contacts'}" Text="{Binding Search}" Margin="0,0,0,8" />

@@ -62,6 +62,17 @@ public abstract class ViewModelBase : ObservableObject
             await AppHost.Dialogs.ShowError(failureTitle ?? L.T("Something went wrong"), ex.Message);
         }
     }
+
+    // Release the Android document handle even when export fails before writing.
+    protected static Task SaveDocument(string title, string suggestedName, string extension,
+        string description, Func<string, Task> write) => Guard(async () =>
+    {
+        var dialogs = AppHost.Dialogs;
+        var path = await dialogs.PickSaveFile(title, suggestedName, extension, description);
+        if (path == null) return;
+        try { await write(path); }
+        finally { dialogs.ReleaseExport(path); }
+    }, title);
 }
 
 /// <summary>Coalesces bursts of change notifications into a single UI refresh (runs at most once per delay, never starved).</summary>
@@ -138,6 +149,11 @@ public static class AppHost
     public static Action<bool>? SetAutoStart { get; set; }
     /// <summary>The lock-screen status setting changed (Windows).</summary>
     public static Action<bool>? LockScreenStatusChanged { get; set; }
+    /// <summary>Opens this app's notification settings in Android.</summary>
+    public static Action? OpenNotificationSettings { get; set; }
+    /// <summary>Tests the system notification even while the app is in the foreground.</summary>
+    public static Action? TestSystemNotification { get; set; }
+    public static string? MobileVersion { get; set; }
 
     /// <summary>False when Windows' "Animation effects" is off (then the start-up animation is skipped).</summary>
     public static Func<bool>? SystemAnimationsEnabled { get; set; }
@@ -163,6 +179,10 @@ public interface IDialogService
     Task<string?> Prompt(string title, string message, string initial = "", string? watermark = null, bool password = false);
     Task<string?> PickSaveFile(string title, string suggestedName, string extension, string description, string? startFolder = null);
     Task<string?> PickOpenFile(string title, string[] extensions, string description);
+    void ReleaseImport(string path) { }
+    void ReleaseExport(string path) { }
+    Task WriteBytes(string path, byte[] data) => File.WriteAllBytesAsync(path, data);
+    Task WriteText(string path, string text) => WriteBytes(path, System.Text.Encoding.UTF8.GetBytes(text));
     Task CopyToClipboard(string text);
     Task<string?> ReadClipboard();
     Task ShowDialog(object viewModel, string title, double width = 520, double height = 600);

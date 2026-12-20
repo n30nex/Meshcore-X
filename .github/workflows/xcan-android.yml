@@ -1,0 +1,67 @@
+name: MeshCore-XCAN Android
+
+on:
+  push:
+    branches: [codex/xcan-android-15, 'codex/xcan-release-android-*']
+  pull_request:
+    branches: [main]
+    paths: ['src/MC1.Android/**', '.github/workflows/xcan-android.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    # Build the actual branch commit once, never the PR merge ref for release.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'codex/xcan-android-15'
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: '10.0.x'
+      - name: Exercise phone layouts with simulated traffic
+        run: dotnet run --project tests/MC1.Windows.Screens -c Release -- "${{ runner.temp }}/mobile" Dark android-shell
+      - name: Prepare Android SDK
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+          dotnet workload install android --skip-manifest-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-36" "build-tools;36.0.0"
+      - name: Build and check the public package
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+          $tools = "$env:ANDROID_HOME/build-tools/36.0.0"
+          dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage -p:XcanPublicPreview=true "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Publish only the unsigned package. Never distribute an SDK debug signature.
+          $unsigned = "src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.apk"
+          New-Item -Type Directory -Path dist/phone -Force | Out-Null
+          $apk = "dist/phone/MeshCore-XCAN-unsigned.apk"
+          & "$tools/zipalign.exe" -P 16 4 $unsigned $apk
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$tools/zipalign.exe" -c -P 16 4 $apk
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $meta = (& "$tools/aapt.exe" dump badging $apk) -join "`n"
+          if ($LASTEXITCODE -or !$meta.Contains("name='org.canadaverse.meshcore.xcan'") -or
+              !$meta.Contains("sdkVersion:'26'") -or !$meta.Contains("targetSdkVersion:'36'") -or
+              !$meta.Contains("'arm64-v8a'") -or !$meta.Contains("'x86_64'") -or
+              $meta.Contains("application-debuggable")) { throw "Unexpected APK metadata" }
+          $hash = (Get-FileHash $apk -Algorithm SHA256).Hash.ToLowerInvariant()
+          @{commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; sha256=$hash; bytes=(Get-Item $apk).Length} |
+            ConvertTo-Json | Set-Content dist/phone/manifest.json -Encoding utf8
+      - name: Upload unsigned APK for offline release signing
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-android
+          path: dist/phone/
+          if-no-files-found: error
+          compression-level: 0

@@ -14,7 +14,7 @@ public sealed record ReactionChip(string Emoji, int Count)
     public string Text => Count > 1 ? $"{Emoji} {Count}" : Emoji;
 }
 
-public sealed record ReceptionBadge(string Label, string Hint, bool Matched = false, bool LocalOnly = false)
+public sealed record ReceptionBadge(string Label, string Hint, bool Matched = false, bool LocalOnly = false, int? Count = null)
 {
     public static readonly ReceptionBadge Checking = new("Checking…", "Looking for this packet in the local RX log.");
     public string AccessibleName => $"{Label}. {Hint} Open reception details.";

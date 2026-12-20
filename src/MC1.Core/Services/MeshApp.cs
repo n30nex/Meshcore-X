@@ -177,7 +177,16 @@ public sealed partial class MeshApp : IAsyncDisposable
             throw;
         }
         var session = new MeshCoreSession(transport, SessionConfiguration.Default with { ClientIdentifier = "MC1W" });
-        session.FrameTraced += (outgoing, frame) => Log.Debug("Frame", $"{(outgoing ? "→" : "←")} {frame.ToHex()}");
+        session.FrameTraced += (outgoing, frame) =>
+        {
+            if (!Log.DebugEnabled) return;
+            // Phone diagnostic logs can be shared with another app. A raw protocol
+            // frame can contain channel credentials, message text or an exported key.
+            var detail = OperatingSystem.IsAndroid()
+                ? (frame.Length == 0 ? "empty" : $"0x{frame[0]:X2}, {frame.Length} bytes")
+                : frame.ToHex();
+            Log.Debug("Frame", $"{(outgoing ? "→" : "←")} {detail}");
+        };
         try
         {
             await session.StartAsync(reconnectAttempt, ct).ConfigureAwait(false);

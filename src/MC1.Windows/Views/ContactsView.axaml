@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="using:MC1.Windows.Localization"
+             xmlns:views="using:MC1.Windows.Views"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:m="using:MC1.Core.Models"
              xmlns:conv="using:MC1.Windows.Converters"
@@ -33,12 +34,47 @@
       <Setter Property="MinHeight" Value="33"/>
       <Setter Property="CornerRadius" Value="17"/>
     </Style>
+    <Style Selector="TextBlock.personTitle"><Setter Property="FontSize" Value="15"/></Style>
+    <Style Selector="TextBlock.filterName"><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="TextBlock.directoryTitle"><Setter Property="FontSize" Value="28"/></Style>
+    <Style Selector="Grid.directoryHeader"><Setter Property="Margin" Value="18,10,10,7"/></Style>
+    <Style Selector="Grid.directoryTabs"><Setter Property="Margin" Value="14,0,14,10"/></Style>
+    <Style Selector="ctl|Avatar.directoryAvatar"><Setter Property="Size" Value="42"/></Style>
+    <Style Selector="StackPanel.directoryInfo"><Setter Property="Margin" Value="12,0,6,0"/></Style>
+    <Style Selector="views|MobileShell TextBlock.directoryTitle"><Setter Property="FontSize" Value="20"/></Style>
+    <Style Selector="views|MobileShell Grid.directoryHeader"><Setter Property="Margin" Value="12,3,4,2"/></Style>
+    <Style Selector="views|MobileShell Grid.directoryTabs"><Setter Property="Margin" Value="10,0,10,5"/></Style>
+    <Style Selector="views|MobileShell ctl|Avatar.directoryAvatar"><Setter Property="Size" Value="36"/></Style>
+    <Style Selector="views|MobileShell StackPanel.directoryInfo"><Setter Property="Margin" Value="8,0,4,0"/></Style>
+    <Style Selector="views|MobileShell ToggleButton.directorySegment">
+      <Setter Property="CornerRadius" Value="24"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell ToggleButton.directorySegment:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
+    </Style>
+    <Style Selector="views|MobileShell TextBox">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="10,6"/>
+    </Style>
+    <StyleInclude Source="avares://MeshCoreOne/Views/PhoneDirectoryStyles.axaml"/>
+    <Style Selector="Grid.directoryQuery"><Setter Property="Margin" Value="14,0,14,6"/></Style>
+    <Style Selector="ComboBox.typePicker"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="views|MobileShell ListBox.filterchips"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="views|MobileShell Grid.directoryQuery"><Setter Property="Margin" Value="10,0,10,5"/></Style>
+    <Style Selector="TextBox.directorySearch"><Setter Property="Watermark" Value="{l:T 'Search name or key'}"/></Style>
+    <Style Selector="views|MobileShell TextBox.directorySearch"><Setter Property="Watermark" Value="{l:T 'Search'}"/></Style>
+    <Style Selector="views|MobileShell ComboBox.typePicker">
+      <Setter Property="IsVisible" Value="True"/>
+      <Setter Property="CornerRadius" Value="20"/>
+    </Style>
   </UserControl.Styles>
   <Grid x:Name="Split" ColumnDefinitions="380,10,*" Margin="12,6,12,12">
     <Border x:Name="DirectoryPane" Classes="glass" ClipToBounds="True">
       <DockPanel>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="18,10,10,7">
-          <TextBlock Classes="pagetitle" FontSize="28" FontWeight="Bold" LetterSpacing="-0.6" TextTrimming="CharacterEllipsis" Text="{l:T 'Contacts'}" VerticalAlignment="Center" />
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Classes="directoryHeader">
+          <TextBlock Classes="pagetitle directoryTitle" FontWeight="Bold" LetterSpacing="-0.6" TextTrimming="CharacterEllipsis" Text="{l:T 'Contacts'}" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="icon" ToolTip.Tip="{l:T 'Sort'}" AutomationProperties.Name="{l:T 'Sort'}" IsVisible="{Binding IsContactsSegment}">
             <PathIcon Data="{StaticResource Icon.SortVariant}" Foreground="{DynamicResource Glass.Ink}" />
             <Button.Flyout>
@@ -71,7 +107,7 @@
             </Button.Flyout>
           </Button>
         </Grid>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="14,0,14,10">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Classes="directoryTabs">
           <Border CornerRadius="22" Background="{DynamicResource Glass.Field}" Padding="3">
             <Grid ColumnDefinitions="*,*">
               <ToggleButton Classes="directorySegment" Content="{l:T 'Contacts'}"
@@ -87,18 +123,33 @@
             <PathIcon Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
           </Button>
         </Grid>
+        <!-- Both segments need the remaining area. Without this shared host the
+             first segment docks left and shrinks to the shortest contact list. -->
+        <Panel>
         <!-- Contacts segment -->
         <DockPanel IsVisible="{Binding IsContactsSegment}">
-          <TextBox DockPanel.Dock="Top" Watermark="{l:T 'Search name or key'}" AutomationProperties.Name="{l:T 'Search name or key'}" Text="{Binding Search}" Margin="14,0,14,6" MinHeight="42" CornerRadius="21" Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Hairline}">
-            <TextBox.InnerLeftContent>
-              <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
-            </TextBox.InnerLeftContent>
-          </TextBox>
+          <Grid DockPanel.Dock="Top" Classes="directoryQuery" ColumnDefinitions="*,Auto">
+            <TextBox x:Name="ContactQuery" Classes="directorySearch" AutomationProperties.Name="{l:T 'Search name or key'}" Text="{Binding Search}" MinHeight="42" CornerRadius="21" Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Hairline}">
+              <TextBox.InnerLeftContent>
+                <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextTertiary}" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+            <!-- On a phone all seven types are reachable without sideways scrolling. -->
+            <ComboBox x:Name="ContactTypePicker" Grid.Column="1" Classes="typePicker" Margin="5,0,0,0" MinWidth="84" MaxWidth="126"
+                      MinHeight="48" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" AutomationProperties.Name="Filter contacts"
+                      ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding TypeFilter, Mode=TwoWay}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
           <!-- Filter bubbles, like the Chats list -->
-          <ListBox DockPanel.Dock="Top" Classes="filterchips" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding TypeFilter}" Margin="10,0,10,6">
+          <ListBox DockPanel.Dock="Top" Classes="filterchips phoneStrip" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding TypeFilter}" Margin="10,0,10,6">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" FontSize="12" />
+                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" Classes="filterName" />
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
@@ -135,17 +186,17 @@
                       </MenuItem>
                     </ContextMenu>
                   </Grid.ContextMenu>
-                  <ctl:Avatar Size="42" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
-                  <StackPanel Grid.Column="1" Margin="12,0,6,0" Spacing="2" VerticalAlignment="Center">
+                  <ctl:Avatar Classes="directoryAvatar" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
+                  <StackPanel Grid.Column="1" Classes="directoryInfo" Spacing="2" VerticalAlignment="Center">
                     <Grid ColumnDefinitions="Auto,*">
                       <PathIcon Classes="tiny" Margin="0,0,4,0" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" Classes="personTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     </Grid>
                     <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="3">
                     <TextBlock Text="{Binding Heard}" Classes="tertiary" HorizontalAlignment="Right" />
-                    <Border Classes="badge" HorizontalAlignment="Right" IsVisible="{Binding HasUnread}" ToolTip.Tip="{l:T 'Unread messages'}">
+                    <Border Classes="badge unread" HorizontalAlignment="Right" IsVisible="{Binding HasUnread}" ToolTip.Tip="{l:T 'Unread messages'}">
                       <TextBlock Text="{Binding UnreadText}" />
                     </Border>
                   </StackPanel>
@@ -203,9 +254,9 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:DiscoveredRow">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <ctl:Avatar Size="42" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" Opacity="0.85" />
-                  <StackPanel Grid.Column="1" Margin="12,0,6,0" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                  <ctl:Avatar Classes="directoryAvatar" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" Opacity="0.85" />
+                  <StackPanel Grid.Column="1" Classes="directoryInfo" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Classes="personTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -227,7 +278,7 @@
             </ListBox.ItemTemplate>
           </ListBox>
         </DockPanel>
-
+        </Panel>
       </DockPanel>
     </Border>
 

@@ -100,6 +100,52 @@
     <Style Selector="ListBox.catnav ListBoxItem:selected TextBlock">
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <!-- The picker supplies the page title. Keep named jump targets in the tree. -->
+    <Style Selector="Grid.phone StackPanel.page">
+      <Setter Property="Spacing" Value="5"/>
+    </Style>
+    <Style Selector="Grid.phone StackPanel.page > TextBlock.h2">
+      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="Margin" Value="4,0"/>
+    </Style>
+    <Style Selector="Grid.phone TextBlock.groupname">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="6,7,0,0"/>
+    </Style>
+    <Style Selector="Grid.phone TextBlock.pagehint">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="4,0,4,3"/>
+    </Style>
+    <Style Selector="Grid.phone ctl|SettingRow">
+      <Setter Property="WrapWidth" Value="220"/>
+    </Style>
+    <Style Selector="Grid.phone ToggleSwitch">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="Margin" Value="0,0,-8,0"/>
+      <Setter Property="RenderTransform" Value="scale(1)"/>
+    </Style>
+    <Style Selector="Grid.phone Border.group">
+      <Setter Property="Padding" Value="11,2"/>
+    </Style>
+    <Style Selector="Grid.phone ctl|SettingRow > ComboBox, Grid.phone ctl|SettingRow Button">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="Grid.phone ctl|SettingRow > ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Grid.phone NumericUpDown">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="Grid.phone TextBlock.hint">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="Border.previewBubble">
+      <Setter Property="Padding" Value="12,8"/>
+    </Style>
+    <Style Selector="Grid.phone Border.previewBubble">
+      <Setter Property="Padding" Value="9,5"/>
+    </Style>
   </UserControl.Styles>
 
   <Grid x:Name="Root" ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
@@ -206,7 +252,7 @@
                 <ToggleSwitch IsChecked="{Binding StartMinimized}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ConnectOnLaunch" Title="{l:T 'Connect to the last radio on start'}"><ToggleSwitch IsChecked="{Binding ConnectOnLaunch}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartupAnimation" Title="{l:T 'Start-up animation'}" ToolTip.Tip="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}">
+              <ctl:SettingRow x:Name="Setting_StartupAnimation" IsVisible="{Binding IsDesktop}" Title="{l:T 'Start-up animation'}" ToolTip.Tip="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <Button Content="{l:T 'Play'}" Command="{Binding PlayStartupAnimationCommand}" />
                   <ToggleSwitch IsChecked="{Binding StartupAnimation}" AutomationProperties.HelpText="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}" />
@@ -237,7 +283,7 @@
         <!-- Workspace -->
         <StackPanel Classes="page" IsVisible="{Binding IsWorkspace}">
           <TextBlock Classes="h2" Text="Workspace" />
-          <TextBlock Classes="pagehint" Text="Changes apply immediately and stay on this PC." />
+          <TextBlock Classes="pagehint" Text="Changes apply immediately and stay on this device." />
           <Border Classes="group">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_AdvancedMode" Title="Advanced mode" Hint="Extra radio and reception details" ToolTip.Tip="Includes battery voltage and packet hashes.">
@@ -246,8 +292,8 @@
               <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Compact layout" Hint="Less space between messages">
                 <ToggleSwitch IsChecked="{Binding CompactLayout}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CompactSidebar" Title="Compact tab bar" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ResetPaneWidths" Title="Reset panel widths" Hint="Chats, reception and contacts">
+              <ctl:SettingRow x:Name="Setting_CompactSidebar" IsVisible="{Binding IsDesktop}" Title="Compact tab bar" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_ResetPaneWidths" IsVisible="{Binding IsDesktop}" Title="Reset panel widths" Hint="Chats, reception and contacts">
                 <Button Content="{l:T 'Reset'}" Command="{Binding ResetPaneWidthsCommand}" />
               </ctl:SettingRow>
             </StackPanel>
@@ -259,9 +305,13 @@
                 <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" MinWidth="160" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_BackgroundStyle" Title="{l:T 'Background'}"
-                              Hint="Canadaverse follows Windows animation settings.">
+                              Hint="Canadaverse follows system motion settings.">
                 <ComboBox ItemsSource="{Binding BackgroundChoices}" SelectedIndex="{Binding BackgroundIndex, Mode=TwoWay}"
                           MinWidth="160" AutomationProperties.Name="Background" />
+              </ctl:SettingRow>
+              <ctl:SettingRow IsVisible="{Binding !IsDesktop}" Title="Animate horizon"
+                              Hint="Play Canadaverse even when Android animations are off.">
+                <ToggleSwitch IsChecked="{Binding AndroidHorizonMotion, Mode=TwoWay}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_Accent" Title="Accent colour" ToolTip.Tip="Buttons, highlights and default outgoing messages.">
                 <ComboBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" MinWidth="160"
@@ -296,10 +346,10 @@
           </Border>
           <Border Classes="group" Background="{DynamicResource App.Background}" Padding="12" Margin="0,6,0,0">
             <StackPanel Spacing="{Binding PreviewSpacing}">
-              <Border HorizontalAlignment="Left" Background="{DynamicResource App.BubbleIn}" CornerRadius="4,12,12,12" Padding="12,8">
+              <Border Classes="previewBubble" HorizontalAlignment="Left" Background="{DynamicResource App.BubbleIn}" CornerRadius="4,12,12,12">
                 <TextBlock FontSize="{Binding ChatFontSize}" Text="How's the signal?" TextWrapping="Wrap" />
               </Border>
-              <Border HorizontalAlignment="Right" Background="{DynamicResource App.BubbleOut}" CornerRadius="12,4,12,12" Padding="12,8">
+              <Border Classes="previewBubble" HorizontalAlignment="Right" Background="{DynamicResource App.BubbleOut}" CornerRadius="12,4,12,12">
                 <TextBlock FontSize="{Binding ChatFontSize}" Foreground="{DynamicResource App.BubbleOutText}" Text="Loud and clear!" TextWrapping="Wrap" />
               </Border>
             </StackPanel>
@@ -311,7 +361,7 @@
           <TextBlock Classes="h2" Text="{l:T 'Chats'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_SendOnEnter" Title="{l:T 'Enter sends'}" Hint="{l:T 'Off: Ctrl+Enter sends'}"><ToggleSwitch IsChecked="{Binding SendOnEnter}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_SendOnEnter" Title="{l:T 'Enter sends'}" Hint="{Binding SendOnEnterHint}"><ToggleSwitch IsChecked="{Binding SendOnEnter}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowLinkPreviews" Title="{l:T 'Link previews'}"><ToggleSwitch IsChecked="{Binding ShowLinkPreviews}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowInlineImages" Title="{l:T 'Pictures in chats'}" Hint="{l:T 'Show linked images'}"><ToggleSwitch IsChecked="{Binding ShowInlineImages}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowMapPreviews" Title="{l:T 'Map previews'}" Hint="{l:T 'For shared coordinates'}"><ToggleSwitch IsChecked="{Binding ShowMapPreviews}" /></ctl:SettingRow>
@@ -408,14 +458,19 @@
           <TextBlock Classes="h2" Text="{l:T 'Notifications'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_NotificationsEnabled" Title="{l:T 'In-app notifications'}" Hint="{l:T 'Shown only inside MeshCore-XCAN'}"><ToggleSwitch IsChecked="{Binding NotificationsEnabled}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_NotificationsEnabled" Title="{Binding NotificationsTitle}" Hint="{Binding NotificationsHint}">
+                <ToggleSwitch IsChecked="{Binding NotificationsEnabled}" />
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_AndroidNotifications" IsVisible="{Binding !IsDesktop}" Title="Android notifications" Hint="Permission, sound and lock screen">
+                <Button Content="{l:T 'Open'}" Command="{Binding OpenNotificationSettingsCommand}" AutomationProperties.Name="Open Android notification settings" />
+              </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowUnreadOnTaskbar" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
           <TextBlock Classes="groupname" Text="Schedule" />
           <Border Classes="group" IsEnabled="{Binding NotificationsEnabled}">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_QuietHours" Title="Quiet hours" Hint="Pause automatic alerts on this PC. Messages still arrive and unread counts keep updating.">
+              <ctl:SettingRow x:Name="Setting_QuietHours" Title="Quiet hours" Hint="Pause automatic alerts on this device. Messages still arrive and unread counts keep updating.">
                 <ToggleSwitch IsChecked="{Binding QuietHoursEnabled}" />
               </ctl:SettingRow>
               <ctl:SettingRow Title="From" Hint="Local time" IsVisible="{Binding QuietHoursEnabled}">
@@ -520,7 +575,7 @@
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_MapTiles" Title="{l:T 'Map tiles'}" Hint="{Binding TileCacheSize}"><Button Content="{l:T 'Clear'}" Command="{Binding ClearTileCacheCommand}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_LinkPreviewImages" Title="{l:T 'Link preview images'}"><Button Content="{l:T 'Clear'}" Command="{Binding ClearLinkPreviewsCommand}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_DataFolder" Title="{l:T 'Data folder'}" Hint="{Binding DataFolder}"><Button Content="{l:T 'Open'}" Command="{Binding OpenDataFolderCommand}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_DataFolder" IsVisible="{Binding IsDesktop}" Title="{l:T 'Data folder'}" Hint="{Binding DataFolder}"><Button Content="{l:T 'Open'}" Command="{Binding OpenDataFolderCommand}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
         </StackPanel>

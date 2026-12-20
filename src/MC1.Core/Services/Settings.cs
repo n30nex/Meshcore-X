@@ -24,6 +24,25 @@ public sealed record ConnectionTarget(ConnectionKind Kind, string Address, strin
 /// <summary>User preferences persisted as JSON under the current AppPaths root.</summary>
 public sealed class AppSettings
 {
+    public const int PhoneChatSize = 13;
+    public const int PhoneBubbleSpacing = 4;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PhoneChatDefaultsApplied { get; set; }
+
+    // Upgrade the previous pair of defaults only. If either slider has been
+    // customized, keep both choices. Later changes back to 15/10 must stick.
+    internal void ApplyPhoneChatDefaults()
+    {
+        if (PhoneChatDefaultsApplied) return;
+        if (ChatFontSize == 15 && BubbleSpacing == 10)
+        {
+            ChatFontSize = PhoneChatSize;
+            BubbleSpacing = PhoneBubbleSpacing;
+        }
+        PhoneChatDefaultsApplied = true;
+    }
+
     // Beacon filters only. The companion's radio preset and flood scope are independent.
     public string? BeaconRegion { get; set; }
     public bool BeaconRegionPrompted { get; set; }
@@ -43,6 +62,7 @@ public sealed class AppSettings
     public string? Language { get; set; }
     public string Theme { get; set; } = "Dark";
     public WorkspaceBackdrop BackgroundStyle { get; set; } = WorkspaceBackdrop.Horizon;
+    public bool AndroidHorizonMotion { get; set; }
     public string AccentColor { get; set; } = "#06788B";
     public double FontScale { get; set; } = 1.0;
     public bool CompactChatList { get; set; }
@@ -57,7 +77,7 @@ public sealed class AppSettings
     public bool ShowInlineImages { get; set; } = true;
     public bool ShowMapPreviews { get; set; } = true;
     public bool ShowHeardRepeats { get; set; } = true;
-    public bool SendOnEnter { get; set; } = true;
+    public bool SendOnEnter { get; set; } = !OperatingSystem.IsAndroid();
     public bool UseTwentyFourHourTime { get; set; }
     /// <summary>Direct message attempts on the contact's known path (1–4), see <see cref="DmSendBudget"/>.</summary>
     public int DmDirectAttempts { get; set; } = DmSendBudget.DefaultDirectAttempts;
@@ -232,6 +252,7 @@ public sealed class SettingsStore
             Current.ChatFontSize = 15;
             Current.BubbleSpacing = 10;
         }
+        if (OperatingSystem.IsAndroid()) Current.ApplyPhoneChatDefaults();
     }
 
     public AppSettings Current { get; private set; }

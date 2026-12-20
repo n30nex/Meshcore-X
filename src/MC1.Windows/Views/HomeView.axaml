@@ -37,10 +37,39 @@
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
     </Style>
+    <Style Selector="PathIcon.metricIcon">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Grid.phone PathIcon.metricIcon">
+      <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="Grid.phone TextBlock.metric">
+      <Setter Property="FontSize" Value="20"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="LetterSpacing" Value="-0.5"/>
+    </Style>
+    <Style Selector="Grid.phone TextBlock.secondary">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+    </Style>
+    <Style Selector="StackPanel.phone TextBlock.h3">
+      <Setter Property="FontSize" Value="15"/>
+    </Style>
+    <Style Selector="StackPanel.phone Button.homeAction">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="Padding" Value="10,5"/>
+    </Style>
+    <Style Selector="StackPanel.phone Button.homeRow">
+      <Setter Property="MinHeight" Value="50"/>
+    </Style>
+    <Style Selector="StackPanel.phone Border.card">
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="CornerRadius" Value="20"/>
+    </Style>
   </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="12" Margin="18,8,18,16" MaxWidth="1120">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+    <StackPanel x:Name="Cards" Spacing="12" Margin="18,8,18,16" MaxWidth="1120">
+      <Grid x:Name="Heading" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBlock Classes="h1" FontSize="30" FontWeight="Bold" LetterSpacing="-0.6" Margin="4,0,0,0" Text="Home" VerticalAlignment="Center"/>
         <Button Grid.Column="1" Classes="homeAction" Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Rim}" Command="{Binding OpenChatsCommand}" AutomationProperties.Name="{l:T 'Chats'}">
           <StackPanel Orientation="Horizontal" Spacing="7">
@@ -55,9 +84,9 @@
           </StackPanel>
         </Button>
       </Grid>
-      <Border Classes="glass" Padding="16,14">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-          <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource App.LocalTint}" VerticalAlignment="Center">
+      <Border x:Name="RadioCard" Classes="glass" Padding="16,14">
+        <Grid x:Name="RadioLayout" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+          <Border x:Name="RadioIcon" Width="44" Height="44" CornerRadius="22" Background="{DynamicResource App.LocalTint}" VerticalAlignment="Center">
             <PathIcon Data="{Binding Main.StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.Local}" Width="21" Height="21"/>
           </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -66,7 +95,7 @@
             <TextBlock Classes="caption" Text="{Binding Main.Radio.ClockNotice}" TextWrapping="Wrap"
                        Foreground="{DynamicResource App.StatusAlert}" IsVisible="{Binding Main.Radio.ClockNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding Main.HasBattery}" ToolTip.Tip="{Binding Main.BatteryHint}">
+          <StackPanel x:Name="Battery" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding Main.HasBattery}" ToolTip.Tip="{Binding Main.BatteryHint}">
             <PathIcon Classes="small" Data="{Binding Main.BatteryIcon, Converter={x:Static conv:IconConverter.Instance}}"/>
             <TextBlock Text="{Binding Main.BatteryText}" VerticalAlignment="Center"/>
           </StackPanel>
@@ -74,22 +103,37 @@
           <Button Grid.Column="3" Classes="accent homeAction" IsVisible="{Binding !Main.IsConnected}" Content="{Binding Main.ConnectButtonText}" Command="{Binding Main.ConnectOrDisconnectCommand}" VerticalAlignment="Center"/>
         </Grid>
       </Border>
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-        <TextBlock Classes="h3" FontSize="18" Margin="4,0" Text="Last 24 hours" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+      <Grid x:Name="Summary" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+        <TextBlock x:Name="SummaryTitle" Classes="h3" FontSize="18" Margin="4,0" Text="Last 24 hours" VerticalAlignment="Center" />
+        <TextBlock x:Name="Updated" Grid.Column="1" Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Right"/>
       </Grid>
-      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+      <Grid x:Name="Metrics" ColumnDefinitions="*,*,*" ColumnSpacing="12">
         <Border Classes="card" ToolTip.Tip="Repeaters heard directly or as the last stop before your radio">
-          <StackPanel><TextBlock Classes="metric" Text="{Binding Heard}"/><TextBlock Classes="secondary" Text="Repeaters heard" TextWrapping="Wrap"/></StackPanel>
+          <StackPanel>
+            <PathIcon Classes="metricIcon" Data="{StaticResource Icon.RadioTower}" Foreground="{DynamicResource App.Local}"
+                      HorizontalAlignment="Left" Width="18" Height="18" Margin="0,0,0,4"/>
+            <TextBlock Classes="metric" Text="{Binding Heard}"/>
+            <TextBlock x:Name="HeardLabel" Classes="secondary" Text="Repeaters heard" TextWrapping="Wrap"/>
+          </StackPanel>
         </Border>
         <Border Grid.Column="1" Classes="card">
-          <StackPanel><TextBlock Classes="metric" Foreground="{DynamicResource Glass.Ink}" Text="{Binding Received}"/><TextBlock Classes="secondary" Text="Messages received" TextWrapping="Wrap"/></StackPanel>
+          <StackPanel>
+            <PathIcon Classes="metricIcon" Data="{StaticResource Icon.ArrowDown}" Foreground="{DynamicResource Glass.Ink}"
+                      HorizontalAlignment="Left" Width="18" Height="18" Margin="0,0,0,4"/>
+            <TextBlock Classes="metric" Foreground="{DynamicResource Glass.Ink}" Text="{Binding Received}"/>
+            <TextBlock x:Name="ReceivedLabel" Classes="secondary" Text="Messages received" TextWrapping="Wrap"/>
+          </StackPanel>
         </Border>
         <Border Grid.Column="2" Classes="card" ToolTip.Tip="Sent or delivered messages, counted once">
-          <StackPanel><TextBlock Classes="metric" Foreground="{DynamicResource App.Text}" Text="{Binding Sent}"/><TextBlock Classes="secondary" Text="Messages sent" TextWrapping="Wrap"/></StackPanel>
+          <StackPanel>
+            <PathIcon Classes="metricIcon" Data="{StaticResource Icon.ArrowUp}" Foreground="{DynamicResource App.Beacon}"
+                      HorizontalAlignment="Left" Width="18" Height="18" Margin="0,0,0,4"/>
+            <TextBlock Classes="metric" Foreground="{DynamicResource App.Text}" Text="{Binding Sent}"/>
+            <TextBlock x:Name="SentLabel" Classes="secondary" Text="Messages sent" TextWrapping="Wrap"/>
+          </StackPanel>
         </Border>
       </Grid>
-      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+      <Grid x:Name="Activity" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
         <Border Classes="card">
           <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
             <Grid ColumnDefinitions="*,Auto">

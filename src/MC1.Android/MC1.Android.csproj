@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Xcan.Mobile</RootNamespace>
+    <AssemblyName>Xcan.Mobile</AssemblyName>
+    <ApplicationId>org.canadaverse.meshcore.xcan.preview</ApplicationId>
+    <!-- Development installs must never claim the public app's update identity. -->
+    <ApplicationId Condition="'$(XcanPublicPreview)' == 'true'">org.canadaverse.meshcore.xcan</ApplicationId>
+    <ApplicationTitle>MeshCore-XCAN</ApplicationTitle>
+    <ApplicationDisplayVersion>1.5.0-android-preview.1</ApplicationDisplayVersion>
+    <Version>$(ApplicationDisplayVersion)</Version>
+    <ApplicationVersion>1050005</ApplicationVersion>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <AndroidUseAssemblyStore>true</AndroidUseAssemblyStore>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <!-- Avoid stale JNI entry points when rebuilding the activity and BLE callbacks incrementally. -->
+    <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
+    <JavaMaximumHeapSize>1G</JavaMaximumHeapSize>
+    <!-- XCAN discovers views by name and Dapper reflects over the radio database models. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <AndroidLinkMode>None</AndroidLinkMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MC1.Windows/MC1.Windows.csproj" SetTargetFramework="TargetFramework=net10.0"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <PackageReference Include="Avalonia.Android" Version="11.3.22" />
+    <!-- Match the managed and native rendering libraries on 16 KB Android devices. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <AndroidResource Include="../MC1.Windows/Assets/Xcan.png" Link="Resources/drawable-nodpi/xcan.png" />
+  </ItemGroup>
+</Project>

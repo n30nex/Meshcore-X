@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Interactivity;
 using MC1.Windows.Services;
@@ -25,6 +26,20 @@ public partial class PathComparisonView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (OperatingSystem.IsAndroid() || this.FindAncestorOfType<MobileDialogs>() is not null
+            || this.FindAncestorOfType<MobileShell>() is not null)
+        {
+            Surface.Classes.Set("phoneComparison", true);
+            Surface.Margin = new Thickness(10, 2, 10, 10);
+            PathSelectors.ColumnDefinitions = new ColumnDefinitions("*");
+            PathSelectors.RowDefinitions = new RowDefinitions("Auto,Auto");
+            PathSelectors.RowSpacing = 8;
+            Grid.SetColumn(SecondPath, 0);
+            Grid.SetRow(SecondPath, 1);
+            foreach (var option in new[] { Estimates, Delay })
+                if (option.Content is string label)
+                    option.Content = new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        }
         Bind(DataContext as PathComparisonViewModel);
         if (StartWithPreview) ShowPreview();
     }
@@ -147,7 +162,7 @@ public partial class PathComparisonView : UserControl
             _image.Save(bytes);
             var file = await AppHost.Dialogs.PickSaveFile("Save anonymous diagram", "MeshCore-XCAN-paths.png", "png", "PNG image");
             if (file is null) return;
-            await File.WriteAllBytesAsync(file, bytes.ToArray());
+            await AppHost.Dialogs.WriteBytes(file, bytes.ToArray());
             Result.Text = "PNG saved locally.";
         }
         catch (Exception ex)

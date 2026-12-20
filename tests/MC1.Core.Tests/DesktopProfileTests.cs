@@ -6,6 +6,33 @@ namespace MC1.Core.Tests;
 public sealed class DesktopProfileTests
 {
     [Fact]
+    public void OnlyOldPhoneDefaultsMigrateAndTheNewChoiceSurvivesRestart()
+    {
+        var settings = new AppSettings { ChatFontSize = 15, BubbleSpacing = 10 };
+        settings.ApplyPhoneChatDefaults();
+        Assert.Equal(13, settings.ChatFontSize);
+        Assert.Equal(4, settings.BubbleSpacing);
+        settings.ChatFontSize = 15;
+        settings.BubbleSpacing = 10;
+        var restored = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(
+            System.Text.Json.JsonSerializer.Serialize(settings, SettingsStore.JsonOptions), SettingsStore.JsonOptions)!;
+        restored.ApplyPhoneChatDefaults();
+        Assert.Equal(15, restored.ChatFontSize);
+        Assert.Equal(10, restored.BubbleSpacing);
+    }
+
+    [Theory]
+    [InlineData(18, 10)]
+    [InlineData(15, 2)]
+    public void KeepCustomPhoneLayout(int size, int gap)
+    {
+        var settings = new AppSettings { ChatFontSize = size, BubbleSpacing = gap };
+        settings.ApplyPhoneChatDefaults();
+        Assert.Equal(size, settings.ChatFontSize);
+        Assert.Equal(gap, settings.BubbleSpacing);
+    }
+
+    [Fact]
     public void FreshInstallUsesGlassDefaultsAndUpgradeKeepsUserChoices()
     {
         var dir = Directory.CreateTempSubdirectory();

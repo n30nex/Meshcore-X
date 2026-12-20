@@ -46,7 +46,8 @@ internal sealed class MapActivityFeed(bool messages, Action<MapSnapshot?, string
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(10) };
     private CancellationTokenSource? _reading;
     private string? _radio;
-    private bool _dirty;
+    private int _dirty;
+    private int _radioRefreshQueued;
     private int _ticks;
     private MeshApp Core => AppHost.Core;
 
@@ -74,17 +75,20 @@ internal sealed class MapActivityFeed(bool messages, Action<MapSnapshot?, string
     {
         if (change.Kind is not (DataKind.Radio or DataKind.Contacts or DataKind.Discovered or DataKind.RxLog) &&
             !(messages && change.Kind is DataKind.Messages or DataKind.RoomMessages or DataKind.Conversations)) return;
+        // RX packets can arrive in bursts on a worker thread. Regular traffic
+        // only needs to mark the next tick dirty, without waking the UI.
+        Interlocked.Exchange(ref _dirty, 1);
+        if (Volatile.Read(ref _radio) == Core.RadioId || Interlocked.Exchange(ref _radioRefreshQueued, 1) != 0) return;
         Dispatcher.UIThread.Post(() =>
         {
-            if (!_clock.IsEnabled) return;
-            _dirty = true;
-            if (_radio != Core.RadioId) Refresh();
+            Interlocked.Exchange(ref _radioRefreshQueued, 0);
+            if (_clock.IsEnabled && _radio != Core.RadioId) Refresh();
         });
     }
 
     private void Tick(object? sender, EventArgs args)
     {
-        if (_dirty || ++_ticks >= 6) Refresh();
+        if (Volatile.Read(ref _dirty) != 0 || ++_ticks >= 6) Refresh();
     }
 
     private void Refresh()
@@ -99,7 +103,7 @@ internal sealed class MapActivityFeed(bool messages, Action<MapSnapshot?, string
         }
         if (_reading != null) return;
         _ticks = 0;
-        _dirty = false;
+        Interlocked.Exchange(ref _dirty, 0);
         if (_radio is null)
         {
             update(null, "Select a saved radio to see local activity.");
@@ -123,6 +127,7 @@ internal sealed class MapActivityFeed(bool messages, Action<MapSnapshot?, string
                 source.Token.ThrowIfCancellationRequested();
                 var routes = MapLabTools.FromLog(core.Db.GetRecentFloodPaths(radio, window), lookup, self)
                     .Select(r => new MapRoute(r)).ToArray();
+                source.Token.ThrowIfCancellationRequested();
                 return new MapSnapshot(radio, report, routes, messages ? core.Db.GetMessageActivity(radio, window) : default);
             }, source.Token);
             if (!source.IsCancellationRequested && Core.RadioId == radio) update(data, "");

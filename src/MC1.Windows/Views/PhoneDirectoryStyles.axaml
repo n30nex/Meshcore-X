@@ -1,0 +1,53 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:views="using:MC1.Windows.Views">
+    <!-- Lists share one horizontal filter strip so the first results stay above the keyboard. -->
+    <Style Selector="views|MobileShell ListBox.phoneStrip">
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="views|MobileShell ListBox.phoneStrip ListBoxItem">
+      <Setter Property="Padding" Value="7,2"/>
+      <Setter Property="Margin" Value="1,0"/>
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="CornerRadius" Value="24"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.icon, views|MobileShell ToggleButton.directorySegment">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="MinWidth" Value="48"/>
+    </Style>
+    <Style Selector="views|MobileShell ListBox.phoneStrip TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="views|MobileShell ListBox.plain ListBoxItem">
+      <Setter Property="Padding" Value="7,5"/>
+      <Setter Property="Margin" Value="4,0"/>
+      <Setter Property="MinHeight" Value="54"/>
+    </Style>
+    <Style Selector="views|MobileShell TextBlock.personTitle">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="MaxLines" Value="1"/>
+    </Style>
+    <Style Selector="views|MobileShell ListBox.plain TextBlock.caption">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="MaxLines" Value="1"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.badge">
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="MinWidth" Value="20"/>
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.badge > TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.badge.unread">
+      <Setter Property="BoxShadow" Value="0 0 9 1 #554A9EFF"/>
+      <Setter Property="Background" Value="{DynamicResource Glass.Blue}"/>
+    </Style>
+</Styles>

@@ -1,0 +1,63 @@
+# MeshCore-XCAN 1.5 for Android
+
+**Public Preview 1** runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
+
+## Install the preview
+
+1. Download the APK from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1-android-preview.1). The release includes a SHA-256 checksum for verification.
+2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
+3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
+
+Chat now shows the sender, count and time together. A number beside the antenna counts Beacon stations. A number beside the handheld radio counts local paths. Tap the count or message to see who heard it, view the map and compare paths. Turn on **Advanced mode** for the extra signal and hop details.
+
+In **More → Settings**, search for **Chat text size** or **Bubble spacing** to adjust the layout.
+
+## First connection
+
+1. Choose the region your mesh uses, for example **YKF** for Waterloo Region. You can skip Beacon, change regions later, or opt in to an IP-based suggestion.
+2. Disconnect the companion from other apps. In XCAN, choose **Bluetooth → Scan**. Allow **Nearby devices** when asked. Android 8–11 uses Location permission for BLE discovery and may require Location to be on.
+3. Select your own MeshCore radio, tap **Connect** and confirm any pairing request on Android. Keep XCAN open for the initial contact, channel and message sync. A WiFi connection and a demo radio are also available.
+4. Open **Chats** and select a Public or standard hashtag message. **Reception** shows local repeats, matched Beacon observations and the timeline. Tap **Compare** for two available paths. A missing location or an unmatched packet can leave the map empty. Android Back closes the details before leaving a chat.
+
+## Listen with your screen off
+
+Connect to your Bluetooth radio with XCAN open. Allow notifications when Android asks. Once the radio is ready, the quiet Bluetooth notification shows **Listening for messages**. You can now switch apps or lock your phone. The same connection handles radio traffic and automatic reconnects. WiFi and demo sessions do not start this service.
+
+Tap a message alert to open the unread chat for the matching radio profile. Each chat gets one card that updates with the latest message and clears when read. XCAN uses your channel levels, muted contacts, mention filters and quiet hours. When the app is open, it uses in-app alerts.
+
+Under **More → Settings → Notifications**, choose **Android notifications** for permissions, sound and lock-screen visibility. **Send a test notification** checks alerts without sending anything over the radio. Turning off message alerts leaves Bluetooth running. Denying Android notification permission hides the alerts and the connection card.
+
+Tap **Disconnect** on the connection notification or in XCAN to stop listening. Removing the task from Recents, stopping the app or restarting the phone ends the session. Open XCAN again to reconnect. Android or a device's battery restrictions can still stop the process.
+
+## What to expect
+
+- **More → Settings → Workspace → Appearance → Animate horizon** lets you play the Canadaverse background when Android animations are disabled. XCAN pauses the horizon on the map and when you leave the app.
+- New Android profiles use Enter for line breaks. Tap the send arrow to transmit or change **Enter sends** in Chat settings.
+- USB serial transport is unavailable in this preview.
+- The radio delivers queued messages to the connected app. Another app may not receive that history when you switch back. Contacts, history and RX logs use app-private storage. Android automatic backup is disabled. Uninstalling the preview removes that local data.
+- The phone does not request the radio's private key for RX logging during sync. Normal direct messages still arrive through the companion. The RX packet inspector cannot decode private message bodies that require that key.
+- Keep RX logging on for local path comparisons. Beacon uses [live.meshcore.ca](https://live.meshcore.ca/) with your selected region. See [XCAN network access and privacy](../../XCAN.md). The IP suggestion is optional.
+- To switch back to a computer, disconnect XCAN on Android first.
+
+## Release process
+
+The Android workflow runs the phone UI tests and produces a ZIP-aligned, unsigned APK and a SHA-256 manifest for the commit. Verify both before signing this exact APK offline using the public app's persistent signing key. Verify with `apksigner verify --verbose --print-certs` and `zipalign -c -P 16 4`. Compare the SHA-256 of each payload entry before and after signing. Keep the signing key outside Git and Actions. Publish the signed APK, checksum and notices against the build commit as a GitHub prerelease.
+
+## Build a local APK
+
+Use the .NET 10 SDK with the Android workload, Android SDK platform 36 and build tools 36.0.0, and JDK 21. Set `ANDROID_HOME` and `JAVA_HOME` for your environment. Run from the repository root.
+
+```sh
+dotnet workload install android
+dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage
+```
+
+The local test package is `src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview-Signed.apk`. The SDK's development key signs local builds. Updating an existing install in place requires the same signing key. Keep keys outside the repository. Validate the signature with `apksigner verify --verbose` before installing.
+
+The Android entry point hosts the shared Avalonia workspace. The desktop solution still builds without an Android workload. Run the phone layout checks with synthetic data from the repository root.
+
+```sh
+dotnet run --project tests/MC1.Windows.Screens -c Release -- screens Dark android-shell
+```
+
+For device testing, use a clean emulator first, then a known phone and companion. Verify the region picker with the keyboard up, Bluetooth permission denial and retry, pairing, sync, disconnect and reconnect. Compare a received Public and hashtag message against Beacon before treating live reception as verified. Test a background and resume cycle separately from a cold start.

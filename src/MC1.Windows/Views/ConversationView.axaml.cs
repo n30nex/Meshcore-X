@@ -31,6 +31,8 @@ public partial class ConversationView : UserControl
         };
         AttachedToVisualTree += (_, _) =>
         {
+            if (OperatingSystem.IsAndroid() || this.FindAncestorOfType<MobileShell>() is not null)
+                UsePhoneLayout();
             _clock.Start();
             if (_vm != null) _vm.LeavingChat += RememberPosition;
         };
@@ -64,6 +66,52 @@ public partial class ConversationView : UserControl
         Scroller.SizeChanged += (_, _) => { if (_stickToBottom && !_placingMessage) ScrollToEnd(); };
     }
 
+    private bool _phoneLayout;
+
+    private void UsePhoneLayout()
+    {
+        if (_phoneLayout) return;
+        _phoneLayout = true;
+        ThreadHeader.Padding = new Thickness(2, 1);
+        ThreadHeader.Margin = new Thickness(0, 0, 0, 2);
+        MessageList.Margin = new Thickness(7, 0);
+        Composer.Padding = new Thickness(9, 3, 5, 3);
+        PlusButton.Margin = new Thickness(0, 0, 4, 3);
+        JumpButton.Height = SendButton.Height = SendButton.Width = PlusButton.Height = PlusButton.Width = 48;
+        CloseReception.MinWidth = CloseReception.MinHeight = Composer.MinHeight = 48;
+        JumpButton.CornerRadius = SendButton.CornerRadius = PlusButton.CornerRadius =
+            CloseReception.CornerRadius = new CornerRadius(24);
+        PlusMenu.MaxWidth = ContactPanel.MaxWidth = EmojiPanel.MaxWidth = 256;
+
+        // Dock the composer before optional banners so it still fits above the keyboard.
+        // Long drafts and suggestions scroll inside their own controls in a short viewport.
+        ThreadDock.Children.Move(ThreadDock.Children.IndexOf(ComposerBar), 0);
+        ToolTip.SetTip(SendButton, L.T("Send"));
+        void SizeComposer(double height)
+        {
+            Composer.MaxHeight = Math.Clamp(height * .22, 48, 132);
+            MentionList.MaxHeight = Math.Clamp(height * .26, 58, 180);
+            ComposerBar.Padding = height < 320 ? new Thickness(4, 1) : new Thickness(5, 3);
+        }
+        SizeComposer(Workspace.Bounds.Height);
+        Workspace.SizeChanged += (_, e) => SizeComposer(e.NewSize.Height);
+
+        // Keep the type in the header. Slot, scope and route remain in conversation details.
+        ChatSubtitle.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(ConversationViewModel.Subtitle))
+        {
+            Converter = new Avalonia.Data.Converters.FuncValueConverter<string, string>(
+                text => text?.Split(" · ", 2)[0] ?? "")
+        });
+
+        // Advanced mode gets its own status line instead of squeezing it between actions.
+        AdvancedBar.Padding = new Thickness(7, 2);
+        AdvancedActions.RowDefinitions = new RowDefinitions("Auto,Auto");
+        Grid.SetRow(AdvancedStatus, 1);
+        Grid.SetColumn(AdvancedStatus, 0);
+        Grid.SetColumnSpan(AdvancedStatus, 5);
+        AdvancedStatus.Margin = new Thickness(6, 0, 6, 5);
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -94,7 +142,8 @@ public partial class ConversationView : UserControl
         _vm.DividerPlaced += ScrollToDivider;
         _vm.RevealRequested += Reveal;
         RestoreReading();
-        Dispatcher.UIThread.Post(FocusComposer, DispatcherPriority.Background);
+        // A touch user opens a chat to read it. Bring up the keyboard only on explicit input.
+        if (!OperatingSystem.IsAndroid()) Dispatcher.UIThread.Post(FocusComposer, DispatcherPriority.Background);
     }
 
     private void RestoreReading()
@@ -429,17 +478,20 @@ public partial class ConversationView : UserControl
         JumpButton.IsVisible = false;
     }
 
-    private void Bubble_OnTapped(object? sender, TappedEventArgs e)
+    private void MessageBody_OnTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is not Border { DataContext: MessageItemViewModel item } || !item.Conversation.IsBeaconChannel) return;
+        if (sender is not Grid { DataContext: MessageItemViewModel item } || !item.Conversation.IsBeaconChannel) return;
+        // On a phone the header and bubble form one large target for the compact count.
+        var open = _phoneLayout;
         // Let text selection, links, embedded maps and the reception button keep their own gestures.
         for (var source = e.Source as Visual; source is not null && source != sender; source = source.GetVisualParent())
         {
             if (source is Button or Controls.MapControl or Border { Cursor: not null }) return;
+            if (source is Border bubble && bubble.Classes.Contains("bubble")) open = true;
             if (source is Controls.MessageText text && (text.SelectionEnd != text.SelectionStart ||
                 text.LinkAt(e.GetPosition(text)) != null)) return;
         }
-        item.Conversation.CompareBeaconCommand.Execute(item);
+        if (open) item.Conversation.CompareBeaconCommand.Execute(item);
     }
 
     private static T? FindContext<T>(StyledElement? start) where T : class

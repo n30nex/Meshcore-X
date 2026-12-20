@@ -69,7 +69,7 @@ AppBuilder.Configure<App>()
 
 void Pump(int ms)
 {
-    if (only is ["workspace"])
+    if (only is ["workspace"] or ["android-shell"])
     {
         // Run the dispatcher including timers used by the live feed and local RX matcher.
         using var timeout = new CancellationTokenSource(ms);
@@ -103,7 +103,7 @@ AppHost.ApplyTheme(theme);
 AppHost.Widget = new PreviewWidget();
 core.Settings.Update(s => { s.ShowLinkPreviews = false; s.ShowInlineImages = false; });
 WorkspaceAccent.Attach(core.Settings);
-var workspaceCheck = only is ["workspace"];
+var workspaceCheck = only is ["workspace"] or ["android-shell"];
 if (workspaceCheck)
 {
     TileService.Instance.OfflineOnly = true;
@@ -114,6 +114,18 @@ if (workspaceCheck)
 if (Environment.GetEnvironmentVariable("MC1_LANG") is { Length: > 0 } lang) L.SetLanguage(lang);
 var vm = new MainWindowViewModel();
 AppHost.Main = vm;
+if (only is ["android-shell"])
+{
+    try { AndroidShellChecks.Run(vm, Pump, outDir); }
+    finally
+    {
+        ViewModelBase.DetachAll();
+        Await(core.DisposeAsync().AsTask());
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Directory.Delete(root, recursive: true);
+    }
+    return;
+}
 var win = new MainWindow { DataContext = vm, Width = 1280, Height = 820 };
 if (workspaceCheck) win.RestorePlacement();
 AppHost.ChangeLanguage = s => win.SwitchLanguage(s);

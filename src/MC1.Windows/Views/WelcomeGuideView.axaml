@@ -20,7 +20,7 @@
                     Data="{Binding Step.IconKey, Converter={x:Static conv:IconConverter.Instance}}" />
         </Border>
       </Panel>
-      <TextBlock Text="{Binding Step.Title}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" />
+      <TextBlock Text="{Binding Step.Title}" TextWrapping="Wrap" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" />
       <TextBlock Text="{Binding Step.Body}" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="14" LineHeight="21" />
 
       <!-- Language page: every language, in its own name; picking one switches the app (and this guide) right away -->

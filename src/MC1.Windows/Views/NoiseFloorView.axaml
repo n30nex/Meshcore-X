@@ -22,7 +22,7 @@
         <Button Content="{l:T 'Reset'}" Command="{Binding ResetCommand}" Margin="0,0,8,6" />
       </WrapPanel>
       <TextBlock Text="{Binding Status}" Classes="secondary" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <UniformGrid Columns="4">
+      <UniformGrid x:Name="Readings" Columns="4">
         <Border ToolTip.Tip="{x:Static vm:RadioHints.Noise}" Classes="card" Margin="0,0,8,0">
           <StackPanel>
             <TextBlock Classes="caption" Text="{l:T 'Noise floor'}" />

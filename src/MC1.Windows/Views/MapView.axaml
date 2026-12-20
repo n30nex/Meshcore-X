@@ -83,8 +83,30 @@
       <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
     </Style>
+    <Style Selector="Panel.phone Button.icon, Panel.phone ToggleButton.toolsSwitch">
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="CornerRadius" Value="24"/>
+    </Style>
+    <Style Selector="Panel.phone Button.link, Panel.phone Button.mapTool, Panel.phone ComboBox, Panel.phone CheckBox">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="Panel.phone Button.mapPreset">
+      <Setter Property="Padding" Value="0,6"/>
+    </Style>
+    <Style Selector="Panel.phone Button.mapPreset.selected PathIcon, Panel.phone ToggleButton.toolsSwitch:checked PathIcon">
+      <Setter Property="Effect">
+        <DropShadowEffect Color="#9575CFFF" OffsetX="0" OffsetY="0" BlurRadius="6"/>
+      </Setter>
+      <Setter Property="RenderTransform" Value="scale(1.08)"/>
+    </Style>
+    <Style Selector="Panel.phone Button.mapTool TextBlock">
+      <Setter Property="MaxWidth" Value="70"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+    </Style>
   </UserControl.Styles>
-  <Panel>
+  <Panel x:Name="MapPage">
     <ctl:MapControl x:Name="Map"
                     CenterLatitude="{Binding CenterLatitude}" CenterLongitude="{Binding CenterLongitude}" Zoom="{Binding Zoom}"
                     LayerId="{Binding LayerId}" Markers="{Binding Markers}" Lines="{Binding DisplayLines}" HeatPoints="{Binding HeatPoints}"
@@ -94,7 +116,7 @@
     <!-- Keep every tool accessible even with a short window or enlarged text. -->
     <!-- The wrapper measures zero while hidden, so fit-to-bounds can use the entire map. -->
     <Panel x:Name="MapTools" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,14,76,40">
-    <Border Classes="glassChrome" Padding="11" Width="342" CornerRadius="30">
+    <Border x:Name="ToolCard" Classes="glassChrome" Padding="11" Width="342" CornerRadius="30">
       <Border.IsVisible>
         <MultiBinding Converter="{x:Static BoolConverters.And}">
           <Binding Path="!IsDownloadPanelOpen"/>
@@ -145,7 +167,7 @@
             </Button>
           </Grid>
         </Border>
-        <Grid ColumnDefinitions="*,Auto,Auto">
+        <Grid x:Name="SearchRow" ColumnDefinitions="*,Auto,Auto">
           <TextBox x:Name="SearchBox" MinHeight="42" CornerRadius="22" Background="{DynamicResource Glass.Field}"
                    BorderBrush="{DynamicResource Glass.Hairline}" VerticalContentAlignment="Center" Watermark="{l:T 'Find a node'}" AutomationProperties.Name="{l:T 'Find a node'}" Text="{Binding Search}">
             <TextBox.InnerLeftContent>
@@ -155,7 +177,7 @@
           <Button Grid.Column="1" Classes="icon" Margin="2,0" Command="{Binding RunSearchCommand}" ToolTip.Tip="{l:T 'Go'}" AutomationProperties.Name="{l:T 'Go'}">
             <PathIcon Classes="small" Data="{StaticResource Icon.ChevronRight}" />
           </Button>
-          <Button Grid.Column="2" Classes="mapTool" MinHeight="42" Command="{Binding ToggleLayersCommand}" Classes.selected="{Binding LayersOpen}" ToolTip.Tip="Show or hide map layers and tools">
+          <Button x:Name="LayersButton" Grid.Column="2" Classes="mapTool" MinHeight="42" AutomationProperties.Name="Map layers" Command="{Binding ToggleLayersCommand}" Classes.selected="{Binding LayersOpen}" ToolTip.Tip="Show or hide map layers and tools">
             <StackPanel Orientation="Horizontal" Spacing="3">
               <PathIcon Classes="small" Data="{StaticResource Icon.LayersOutline}"/>
               <TextBlock Text="Layers"/>
@@ -330,7 +352,7 @@
     </Panel>
 
     <!-- The tools switch leaves a full-width map on phone-sized layouts. -->
-    <Border Classes="glassChrome" CornerRadius="27" Padding="4" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top">
+    <Border x:Name="MapRail" Classes="glassChrome" CornerRadius="27" Padding="4" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top">
       <StackPanel Spacing="2">
         <ToggleButton x:Name="ShowTools" Classes="toolsSwitch" IsChecked="True" IsVisible="{Binding !IsDownloadPanelOpen}"
                       ToolTip.Tip="Show or hide map tools" AutomationProperties.Name="Map tools">
@@ -346,7 +368,7 @@
     </Border>
 
     <!-- Offline download panel: saves the area inside the frame drawn on the map -->
-    <Border Classes="glassChrome" Padding="15" Margin="0,14,76,14" Width="330" HorizontalAlignment="Right" VerticalAlignment="Top"
+    <Border x:Name="DownloadCard" Classes="glassChrome" Padding="15" Margin="0,14,76,14" Width="330" HorizontalAlignment="Right" VerticalAlignment="Top"
             IsVisible="{Binding IsDownloadPanelOpen}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8">
@@ -400,7 +422,7 @@
     </Border>
 
     <!-- Selection card -->
-    <Border Classes="glassChrome" Padding="15" Margin="14,14,76,48" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+    <Border x:Name="SelectionCard" Classes="glassChrome" Padding="15" Margin="14,14,76,48" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom"
             IsVisible="{Binding HasSelection}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="8">

@@ -1,0 +1,144 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MC1.Windows.Localization"
+             xmlns:views="using:MC1.Windows.Views"
+             xmlns:mobile="using:MC1.Windows.Views.Mobile"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.MobileShell"
+             x:DataType="vm:MainWindowViewModel">
+  <UserControl.Styles>
+    <!-- Only phone tabs use the compact, illuminated selection. No idle animation clock. -->
+    <Style Selector="Border.tabStrip ListBoxItem">
+      <Setter Property="CornerRadius" Value="23"/>
+      <Setter Property="Height" Value="48"/>
+    </Style>
+    <Style Selector="Border.tabStrip TextBlock.navlabel">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
+    </Style>
+    <Style Selector="Border.tabStrip PathIcon.navGlyph">
+      <Setter Property="Width" Value="19"/>
+      <Setter Property="Height" Value="19"/>
+      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
+      <Setter Property="RenderTransform" Value="scale(1)"/>
+    </Style>
+    <Style Selector="Border.tabStrip Border.navHalo">
+      <Setter Property="Background" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Width" Value="38"/>
+      <Setter Property="Height" Value="23"/>
+      <Setter Property="BoxShadow" Value="0 0 9 3 #B875CFFF"/>
+      <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Border.tabStrip.motion PathIcon.navGlyph">
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.tabStrip.motion Border.navHalo">
+      <Setter Property="Transitions">
+        <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.16"/></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.navHalo, Button#More.chosen Border.navHalo">
+      <Setter Property="Opacity" Value="0.19"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected PathIcon.navGlyph, Button#More.chosen PathIcon.navGlyph">
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="RenderTransform" Value="scale(1.09)"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected TextBlock.navlabel, Button#More.chosen TextBlock.navlabel">
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+    </Style>
+    <Style Selector="Button#More.chosen /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Tab}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="23"/>
+    </Style>
+    <Style Selector="UniformGrid#MobileActions Button">
+      <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="18"/>
+    </Style>
+    <Style Selector="UniformGrid#MobileActions Button PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+    </Style>
+    <Style Selector="UniformGrid#MobileActions Button TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="ListBox#Matches ListBoxItem">
+      <Setter Property="MinHeight" Value="52"/>
+    </Style>
+    <Style Selector="Border#ConnectionCard Button, Border#SearchCard Button">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="Grid.phoneTools Button, Grid.phoneTools CheckBox, Grid.phoneTools TextBox, Grid.phoneTools ComboBox, Grid.phoneTools NumericUpDown">
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+    <Style Selector="Grid.phoneTools Button">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Grid.phoneTools CheckBox">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Grid.phoneTools TextBox">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Grid.phoneTools ComboBox">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Grid.phoneTools Button.icon">
+      <Setter Property="MinWidth" Value="48"/>
+    </Style>
+    <Style Selector="Grid.phoneTools TextBlock.pagetitle">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="views|RadioView Grid.setting TextBlock, views|NoiseFloorView TextBlock, views|LineOfSightView TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="views|NoiseFloorView TextBlock.h1">
+      <Setter Property="FontSize" Value="21"/>
+    </Style>
+    <Style Selector="views|NoiseFloorView UniformGrid Border.card">
+      <Setter Property="Padding" Value="9"/>
+    </Style>
+    <Style Selector="views|NodeDiscoveryView TextBlock.caption">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:RxLogViewModel" x:DataType="vm:RxLogViewModel">
+      <mobile:PacketLog/>
+    </DataTemplate>
+    <DataTemplate DataType="vm:TracePathViewModel" x:DataType="vm:TracePathViewModel">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <views:TracePathView/>
+      </ScrollViewer>
+    </DataTemplate>
+    <!-- The desktop tools sidebar leaves too little working space on a phone. -->
+    <DataTemplate DataType="vm:ToolsViewModel" x:DataType="vm:ToolsViewModel">
+      <Grid Classes="phoneTools" RowDefinitions="Auto,*">
+        <ComboBox Margin="8,3" MinHeight="48" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                  AutomationProperties.Name="Tool">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ToolItem">
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <ContentControl Grid.Row="1" Content="{Binding Current}"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Grid x:Name="Root" Background="{DynamicResource Glass.Sky}">
+    <Decorator x:Name="Workspace"/>
+  </Grid>
+</UserControl>

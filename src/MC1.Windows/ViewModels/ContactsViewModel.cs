@@ -662,13 +662,11 @@ public sealed partial class ShareContactViewModel : ViewModelBase
     [RelayCommand] private async Task CopyKey() { await AppHost.Dialogs.CopyToClipboard(Key); Message = L.T("Public key copied."); }
 
     [RelayCommand]
-    private async Task SaveQr()
+    private Task SaveQr() => SaveDocument(L.T("Save QR code"), $"{Name}-meshcore.png", "png", L.T("PNG image"), async path =>
     {
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Save QR code"), $"{Name}-meshcore.png", "png", L.T("PNG image"));
-        if (path is null) return;
-        await File.WriteAllBytesAsync(path, QrService.RenderPng(Uri));
+        await AppHost.Dialogs.WriteBytes(path, QrService.RenderPng(Uri));
         Message = L.T("QR code saved.");
-    }
+    });
 
     [RelayCommand]
     private async Task ExportCard() => await Guard(async () =>

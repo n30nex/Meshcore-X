@@ -530,17 +530,21 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task ExportHistory()
+    private Task ExportHistory() => SaveDocument(L.T("Export history"), $"{_contact.DisplayName}-history.csv", "csv", L.T("CSV file"), async path =>
     {
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Export history"), $"{_contact.DisplayName}-history.csv", "csv", L.T("CSV file"));
-        if (path is null) return;
+        var (csv, count) = await Task.Run(HistoryCsv);
+        await AppHost.Dialogs.WriteText(path, csv);
+        Message = L.Plural(count, "Exported {0} snapshot.", "Exported {0} snapshots.");
+    });
+
+    private (string Csv, int Count) HistoryCsv()
+    {
         var snaps = Core.Remote.History(_contact, TimeSpan.FromDays(3650));
         var lines = new List<string> { "time,battery_mv,noise_floor,last_rssi,last_snr,uptime,rx,tx,airtime,telemetry" };
         lines.AddRange(snaps.Select(s => string.Join(',',
             DateTimeOffset.FromUnixTimeMilliseconds(s.CapturedAt).ToString("o"), s.BatteryMv, s.NoiseFloor, s.LastRssi,
             s.LastSnr?.ToString(CultureInfo.InvariantCulture), s.Uptime, s.PacketsReceived, s.PacketsSent, s.Airtime,
             s.TelemetryJson is null ? "" : "\"" + s.TelemetryJson.Replace("\"", "\"\"") + "\"")));
-        await File.WriteAllLinesAsync(path, lines);
-        Message = L.Plural(snaps.Count, "Exported {0} snapshot.", "Exported {0} snapshots.");
+        return (string.Join(Environment.NewLine, lines) + Environment.NewLine, snaps.Count);
     }
 }

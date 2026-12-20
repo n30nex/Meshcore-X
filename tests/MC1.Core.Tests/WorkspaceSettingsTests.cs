@@ -75,6 +75,34 @@ public class WorkspaceSettingsTests
     }
 
     [Fact]
+    public async Task BackgroundChannelDeliveryAlertsOnceEvenWhenTheThreadWasLeftOpen()
+    {
+        await using var fixture = new AppFixture();
+        await fixture.ConnectAsync();
+        var app = fixture.App;
+        var channel = app.Channels.GetAll().Single(c => c.Name == "#test");
+        var key = MessageService.ChannelKey(channel.Idx);
+        app.Messages.SetConversationOpen(key, true);
+        app.Messages.MarkRead(key);
+        var now = DateTimeOffset.UtcNow;
+        var packet = new ChannelMessage((byte)channel.Idx, 1, 0, now, "Alice: Screen off", 8);
+        app.Messages.AppIsForeground = false;
+        app.Messages.IngestChannel(packet, false);
+        app.Messages.IngestChannel(packet, false);
+        Assert.Equal(1, app.Messages.UnreadCount(key));
+        Assert.Single(fixture.Notifier.Messages, m => m.Key == key && m.Body == "Alice: Screen off");
+
+        string? cleared = null;
+        app.Messages.ConversationRead += k => cleared = k;
+        app.Messages.AppIsForeground = true;
+        app.Messages.MarkRead(key);
+        Assert.Equal(key, cleared);
+        app.Messages.IngestChannel(new ChannelMessage((byte)channel.Idx, 1, 0, now, "Alice: Screen on", 8), false);
+        Assert.Equal(0, app.Messages.UnreadCount(key));
+        Assert.DoesNotContain(fixture.Notifier.Messages, m => m.Body == "Alice: Screen on");
+    }
+
+    [Fact]
     public async Task ChannelFiltersSuppressAlertsWithoutDiscardingMessages()
     {
         await using var fixture = new AppFixture();

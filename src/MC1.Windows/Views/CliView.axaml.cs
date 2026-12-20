@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Threading;
 using MC1.Windows.ViewModels;
@@ -12,6 +13,18 @@ public partial class CliView : UserControl
     public CliView()
     {
         InitializeComponent();
+        SizeChanged += (_, e) =>
+        {
+            if (this.FindAncestorOfType<MobileShell>() == null) return;
+            TerminalPage.Margin = new Avalonia.Thickness(12, 6, 12, 8);
+            CommandHint.Text = "Choose a radio or a remote node.";
+            DevicePrompt.IsVisible = e.NewSize.Width >= 440;
+            Heading.IsVisible = e.NewSize.Height > 360;
+            Destination.IsVisible = e.NewSize.Height > 170;
+            Destination.ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto");
+            TargetPicker.MinWidth = 0;
+            TargetPicker.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        };
         InputBox.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
@@ -22,7 +35,8 @@ public partial class CliView : UserControl
         _vm = DataContext as CliViewModel;
         if (_vm is not null) _vm.LinesAppended += ScrollToEnd;
         ScrollToEnd();
-        Dispatcher.UIThread.Post(() => InputBox.Focus(), DispatcherPriority.Background);
+        if (!OperatingSystem.IsAndroid())
+            Dispatcher.UIThread.Post(() => InputBox.Focus(), DispatcherPriority.Background);
     }
 
     private void ScrollToEnd() => Dispatcher.UIThread.Post(() => OutputScroll.ScrollToEnd(), DispatcherPriority.Background);

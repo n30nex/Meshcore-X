@@ -97,10 +97,19 @@ public sealed partial class ConversationViewModel
         _beaconTimer.Start();
     }
 
+    // Leave the selected packet and comparison intact when Android pauses.
+    // Resume any interrupted fetch even if the local packet has not changed.
+    internal void SuspendBeacon() => StopBeacon();
+
     private void StopBeacon()
     {
         if (!_active || !_open || !IsBeaconChannel || Core.Messages.ScreenLocked) CloseInspection();
-        else _inspectionPending?.Cancel();
+        else if (_inspectionPending is { } pending)
+        {
+            _resumeInspection = true;
+            _inspectionPending = null;
+            pending.Cancel();
+        }
         _beaconTimer?.Stop();
         _beaconPending?.Cancel();
         _rescan = false;
@@ -202,7 +211,7 @@ public sealed partial class ConversationViewModel
                 var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
                 item.ReceptionBadge = new(label,
                     $"Beacon reporting stations across all regions, not read receipts. {LocalDescription(item, packet)}" +
-                    (_networkError == null ? "" : " Cached results. Refresh Beacon to retry."), Matched: true);
+                    (_networkError == null ? "" : " Cached results. Refresh Beacon to retry."), Matched: true, Count: count);
                 if (latest is null || item.Time >= latest.Time) latest = item;
                 matched++;
             }
@@ -211,7 +220,7 @@ public sealed partial class ConversationViewModel
                 var reason = _beacon.Region.Length == 0 ? "Choose a region to compare with Beacon."
                     : _networkError ?? (_fetched == default ? "Checking Beacon…" : $"No match in recent {_beacon.Region} reports.");
                 item.ReceptionBadge = new(packet.Receptions.Count == 1 ? "1 local path" : $"{packet.Receptions.Count} local paths",
-                    $"{LocalDescription(item, packet)} {reason}", LocalOnly: true);
+                    $"{LocalDescription(item, packet)} {reason}", LocalOnly: true, Count: packet.Receptions.Count);
             }
         }
         // Rebind only when the selected packet changes. An unrelated RX or repeat must
@@ -219,7 +228,7 @@ public sealed partial class ConversationViewModel
         if (InspectedMessage is { } selected)
         {
             var evidence = local.GetValueOrDefault(selected.Id);
-            if (force || (evidence is null ? Reception != null :
+            if (_resumeInspection || force || (evidence is null ? Reception != null :
                     Reception?.Matches(evidence, FindSummary(evidence)) != true))
             {
                 if (_inspectionPending != null) _inspectionChanged = true;
@@ -281,11 +290,13 @@ public sealed partial class ConversationViewModel
     public bool InspectionOpen => InspectedMessage != null;
     private CancellationTokenSource? _inspectionPending;
     private bool _inspectionChanged;
+    private bool _resumeInspection;
     private enum InspectionAction { Paths, Compare, Replay, Repeaters, Export }
 
     [RelayCommand]
     private void CloseInspection()
     {
+        _resumeInspection = false;
         _inspectionPending?.Cancel();
         _inspectionPending = null;
         if (InspectedMessage is { } item) item.IsHighlighted = false;
@@ -319,6 +330,7 @@ public sealed partial class ConversationViewModel
         ClearSearchMatch();
         if (InspectedMessage != item) CloseInspection();
         _inspectionPending?.Cancel();
+        _resumeInspection = false;
         _inspectionChanged = false;
         using var pending = _inspectionPending = new CancellationTokenSource();
         var ct = pending.Token;

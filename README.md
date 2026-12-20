@@ -2,11 +2,13 @@
 
 ![A radio tower above a Canadian lake at sunset](src/MC1.Windows/Assets/XcanHorizon.png)
 
-A Canadian community edition of MeshCore-X for Windows, macOS and Linux. Choose a local IATA region, browse repeaters without a radio and compare receptions in Public and standard hashtag channels with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
+A Canadian community edition of MeshCore-X for Windows, macOS, Linux and Android. Choose a local IATA region, browse repeaters without a radio and compare receptions in Public and standard hashtag channels with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
 [Download Windows x64](https://github.com/n30nex/Meshcore-X/releases/latest/download/MeshCore-XCAN-x64.zip) · [Release and SHA-256](https://github.com/n30nex/Meshcore-X/releases/latest) · [Getting started and privacy](XCAN.md) · [Canadaverse](https://canadaverse.org/meshcore-xcan/)
 
 [Mac and Linux downloads](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1) · [Install on Apple silicon, Intel Mac, x64 or ARM64 Linux](packaging/unix/README.md)
+
+[Android 1.5 public preview](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1-android-preview.1) · [Setup and background listening](src/MC1.Android/README.md) · Android 8 or later, ARM64 and x86-64
 
 **New in 1.5** — Move between chats, contacts and maps with the floating tab bar. The glass layout adapts to narrow windows. Pick a moving solar horizon, a still background or glass waves.
 
