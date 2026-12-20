@@ -4,6 +4,7 @@ using Avalonia.Animation;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MC1.Windows.ViewModels;
 
@@ -17,6 +18,11 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         if (mobile) ConfigurePhone();
+        else
+        {
+            Loaded += (_, _) => QueueChats();
+            DataContextChanged += (_, _) => QueueChats();
+        }
         // Re-read the motion preference on interaction, including after a settings change.
         void UpdateMotion() => TabStrip.Classes.Set("motion",
             Horizon.InForeground && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true));
@@ -27,9 +33,17 @@ public partial class ShellView : UserControl
         (IPointer Pointer, NavItem Tab, bool Reselected)? press = null;
         TabBar.AddHandler(PointerPressedEvent, (_, e) =>
         {
-            press = (e.Source as Control)?.DataContext is NavItem item &&
-                e.GetCurrentPoint(TabBar).Properties.IsLeftButtonPressed
-                ? (e.Pointer, item, item == TabBar.SelectedItem) : null;
+            press = null;
+            if ((e.Source as Control)?.DataContext is not NavItem item ||
+                !e.GetCurrentPoint(TabBar).Properties.IsLeftButtonPressed) return;
+            bool reselected = item == TabBar.SelectedItem;
+            press = (e.Pointer, item, reselected);
+
+            // Select on primary desktop mouse down, before a child can consume
+            // the press. Leave the normal ListBox focus and touch handling intact.
+            if (!mobile && !reselected && !e.Handled && e.Pointer.Type == PointerType.Mouse &&
+                e.KeyModifiers == KeyModifiers.None && DataContext is MainWindowViewModel main)
+                main.Navigate(item.Page);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         // A rapid pair of taps can produce DoubleTapped in place of Tapped.
         TabBar.AddHandler(PointerReleasedEvent, (_, e) =>
@@ -82,6 +96,49 @@ public partial class ShellView : UserControl
         };
     }
 
+    // AutoConnectOnLaunch may already have restored a conversation on Home.
+    // Prepare that same view while idle, without opening a chat or marking it read.
+    private void QueueChats()
+    {
+        if (!IsLoaded || DataContext is not MainWindowViewModel main ||
+            TopLevel.GetTopLevel(this) is not Window window || main.ChatsPage != null) return;
+        if (window.Content is Panel root && root.Children.OfType<Controls.StartupSplash>().FirstOrDefault() is { } splash)
+            splash.Finished += Queue;
+        else Queue();
+
+        // Leave the first Home render free of list construction. If the user
+        // opens Chats immediately the regular navigation path wins instead.
+        void Queue() => DispatcherTimer.RunOnce(() =>
+        {
+            if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || window.WindowState == WindowState.Minimized ||
+                main.CurrentPage != main.Home || main.ChatsPage != null ||
+                main.Chats.ListRows.Count == 0 || main.ConnectionOpen || main.Search.IsOpen) return;
+            main.ChatsPage = main.Chats;
+            ChatsHost.ApplyTemplate();
+            ChatsHost.Presenter?.UpdateChild();
+            if (ChatsHost.Presenter?.Child is ChatsView list && ActivePage.Bounds.Size is { Width: > 0, Height: > 0 } size)
+            {
+                list.Measure(size);
+                list.Arrange(new Rect(size));
+                // The normal focus request from a restored thread occurs while
+                // the host is hidden. Repeat it once on the first actual visit.
+                if (main.Chats.Active != null && !ChatsHost.IsVisible)
+                    ChatsHost.PropertyChanged += OnFirstShow;
+            }
+        }, TimeSpan.FromMilliseconds(150), DispatcherPriority.ApplicationIdle);
+
+        void OnFirstShow(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible) return;
+            ChatsHost.PropertyChanged -= OnFirstShow;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ChatsHost.IsEffectivelyVisible && DataContext == main && !main.Search.IsOpen && !main.ConnectionOpen)
+                    ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.FocusComposer();
+            }, DispatcherPriority.Background);
+        }
+    }
+
     internal bool InForeground { set => Horizon.InForeground = value; }
 
     private static void RevealMobile(Control target)
@@ -109,6 +166,10 @@ public partial class ShellView : UserControl
 
     private void ConfigurePhone()
     {
+        ChatsHost.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ChatsHost.IsLoaded && ChatsHost.IsVisible) RevealMobile(ChatsHost);
+        };
         ActivePage.PropertyChanged += (_, e) =>
         {
             if (e.Property == ContentControl.ContentProperty && ActivePage.IsLoaded) RevealMobile(ActivePage);

@@ -83,6 +83,9 @@ internal sealed class MobileChecks(MainWindow window, MainWindowViewModel main, 
             settings.BackgroundIndex = 0;
             pump(100);
             check(sky.HorizonRunning == window.IsActive, "Playback follows foreground activation");
+            var testSky = new CanadaverseHorizon();
+            check(testSky.TryAdvanceFrame(42) && !testSky.TryAdvanceFrame(250) && testSky.TryAdvanceFrame(292),
+                "Horizon skips a late frame and resumes on the next regular tick");
             check(CanadaverseHorizon.CanPlay(sky.Mode, Page.Chats, true, true, false) &&
                 !CanadaverseHorizon.CanPlay(sky.Mode, Page.Map, true, true, false) &&
                 !CanadaverseHorizon.CanPlay(sky.Mode, Page.Chats, true, false, false) &&

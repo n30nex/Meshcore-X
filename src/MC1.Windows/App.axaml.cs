@@ -34,7 +34,7 @@ public partial class App : Application
 #elif XCAN_WORKSPACE_PREVIEW
             Name = "MeshCore-XCAN · Workspace Preview";
 #elif XCAN_PERFORMANCE_PREVIEW
-            Name = "MeshCore-XCAN · Performance Preview";
+            Name = "MeshCore-XCAN · Performance Preview 5";
 #endif
             _core = new MeshApp();
             AppHost.Core = _core;
@@ -87,7 +87,7 @@ public partial class App : Application
                 _core.Messages.AppIsForeground = _window.WindowState != WindowState.Minimized && _window.IsVisible && _window.IsActive;
                 AppHost.Main?.Search.Close();
             };
-            desktop.ShutdownRequested += (_, _) => { _window.SavePlacement(); _quitting = true; };
+            desktop.ShutdownRequested += (_, _) => { _window.SavePlacement(); _core.FlushLastConversation(); _quitting = true; };
             // Started by Windows at sign-in: stay in the notification area unless the user wants the window.
             var autoStarted = OperatingSystem.IsWindows() && desktop.Args?.Contains("--autostart", StringComparer.OrdinalIgnoreCase) == true;
             if (autoStarted && _core.Settings.Current.StartMinimized)

@@ -51,6 +51,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _navCollapsed = Core.Settings.Current.NavCollapsed;
         _currentPage = Chats;
         if (Core.Settings.Current.StartOnHome) Navigate(Page.Home);
+        else ChatsPage = Chats;
         Track(() => { Home.Deactivate(); Map.OnHidden(); Contacts.HideInspector(); Search.Close(); });
         _statusRefresh = new Debouncer(TimeSpan.FromMilliseconds(80), RefreshStatus);
         void QueueStatus() { if (!_suspended) _statusRefresh.Trigger(); }
@@ -92,13 +93,17 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary>The CoreScope page once it has been opened: kept on screen (hidden) so its browser isn't reloaded.</summary>
     [ObservableProperty] private CoreScopeViewModel? _coreScopePage;
 
-    /// <summary>The page in the main area; null while CoreScope (which has its own, persistent area) is shown.</summary>
-    public ViewModelBase? PageContent => CurrentPage is CoreScopeViewModel ? null : CurrentPage;
+    // Retain one thread view. Desktop Home can also prepare the list while idle.
+    [ObservableProperty] private ChatsViewModel? _chatsPage;
+    public bool IsChatsShown => CurrentPage == Chats;
+    public ViewModelBase? PageContent => IsChatsShown || IsCoreScopeShown ? null : CurrentPage;
     public bool IsCoreScopeShown => CurrentPage is CoreScopeViewModel;
 
     partial void OnCurrentPageChanged(ViewModelBase value)
     {
+        if (value == Chats) ChatsPage = Chats;
         OnPropertyChanged(nameof(PageContent));
+        OnPropertyChanged(nameof(IsChatsShown));
         OnPropertyChanged(nameof(IsCoreScopeShown));
         if (CoreScope is { } cs) cs.IsShown = value == cs;
     }

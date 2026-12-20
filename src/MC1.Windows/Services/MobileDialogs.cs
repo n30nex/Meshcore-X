@@ -59,7 +59,9 @@ internal sealed class MobileDialogs : Grid, IDialogService
             CornerRadius = new CornerRadius(sheet ? 22 : 0), MaxWidth = sheet ? 450 : 760,
             Margin = new Thickness(sheet ? 12 : 0), VerticalAlignment = sheet ? VerticalAlignment.Center : VerticalAlignment.Stretch,
         };
-        card[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("App.Surface");
+        if (model is NodeManagementViewModel node) title = L.F("Manage {0}", node.Admin.TypeText);
+        var background = model is NodeManagementViewModel or LoginViewModel ? "Glass.Sky" : "App.Surface";
+        card[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(background);
         var area = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(18,8,12,8) };
         header.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, FontSize = 20, FontWeight = FontWeight.Bold, LetterSpacing = -0.3, VerticalAlignment = VerticalAlignment.Center });

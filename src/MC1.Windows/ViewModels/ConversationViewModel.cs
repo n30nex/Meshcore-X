@@ -58,10 +58,12 @@ public sealed partial class ConversationViewModel : ViewModelBase
             vm = new ConversationViewModel(key, ConversationKind.Room, main) { Room = r };
         vm?.RefreshHeader();
         vm?.RefreshAppearance();
-        if (vm?.ReadingPosition is { } saved && Core.Messages.UnreadCount(key) == 0)
-            vm._limit = Math.Clamp(saved.Depth + 10, PageSize, MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth);
-        vm?.LoadMessages();
-        vm?.LoadDraft();
+        if (vm is null) return null;
+        var unread = vm.Channel?.UnreadCount ?? vm.Contact?.UnreadCount ?? vm.Room!.UnreadCount;
+        if (vm.ReadingPosition is { } saved)
+            vm._limit = Math.Clamp(saved.Depth + unread + 10, PageSize, MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth);
+        vm.LoadMessages(unread);
+        vm.LoadDraft();
         return vm;
     }
 
@@ -116,6 +118,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     partial void OnAdvancedModeChanged(bool value)
     {
+        foreach (var message in Messages) message.RefreshAdvancedContent();
         if (_active && Core.Settings.Current.AdvancedMode != value)
             Core.Settings.Update(s => s.AdvancedMode = value);
     }
@@ -188,7 +191,6 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public void Activate(bool visible)
     {
         _active = true;
-        Core.Settings.Update(st => st.LastConversation = Core.RadioId is { } r ? r + "|" + Key : null);
         _handler = OnDataChanged;
         Core.DataChanged += _handler;
         ChatThemes.Changed += OnThemesChanged;
@@ -234,8 +236,9 @@ public sealed partial class ConversationViewModel : ViewModelBase
         Core.Messages.SetConversationOpen(Key, open && _active && !_unreadHeld);
         // Coming back to the chat (window restored, page shown): place the "New messages" line above what arrived
         // meanwhile, then count it as read.
-        if (open && _active && !_unreadHeld && Core.Messages.UnreadCount(Key) > 0) LoadMessages();
-        else if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
+        var unread = open && _active && !_unreadHeld ? Core.Messages.UnreadCount(Key) : 0;
+        if (unread > 0) LoadMessages(unread);
+        if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {
             if (saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
                 _ = OpenReception(selected);
@@ -268,8 +271,9 @@ public sealed partial class ConversationViewModel : ViewModelBase
     /// <summary>Id of the first message the user hadn't seen when the chat was opened / came back into view.</summary>
     private string? _dividerId;
 
-    /// <summary>Raised when a new "New messages" line was placed (the view scrolls to it).</summary>
-    public event Action? DividerPlaced;
+    /// <summary>Count only new rows here. The unread total may include rows already displayed while inactive.</summary>
+    public event Action<int>? DividerPlaced;
+    internal event Action? HistoryReplacing;
 
     /// <summary>True while this chat is on screen with the window in front (and not marked unread meanwhile).</summary>
     private bool IsViewing => _active && !_unreadHeld && Core.Messages.IsConversationOpen(Key);
@@ -383,10 +387,12 @@ public sealed partial class ConversationViewModel : ViewModelBase
         UpdateCounter();
     }
 
-    public void LoadMessages()
+    public void LoadMessages() => LoadMessages(null);
+
+    private void LoadMessages(int? knownUnread)
     {
         if (_retired || (Channel is { } activeChannel && activeChannel.RadioId != Core.RadioId)) return;
-        var unread = Core.Messages.UnreadCount(Key);
+        var unread = knownUnread ?? Core.Messages.UnreadCount(Key);
         // Make sure every unread message is loaded so the "New messages" line can sit above the first of them.
         if (unread > 0) _limit = Math.Max(_limit, Math.Min(unread + 30, 5000));
         // The same rows arrive on every receipt, reaction and message. Reuse their
@@ -458,7 +464,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
         {
             Core.Messages.MarkRead(Key);
             _dividerStillUnseen = false;
-            if (HasNewDivider) DividerPlaced?.Invoke();
+            if (_loadingHistory) return;
+            if (HasNewDivider) DividerPlaced?.Invoke(arriving);
             else if (appended) MessagesAppended?.Invoke(false, arriving);
         }
         else if (appended && !_loadingHistory)
@@ -500,6 +507,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         }
         if (Messages.Count > items.Count || !Messages.SequenceEqual(items.Take(Messages.Count)))
         {
+            HistoryReplacing?.Invoke();
             Messages.Clear();
             foreach (var i in items) Messages.Add(i);
             return true;

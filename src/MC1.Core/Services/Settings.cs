@@ -271,10 +271,36 @@ public sealed class SettingsStore
         return new AppSettings();
     }
 
-    public void Save()
+    // Navigation is frequent and does not change display preferences. Backups
+    // read Current through Export(), so the latest selection is visible immediately.
+    private bool _conversationPending;
+
+    public bool SetLastConversation(string? value)
     {
         lock (_lock)
         {
+            if (Current.LastConversation == value) return false;
+            Current.LastConversation = value;
+            _conversationPending = true;
+            return true;
+        }
+    }
+
+    public void FlushLastConversation() => SaveCore(onlyPendingConversation: true);
+
+    public void Save()
+    {
+        SaveCore(onlyPendingConversation: false);
+        Changed?.Invoke();
+    }
+
+    private void SaveCore(bool onlyPendingConversation)
+    {
+        lock (_lock)
+        {
+            // A normal save or import may already have persisted the newest value.
+            // Never write a snapshot captured by a previous navigation callback.
+            if (onlyPendingConversation && !_conversationPending) return;
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var tmp = _path + ".tmp";
             var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
@@ -288,8 +314,8 @@ public sealed class SettingsStore
             using (var stream = new FileStream(tmp, options))
                 JsonSerializer.Serialize(stream, Current, Options);
             File.Move(tmp, _path, true);
+            _conversationPending = false;
         }
-        Changed?.Invoke();
     }
 
     public void Update(Action<AppSettings> change)

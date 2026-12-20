@@ -122,6 +122,7 @@ internal static class WorkspaceChecks
         }
         CheckReceptionMap(Check);
         PinchChecks.Run(Check);
+        MessageTextChecks.Run(Check);
         HistoryChecks.Run();
         MapThemeChecks.Run(main.Map, Check);
         Reception15Checks.Run();
@@ -258,7 +259,7 @@ internal static class WorkspaceChecks
         map.FitLayersCommand.Execute(null);
         capture("map");
         MapPresetChecks.Run(main, pump, Check);
-        ChatReadingChecks.Run(window, main, pump, Check);
+        ChatReadingChecks.Run(window, main, Check);
         Press(Key.D0, RawInputModifiers.Control);
         Check(main.CurrentPage == main.Home, "Keyboard Home navigation");
         window.SavePlacement();

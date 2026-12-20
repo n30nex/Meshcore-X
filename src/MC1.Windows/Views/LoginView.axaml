@@ -3,18 +3,24 @@
         xmlns:l="using:MC1.Windows.Localization"
              xmlns:vm="using:MC1.Windows.ViewModels"
              x:Class="MC1.Windows.Views.LoginView"
-             x:DataType="vm:LoginViewModel">
-  <StackPanel Margin="24,20" Spacing="10">
-    <TextBlock Text="{Binding Title}" Classes="h2" />
+             x:DataType="vm:LoginViewModel"
+             Background="{DynamicResource Glass.Sky}" Foreground="{DynamicResource App.Text}">
+  <ScrollViewer>
+  <Border Classes="glass" Margin="12" Padding="16" VerticalAlignment="Top">
+  <StackPanel Spacing="10">
+    <TextBlock Text="{Binding Title}" Classes="h2" TextWrapping="Wrap" />
     <TextBlock Text="{Binding Hint}" Classes="hint" />
-    <TextBox x:Name="PasswordBox" Text="{Binding Password}" PasswordChar="•" Watermark="{l:T 'Password'}" RevealPassword="False" />
+    <TextBox x:Name="PasswordBox" Text="{Binding Password}" PasswordChar="•" Watermark="{l:T 'Password'}" RevealPassword="False"
+             MinHeight="44" Background="{DynamicResource Glass.Field}" />
     <CheckBox Content="{Binding RememberLabel}" IsChecked="{Binding Remember}" />
     <TextBlock Text="{Binding Progress}" Classes="caption" IsVisible="{Binding Busy}" />
     <ProgressBar IsIndeterminate="{Binding Busy}" IsVisible="{Binding Busy}" Height="4" />
     <TextBlock Text="{Binding Error}" Classes="error" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="{l:T 'Cancel'}" Click="Cancel_OnClick" />
-      <Button Classes="accent" Content="{l:T 'Sign in'}" IsDefault="True" Command="{Binding SignInCommand}" IsEnabled="{Binding !Busy}" />
+      <Button Classes="topControl" Content="{l:T 'Cancel'}" Click="Cancel_OnClick" />
+      <Button Classes="accent" MinHeight="42" Content="{l:T 'Sign in'}" IsDefault="True" Command="{Binding SignInCommand}" IsEnabled="{Binding !Busy}" />
     </StackPanel>
   </StackPanel>
+  </Border>
+  </ScrollViewer>
 </UserControl>

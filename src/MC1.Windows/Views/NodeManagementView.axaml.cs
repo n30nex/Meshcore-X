@@ -14,6 +14,17 @@ public partial class NodeManagementView : UserControl
     public NodeManagementView()
     {
         InitializeComponent();
+        SizeChanged += (_, e) =>
+        {
+            // Match the desktop workspace zoom while keeping small windows usable.
+            if (OperatingSystem.IsAndroid()) return;
+            var preferred = AppHost.Core.Settings.Current.FontScale;
+            var limit = Math.Max(1, Math.Min(e.NewSize.Width / 360, e.NewSize.Height / 320));
+            var scale = Math.Min(preferred, limit);
+            if ((WorkspaceScale.LayoutTransform as Avalonia.Media.ScaleTransform)?.ScaleX != scale)
+                WorkspaceScale.LayoutTransform = new Avalonia.Media.ScaleTransform(scale, scale);
+        };
+        Layout.SizeChanged += (_, e) => ArrangeSections(e.NewSize.Width);
         CliBox.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (DataContext is not NodeManagementViewModel vm) return;
@@ -24,6 +35,21 @@ public partial class NodeManagementView : UserControl
             }
             else if (e.Key is Key.Up or Key.Down) HistoryKeys.Handle(CliBox, e, vm.Admin.Recall);
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private void ArrangeSections(double width)
+    {
+        var compact = width < 760;
+        Layout.Classes.Set("compact", compact);
+        SectionPicker.IsVisible = compact;
+        Grid.SetRow(Session, compact ? 1 : 0);
+        Grid.SetColumn(Session, compact ? 0 : 2);
+        Grid.SetColumnSpan(Session, compact ? 3 : 1);
+        Session.Margin = compact ? new Thickness(0, 6, 0, 0) : default;
+        Grid.SetRow(Terminal, compact ? 1 : 0);
+        Grid.SetColumn(Terminal, compact ? 0 : 2);
+        Grid.SetColumnSpan(Terminal, compact ? 2 : 1);
+        Terminal.Margin = compact ? new Thickness(0, 6, 0, 0) : new Thickness(8, 0, 0, 0);
     }
 
     private void OnCliLinesChanged(object? sender, NotifyCollectionChangedEventArgs e) =>

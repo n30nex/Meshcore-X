@@ -1,0 +1,505 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using MC1.Windows;
+using MC1.Windows.ViewModels;
+using MC1.Windows.Views;
+
+internal static class ChatNavigationChecks
+{
+    public static void Paint(MainWindow window)
+    {
+        // Include layout, queued scroll placement and rendering, with no fixed delays.
+        for (int pass = 0; pass < 3; pass++)
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+    }
+
+    public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump)
+    {
+        // First layout can outlast the harness startup interval on a busy runner.
+        // Wait for the idle callback, without including it in the navigation timings.
+        Paint(window);
+        for (int i = 0; i < 30 && main.ChatsPage == null; i++) pump(50);
+        var prepared = window.GetVisualDescendants().OfType<ChatsView>().SingleOrDefault();
+        if (main.CurrentPage != main.Home || main.Chats.Active != null || prepared is not { IsEffectivelyVisible: false } ||
+            prepared.GetVisualDescendants().OfType<ConversationView>().Any())
+            throw new InvalidOperationException("Home should prepare only the hidden chat list");
+        Console.WriteLine("PASS Idle Home prepares the chat list without opening a conversation");
+        ChatTabChecks.Run(window, main);
+
+        // Populate two long public channels with alternating senders and wrapped text.
+        var now = DateTimeOffset.UtcNow.AddMinutes(-10);
+        foreach (int slot in new[] { 0, 2 })
+        {
+            for (int i = 0; i < 240; i++)
+            {
+                var stamp = (uint)now.AddSeconds(i).ToUnixTimeSeconds();
+                AppHost.Core.Db.SaveMessage(new() { RadioId = "demo", ChannelIndex = slot,
+                    Id = $"bench{slot}-{i}", SenderName = i % 2 == 0 ? "Cedar Hill" : "Pine Ridge",
+                    Text = i % 4 == 0 ? "How is the signal from the trailhead? Checking in from the bridge on the other side of the park." : $"Signal check {i}",
+                    Timestamp = stamp, SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = true });
+            }
+        }
+        main.Chats.Reload();
+        T Named<T>(string name) where T : Control => window.GetVisualDescendants()
+            .OfType<T>().Single(c => c.Name == name && c.IsEffectivelyVisible);
+        static void Check(bool ok, string name)
+        {
+            if (!ok) throw new InvalidOperationException(name);
+            Console.WriteLine($"PASS {name}");
+        }
+        bool InView(string id)
+        {
+            var view = Named<ScrollViewer>("Scroller");
+            return Named<ItemsControl>("MessageList").GetRealizedContainers().Any(row =>
+                row.DataContext is MessageItemViewModel item && item.Id == id &&
+                row.TranslatePoint(default, view) is { } p && p.Y < view.Viewport.Height && p.Y + row.Bounds.Height > 0);
+        }
+        int maxRows = 0;
+        void Select(int slot) => main.Chats.Selected = main.Chats.Conversations.First(c => c.Key == $"ch:{slot}");
+        double Measure(string description, Action action, int slot)
+        {
+            var timer = Stopwatch.StartNew();
+            action();
+            var handler = timer.Elapsed.TotalMilliseconds;
+            Paint(window);
+            timer.Stop();
+            var view = Named<ScrollViewer>("Scroller");
+            var list = Named<ItemsControl>("MessageList");
+            var last = list.ContainerFromIndex(list.ItemCount - 1);
+            var bottom = last?.TranslatePoint(new Point(0, last.Bounds.Height), view)?.Y;
+            var count = list.GetRealizedContainers().Count();
+            maxRows = Math.Max(maxRows, count);
+            Console.WriteLine($"{description} {timer.Elapsed.TotalMilliseconds:F1} ms (handler {handler:F1} ms), rows {count}/{list.ItemCount}, end {bottom:F1}/{view.Viewport.Height:F1}");
+            if (main.Chats.Active?.Key != $"ch:{slot}" || list.ItemCount != 200 || !InView($"bench{slot}-239") ||
+                bottom is null || bottom > view.Viewport.Height + 2 || bottom < view.Viewport.Height - 32)
+                throw new InvalidOperationException("Expected the latest message at the bottom of the selected channel");
+            return timer.Elapsed.TotalMilliseconds;
+        }
+
+        Select(0);
+        Paint(window);
+        Measure("First Chats", () => main.Navigate(Page.Chats), 0);
+        var initial = Named<ScrollViewer>("Scroller");
+        bool reused = true;
+        var switches = new List<double>();
+        var returns = new List<double>();
+        for (int i = 0; i < 4; i++)
+        {
+            var slot = i % 2 == 0 ? 2 : 0;
+            switches.Add(Measure("Switch channel", () => Select(slot), slot));
+            main.Navigate(Page.Home);
+            Paint(window);
+            returns.Add(Measure("Return to Chats", () => main.Navigate(Page.Chats), slot));
+            reused &= initial == Named<ScrollViewer>("Scroller");
+        }
+        static double Median(List<double> values)
+        {
+            values.Sort();
+            return (values[1] + values[2]) / 2;
+        }
+        Console.WriteLine($"Median switch {Median(switches):F1} ms, median return {Median(returns):F1} ms");
+        Check(reused && maxRows is > 0 and < 40, "Navigation reuses one viewport and bounds the number of realized rows");
+        // Exercise actual context requests without invoking any message command.
+        foreach (var slot in new[] { 0, 2 })
+        {
+            var target = main.Chats.Active!.Messages.Single(m => m.Id == $"bench{slot}-239");
+            var row = Named<ItemsControl>("MessageList").GetVisualDescendants().OfType<Grid>()
+                .Single(g => g.Name == "Row" && g.DataContext == target);
+            Check(row.ContextMenu is null, $"Channel {slot} defers its message menu until requested");
+            var react = row.GetVisualDescendants().OfType<Button>().Single(b => b.Flyout is Flyout);
+            var flyout = (Flyout)react.Flyout!;
+            var picker = (ContentControl)flyout.Content!;
+            Check(!picker.GetVisualDescendants().OfType<Expander>().Any(), "The emoji picker waits for a reaction request");
+            flyout.ShowAt(react);
+            Paint(window);
+            Check(picker.Content == target && picker.GetVisualDescendants().OfType<Expander>().Any(),
+                $"Channel {slot} opens the emoji picker for the right message");
+            flyout.Hide();
+            Paint(window);
+            var bubble = row.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("bubble"));
+            var point = bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Right);
+            window.MouseUp(point, MouseButton.Right);
+            Paint(window);
+            var menu = row.ContextMenu ?? throw new InvalidOperationException("Right-click did not open a message menu");
+            var items = menu.Items.OfType<MenuItem>().ToArray();
+            var reaction = items.Single(i => i.Tag is "react").Items.OfType<MenuItem>().First();
+            Check(menu.IsOpen && menu.DataContext == target && reaction.Command == target.ReactCommand &&
+                items.Any(i => i.Command == target.Conversation.ReplyCommand && i.CommandParameter == target),
+                $"Channel {slot} reply and reactions target the right-clicked message");
+            Select(slot == 0 ? 2 : 0);
+            Paint(window);
+            Check(!menu.IsOpen && row.ContextMenu is null && reaction.Command is null,
+                $"Leaving channel {slot} dismisses the menu and releases its message command");
+        }
+        var composer = Named<TextBox>("Composer");
+        composer.Text = "Public draft";
+        Paint(window);
+        for (int i = 0; i < 24; i++) AppHost.Core.Db.IncrementChannelUnread("demo", 2, false);
+        Select(2);
+        Paint(window);
+        Check(main.Chats.Active!.Messages.SingleOrDefault(m => m.ShowNewDivider) is { } divider && InView(divider.Id),
+            "The first unread message is visible even when far from the end");
+        composer = Named<TextBox>("Composer");
+        Check(string.IsNullOrEmpty(composer.Text), "Selecting a different channel opens its own draft");
+        composer.Undo();
+        Check(string.IsNullOrEmpty(composer.Text), "Undo cannot recover another channel's draft");
+        composer.Text = "Regional draft";
+        Select(0);
+        Paint(window);
+        Check(Named<TextBox>("Composer").Text == "Public draft", "Switching channels preserves separate drafts");
+        main.Chats.OpenSearchResult("ch:0", "bench0-5");
+        Paint(window);
+        Check(InView("bench0-5"), "History search brings an older page into view");
+        Select(2);
+        Paint(window);
+        var current = main.Chats.Active!;
+        var list = Named<ItemsControl>("MessageList");
+        var viewer = Named<ScrollViewer>("Scroller");
+        var scrollPoint = viewer.TranslatePoint(new Point(140, viewer.Viewport.Height / 2), window)!.Value;
+        window.MouseMove(scrollPoint);
+        for (int i = 0; i < 4 && viewer.Offset.Y > 1; i++)
+        {
+            window.MouseWheel(scrollPoint, new Vector(0, 500));
+            Paint(window);
+        }
+        var first = current.Messages[0];
+        var before = list.ContainerFromIndex(0)?.TranslatePoint(default, viewer)?.Y ??
+            throw new InvalidOperationException($"Expected first row after scrolling to the top, offset {viewer.Offset.Y}");
+        current.LoadOlderCommand.Execute(null);
+        Paint(window);
+        var previousFirst = current.Messages.IndexOf(first);
+        var after = previousFirst > 0 ? list.ContainerFromIndex(previousFirst)?.TranslatePoint(default, viewer)?.Y : null;
+        Check(after is { } top && Math.Abs(top - before) <= 2,
+            $"Loading an earlier page keeps the previous first message in place (row {previousFirst}, {before} to {after})");
+        int Chips() => list.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("footchip"));
+        current.AdvancedMode = false;
+        Paint(window);
+        Check(Chips() == 0, "Compact message rows omit advanced radio controls");
+        current.AdvancedMode = true;
+        Paint(window);
+        Check(Chips() > 0, "Enabling radio details builds signal controls in place");
+        current.AdvancedMode = false;
+        Paint(window);
+        Check(Chips() == 0, "Disabling radio details releases the hidden controls");
+        main.Chats.Selected = null;
+        Paint(window);
+        Check(!window.GetVisualDescendants().OfType<TextBox>().Any(c => c.Name == "Composer" && c.IsEffectivelyVisible),
+            "Closing the conversation hides the composer");
+        ChatReadingChecks.Run(window, main, Check);
+        CheckFollowingLatest(window, main, pump);
+        CheckChatMenu(window, prepared);
+
+        // Reattach the desktop shell as on a fresh launch with a saved channel.
+        // The demo profile disables auto-connect and uses the sandbox database.
+        main.Navigate(Page.Home);
+        main.Chats.CloseActive();
+        window.DataContext = null;
+        Paint(window);
+        main.ChatsPage = null;
+        main.Chats.ReadingPositions.Clear();
+        var core = AppHost.Core;
+        core.Db.ClearChannelUnread("demo", 2);
+        for (int i = 0; i < 12; i++) core.Db.IncrementChannelUnread("demo", 2, false);
+        core.Settings.SetLastConversation("demo|ch:2");
+        main.AutoConnectOnLaunch().GetAwaiter().GetResult();
+        window.DataContext = main;
+        Paint(window);
+        for (int i = 0; i < 30 && main.ChatsPage == null; i++) pump(50);
+        Paint(window);
+        var restored = window.GetVisualDescendants().OfType<ConversationView>().SingleOrDefault();
+        Check(main.CurrentPage == main.Home && main.Chats.Active?.Key == "ch:2" &&
+            restored is { IsEffectivelyVisible: false } && restored.DataContext == main.Chats.Active &&
+            !core.Messages.IsConversationOpen("ch:2") && core.Messages.UnreadCount("ch:2") == 12,
+            "Home prepares the saved #ykf thread without reading its messages");
+        var warmed = restored!.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "Scroller");
+        var tab = Named<ListBox>("TabBar").GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(i => i.DataContext is NavItem { Page: Page.Chats });
+        var center = tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(center);
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+        Paint(window);
+        Check(main.CurrentPage == main.Chats && main.Chats.Active is { Key: "ch:2" } opened &&
+            core.Messages.IsConversationOpen("ch:2") && core.Messages.UnreadCount("ch:2") == 0 &&
+            opened.Messages.SingleOrDefault(m => m.ShowNewDivider) is { } boundary && InView(boundary.Id) &&
+            Named<ScrollViewer>("Scroller") == warmed,
+            "The first Chats click reuses the saved #ykf viewport and shows the unread divider");
+    }
+
+    private static void CheckChatMenu(MainWindow win, ChatsView prepared)
+    {
+        var item = prepared.GetVisualDescendants().OfType<ListBoxItem>()
+            .First(i => i.IsEffectivelyVisible && i.DataContext is ConversationListItem);
+        if (item.ContextMenu != null) throw new InvalidOperationException("Chat menu created before a request");
+        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), win)!.Value;
+        win.MouseMove(center);
+        win.MouseDown(center, MouseButton.Right);
+        win.MouseUp(center, MouseButton.Right);
+        Paint(win);
+        var menu = item.ContextMenu ?? throw new InvalidOperationException("Missing chat menu");
+        var actions = menu.Items.OfType<MenuItem>().ToArray();
+        if (!menu.IsOpen || actions.Length != 5 || actions.Any(a => a.Command == null || a.CommandParameter != item.DataContext))
+            throw new InvalidOperationException("Chat menu did not target the requested row");
+        menu.Close();
+        Paint(win);
+        if (item.ContextMenu != null) throw new InvalidOperationException("Chat menu retained after closing");
+        Console.WriteLine("PASS On-demand chat menu targets the requested row and releases it on close");
+    }
+
+    private static void CheckFollowingLatest(MainWindow window, MainWindowViewModel main, Action<int> pump)
+    {
+        // Reuse the sandbox channels after the long-history checks. Different message
+        // counts and heights force the virtual panel to revise its extent estimates.
+        var db = AppHost.Core.Db;
+        var now = DateTimeOffset.UtcNow.AddMinutes(-6);
+        foreach (var (slot, count) in new[] { (0, 152), (2, 20) })
+        {
+            db.ClearChannelMessages("demo", slot);
+            db.ClearChannelUnread("demo", slot);
+            for (int i = 0; i < count; i++)
+            {
+                var stamp = (uint)now.AddSeconds(i).ToUnixTimeSeconds();
+                db.SaveMessage(new() { RadioId = "demo", ChannelIndex = slot, Id = $"tail{slot}-{i}",
+                    SenderName = i % 3 == 0 ? "Blue Heron" : "Lake Station",
+                    Text = i % 5 == 0 ? "Checking the signal from the trailhead. Is anyone receiving this near the lake?\nI can hear the repeater clearly."
+                        : $"Signal report {i}",
+                    Timestamp = stamp, SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = slot != 0 || i < count - 2 });
+            }
+        }
+        for (int i = 0; i < 2; i++) db.IncrementChannelUnread("demo", 0, false);
+        main.Chats.Reload();
+        var width = window.Width;
+        foreach (int slot in new[] { 0, 2, 0, 2, 0, 2, 0 })
+        {
+            int count = slot == 0 ? 152 : 20;
+            main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == $"ch:{slot}");
+            var chat = main.Chats.Active!;
+            void VerifyEnd(string phase)
+            {
+                Paint(window);
+                var view = window.GetVisualDescendants().OfType<ScrollViewer>()
+                    .Single(v => v.Name == "Scroller" && v.IsEffectivelyVisible);
+                var list = view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+                var row = list.ContainerFromIndex(count - 1);
+                var top = row?.TranslatePoint(default, view)?.Y;
+                var bottom = top + row?.Bounds.Height;
+                if (list.ItemCount != count || row?.DataContext is not MessageItemViewModel item ||
+                    item.Id != $"tail{slot}-{count - 1}" || top is null || top < -1 || bottom > view.Viewport.Height + 1)
+                    throw new InvalidOperationException($"Channel {slot} lost the latest message after {phase} " +
+                        $"(row {top:F1}–{bottom:F1}, viewport {view.Viewport.Height:F1})");
+            }
+
+            VerifyEnd("selection");
+            // Apply the two asynchronous reception updates after the first layout
+            // without waiting for any real RX traffic or contacting Beacon.
+            foreach (var message in chat.Messages)
+                message.ReceptionBadge = new("1 local path", "Local", LocalOnly: true, Count: 1);
+            VerifyEnd("local reception");
+            foreach (var message in chat.Messages)
+                message.ReceptionBadge = new("12 Beacon stations", "Beacon", Matched: true, Count: 12);
+            VerifyEnd("Beacon update");
+            main.Navigate(Page.Home);
+            Paint(window);
+            main.Navigate(Page.Chats);
+            VerifyEnd("returning from Home");
+            window.Width = width - 240;
+            VerifyEnd("narrowing the window");
+            window.Width = width;
+            VerifyEnd("restoring the width");
+        }
+        // Changing the realized range can change the extent during wheel input too.
+        // A reader moving up must not be pulled back to the end by that reflow.
+        pump(550);
+        var viewer = window.GetVisualDescendants().OfType<ScrollViewer>()
+            .Single(v => v.Name == "Scroller" && v.IsEffectivelyVisible);
+        var messages = viewer.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+        double Remaining() => viewer.Extent.Height - viewer.Offset.Y - viewer.Viewport.Height;
+        (int Index, string Id, double Top) FirstVisible() => messages.GetRealizedContainers()
+            .Select(row => (Index: messages.IndexFromContainer(row), Id: ((MessageItemViewModel)row.DataContext!).Id,
+                Top: row.TranslatePoint(default, viewer)!.Value.Y, row.Bounds.Height))
+            .Where(row => row.Top + row.Height > 0 && row.Top < viewer.Viewport.Height)
+            .OrderBy(row => row.Top).Select(row => (row.Index, row.Id, row.Top)).First();
+        int first = FirstVisible().Index;
+        var bubble = messages.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("bubble") &&
+            b.IsEffectivelyVisible && b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), viewer) is { } p &&
+            p.Y > 40 && p.Y < viewer.Viewport.Height - 40);
+        var point = bubble.TranslatePoint(new Point(bubble.Bounds.Width / 2, bubble.Bounds.Height / 2), window)!.Value;
+        int wheels = 0;
+        viewer.AddHandler(InputElement.PointerWheelChangedEvent, (_, _) => wheels++, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        window.MouseMove(point);
+        for (int i = 0; i < 6; ++i)
+        {
+            window.MouseWheel(point, new Vector(0, 1));
+            Paint(window);
+        }
+        pump(150);
+        var anchor = FirstVisible();
+        if (wheels == 0 || Remaining() < 80 || anchor.Index >= first)
+            throw new InvalidOperationException($"Scrolling up must leave the end (events {wheels}, rows {first}->{anchor.Index}, " +
+                $"offset {viewer.Offset.Y:F1}, remaining {Remaining():F1})");
+        Console.WriteLine("PASS A wheel scroll can leave the end of a virtualized channel");
+        Console.WriteLine("PASS Public and #ykf keep the newest message fully visible through channel switches, reception updates and resizing");
+
+        // Compare against the original clipped row on every trip. A small error saved
+        // as the next anchor can grow into a completely different page of history.
+        for (int trip = 1; trip <= 3; trip++)
+        {
+            main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == "ch:2");
+            Paint(window);
+            if (messages.ItemCount != 20 || FirstVisible().Id == anchor.Id)
+                throw new InvalidOperationException("Expected the shorter #ykf history between visits to Public");
+            main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == "ch:0");
+            Paint(window);
+            var chat = main.Chats.Active!;
+            // Deliver each badge batch on its own layout cycle, after the initial
+            // placement callbacks. No network, timer or artificial delay is needed.
+            foreach (var badge in new[] { new ReceptionBadge("1 local path", "Local", LocalOnly: true, Count: 1),
+                                          new ReceptionBadge("12 Beacon stations", "Beacon", Matched: true, Count: 12) })
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    foreach (var message in chat.Messages) message.ReceptionBadge = badge;
+                }, DispatcherPriority.Background);
+                Paint(window);
+                var restored = FirstVisible();
+                if (restored.Id != anchor.Id || Math.Abs(restored.Top - anchor.Top) > 2)
+                    throw new InvalidOperationException($"Public reading position drifted on trip {trip} after {badge.Label}: " +
+                        $"{anchor.Id}@{anchor.Top:F1} -> {restored.Id}@{restored.Top:F1}");
+            }
+        }
+        Console.WriteLine("PASS Public keeps the same reading position through three #ykf trips and late reception updates");
+
+        // Reuse a visible text row for coordinates, then switch back. Hidden maps
+        // should not be allocated for the rest of a plain-text conversation.
+        var active = main.Chats.Active!;
+        int index = anchor.Index + 1;
+        var plain = active.Messages[index];
+        int Maps() => messages.GetVisualDescendants().OfType<MC1.Windows.Controls.MapControl>().Count();
+        if (Maps() != 0) throw new InvalidOperationException("Text rows created map controls");
+        active.Messages[index] = MessageItemViewModel.From(new MC1.Core.Models.MessageRecord
+        {
+            RadioId = "demo", ChannelIndex = 0, Id = "map-test", SenderName = "Trail",
+            Text = "Meet at 1.000000, 1.000000", Timestamp = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+        }, active);
+        Paint(window);
+        if (Maps() != 1 || !messages.GetVisualDescendants().OfType<MC1.Windows.Controls.MapControl>().Single().IsEffectivelyVisible)
+            throw new InvalidOperationException("Expected one visible coordinate preview");
+        active.Messages[index] = plain;
+        Paint(window);
+        if (Maps() != 0) throw new InvalidOperationException("Map retained on a recycled text row");
+        Console.WriteLine("PASS Coordinate previews appear on demand and are released for text rows");
+
+        // Reproduce the two live arrival paths in the offline demo database. An
+        // inactive window and a closed channel both accumulate real unread counts.
+        var service = AppHost.Core.Messages;
+        var jump = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "JumpButton");
+        void Receive(int slot, int sequence)
+        {
+            bool read = service.IsConversationOpen($"ch:{slot}");
+            var stamp = (uint)now.AddSeconds(180 + sequence).ToUnixTimeSeconds();
+            db.SaveMessage(new() { RadioId = "demo", ChannelIndex = slot, Id = $"arrival-{sequence}",
+                SenderName = "Lake Station", Text = $"New report {sequence}", Timestamp = stamp,
+                SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = read });
+            if (!read) db.IncrementChannelUnread("demo", slot, false);
+            if (main.Chats.Active!.Key == $"ch:{slot}") main.Chats.Active.LoadMessages();
+            Paint(window);
+        }
+        void Select(int slot)
+        {
+            main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == $"ch:{slot}");
+            Paint(window);
+        }
+        void CheckReading((int Index, string Id, double Top) before, string phase, int pending)
+        {
+            var after = FirstVisible();
+            if (after.Id != before.Id || Math.Abs(after.Top - before.Top) > 2 || !jump.IsEffectivelyVisible)
+                throw new InvalidOperationException($"Reading position changed during {phase}: {before} -> {after}");
+            var text = jump.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Name == "JumpText").Text;
+            if (text?.Split(' ')[0] != pending.ToString())
+                throw new InvalidOperationException($"Expected {pending} new messages during {phase}, got {text}");
+        }
+        void CheckLatest(int sequence)
+        {
+            Paint(window);
+            var row = messages.ContainerFromIndex(messages.ItemCount - 1);
+            if (row?.DataContext is not MessageItemViewModel item || item.Id != $"arrival-{sequence}" ||
+                row.TranslatePoint(new Point(0, row.Bounds.Height), viewer) is not { } bottom ||
+                bottom.Y > viewer.Viewport.Height + 1 || Remaining() > 1 || jump.IsEffectivelyVisible)
+                throw new InvalidOperationException($"Arrival {sequence} should be visible at the end without a stale jump button");
+        }
+
+        var reading = FirstVisible();
+        Receive(0, 1);
+        CheckReading(reading, "a foreground arrival", 1);
+        service.AppIsForeground = false;
+        Receive(0, 2);
+        CheckReading(reading, "a background arrival", 2);
+        service.AppIsForeground = true;
+        main.Chats.SetVisible(true);
+        Paint(window);
+        CheckReading(reading, "reactivating Public with unread traffic", 2);
+        var target = jump.TranslatePoint(new Point(jump.Bounds.Width / 2, jump.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(target);
+        window.MouseDown(target, MouseButton.Left);
+        window.MouseUp(target, MouseButton.Left);
+        CheckLatest(2);
+        Receive(0, 3);
+        CheckLatest(3);
+        Console.WriteLine("PASS Public holds its position through reactivation and Jump to latest restores following");
+
+        Select(2);
+        window.MouseMove(point);
+        window.MouseWheel(point, new Vector(0, 6));
+        Paint(window);
+        var regional = FirstVisible();
+        if (Remaining() <= 120) throw new InvalidOperationException("Expected older #ykf history");
+        Select(0);
+        Receive(2, 4);
+        Select(2);
+        CheckReading(regional, "reopening #ykf with an unread arrival", 1);
+        Receive(2, 5);
+        CheckReading(regional, "a second #ykf arrival", 2);
+        window.MouseWheel(point, new Vector(0, -120));
+        CheckLatest(5);
+        Receive(2, 6);
+        CheckLatest(6);
+        Console.WriteLine("PASS Unread #ykf restores older history and wheeling to the bottom clears the jump button");
+
+        int seq = 7;
+        foreach (int slot in new[] { 2, 0 })
+        {
+            Select(slot);
+            window.MouseMove(point);
+            window.MouseWheel(point, new Vector(0, 1));
+            Paint(window);
+            var near = FirstVisible();
+            if (Remaining() is <= 1 or > 120 || jump.IsEffectivelyVisible)
+                throw new InvalidOperationException("A single wheel step should leave the end without showing the generic jump");
+            Receive(slot, seq++);
+            CheckReading(near, "a message one step from the bottom", 1);
+            main.Navigate(Page.Home);
+            Paint(window);
+            Receive(slot, seq++);
+            main.Navigate(Page.Chats);
+            Paint(window);
+            CheckReading(near, "returning from Home with another message", 2);
+            window.MouseMove(point);
+            window.MouseWheel(point, new Vector(0, -80));
+            CheckLatest(seq - 1);
+            Receive(slot, seq++);
+            CheckLatest(seq - 1);
+            Console.WriteLine($"PASS Channel {slot} follows the remeasured end after catching up from Home");
+        }
+    }
+}

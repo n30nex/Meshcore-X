@@ -9,6 +9,37 @@
              x:Class="MC1.Windows.Views.ConversationView"
              x:DataType="vm:ConversationViewModel">
   <UserControl.Resources>
+    <!-- Build only for the message that receives a context request. -->
+    <DataTemplate x:Key="MessageMenuTemplate" x:DataType="vm:MessageItemViewModel">
+      <ContextMenu>
+        <MenuItem Header="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}" IsEnabled="{Binding Conversation.CanPost}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Reply}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'React'}" Tag="react" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'Copy text'}" Command="{Binding Conversation.CopyCommand}" CommandParameter="{Binding}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.ContentCopy}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'Mention sender'}" Command="{Binding Conversation.MentionSenderCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanShowSender}" />
+        <MenuItem Header="{l:T 'Send again'}" Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanResend}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Reception" Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}" IsVisible="{Binding Conversation.IsBeaconChannel}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'Details (path, repeats, SNR)'}" Command="{Binding Conversation.ShowDetailsCommand}" CommandParameter="{Binding}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.InformationOutline}" /></MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="{l:T 'Block sender'}" Command="{Binding Conversation.BlockSenderCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsChannelIncoming}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Cancel}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{l:T 'Delete'}" Command="{Binding Conversation.DeleteCommand}" CommandParameter="{Binding}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.DeleteOutline}" /></MenuItem.Icon>
+        </MenuItem>
+      </ContextMenu>
+    </DataTemplate>
     <!-- Emoji grid used for reactions (sends ReactCommand on the message) -->
     <DataTemplate x:Key="EmojiGroupTemplate" x:DataType="svc:EmojiGroup">
       <StackPanel Spacing="2">
@@ -95,6 +126,14 @@
     </Style>
     <Style Selector="Border.messageMeta">
       <Setter Property="Grid.ColumnSpan" Value="2"/>
+    </Style>
+    <!-- Keep the timestamp line at reception button height while local RX and
+         Beacon resolve. Thousands of off-screen estimates depend on this row. -->
+    <Style Selector="Border.messageMeta.channel">
+      <Setter Property="MinHeight" Value="24"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.messageMeta.channel">
+      <Setter Property="MinHeight" Value="20"/>
     </Style>
     <Style Selector="Border.messageMeta.withSender:not(.advanced)">
       <Setter Property="Grid.Column" Value="1"/>
@@ -189,7 +228,7 @@
                   ToolTip.Tip="{Binding BeaconStatus}" AutomationProperties.Name="Refresh Beacon" Command="{Binding RefreshBeaconCommand}">
             <PathIcon Data="{StaticResource Icon.XcanRefresh}" Foreground="{DynamicResource App.Beacon}" />
           </Button>
-          <Button Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}" Background="{DynamicResource Glass.Field}">
+          <Button x:Name="MoreButton" Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}" Background="{DynamicResource Glass.Field}">
             <PathIcon Data="{StaticResource Icon.DotsHorizontal}" Foreground="{DynamicResource Glass.Ink}" />
             <Button.Flyout>
               <MenuFlyout>
@@ -434,6 +473,9 @@
         <StackPanel Margin="0,6,0,12">
           <Button Classes="link" HorizontalAlignment="Center" Margin="0,8" Content="{l:T 'Load earlier messages'}" IsVisible="{Binding CanLoadOlder}" Command="{Binding LoadOlderCommand}" />
           <ItemsControl x:Name="MessageList" ItemsSource="{Binding Messages}" Margin="16,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MessageItemViewModel">
                 <StackPanel Margin="{Binding Conversation.BubbleMargin}">
@@ -449,38 +491,8 @@
                     </Border>
                     <Border Grid.Column="2" Classes="newline" Height="1" VerticalAlignment="Center" />
                   </Grid>
-                  <Grid x:Name="Row" Background="Transparent" ColumnDefinitions="*,Auto" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
-                    <Grid.ContextMenu>
-                      <ContextMenu Opened="MessageMenu_OnOpened">
-                        <MenuItem Header="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}" IsEnabled="{Binding Conversation.CanPost}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Reply}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'React'}" Tag="react" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" /></MenuItem.Icon>
-                          <MenuItem Header="👍" />
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'Copy text'}" Command="{Binding Conversation.CopyCommand}" CommandParameter="{Binding}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.ContentCopy}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'Mention sender'}" Command="{Binding Conversation.MentionSenderCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanShowSender}" />
-                        <MenuItem Header="{l:T 'Send again'}" Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanResend}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="Reception" Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}" IsVisible="{Binding Conversation.IsBeaconChannel}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'Details (path, repeats, SNR)'}" Command="{Binding Conversation.ShowDetailsCommand}" CommandParameter="{Binding}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.InformationOutline}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <Separator />
-                        <MenuItem Header="{l:T 'Block sender'}" Command="{Binding Conversation.BlockSenderCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsChannelIncoming}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Cancel}" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{l:T 'Delete'}" Command="{Binding Conversation.DeleteCommand}" CommandParameter="{Binding}">
-                          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.DeleteOutline}" /></MenuItem.Icon>
-                        </MenuItem>
-                      </ContextMenu>
-                    </Grid.ContextMenu>
+                  <Grid x:Name="Row" Background="Transparent" ColumnDefinitions="*,Auto" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}"
+                        ContextRequested="MessageRow_OnContextRequested" DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
 
                     <Grid Classes="messageBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto"
                           Tapped="MessageBody_OnTapped" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
@@ -509,29 +521,38 @@
                                            Classes.out="{Binding IsOutgoing}" />
                           <!-- MECP emergency message: the wire text under its reading -->
                           <TextBlock IsVisible="{Binding IsMecp}" Text="{Binding MecpDetail}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
-                          <!-- Inline image -->
-                          <Image Source="{Binding InlineImage}" MaxWidth="360" MaxHeight="320" Stretch="Uniform" HorizontalAlignment="Left"
-                                 IsVisible="{Binding InlineImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                          <!-- Link preview -->
-                          <Border IsVisible="{Binding HasLinkPreview}" CornerRadius="8" Background="#14000000" Padding="0" ClipToBounds="True" MaxWidth="360"
-                                  HorizontalAlignment="Left" Cursor="Hand" PointerPressed="LinkPreview_OnPointerPressed">
-                            <StackPanel>
-                              <Image Source="{Binding LinkImage}" MaxHeight="180" Stretch="UniformToFill" IsVisible="{Binding LinkImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                              <StackPanel Margin="10,6">
-                                <TextBlock Text="{Binding LinkTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Classes="chatName" Text="{Binding LinkHost}" FontSize="11" Opacity="0.75" />
-                              </StackPanel>
-                            </StackPanel>
-                          </Border>
-                          <!-- Map preview -->
-                          <Border Classes="mapBubble" IsVisible="{Binding HasMap}" CornerRadius="8" ClipToBounds="True" Width="280" Height="150" HorizontalAlignment="Left"
-                                  Cursor="Hand" PointerPressed="MapPreview_OnPointerPressed">
-                            <ctl:MapControl IsInteractive="False" Focusable="False" Zoom="13" CenterLatitude="{Binding MapLat, Mode=OneWay}"
-                                            CenterLongitude="{Binding MapLon, Mode=OneWay}" Markers="{Binding MapMarkers}" />
-                          </Border>
+                          <ContentControl Content="{Binding PreviewContent}" IsVisible="{Binding PreviewContent, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <ContentControl.DataTemplates>
+                              <DataTemplate DataType="vm:MessageItemViewModel">
+                                <StackPanel Spacing="4">
+                                  <!-- Inline image -->
+                                  <Image Source="{Binding InlineImage}" MaxWidth="360" MaxHeight="320" Stretch="Uniform" HorizontalAlignment="Left"
+                                         IsVisible="{Binding InlineImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                  <!-- Link preview -->
+                                  <Border IsVisible="{Binding HasLinkPreview}" CornerRadius="8" Background="#14000000" Padding="0" ClipToBounds="True" MaxWidth="360"
+                                          HorizontalAlignment="Left" Cursor="Hand" PointerPressed="LinkPreview_OnPointerPressed">
+                                    <StackPanel>
+                                      <Image Source="{Binding LinkImage}" MaxHeight="180" Stretch="UniformToFill" IsVisible="{Binding LinkImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                      <StackPanel Margin="10,6">
+                                        <TextBlock Text="{Binding LinkTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="chatName" Text="{Binding LinkHost}" FontSize="11" Opacity="0.75" />
+                                      </StackPanel>
+                                    </StackPanel>
+                                  </Border>
+                                  <!-- Map preview -->
+                                  <Border Classes="mapBubble" IsVisible="{Binding HasMap}" CornerRadius="8" ClipToBounds="True" Width="280" Height="150" HorizontalAlignment="Left"
+                                          Cursor="Hand" PointerPressed="MapPreview_OnPointerPressed">
+                                    <ctl:MapControl IsInteractive="False" Focusable="False" Zoom="13" CenterLatitude="{Binding MapLat, Mode=OneWay}"
+                                                    CenterLongitude="{Binding MapLon, Mode=OneWay}" Markers="{Binding MapMarkers}" />
+                                  </Border>
+                                </StackPanel>
+                              </DataTemplate>
+                            </ContentControl.DataTemplates>
+                          </ContentControl>
                         </StackPanel>
                       </Border>
-                      <Border Classes="underpill messageMeta" Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.withSender="{Binding ShowSender}"
+                      <Border Classes="underpill messageMeta" Classes.channel="{Binding Conversation.IsBeaconChannel}"
+                              Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.withSender="{Binding ShowSender}"
                               CornerRadius="9" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                           <WrapPanel>
                             <Button Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
@@ -544,28 +565,34 @@
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                               </StackPanel>
                             </Button>
-                            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Conversation.AdvancedMode}" Opacity="0.86" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding MetaText}" FontSize="11" IsVisible="{Binding HasMeta}" VerticalAlignment="Center"
-                                       ToolTip.Tip="Signal-to-noise ratio in dB and any region scope" />
-                            <Border Classes="footchip" IsVisible="{Binding HasHopChip}" ToolTip.Tip="{Binding HopTip}" AutomationProperties.Name="{Binding HopTip}" BorderBrush="{Binding #HopCount.Foreground}">
-                              <StackPanel Orientation="Horizontal" Spacing="2">
-                                <PathIcon Classes="chip" Data="{StaticResource Icon.Hop}" />
-                                <TextBlock x:Name="HopCount" Text="{Binding HopCount}" FontSize="11" />
-                              </StackPanel>
-                            </Border>
-                            <Border Classes="footchip" IsVisible="{Binding HasHeardChip}" ToolTip.Tip="{Binding HeardTip}" AutomationProperties.Name="{Binding HeardTip}" BorderBrush="{Binding #HeardCount.Foreground}">
-                              <StackPanel Orientation="Horizontal" Spacing="2">
-                                <PathIcon Classes="chip" Data="{StaticResource Icon.Ear}" />
-                                <TextBlock x:Name="HeardCount" Text="{Binding HeardCount}" FontSize="11" />
-                              </StackPanel>
-                            </Border>
-                            <Border Classes="footchip" IsVisible="{Binding HasRepeatChip}" ToolTip.Tip="{Binding RepeatTip}" AutomationProperties.Name="{Binding RepeatTip}" BorderBrush="{Binding #RepeatCount.Foreground}">
-                              <StackPanel Orientation="Horizontal" Spacing="2">
-                                <PathIcon Classes="chip" Data="{StaticResource Icon.Repeat}" />
-                                <TextBlock x:Name="RepeatCount" Text="{Binding RepeatCount}" FontSize="11" />
-                              </StackPanel>
-                            </Border>
-                            </StackPanel>
+                            <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding Conversation.AdvancedMode}" VerticalAlignment="Center">
+                              <ContentControl.DataTemplates>
+                                <DataTemplate DataType="vm:MessageItemViewModel">
+                                  <StackPanel Orientation="Horizontal" Spacing="4" Opacity="0.86">
+                                    <TextBlock Text="{Binding MetaText}" FontSize="11" IsVisible="{Binding HasMeta}" VerticalAlignment="Center"
+                                               ToolTip.Tip="Signal-to-noise ratio in dB and any region scope" />
+                                    <Border Classes="footchip" IsVisible="{Binding HasHopChip}" ToolTip.Tip="{Binding HopTip}" AutomationProperties.Name="{Binding HopTip}" BorderBrush="{Binding #HopCount.Foreground}">
+                                      <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <PathIcon Classes="chip" Data="{StaticResource Icon.Hop}" />
+                                        <TextBlock x:Name="HopCount" Text="{Binding HopCount}" FontSize="11" />
+                                      </StackPanel>
+                                    </Border>
+                                    <Border Classes="footchip" IsVisible="{Binding HasHeardChip}" ToolTip.Tip="{Binding HeardTip}" AutomationProperties.Name="{Binding HeardTip}" BorderBrush="{Binding #HeardCount.Foreground}">
+                                      <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <PathIcon Classes="chip" Data="{StaticResource Icon.Ear}" />
+                                        <TextBlock x:Name="HeardCount" Text="{Binding HeardCount}" FontSize="11" />
+                                      </StackPanel>
+                                    </Border>
+                                    <Border Classes="footchip" IsVisible="{Binding HasRepeatChip}" ToolTip.Tip="{Binding RepeatTip}" AutomationProperties.Name="{Binding RepeatTip}" BorderBrush="{Binding #RepeatCount.Foreground}">
+                                      <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <PathIcon Classes="chip" Data="{StaticResource Icon.Repeat}" />
+                                        <TextBlock x:Name="RepeatCount" Text="{Binding RepeatCount}" FontSize="11" />
+                                      </StackPanel>
+                                    </Border>
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ContentControl.DataTemplates>
+                            </ContentControl>
                             <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" Classes="messageStamp" Margin="4,0" Foreground="{DynamicResource App.TextSecondary}" VerticalAlignment="Center"/>
                             <PathIcon Classes="tiny" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" IsVisible="{Binding IsOutgoing}"
                                       ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding StatusText}" />
@@ -598,27 +625,34 @@
                     <!-- Hover actions -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0" Spacing="0"
                                 Classes="hoverActions" Classes.hovered="{Binding #Row.IsPointerOver}">
-                      <Button Classes="icon" ToolTip.Tip="{l:T 'React'}" AutomationProperties.Name="{l:T 'React'}" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}">
+                      <Button Classes="icon" ToolTip.Tip="{l:T 'React'}" AutomationProperties.Name="{l:T 'React'}" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}"
+                              DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
                         <PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" />
                         <Button.Flyout>
                           <Flyout Placement="Top">
-                            <StackPanel Spacing="4">
-                              <ItemsControl ItemsSource="{Binding Conversation.QuickEmoji}">
-                                <ItemsControl.ItemsPanel>
-                                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="x:String">
-                                    <Button Classes="emoji" Content="{Binding}" Click="ReactEmoji_OnClick" />
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                              <Expander Header="{l:T 'More'}">
-                                <ScrollViewer MaxHeight="240" Width="350">
-                                  <ItemsControl ItemsSource="{x:Static svc:EmojiCatalog.Groups}" ItemTemplate="{StaticResource EmojiGroupTemplate}" />
-                                </ScrollViewer>
-                              </Expander>
-                            </StackPanel>
+                            <ContentControl Content="{Binding}">
+                              <ContentControl.DataTemplates>
+                                <DataTemplate DataType="vm:MessageItemViewModel">
+                                  <StackPanel Spacing="4">
+                                    <ItemsControl ItemsSource="{Binding Conversation.QuickEmoji}">
+                                      <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                      </ItemsControl.ItemsPanel>
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                          <Button Classes="emoji" Content="{Binding}" Click="ReactEmoji_OnClick" />
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Expander Header="{l:T 'More'}">
+                                      <ScrollViewer MaxHeight="240" Width="350">
+                                        <ItemsControl ItemsSource="{x:Static svc:EmojiCatalog.Groups}" ItemTemplate="{StaticResource EmojiGroupTemplate}" />
+                                      </ScrollViewer>
+                                    </Expander>
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ContentControl.DataTemplates>
+                            </ContentControl>
                           </Flyout>
                         </Button.Flyout>
                       </Button>

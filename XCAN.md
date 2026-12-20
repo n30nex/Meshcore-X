@@ -1,8 +1,14 @@
-# MeshCore-XCAN 1.6
+# MeshCore-XCAN 1.6.1
 
-**Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64**
+**Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64 · Android**
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.6.1
+
+- **Chats** keep your place when you switch channels, return from Home or receive messages while reading history. Select the new-message count or scroll to the bottom to follow live traffic again.
+- **Channel switching** is faster because XCAN loads reaction menus and extra radio details only when needed.
+- **Manage Repeater** and its sign-in screen follow your theme. The controls fit narrow screens and the selected section stays open when you resize the window.
 
 ## What's new in 1.6
 
@@ -17,9 +23,9 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 On **Android**, follow the [Android setup guide](src/MC1.Android/README.md) for installation, Bluetooth and notifications.
 
-On **Mac and Linux**, follow the [installation guide](https://github.com/n30nex/Meshcore-X/blob/v1.6.0-xcan.1/packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
+On **Mac and Linux**, follow the [installation guide](https://github.com/n30nex/Meshcore-X/blob/v1.6.1-xcan.1/packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.0-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.1-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.

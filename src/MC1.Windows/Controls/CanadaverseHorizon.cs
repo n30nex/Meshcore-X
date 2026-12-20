@@ -26,7 +26,7 @@ public sealed class CanadaverseHorizon : Control
     public WorkspaceBackdrop Mode { get => GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
     public Page Tab { get => GetValue(TabProperty); set => SetValue(TabProperty, value); }
 
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.ApplicationIdle);
     private readonly Stopwatch _elapsed = new();
     private TopLevel? _host;
     private bool _foreground = true;
@@ -41,6 +41,7 @@ public sealed class CanadaverseHorizon : Control
         }
     }
     private long _checkAfter;
+    private long _lastTick;
     private float _animationTime;
     // The slow-moving background has its own clock. Keep scrolling, transitions
     // and input at the native refresh rate even on high-density phone displays.
@@ -89,7 +90,8 @@ public sealed class CanadaverseHorizon : Control
         if (change.Property == ModeProperty || change.Property == TabProperty || change.Property == IsVisibleProperty)
         {
             UpdatePlayback();
-            InvalidateVisual();
+            // The tab controls playback, but doesn't change the sky itself.
+            if (change.Property != TabProperty) InvalidateVisual();
         }
     }
 
@@ -116,7 +118,11 @@ public sealed class CanadaverseHorizon : Control
         }
         // Changes to the system animation preference take effect while the app is open.
         var motion = AppHost.SystemAnimationsEnabled?.Invoke() ?? true;
-        if (motion) _elapsed.Start();
+        if (motion)
+        {
+            if (!_elapsed.IsRunning) _lastTick = _elapsed.ElapsedMilliseconds;
+            _elapsed.Start();
+        }
         else _elapsed.Stop();
         var interval = motion ? Frame : CheckMotion;
         if (_timer.Interval != interval) _timer.Interval = interval;
@@ -127,10 +133,19 @@ public sealed class CanadaverseHorizon : Control
     private void Tick(object? sender, EventArgs args)
     {
         if (Environment.TickCount64 >= _checkAfter) UpdatePlayback();
-        if (!_elapsed.IsRunning) return;
-        // A layout change between ticks must not turn into a second animation frame.
-        _animationTime = (float)(_elapsed.Elapsed.TotalSeconds % 86400);
-        InvalidateVisual();
+        if (_elapsed.IsRunning && TryAdvanceFrame(_elapsed.ElapsedMilliseconds)) InvalidateVisual();
+    }
+
+    internal bool TryAdvanceFrame(long now)
+    {
+        // A slow paint or chat layout can already have used the next frame's
+        // budget. Allow a free tick before invalidating the whole window again.
+        // The clock keeps running, so the next on-time frame resumes in sync.
+        var gap = now - _lastTick;
+        _lastTick = now;
+        if (gap > Frame.TotalMilliseconds * 1.5) return false;
+        _animationTime = (now % 86_400_000) / 1000f;
+        return true;
     }
 
     public override void Render(DrawingContext context)

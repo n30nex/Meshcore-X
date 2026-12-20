@@ -57,7 +57,8 @@ public sealed partial class ConversationViewModel
         _lastAttempt = _fetched = default;
         _networkError = null;
         LatestBeaconMatch = null;
-        foreach (var item in Messages) item.ReceptionBadge = ReceptionBadge.Checking;
+        if (!_retired)
+            foreach (var item in Messages) item.ReceptionBadge = ReceptionBadge.Checking;
         BeaconStatus = "Beacon · Checking local receptions…";
     }
 

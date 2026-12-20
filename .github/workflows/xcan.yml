@@ -35,6 +35,13 @@ jobs:
         run: dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-performance
       - name: Exercise the workspace with simulated traffic and no network requests
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark workspace
+      - name: Check long chat navigation and responsive repeater management
+        run: |
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/chats" Dark chat-navigation
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/management" Dark repeater
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/management" Light repeater
       - name: Build self-contained executable
         run: ./publish.ps1 -Runtimes win-x64
       - name: Package and verify

@@ -125,6 +125,41 @@ public sealed class DatabaseQueryTests
     }
 
     [Fact]
+    public async Task ReopeningAnExistingProfileIndexesUnreadMessagesWithoutChangingHistory()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        var version = db.CurrentSchemaVersion;
+        // Simulate a profile from before the optional indexes were added.
+        using (var c = db.Open())
+            c.Execute("DROP INDEX IX_Messages_UnreadChannel; DROP INDEX IX_Messages_UnreadContact;");
+        db.SaveMessage(new() { Id = "channel", RadioId = "r", ChannelIndex = 0 });
+        db.SaveMessage(new() { Id = "read", RadioId = "r", ChannelIndex = 0, IsRead = true });
+        db.SaveMessage(new() { Id = "otherRadio", RadioId = "s", ChannelIndex = 0 });
+        db.SaveMessage(new() { Id = "otherChannel", RadioId = "r", ChannelIndex = 1 });
+        db.SaveMessage(new() { Id = "direct", RadioId = "r", ContactId = "a" });
+        db.SaveMessage(new() { Id = "otherContact", RadioId = "r", ContactId = "b" });
+
+        db = new AppDatabase(db.Path);
+        Assert.Equal(version, db.CurrentSchemaVersion);
+        using (var c = db.Open())
+            Assert.Equal(2, c.ExecuteScalar<int>("""
+                SELECT COUNT(*) FROM pragma_index_list('Messages')
+                WHERE partial=1 AND name IN ('IX_Messages_UnreadChannel','IX_Messages_UnreadContact')
+                """));
+        Assert.False(db.GetMessage("channel")!.IsRead);
+        db.ClearChannelUnread("r", 0);
+        Assert.True(db.GetMessage("channel") is { IsRead: true, MentionSeen: true });
+        Assert.False(db.GetMessage("read")!.MentionSeen);
+        Assert.False(db.GetMessage("otherRadio")!.IsRead);
+        Assert.False(db.GetMessage("otherChannel")!.IsRead);
+        Assert.False(db.GetMessage("direct")!.IsRead);
+        db.ClearContactUnread("a");
+        Assert.True(db.GetMessage("direct") is { IsRead: true, MentionSeen: true });
+        Assert.False(db.GetMessage("otherContact")!.IsRead);
+    }
+
+    [Fact]
     public async Task VersionThreeUpgradePreservesHistoryPagingEchoesAndRepeatIds()
     {
         await using var f = new AppFixture();

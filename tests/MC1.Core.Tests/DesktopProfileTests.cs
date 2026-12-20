@@ -6,6 +6,54 @@ namespace MC1.Core.Tests;
 public sealed class DesktopProfileTests
 {
     [Fact]
+    public void ChatSelectionIsImmediateInBackupAndFlushesSilently()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "settings.json");
+            var store = new SettingsStore(path);
+            int notifications = 0;
+            store.Changed += () => notifications++;
+            Assert.True(store.SetLastConversation("a|ch:0"));
+            Assert.True(store.SetLastConversation("a|ch:2"));
+            Assert.False(store.SetLastConversation("a|ch:2"));
+            Assert.False(File.Exists(path));
+            var backup = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(store.Export(), SettingsStore.JsonOptions)!;
+            Assert.Equal("a|ch:2", backup.LastConversation);
+            store.FlushLastConversation();
+            Assert.Equal("a|ch:2", new SettingsStore(path).Current.LastConversation);
+            Assert.True(store.SetLastConversation(null));
+            store.FlushLastConversation();
+            Assert.Null(new SettingsStore(path).Current.LastConversation);
+            Assert.Equal(0, notifications);
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void SettingsSaveAndRestoreSupersedePendingChatSelection()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "settings.json");
+            var store = new SettingsStore(path);
+            int notifications = 0;
+            store.Changed += () => notifications++;
+            store.SetLastConversation("a|ch:0");
+            store.Update(s => s.ChatFontSize = 14);
+            Assert.Equal("a|ch:0", new SettingsStore(path).Current.LastConversation);
+            store.SetLastConversation("a|ch:2");
+            store.Import("""{"LastConversation":"b|ch:0"}""");
+            store.FlushLastConversation();
+            Assert.Equal("b|ch:0", new SettingsStore(path).Current.LastConversation);
+            Assert.Equal(2, notifications);
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    [Fact]
     public void OnlyOldPhoneDefaultsMigrateAndTheNewChoiceSurvivesRestart()
     {
         var settings = new AppSettings { ChatFontSize = 15, BubbleSpacing = 10 };

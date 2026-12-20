@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MC1.Core.Models;
@@ -51,11 +52,13 @@ public sealed record ChatSectionHeader(ChatFilter Group, string Title, int Count
 public sealed partial class ChatsViewModel : ViewModelBase
 {
     // In-memory and scoped to this window. Never retain bubbles, message bodies or channel secrets.
-    internal readonly record struct ReadingPosition(string? Id, double Top, int Depth, string? SelectedId);
+    internal readonly record struct ReadingPosition(string? Id, double Top, int Depth, string? SelectedId,
+        string? LastId = null, int Pending = 0);
     internal Dictionary<(string Radio, string Chat, string ChannelId), ReadingPosition> ReadingPositions { get; } = new();
 
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
+    private bool _saveSelectionQueued;
     private List<ConversationListItem> _all = new();
     private bool _visible = true;
     [RelayCommand] private Task BrowseRegion() => BeaconViewModel.BrowseAsync();
@@ -131,8 +134,23 @@ public sealed partial class ChatsViewModel : ViewModelBase
     {
         Active?.Deactivate();
         Active = row is null ? null : ConversationViewModel.Create(row.Key, _main);
+        ActivateSelection();
+    }
+
+    private void ActivateSelection()
+    {
+        var core = Core;
+        var key = Active is { } chat && core.RadioId is { } radio ? radio + "|" + chat.Key : null;
+        if (core.Settings.SetLastConversation(key) && !_saveSelectionQueued)
+        {
+            _saveSelectionQueued = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _saveSelectionQueued = false;
+                core.FlushLastConversation();
+            }, DispatcherPriority.ApplicationIdle);
+        }
         Active?.Activate(_visible);
-        if (Active is null && Core.Settings.Current.LastConversation is not null) Core.Settings.Update(s => s.LastConversation = null);
     }
 
     // An active chat may have disappeared from Unread after opening. Back must still save
@@ -157,12 +175,8 @@ public sealed partial class ChatsViewModel : ViewModelBase
         previous.Deactivate();
         Active = current is not null && current.Secret.AsSpan().SequenceEqual(channel.Secret)
             ? ConversationViewModel.Create(previous.Key, _main) : null;
-        if (Active is not null) Active.Activate(_visible);
-        else
-        {
-            Selected = null;
-            if (Core.Settings.Current.LastConversation is not null) Core.Settings.Update(s => s.LastConversation = null);
-        }
+        if (Active is null) Selected = null;
+        ActivateSelection();
     }
 
     /// <summary>The open chat's row was clicked again: a chat marked unread while open counts as opened now.</summary>
