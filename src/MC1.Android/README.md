@@ -11,6 +11,7 @@
 
 ## What to expect
 
+- **More → Settings → Workspace → Appearance → Animate horizon** lets you play the Canadaverse background when Android animations are disabled. XCAN pauses the horizon on the map and when you leave the app.
 - Use this as a foreground companion. Android can suspend connections in the background. There is no persistent notification service or USB serial transport in this preview.
 - The radio delivers queued messages to the connected app. Another app may not receive that history when you switch back. Contacts, history and RX logs use app-private storage. Android automatic backup is disabled. Uninstalling the preview removes that local data.
 - The phone does not request the radio's private key for RX logging during sync. Normal direct messages still arrive through the companion. The RX packet inspector cannot decode private message bodies that require that key.

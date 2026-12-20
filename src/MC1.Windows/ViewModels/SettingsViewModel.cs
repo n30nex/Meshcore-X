@@ -138,6 +138,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         ["Canadaverse", L.T("Still horizon"), L.T("Glass waves")];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(BackgroundIndex))]
     private WorkspaceBackdrop _backgroundStyle;
+    [ObservableProperty] private bool _androidHorizonMotion;
     public int BackgroundIndex
     {
         get => Enum.IsDefined(BackgroundStyle) ? (int)BackgroundStyle : 0;
@@ -410,6 +411,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         var s = Core.Settings.Current;
         Theme = ThemeLabel(s.Theme);
         BackgroundStyle = s.BackgroundStyle;
+        AndroidHorizonMotion = s.AndroidHorizonMotion;
         Accent = WorkspaceAccent.Resolve(s.AccentColor);
         AdvancedMode = s.AdvancedMode;
         CompactLayout = s.CompactLayout;
@@ -476,6 +478,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 break;
             case nameof(Theme): s.Theme = ThemeValue; break;
             case nameof(BackgroundStyle): s.BackgroundStyle = BackgroundStyle; break;
+            case nameof(AndroidHorizonMotion): s.AndroidHorizonMotion = AndroidHorizonMotion; break;
             case nameof(Accent): s.AccentColor = Accent.Hex; break;
             case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;
             case nameof(CompactLayout): s.CompactLayout = CompactLayout; break;

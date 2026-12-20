@@ -25,6 +25,8 @@ internal static class AndroidShellChecks
         try
         {
             pump(200);
+            Check(!dialogs.DataTemplates.Any(t => t.Match(null)),
+                "An empty radio preset does not open a nested region picker");
             Capture("home");
             Tap(Named("More"));
             Check(vm.ConnectionOpen, "More opens the radio menu");

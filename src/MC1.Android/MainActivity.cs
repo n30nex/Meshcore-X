@@ -29,7 +29,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
             var context = Android.App.Application.Context;
             AndroidBluetooth.Initialize(core, context, AskForBluetoothAsync);
             MC1.Windows.ViewModels.AppHost.SystemAnimationsEnabled = () =>
-                Android.Animation.ValueAnimator.AreAnimatorsEnabled();
+                core.Settings.Current.AndroidHorizonMotion || Android.Animation.ValueAnimator.AreAnimatorsEnabled();
         };
         base.OnCreate(state);
 
@@ -37,6 +37,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         // cutout, navigation area and keyboard, including after a rotation.
         if (OperatingSystem.IsAndroidVersionAtLeast(35) && FindViewById(Android.Resource.Id.Content) is { } content)
         {
+            content.SetBackgroundColor(Android.Graphics.Color.Rgb(11, 25, 38));
             content.SetOnApplyWindowInsetsListener(new ContentInsets());
             content.RequestApplyInsets();
         }

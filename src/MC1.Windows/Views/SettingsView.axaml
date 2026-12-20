@@ -246,8 +246,8 @@
               <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Compact layout" Hint="Less space between messages">
                 <ToggleSwitch IsChecked="{Binding CompactLayout}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CompactSidebar" Title="Compact tab bar" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ResetPaneWidths" Title="Reset panel widths" Hint="Chats, reception and contacts">
+              <ctl:SettingRow x:Name="Setting_CompactSidebar" IsVisible="{Binding IsDesktop}" Title="Compact tab bar" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_ResetPaneWidths" IsVisible="{Binding IsDesktop}" Title="Reset panel widths" Hint="Chats, reception and contacts">
                 <Button Content="{l:T 'Reset'}" Command="{Binding ResetPaneWidthsCommand}" />
               </ctl:SettingRow>
             </StackPanel>
@@ -259,9 +259,13 @@
                 <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" MinWidth="160" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_BackgroundStyle" Title="{l:T 'Background'}"
-                              Hint="Canadaverse follows Windows animation settings.">
+                              Hint="Canadaverse follows system motion settings.">
                 <ComboBox ItemsSource="{Binding BackgroundChoices}" SelectedIndex="{Binding BackgroundIndex, Mode=TwoWay}"
                           MinWidth="160" AutomationProperties.Name="Background" />
+              </ctl:SettingRow>
+              <ctl:SettingRow IsVisible="{Binding !IsDesktop}" Title="Animate horizon"
+                              Hint="Play Canadaverse even when Android animations are off.">
+                <ToggleSwitch IsChecked="{Binding AndroidHorizonMotion, Mode=TwoWay}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_Accent" Title="Accent colour" ToolTip.Tip="Buttons, highlights and default outgoing messages.">
                 <ComboBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" MinWidth="160"

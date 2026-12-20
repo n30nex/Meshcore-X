@@ -43,6 +43,7 @@ public sealed class AppSettings
     public string? Language { get; set; }
     public string Theme { get; set; } = "Dark";
     public WorkspaceBackdrop BackgroundStyle { get; set; } = WorkspaceBackdrop.Horizon;
+    public bool AndroidHorizonMotion { get; set; }
     public string AccentColor { get; set; } = "#06788B";
     public double FontScale { get; set; } = 1.0;
     public bool CompactChatList { get; set; }

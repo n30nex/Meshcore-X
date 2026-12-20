@@ -23,7 +23,9 @@ internal sealed class MobileDialogs : Grid, IDialogService
 
     public MobileDialogs(Control content)
     {
-        DataTemplates.Add(new FuncDataTemplate<RegionPickerViewModel>((_, _) => new Views.Mobile.RegionPicker()));
+        // The generic template can match null selections in unrelated ComboBoxes.
+        DataTemplates.Add(new FuncDataTemplate(item => item is RegionPickerViewModel,
+            (_, _) => new Views.Mobile.RegionPicker()));
         Children.Add(content);
         this[!BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("App.Background");
     }
