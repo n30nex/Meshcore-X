@@ -26,7 +26,6 @@ public sealed class ReceptionMiniMap : Grid
         VerticalAlignment = VerticalAlignment.Center
     };
     private MessageReceptionViewModel? _message;
-    private PathComparisonViewModel? _comparison;
     private bool _attached;
 
     public ReceptionMiniMap()
@@ -59,27 +58,13 @@ public sealed class ReceptionMiniMap : Grid
         if (_message != null) _message.PropertyChanged -= OnMessageChanged;
         _message = message;
         if (_message != null) _message.PropertyChanged += OnMessageChanged;
-        BindComparison();
         Refresh();
-    }
-
-    private void BindComparison()
-    {
-        if (_comparison != null) _comparison.PropertyChanged -= OnPairChanged;
-        _comparison = _message?.Comparison;
-        if (_comparison != null) _comparison.PropertyChanged += OnPairChanged;
-    }
-
-    private void OnPairChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (_message?.Comparing == true && e.PropertyName == nameof(PathComparisonViewModel.Pair)) Refresh();
     }
 
     private void OnTapped(object? sender, TappedEventArgs e)
     {
         if (_message is not { Busy: false } message) return;
         e.Handled = true;
-        if (message.Comparing && message.CanCompare) { message.CompareCommand.Execute(null); return; }
 
         if (_map.Markers is MapMarker[] markers)
         {
@@ -109,10 +94,9 @@ public sealed class ReceptionMiniMap : Grid
     {
         // Beacon positions arrive after the timeline. Fit once they have resolved, including
         // when lookup fails and only a subset of the path has known coordinates.
-        if (e.PropertyName == nameof(MessageReceptionViewModel.Comparison)) BindComparison();
         if (e.PropertyName == nameof(MessageReceptionViewModel.Busy) ||
             (_message?.Busy == false && e.PropertyName is nameof(MessageReceptionViewModel.DisplayRows)
-                or nameof(MessageReceptionViewModel.Comparing) or nameof(MessageReceptionViewModel.Selected)))
+                or nameof(MessageReceptionViewModel.Selected)))
             Refresh();
     }
 
@@ -128,17 +112,7 @@ public sealed class ReceptionMiniMap : Grid
             return;
         }
 
-        MapMarker[] markers;
-        MapPolyline[] lines;
-        if (message.Comparing && _comparison?.Pair is { } pair)
-        {
-            markers = pair.Markers.ToArray();
-            lines = pair.Lines.ToArray();
-        }
-        else
-        {
-            (markers, lines) = BuildPlot(message.VisibleRoutes(), message.DisplayRows, message.Selected);
-        }
+        var (markers, lines) = BuildPlot(message.VisibleRoutes(), message.DisplayRows, message.Selected);
         _map.ShowLabels = markers.Length <= 6;
         _map.Markers = markers;
         _map.Lines = lines;

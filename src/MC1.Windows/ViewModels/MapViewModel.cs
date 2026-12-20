@@ -76,6 +76,7 @@ public sealed partial class MapViewModel : ViewModelBase
     {
         "Standard" => L.T("Standard"),
         "Dark" => L.T("Dark"),
+        "Liberty" => L.T("Street") + " · Liberty",
         "Satellite" => L.T("Satellite"),
         "Topo" => L.T("Topographic"),
         _ => layer.Name,
@@ -92,7 +93,13 @@ public sealed partial class MapViewModel : ViewModelBase
     [ObservableProperty] private double _centerLatitude;
     [ObservableProperty] private double _centerLongitude;
     [ObservableProperty] private double _zoom;
-    [ObservableProperty] private string _layerId;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedLayer))] private string _layerId;
+    public MapLayerInfo? SelectedLayer
+    {
+        get => Layers.FirstOrDefault(layer => layer.Id == LayerId);
+        // The picker can briefly clear its selection while it attaches or detaches.
+        set { if (value != null) LayerId = value.Id; }
+    }
     [ObservableProperty] private bool _showChat;
     [ObservableProperty] private bool _showRepeaters;
     [ObservableProperty] private bool _showRooms;
@@ -161,7 +168,8 @@ public sealed partial class MapViewModel : ViewModelBase
     partial void OnLayerIdChanged(string value)
     {
         Zoom = Math.Min(Zoom, TileService.Layer(value).MaxZoom);
-        _persist.Trigger();
+        // Packet and contact maps read the saved style as soon as the user changes pages.
+        Core.Settings.Update(s => s.MapLayer = value);
         if (IsDownloadPanelOpen) RefreshDetailOptions();
     }
     partial void OnShowChatChanged(bool value) { _persist.Trigger(); Reload(); }
@@ -567,6 +575,11 @@ public sealed partial class MapViewModel : ViewModelBase
     private Task InspectPath() => Guard(async () =>
     {
         if (_pathForInspection is { } route) { await MapLabTools.InspectAsync([route]); return; }
+        if (ShowRecentPaths)
+        {
+            if (HasRecentRoute && SelectedRoute is { } selection) await MapLabTools.InspectAsync([selection.Route]);
+            return;
+        }
         if (Core.RadioId is not { } id)
         {
             _main.ShowToast("No saved radio", "Select a radio with RX history, or open a path on the map.");

@@ -7,52 +7,10 @@
              x:Class="MC1.Windows.Views.MobileShell"
              x:DataType="vm:MainWindowViewModel">
   <UserControl.Styles>
-    <!-- Only phone tabs use the compact, illuminated selection. No idle animation clock. -->
+    <!-- Keep the phone dock touch-friendly even when the label is hidden. -->
     <Style Selector="Border.tabStrip ListBoxItem">
       <Setter Property="CornerRadius" Value="23"/>
       <Setter Property="Height" Value="48"/>
-    </Style>
-    <Style Selector="Border.tabStrip TextBlock.navlabel">
-      <Setter Property="FontSize" Value="11"/>
-      <Setter Property="FontWeight" Value="Medium"/>
-      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
-    </Style>
-    <Style Selector="Border.tabStrip PathIcon.navGlyph">
-      <Setter Property="Width" Value="19"/>
-      <Setter Property="Height" Value="19"/>
-      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
-      <Setter Property="RenderTransform" Value="scale(1)"/>
-    </Style>
-    <Style Selector="Border.tabStrip Border.navHalo">
-      <Setter Property="Background" Value="{DynamicResource Glass.Ink}"/>
-      <Setter Property="CornerRadius" Value="14"/>
-      <Setter Property="Width" Value="38"/>
-      <Setter Property="Height" Value="23"/>
-      <Setter Property="BoxShadow" Value="0 0 9 3 #B875CFFF"/>
-      <Setter Property="Opacity" Value="0"/>
-    </Style>
-    <Style Selector="Border.tabStrip.motion PathIcon.navGlyph">
-      <Setter Property="Transitions">
-        <Transitions>
-          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut"/>
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="Border.tabStrip.motion Border.navHalo">
-      <Setter Property="Transitions">
-        <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.16"/></Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="ListBoxItem:selected Border.navHalo, Button#More.chosen Border.navHalo">
-      <Setter Property="Opacity" Value="0.19"/>
-    </Style>
-    <Style Selector="ListBoxItem:selected PathIcon.navGlyph, Button#More.chosen PathIcon.navGlyph">
-      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
-      <Setter Property="RenderTransform" Value="scale(1.09)"/>
-    </Style>
-    <Style Selector="ListBoxItem:selected TextBlock.navlabel, Button#More.chosen TextBlock.navlabel">
-      <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
     </Style>
     <Style Selector="Button#More.chosen /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Glass.Tab}"/>

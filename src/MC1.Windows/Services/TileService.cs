@@ -2,13 +2,17 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using MC1.Core.Maps;
 using MC1.Core.Services;
+using MC1.Windows.Services.VectorTiles;
 
 namespace MC1.Windows.Services;
 
 /// <param name="IsDark">A dark basemap: markers' labels are drawn dark on it whatever the app's theme.</param>
 public sealed record MapLayerInfo(string Id, string Name, string UrlTemplate, string Attribution, int MaxZoom, string[] Subdomains, int MaxOfflineZoom,
-    bool IsVector = false, string? Background = null, bool IsDark = false)
+    OpenFreeMapSource? VectorSource = null, string? Background = null, bool IsDark = false)
 {
+    public bool IsVector => VectorSource != null;
+    public override string ToString() => Name;
+
     /// <summary>What can be saved of this layer for offline use.</summary>
     public OfflineMapProfile Offline => OfflineMapPolicy.Profile(Id);
 }
@@ -16,15 +20,17 @@ public sealed record MapLayerInfo(string Id, string Name, string UrlTemplate, st
 /// <summary>Raster map tiles with a memory LRU + disk cache (%APPDATA%\MeshCore\tiles).</summary>
 public sealed class TileService
 {
+    private const string VectorAttribution = "OpenFreeMap · © OpenMapTiles.org · © OpenStreetMap contributors";
     public static TileService Instance { get; } = new();
 
     public static readonly IReadOnlyList<MapLayerInfo> Layers =
     [
         new("Standard", "Standard", "https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors", 19, [], 16),
-        // Vector tiles drawn on this PC with OpenFreeMap's "dark" style (tiles.openfreemap.org/styles/dark). Offline it
-        // keeps the vector data (zoom 14 at most) and draws every zoom from it.
-        new("Dark", "Dark", VectorTiles.OpenFreeMapSource.StyleUrl, "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", 19, [], OfflineMapPolicy.VectorDataMaxZoom + 1,
-            IsVector: true, Background: "#0C0C0C", IsDark: true),
+        // Both vector styles can draw the same saved areas, including at zooms beyond data zoom 14.
+        new("Dark", "Dark", OpenFreeMapSource.Dark.StyleUrl, VectorAttribution, 19, [], OfflineMapPolicy.VectorDataMaxZoom + 1,
+            VectorSource: OpenFreeMapSource.Dark, Background: "#0C0C0C", IsDark: true),
+        new("Liberty", "Street · Liberty", OpenFreeMapSource.Liberty.StyleUrl, VectorAttribution, 19, [], OfflineMapPolicy.VectorDataMaxZoom + 1,
+            VectorSource: OpenFreeMapSource.Liberty, Background: "#F8F4F0"),
         new("Satellite", "Satellite", "https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "Imagery © Esri, Maxar, Earthstar Geographics", 19, [], 17),
         // View only: no offline downloads (OpenTopoMap's terms don't clearly allow them); areas saved earlier still show.
         new("Topo", "Topographic", "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)", 17, ["a", "b", "c"], 0),
@@ -44,7 +50,15 @@ public sealed class TileService
         public static TileKey For(string layer, int z, int x, int y) =>
             new(layer, Layer(layer).IsVector ? MapLabelLocalizer.NameLanguage(L.Code) : "", z, x, y);
 
-        public string Folder => Language is "" or MapLabelLocalizer.DefaultLanguageCode ? LayerId : $"{LayerId}-{Language}";
+        // Regenerate old black pattern fills in every language without discarding shared offline vectors.
+        public string Folder
+        {
+            get
+            {
+                var folder = LayerId == "Liberty" ? "Liberty-v2" : LayerId;
+                return Language is "" or MapLabelLocalizer.DefaultLanguageCode ? folder : $"{folder}-{Language}";
+            }
+        }
         public string PathOnDisk => Path.Combine(AppPaths.TileCache, Folder, Z.ToString(), X.ToString(), Y + ".tile");
     }
 
@@ -232,10 +246,10 @@ public sealed class TileService
         var (layer, language, z, x, y) = key;
         var path = key.PathOnDisk;
         if (File.Exists(path)) return await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
-        if (Layer(layer) is { IsVector: true })
+        if (Layer(layer).VectorSource is { } source)
         {
             // Drawn here from vector tiles (cached separately), then kept like any other tile.
-            var png = await VectorTiles.OpenFreeMapSource.Dark.RenderTileAsync(z, x, y, offlineOnly, ct, language).ConfigureAwait(false);
+            var png = await source.RenderTileAsync(z, x, y, offlineOnly, ct, language).ConfigureAwait(false);
             if (png is null) return null;
             await WriteAtomicAsync(path, png, ct).ConfigureAwait(false);
             return png;
@@ -268,14 +282,15 @@ public sealed class TileService
         var total = jobs.Count;
         var done = 0;
         var failed = 0;
-        if (info.IsVector) await VectorTiles.OpenFreeMapSource.Dark.PrepareOfflineAsync(ct).ConfigureAwait(false);
+        var source = info.VectorSource;
+        if (source != null) await source.PrepareOfflineAsync(ct).ConfigureAwait(false);
         await Parallel.ForEachAsync(jobs, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (j, token) =>
         {
             try
             {
                 bool ok;
-                if (info.IsVector)
-                    ok = await VectorTiles.OpenFreeMapSource.Dark.SaveVectorTileAsync(j.Z, j.X, j.Y, token).ConfigureAwait(false);
+                if (source != null)
+                    ok = await source.SaveVectorTileAsync(j.Z, j.X, j.Y, token).ConfigureAwait(false);
                 else
                 {
                     var key = TileKey.For(layer, j.Z, j.X, j.Y);
@@ -315,7 +330,7 @@ public sealed class TileService
     public void ClearCache()
     {
         lock (_lock) { _memory.Clear(); _lru.Clear(); _failed.Clear(); _cooldowns.Clear(); }
-        VectorTiles.OpenFreeMapSource.Dark.Reset();
+        OpenFreeMapSource.ResetAll();
         try { if (Directory.Exists(AppPaths.TileCache)) Directory.Delete(AppPaths.TileCache, true); } catch { /* in use */ }
     }
 }

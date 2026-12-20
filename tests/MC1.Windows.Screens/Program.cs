@@ -108,12 +108,17 @@ if (workspaceCheck)
 {
     TileService.Instance.OfflineOnly = true;
     WorkspaceChecks.Seed(core);
+    if (Directory.Exists(Environment.GetEnvironmentVariable("MC1_MVT_SEED")))
+        core.Settings.Update(s => s.MapLayer = "Dark");
 }
 
 // MC1_LANG=es renders everything in that language.
 if (Environment.GetEnvironmentVariable("MC1_LANG") is { Length: > 0 } lang) L.SetLanguage(lang);
 var vm = new MainWindowViewModel();
 AppHost.Main = vm;
+// The interactive app does this in AutoConnectOnLaunch. Load the same snapshot
+// here without starting a connection to real hardware.
+if (workspaceCheck) vm.Chats.Reload();
 if (only is ["android-shell"])
 {
     try { AndroidShellChecks.Run(vm, Pump, outDir); }
@@ -167,9 +172,6 @@ if (workspaceCheck)
     try
     {
         WorkspaceChecks.Run(win, vm, Pump, Shot);
-        // Exercise the same anonymous renderer used by the schematic and the PNG preview.
-        using var diagram = PathDiagramRenderer.Draw(ComparisonChecks.Example().Export(false));
-        diagram.Save(Path.Combine(outDir, $"schematic-{theme.ToLowerInvariant()}.png"));
     }
     finally
     {

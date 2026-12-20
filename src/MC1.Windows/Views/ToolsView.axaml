@@ -5,10 +5,22 @@
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.ToolsView"
              x:DataType="vm:ToolsViewModel">
-  <Grid ColumnDefinitions="240,*">
-    <Border Classes="pane">
+  <Grid x:Name="Layout" ColumnDefinitions="222,*" RowDefinitions="Auto,*">
+    <ComboBox x:Name="ToolPicker" Grid.ColumnSpan="2" IsVisible="False" Margin="12,4,12,6"
+              ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+              MinHeight="44" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Tools'}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ToolItem">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <PathIcon Classes="small" Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}"/>
+            <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <Border x:Name="ToolList" Grid.Row="1" Classes="pane">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Classes="pagetitle" Text="{l:T 'Tools'}" Margin="16,14,16,10" />
+        <TextBlock DockPanel.Dock="Top" Classes="pagetitle" FontSize="23" Text="{l:T 'Tools'}" Margin="14,10,14,6" />
         <ListBox Classes="plain" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:ToolItem">
@@ -25,6 +37,6 @@
         </ListBox>
       </DockPanel>
     </Border>
-    <ContentControl Grid.Column="1" Content="{Binding Current}" />
+    <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding Current}" />
   </Grid>
 </UserControl>

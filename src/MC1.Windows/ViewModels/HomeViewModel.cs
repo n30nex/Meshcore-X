@@ -8,6 +8,7 @@ using MC1.Windows.Services;
 namespace MC1.Windows.ViewModels;
 
 public sealed record HomeRepeater(ActivityStation Station, int Count, string Heard, double Share);
+public sealed record HomeHour(int Count, double Height, string Description);
 
 public sealed partial class HomeViewModel : ViewModelBase
 {
@@ -26,6 +27,11 @@ public sealed partial class HomeViewModel : ViewModelBase
     [ObservableProperty] private string _received = "—";
     [ObservableProperty] private string _sent = "—";
     [ObservableProperty] private string _heard = "—";
+    [ObservableProperty] private string _packets = "—";
+    [ObservableProperty] private IReadOnlyList<HomeHour> _hours = [];
+    [ObservableProperty] private string _lastHeard = "";
+    [ObservableProperty] private bool _hasRadio;
+    [ObservableProperty] private IReadOnlyList<ConversationListItem> _recentChats = [];
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private IReadOnlyList<HomeRepeater> _stations = [];
     [ObservableProperty] private IReadOnlyList<MapRoute> _routes = [];
@@ -41,6 +47,9 @@ public sealed partial class HomeViewModel : ViewModelBase
     public void Activate(bool resuming = false)
     {
         OnPropertyChanged(nameof(Metric));
+        Main.Chats.ItemsUpdated -= RefreshChats;
+        Main.Chats.ItemsUpdated += RefreshChats;
+        RefreshChats();
         // A brief trip to the lock screen should not tear down the map while
         // loading a replacement snapshot. Never show another radio's history.
         if (!resuming || _displayedRadio == null || _displayedRadio != Core.RadioId)
@@ -51,8 +60,31 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     public void Deactivate()
     {
+        Main.Chats.ItemsUpdated -= RefreshChats;
         _feed.Stop();
         Regional.Stop();
+    }
+
+    // Reuse the chat list's coalesced snapshots. Home has no separate polling or message query.
+    internal static ConversationListItem[] PickChats(IEnumerable<ConversationListItem> items) =>
+        items.Where(c => !c.IsMuted && (c.SortKey > 0 || c.IsPinned || c.IsUnread))
+            .OrderByDescending(c => c.IsUnread)
+            .ThenByDescending(c => c.SortKey)
+            .Take(4).ToArray();
+
+    private void RefreshChats()
+    {
+        var radio = Core.RadioId;
+        HasRadio = radio != null;
+        var next = radio != null && Main.Chats.ItemsRadioId == radio ? PickChats(Main.Chats.AllItems) : [];
+        if (!RecentChats.SequenceEqual(next)) RecentChats = next;
+    }
+
+    [RelayCommand]
+    private void OpenChat(ConversationListItem item)
+    {
+        if (Core.RadioId is not { } radio || Main.Chats.ItemsRadioId != radio || !RecentChats.Any(c => ReferenceEquals(c, item))) return;
+        Main.OpenConversation(item.Key);
     }
 
     private void HideMap(string note)
@@ -68,7 +100,10 @@ public sealed partial class HomeViewModel : ViewModelBase
         _displayedRadio = data?.Radio;
         if (data is null)
         {
-            Received = Sent = Heard = "—";
+            RefreshChats();
+            Received = Sent = Heard = Packets = "—";
+            Hours = [];
+            LastHeard = "";
             Status = notice;
             Routes = [];
             Stations = [];
@@ -81,10 +116,21 @@ public sealed partial class HomeViewModel : ViewModelBase
         Received = data.Messages.Rx.ToString("N0");
         Sent = data.Messages.Tx.ToString("N0");
         var packets = report.A.Counts.Total;
-        Status = $"{packets:N0} {(packets == 1 ? "packet" : "packets")} heard · Updated {Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime:t}";
-        Stations = repeaters.Take(5).Select(r => new HomeRepeater(r.Station, r.A!.Total,
+        Packets = packets.ToString("N0");
+        LastHeard = packets == 0 ? "No packets yet" : $"Last heard {Formatters.AgoMs(report.A.Counts.LastMs)}";
+        var hourly = report.A.HourlyPackets;
+        var peak = Math.Max(1, hourly.DefaultIfEmpty().Max());
+        var next = hourly.Select((count, i) =>
+        {
+            var from = Time.FromMs(report.A.Window.StartMs + i * 3_600_000L);
+            return new HomeHour(count, count == 0 ? 0 : Math.Max(3, count * 30d / peak),
+                $"{from.LocalDateTime:t} – {from.AddHours(1).LocalDateTime:t} · {count:N0} {(count == 1 ? "packet" : "packets")}");
+        }).ToArray();
+        if (!Hours.SequenceEqual(next)) Hours = next;
+        Status = $"Updated {Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime:t}";
+        Stations = repeaters.Take(4).Select(r => new HomeRepeater(r.Station, r.A!.Total,
             Formatters.AgoMs(r.A.LastMs), 100d * r.A.Total / repeaters[0].A!.Total)).ToArray();
-        Routes = data.Routes.Take(5).ToArray();
+        Routes = data.Routes.Take(4).ToArray();
 
         if (!Core.Settings.Current.ShowMapPreviews)
         {
@@ -97,7 +143,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         var rows = !_usingDailyActivity ? live : report.Rows.Where(r => r.Station.Located).ToArray();
         if (rows.Length == 0 && lines.Length == 0)
         {
-            HideMap("No stations with a known location yet.");
+            HideMap("No known locations yet.");
             return;
         }
         var markers = rows.Select(r => new MapMarker
@@ -116,13 +162,21 @@ public sealed partial class HomeViewModel : ViewModelBase
         var west = points.Min(p => p.Lon);
         Longitude = (west + east) / 2;
         Latitude = (north + south) / 2;
-        Zoom = Math.Min(12, MapMath.FitZoom(north, south, west, east, 280, 190, 24));
+        // Leave room for marker radii and two lines of attribution on a narrow map.
+        Zoom = Math.Min(12, MapMath.FitZoom(north, south, west, east, 280, 162, 44));
         Lines = lines;
         Markers = markers;
         ShowMap = true;
     }
 
     [RelayCommand] private void OpenChats() => Main.Navigate(Page.Chats);
+    [RelayCommand]
+    private void OpenLog()
+    {
+        if (Core.RadioId is null) return;
+        Main.Tools.OpenRxLog();
+        Main.Navigate(Page.Tools);
+    }
     [RelayCommand] private void OpenRadio() => Main.Navigate(Page.Radio);
     [RelayCommand] private void OpenMap() => Main.Navigate(Page.Map);
     [RelayCommand] private void ViewActivity()
@@ -150,6 +204,7 @@ public sealed partial class HomeViewModel : ViewModelBase
     [RelayCommand]
     private void OpenRoute(MapRoute route)
     {
+        if (_displayedRadio != Core.RadioId || !Routes.Contains(route)) return;
         Main.Navigate(Page.Map);
         Main.Map.ShowPath(route.Route.Points.Where(p => p.Hash != null)
             .Select(p => Convert.FromHexString(p.Hash!)).ToList());

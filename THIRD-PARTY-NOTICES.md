@@ -13,6 +13,9 @@
 
 - Material Design Icons / Pictogrammers: supplied notice retained in `licenses/Material-Design-Icons.txt`; Apache 2.0 text included in `licenses/Apache-2.0.txt`.
 - Dark map style: OpenFreeMap / OpenMapTiles Dark Matter, MapTiler.com and OpenMapTiles contributors, CartoDB Inc.; design derived from Stamen and Paul Norman's work. Upstream notice in `licenses/OpenMapTiles-Dark-Matter.md` (BSD-3-Clause code / CC-BY-4.0 design, with historical CC-BY-3.0 attribution).
+- Street · Liberty uses [OpenFreeMap Styles](https://github.com/hyperknot/openfreemap-styles) (© 2023 Zsolt Ero, MIT), adapted from [OSM Liberty](https://github.com/maputnik/osm-liberty) by Maputnik contributors. XCAN renders this style in 2D without 3D extrusions or raster relief. See [OpenFreeMap's notice](licenses/OpenFreeMap-Styles.md) and [OSM Liberty's notice](licenses/OSM-Liberty.md).
+  - The style derives from [OSM Bright](https://github.com/openmaptiles/osm-bright-gl-style) (© 2024 MapTiler.com & OpenMapTiles contributors) and [Mapbox Open Styles](https://github.com/mapbox/mapbox-gl-styles) (© 2014 Mapbox, all rights reserved). The style code uses BSD-3-Clause. The OpenMapTiles design uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and the original Mapbox design uses [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+  - [OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - Map data: OpenStreetMap contributors (https://www.openstreetmap.org/copyright); map services also include OpenTopoMap and Esri. Elevation: Open-Meteo. Pictures: meshpic.org. These services are acknowledged, not bundled as source.
 - App artwork and translations carried forward from the supplied Windows adaptation retain their upstream provenance.
 

@@ -12,12 +12,12 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="4,8" />
+      <Setter Property="Padding" Value="3,5" />
       <Setter Property="MinHeight" Value="44" />
       <Setter Property="CornerRadius" Value="13"/>
     </Style>
     <Style Selector="Button.homeAction">
-      <Setter Property="Padding" Value="16,8"/>
+      <Setter Property="Padding" Value="12,6"/>
       <Setter Property="MinHeight" Value="42"/>
       <Setter Property="CornerRadius" Value="21"/>
     </Style>
@@ -26,31 +26,20 @@
     </Style>
     <Style Selector="Border.card">
       <Setter Property="CornerRadius" Value="22"/>
-      <Setter Property="Padding" Value="16,13"/>
+      <Setter Property="Padding" Value="15,12"/>
     </Style>
     <Style Selector="TextBlock.h3">
       <Setter Property="FontSize" Value="16"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
+
     <Style Selector="TextBlock.metric">
-      <Setter Property="FontSize" Value="30" />
-      <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
     </Style>
-    <Style Selector="PathIcon.metricIcon">
-      <Setter Property="IsVisible" Value="False"/>
-    </Style>
-    <Style Selector="Grid.phone PathIcon.metricIcon">
-      <Setter Property="IsVisible" Value="True"/>
-    </Style>
-    <Style Selector="Grid.phone TextBlock.metric">
-      <Setter Property="FontSize" Value="20"/>
-      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-      <Setter Property="LetterSpacing" Value="-0.5"/>
-    </Style>
-    <Style Selector="Grid.phone TextBlock.secondary">
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="FontWeight" Value="Medium"/>
+    <Style Selector="StackPanel.phone TextBlock.metric">
+      <Setter Property="FontSize" Value="18"/>
     </Style>
     <Style Selector="StackPanel.phone TextBlock.h3">
       <Setter Property="FontSize" Value="15"/>
@@ -60,37 +49,30 @@
       <Setter Property="Padding" Value="10,5"/>
     </Style>
     <Style Selector="StackPanel.phone Button.homeRow">
-      <Setter Property="MinHeight" Value="50"/>
+      <Setter Property="MinHeight" Value="48"/>
     </Style>
     <Style Selector="StackPanel.phone Border.card">
-      <Setter Property="Padding" Value="10,6"/>
-      <Setter Property="CornerRadius" Value="20"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="CornerRadius" Value="18"/>
+    </Style>
+    <Style Selector="Grid.metrics TextBlock.caption">
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="12"/>
     </Style>
   </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel x:Name="Cards" Spacing="12" Margin="18,8,18,16" MaxWidth="1120">
-      <Grid x:Name="Heading" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-        <TextBlock Classes="h1" FontSize="30" FontWeight="Bold" LetterSpacing="-0.6" Margin="4,0,0,0" Text="Home" VerticalAlignment="Center"/>
-        <Button Grid.Column="1" Classes="homeAction" Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Rim}" Command="{Binding OpenChatsCommand}" AutomationProperties.Name="{l:T 'Chats'}">
-          <StackPanel Orientation="Horizontal" Spacing="7">
-            <PathIcon Classes="small" Data="{StaticResource Icon.ChatOutline}" />
-            <TextBlock Text="{l:T 'Chats'}" />
-          </StackPanel>
-        </Button>
-        <Button Grid.Column="2" Classes="accent homeAction" Command="{Binding OpenMapCommand}" AutomationProperties.Name="{l:T 'Map'}">
-          <StackPanel Orientation="Horizontal" Spacing="7">
-            <PathIcon Classes="small" Data="{StaticResource Icon.MapOutline}" />
-            <TextBlock Text="{l:T 'Map'}" />
-          </StackPanel>
-        </Button>
+    <StackPanel x:Name="Cards" Spacing="12" Margin="18,8,18,16" MaxWidth="1080">
+      <Grid x:Name="Heading" ColumnDefinitions="*,Auto" Margin="2,0">
+        <TextBlock Classes="h1" FontSize="25" FontWeight="SemiBold" Text="{l:T 'Home'}" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Status}" IsVisible="{Binding HasRadio}" VerticalAlignment="Center"/>
       </Grid>
-      <Border x:Name="RadioCard" Classes="glass" Padding="16,14">
+      <Border x:Name="RadioCard" Classes="glass" Padding="14,10">
         <Grid x:Name="RadioLayout" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-          <Border x:Name="RadioIcon" Width="44" Height="44" CornerRadius="22" Background="{DynamicResource App.LocalTint}" VerticalAlignment="Center">
+          <Border x:Name="RadioIcon" Width="38" Height="38" CornerRadius="22" Background="{DynamicResource App.LocalTint}" VerticalAlignment="Center">
             <PathIcon Data="{Binding Main.StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.Local}" Width="21" Height="21"/>
           </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-            <TextBlock Classes="h3" TextWrapping="NoWrap" Text="{Binding Main.RadioName}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="h3" TextWrapping="NoWrap" Text="{Binding Main.RadioTitle}" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="caption" Text="{Binding Main.StatusText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Main.StatusText}" />
             <TextBlock Classes="caption" Text="{Binding Main.Radio.ClockNotice}" TextWrapping="Wrap"
                        Foreground="{DynamicResource App.StatusAlert}" IsVisible="{Binding Main.Radio.ClockNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -103,116 +85,191 @@
           <Button Grid.Column="3" Classes="accent homeAction" IsVisible="{Binding !Main.IsConnected}" Content="{Binding Main.ConnectButtonText}" Command="{Binding Main.ConnectOrDisconnectCommand}" VerticalAlignment="Center"/>
         </Grid>
       </Border>
-      <Grid x:Name="Summary" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-        <TextBlock x:Name="SummaryTitle" Classes="h3" FontSize="18" Margin="4,0" Text="Last 24 hours" VerticalAlignment="Center" />
-        <TextBlock x:Name="Updated" Grid.Column="1" Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-      </Grid>
-      <Grid x:Name="Metrics" ColumnDefinitions="*,*,*" ColumnSpacing="12">
-        <Border Classes="card" ToolTip.Tip="Repeaters heard directly or as the last stop before your radio">
-          <StackPanel>
-            <PathIcon Classes="metricIcon" Data="{StaticResource Icon.RadioTower}" Foreground="{DynamicResource App.Local}"
-                      HorizontalAlignment="Left" Width="18" Height="18" Margin="0,0,0,4"/>
-            <TextBlock Classes="metric" Text="{Binding Heard}"/>
-            <TextBlock x:Name="HeardLabel" Classes="secondary" Text="Repeaters heard" TextWrapping="Wrap"/>
-          </StackPanel>
-        </Border>
-        <Border Grid.Column="1" Classes="card">
-          <StackPanel>
-            <PathIcon Classes="metricIcon" Data="{StaticResource Icon.ArrowDown}" Foreground="{DynamicResource Glass.Ink}"
-                      HorizontalAlignment="Left" Width="18" Height="18" Margin="0,0,0,4"/>
-            <TextBlock Classes="metric" Foreground="{DynamicResource Glass.Ink}" Text="{Binding Received}"/>
-            <TextBlock x:Name="ReceivedLabel" Classes="secondary" Text="Messages received" TextWrapping="Wrap"/>
-          </StackPanel>
-        </Border>
-        <Border Grid.Column="2" Classes="card" ToolTip.Tip="Sent or delivered messages, counted once">
-          <StackPanel>
-            <PathIcon Classes="metricIcon" Data="{StaticResource Icon.ArrowUp}" Foreground="{DynamicResource App.Beacon}"
-                      HorizontalAlignment="Left" Width="18" Height="18" Margin="0,0,0,4"/>
-            <TextBlock Classes="metric" Foreground="{DynamicResource App.Text}" Text="{Binding Sent}"/>
-            <TextBlock x:Name="SentLabel" Classes="secondary" Text="Messages sent" TextWrapping="Wrap"/>
-          </StackPanel>
-        </Border>
-      </Grid>
-      <Grid x:Name="Activity" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
-        <Border Classes="card">
-          <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+      <Border Classes="card" IsVisible="{Binding !HasRadio}">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h3" Text="Get started"/>
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Connect a radio or try the demo from the connection menu."/>
+          <Button Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="Explore the map without a radio" Command="{Binding OpenMapCommand}"/>
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding HasRadio}">
+        <Grid x:Name="Overview" ColumnDefinitions="1.15*,*" ColumnSpacing="22" RowSpacing="5">
+          <StackPanel Spacing="6" VerticalAlignment="Center">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="h3" Text="Local activity" VerticalAlignment="Center"/>
-              <Button Grid.Column="1" Classes="link" MinHeight="40" Content="View map" Command="{Binding ViewActivityCommand}" IsVisible="{Binding ShowMap}"/>
+              <TextBlock Classes="h3" Text="Last 24 hours"/>
+              <TextBlock Grid.Column="1" Classes="caption" Text="{Binding LastHeard}" VerticalAlignment="Center"/>
             </Grid>
-            <Border Grid.Row="1" CornerRadius="16" ClipToBounds="True" MinHeight="190" IsVisible="{Binding ShowMap}">
-              <ctl:MapControl IsInteractive="False" ShowLabels="False" Metric="{Binding Metric}"
-                       CenterLatitude="{Binding Latitude, Mode=OneWay}" CenterLongitude="{Binding Longitude, Mode=OneWay}"
-                       Zoom="{Binding Zoom, Mode=OneWay}" Markers="{Binding Markers}" Lines="{Binding Lines}"/>
-            </Border>
-            <TextBlock Grid.Row="2" Classes="caption" Text="{Binding MapNote}" TextWrapping="Wrap" />
-          </Grid>
-        </Border>
-        <Border Grid.Column="1" Classes="card">
-          <StackPanel Spacing="5">
-            <TextBlock Classes="h3" Text="Most active repeaters" TextWrapping="Wrap"
-                       ToolTip.Tip="Ranked by how often each repeater was the last hop to your radio."/>
-            <TextBlock Classes="hint" Text="No repeaters heard in the last 24 hours." IsVisible="{Binding !Stations.Count}" TextWrapping="Wrap"/>
-            <ItemsControl ItemsSource="{Binding Stations}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:HomeRepeater">
-                  <Button Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRepeaterCommand}"
-                          CommandParameter="{Binding}" ToolTip.Tip="Open repeater profile">
-                    <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="5">
-                      <TextBlock Text="{Binding Station.Name}" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Grid.Column="1" Text="{Binding Heard}" Classes="caption" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="2" Text="{Binding Count}" FontWeight="SemiBold"/>
-                      <ProgressBar Grid.ColumnSpan="3" Grid.Row="1" Height="3" Value="{Binding Share}"/>
-                    </Grid>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-        <Border Grid.Row="1" Classes="card">
-          <StackPanel Spacing="5">
-            <TextBlock Classes="h3" Text="Recent routes" ToolTip.Tip="Different paths heard by your radio in the last 24 hours." />
-            <TextBlock Classes="hint" Text="No routes heard in the last 24 hours." IsVisible="{Binding !Routes.Count}" TextWrapping="Wrap"/>
-            <ItemsControl ItemsSource="{Binding Routes}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="svc:MapRoute">
-                  <Button Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRouteCommand}"
-                          CommandParameter="{Binding}" ToolTip.Tip="{Binding Detail}">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                      <TextBlock Classes="caption" Text="{Binding Clock}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                      <PathIcon Grid.Column="2" Classes="small" Data="{StaticResource Icon.ChevronRight}" />
-                    </Grid>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-        <Border Grid.Row="1" Grid.Column="1" Classes="card">
-          <StackPanel Spacing="7">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="h3" Text="Regional activity" VerticalAlignment="Center"/>
-              <Button Grid.Column="1" Classes="icon" Command="{Binding Regional.RefreshCommand}" IsVisible="{Binding Regional.Enabled}"
-                      MinWidth="40" MinHeight="40" AutomationProperties.Name="Refresh Beacon activity"
-                      IsEnabled="{Binding !Regional.Busy}" ToolTip.Tip="Refresh Beacon activity">
-                <PathIcon Classes="small" Data="{StaticResource Icon.XcanRefresh}" Foreground="{DynamicResource App.Beacon}"/>
-              </Button>
+            <Grid Classes="metrics" ColumnDefinitions="*,*,*,*" ColumnSpacing="5">
+              <StackPanel Grid.Column="0">
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                  <TextBlock Classes="metric" Foreground="{DynamicResource Glass.Ink}" Text="{Binding Received}"/>
+                </Viewbox>
+                <TextBlock Classes="caption" Text="Received"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                  <TextBlock Classes="metric" Foreground="{DynamicResource App.Text}" Text="{Binding Sent}"/>
+                </Viewbox>
+                <TextBlock Classes="caption" Text="Sent"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                  <TextBlock Classes="metric" Foreground="{DynamicResource App.Local}" Text="{Binding Heard}"/>
+                </Viewbox>
+                <TextBlock Classes="caption" Text="Repeaters"/>
+              </StackPanel>
+              <StackPanel Grid.Column="3">
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                  <TextBlock Classes="metric" Foreground="{DynamicResource App.Beacon}" Text="{Binding Packets}"/>
+                </Viewbox>
+                <TextBlock Classes="caption" Text="Packets"/>
+              </StackPanel>
             </Grid>
-            <StackPanel Spacing="2" IsVisible="{Binding Regional.Enabled}">
-              <TextBlock Classes="metric" Foreground="{DynamicResource App.Beacon}" Text="{Binding Regional.Recent}" />
-              <TextBlock Text="{Binding Regional.Region, StringFormat='Repeaters heard in {0} · 24 h'}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button x:Name="ActivityLog" Grid.Column="1" Classes="homeRow" Padding="4,3" Command="{Binding OpenLogCommand}"
+                  AutomationProperties.Name="Open packet log" ToolTip.Tip="View packets heard by this radio">
+            <StackPanel Spacing="5">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                <PathIcon Width="16" Height="16" Data="{StaticResource Icon.Waveform}" Foreground="{DynamicResource App.Local}"/>
+                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="Packets per hour" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="RX log" Foreground="{DynamicResource Glass.Ink}" VerticalAlignment="Center"/>
+                <PathIcon Grid.Column="3" Width="13" Height="13" Data="{StaticResource Icon.ChevronRight}" Foreground="{DynamicResource Glass.Ink}"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Hours}" Height="30" UseLayoutRounding="False">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Rows="1" Columns="24"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:HomeHour">
+                    <Grid Margin="1.5,0" Background="Transparent" ToolTip.Tip="{Binding Description}" AutomationProperties.Name="{Binding Description}">
+                      <Border CornerRadius="2" Height="2" VerticalAlignment="Bottom" Background="{DynamicResource Glass.Ink}" Opacity="0.3"/>
+                      <Border CornerRadius="3" Height="{Binding Height}" VerticalAlignment="Bottom" Background="{DynamicResource App.Local}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
-            <TextBlock Classes="caption" Text="{Binding Regional.Summary}" TextWrapping="Wrap" />
-            <WrapPanel>
-              <Button Classes="link" MinHeight="40" Margin="0,0,16,0" Content="{Binding Main.RegionLabel}"
-                      ToolTip.Tip="{l:T 'Choose your Beacon region'}" Command="{Binding Main.ChangeRegionCommand}"/>
-              <Button Classes="link" MinHeight="40" Content="{l:T 'Repeaters'}" ToolTip.Tip="{l:T 'Browse regional repeaters'}"
-                      Command="{Binding Main.BrowseRegionCommand}" IsVisible="{Binding Regional.Enabled}"/>
-            </WrapPanel>
-          </StackPanel>
-        </Border>
+          </Button>
+        </Grid>
+      </Border>
+      <Grid x:Name="Activity" ColumnDefinitions="*,*" ColumnSpacing="12">
+        <StackPanel x:Name="Conversations" Spacing="12">
+          <Border Classes="card" IsVisible="{Binding HasRadio}">
+            <StackPanel>
+              <Grid ColumnDefinitions="*,Auto">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
+                  <PathIcon Width="17" Height="17" Data="{StaticResource Icon.ChatOutline}" Foreground="{DynamicResource Glass.Ink}"/>
+                  <TextBlock Grid.Column="1" Classes="h3" Text="Recent chats" VerticalAlignment="Center"/>
+                </Grid>
+                <Button Grid.Column="1" Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="All chats" Command="{Binding OpenChatsCommand}"/>
+              </Grid>
+              <TextBlock Classes="hint" Text="New messages will appear here." TextWrapping="Wrap" IsVisible="{Binding !RecentChats.Count}" Margin="0,6"/>
+              <ItemsControl ItemsSource="{Binding RecentChats}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ConversationListItem">
+                    <Button Classes="homeRow chatShortcut" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenChatCommand}" CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="9">
+                        <ctl:Avatar Size="32" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TimeText}" VerticalAlignment="Center"/>
+                        <Border Grid.Column="3" Classes="badge" Background="{DynamicResource App.Local}" IsVisible="{Binding ShowCountBadge}" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding UnreadText}" Foreground="#081C24" FontWeight="Bold"/>
+                        </Border>
+                        <PathIcon Grid.Column="3" Width="15" Height="15" Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsUnread}"/>
+                        <TextBlock Grid.Column="3" Text="@" Foreground="{DynamicResource App.Beacon}" VerticalAlignment="Center" IsVisible="{Binding MentionOnly}"/>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border x:Name="RoutesCard" Classes="card" IsVisible="{Binding Routes.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
+            <StackPanel Spacing="5">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
+                <PathIcon Width="17" Height="17" Data="{StaticResource Icon.TransitConnectionVariant}" Foreground="{DynamicResource Glass.Ink}"/>
+                <TextBlock Grid.Column="1" Classes="h3" Text="Recent routes" ToolTip.Tip="Different paths heard by your radio in the last 24 hours." />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Routes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="svc:MapRoute">
+                    <Button Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRouteCommand}"
+                            CommandParameter="{Binding}" ToolTip.Tip="{Binding Detail}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <TextBlock Classes="caption" Text="{Binding Clock}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <PathIcon Grid.Column="2" Classes="small" Data="{StaticResource Icon.ChevronRight}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border x:Name="BeaconCard" Classes="card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Spacing="3" VerticalAlignment="Center">
+                <TextBlock Classes="h3" Text="{Binding Regional.Region, StringFormat='Beacon · {0}'}" IsVisible="{Binding Regional.Enabled}"/>
+                <TextBlock Classes="h3" Text="Beacon" IsVisible="{Binding !Regional.Enabled}"/>
+                <TextBlock Classes="caption" Text="{Binding Regional.Recent, StringFormat='{}{0} repeaters heard in 24 h'}" IsVisible="{Binding Regional.Enabled}" TextWrapping="Wrap"/>
+                <TextBlock Classes="caption" Text="{Binding Regional.Summary}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Classes="icon" Command="{Binding Regional.RefreshCommand}" IsVisible="{Binding Regional.Enabled}"
+                        MinWidth="44" MinHeight="44" AutomationProperties.Name="Refresh Beacon" IsEnabled="{Binding !Regional.Busy}" ToolTip.Tip="Refresh Beacon">
+                  <PathIcon Classes="small" Data="{StaticResource Icon.XcanRefresh}"/>
+                </Button>
+                <Button Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="{l:T 'Repeaters'}" Command="{Binding Main.BrowseRegionCommand}" IsVisible="{Binding Regional.Enabled}"/>
+                <Button Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="{Binding Main.RegionLabel}" Command="{Binding Main.ChangeRegionCommand}" IsVisible="{Binding !Regional.Enabled}"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </StackPanel>
+        <StackPanel x:Name="Nearby" Grid.Column="1" Spacing="12" IsVisible="{Binding HasRadio}">
+          <Border Classes="card">
+            <Grid RowDefinitions="Auto,*" RowSpacing="4">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
+                    <PathIcon Width="17" Height="17" Data="{StaticResource Icon.MapOutline}" Foreground="{DynamicResource Glass.Ink}"/>
+                    <TextBlock Grid.Column="1" Classes="h3" Text="Local activity"/>
+                  </Grid>
+                  <TextBlock Classes="caption" Text="{Binding MapNote}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button Grid.Column="1" Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="Open map" Command="{Binding ViewActivityCommand}"/>
+              </Grid>
+              <Border Grid.Row="1" CornerRadius="14" ClipToBounds="True" MinHeight="162" IsVisible="{Binding ShowMap}">
+                <ctl:MapControl x:Name="RecentActivityMap" LayerId="{Binding Main.Map.LayerId, Mode=OneWay}" IsInteractive="False" ShowLabels="True" Metric="{Binding Metric}"
+                         CenterLatitude="{Binding Latitude, Mode=OneWay}" CenterLongitude="{Binding Longitude, Mode=OneWay}"
+                         Zoom="{Binding Zoom, Mode=OneWay}" Markers="{Binding Markers}" Lines="{Binding Lines}"/>
+              </Border>
+            </Grid>
+          </Border>
+          <Border Classes="card" IsVisible="{Binding Stations.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
+            <StackPanel Spacing="5">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
+                <PathIcon Width="17" Height="17" Data="{StaticResource Icon.RadioTower}" Foreground="{DynamicResource Glass.Ink}"/>
+                <TextBlock Grid.Column="1" Classes="h3" Text="Active repeaters" TextWrapping="Wrap"
+                         ToolTip.Tip="Ranked by how often each repeater was the last hop to your radio."/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Stations}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:HomeRepeater">
+                    <Button Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRepeaterCommand}"
+                            CommandParameter="{Binding}" ToolTip.Tip="Open repeater profile">
+                      <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="5">
+                        <TextBlock Text="{Binding Station.Name}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Heard}" Classes="caption" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Count}" FontWeight="SemiBold"/>
+                        <ProgressBar Grid.ColumnSpan="3" Grid.Row="1" Height="3" Value="{Binding Share}"/>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
       </Grid>
     </StackPanel>
   </ScrollViewer>

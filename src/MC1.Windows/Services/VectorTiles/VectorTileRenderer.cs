@@ -104,14 +104,64 @@ public static class VectorTileRenderer
         return path;
     }
 
+    // Two locally drawn repeating textures cover Liberty's pattern-only fills, including offline.
+    // Their logical size divides the 256 px tile, keeping adjacent tiles in phase.
+    private static readonly Lazy<SKBitmap> Wetland = new(() => CreatePattern(wetland: true));
+    private static readonly Lazy<SKBitmap> Paving = new(() => CreatePattern(wetland: false));
+
+    private static SKBitmap CreatePattern(bool wetland)
+    {
+        var bitmap = new SKBitmap(32, 32);
+        using (var c = new SKCanvas(bitmap))
+        using (var ink = new SKPaint { IsAntialias = true })
+        {
+            if (wetland)
+            {
+                c.Clear(new SKColor(184, 222, 214));
+                ink.Color = new SKColor(101, 165, 161);
+                ink.StrokeWidth = 1.6f;
+                ink.StrokeCap = SKStrokeCap.Round;
+                for (int i = 0; i <= 16; i += 16)
+                {
+                    c.DrawLine(3 + i, 11 + i, 13 + i, 11 + i, ink);
+                    c.DrawLine(6 + i, 8 + i, 4 + i, 5 + i, ink);
+                    c.DrawLine(10 + i, 8 + i, 12 + i, 5 + i, ink);
+                }
+            }
+            else
+            {
+                c.Clear(new SKColor(233, 229, 224));
+                ink.Color = new SKColor(198, 191, 186);
+                for (int y = 4; y < 32; y += 8)
+                    for (int x = y % 16; x < 32; x += 16)
+                        c.DrawCircle(x, y, 1.6f, ink);
+            }
+        }
+        bitmap.SetImmutable();
+        return bitmap;
+    }
+
     private static void DrawFill(SKCanvas canvas, StyleLayer layer, VectorFeature f, in StyleEval.Ctx ctx, float unit, float offX, float offY, SKRect bounds, double pxScale)
     {
         using var path = BuildPath(f, unit, offX, offY, bounds, true);
         if (path is null) return;
-        var color = StyleEval.Color(layer.Paint, "fill-color", ctx) ?? SKColors.Black;
+        var pattern = StyleEval.String(layer.Paint, "fill-pattern", ctx);
+        var texture = pattern switch
+        {
+            "wetland_bg_11" => Wetland.Value,
+            "pedestrian_polygon" => Paving.Value,
+            _ => null
+        };
+        var color = texture != null ? SKColors.White : StyleEval.Color(layer.Paint, "fill-color", ctx);
+        // An unsupported sprite should leave the base layer visible, not obscure the map.
+        if (pattern != null && color == null) return;
+        var scale = (float)(pxScale / 2);
+        using var shader = texture == null ? null : SKShader.CreateBitmap(texture, SKShaderTileMode.Repeat,
+            SKShaderTileMode.Repeat, SKMatrix.CreateScale(scale, scale));
         var opacity = StyleEval.Number(layer.Paint, "fill-opacity", ctx, 1);
         var antialias = StyleEval.Truthy(StyleEval.Prop(layer.Paint, "fill-antialias", ctx, true));
-        using var paint = new SKPaint { Color = WithOpacity(color, opacity), IsAntialias = antialias, Style = SKPaintStyle.Fill };
+        using var paint = new SKPaint { Color = WithOpacity(color ?? SKColors.Black, opacity), Shader = shader,
+            IsAntialias = antialias, Style = SKPaintStyle.Fill };
         canvas.DrawPath(path, paint);
         if (antialias && StyleEval.Color(layer.Paint, "fill-outline-color", ctx) is { } outline)
         {

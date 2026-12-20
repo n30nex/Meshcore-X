@@ -23,8 +23,6 @@ internal static class Reception15Checks
         original.BeaconPathsCommand.Execute(null);
         original.FocusArrivalCommand.Execute(original.DisplayRows[^1]);
         original.RadioDetails = true;
-        original.Comparison!.IndexA = 4;
-        original.Comparison.IndexB = 1;
         pump(120);
         var viewer = Viewer(original);
         viewer.Offset = new Vector(0, 64);
@@ -39,9 +37,8 @@ internal static class Reception15Checks
         pump(160);
         if (!refresh.BeaconOnly || !refresh.RadioDetails || refresh.DisplayRows.Count != 3 ||
             refresh.Selected != refresh.DisplayRows[^1] || !refresh.DisplayRows[^1].Highlighted ||
-            refresh.Comparison is not { IndexA: 4, IndexB: 1 } ||
             offset < 1 || Math.Abs(Viewer(refresh).Offset.Y - offset) > 1)
-            throw new InvalidOperationException("Refreshing Beacon lost focus, filter, comparison, details or scroll position");
+            throw new InvalidOperationException("Refreshing Beacon lost focus, filter, details or scroll position");
         refresh.ShowAllCommand.Execute(null);
         if (refresh.HasFocus || refresh.DisplayRows.Count != 5 || refresh.Timeline.Any(r => r.Highlighted))
             throw new InvalidOperationException("Show all should restore every local and Beacon path");
@@ -50,7 +47,7 @@ internal static class Reception15Checks
         original.ScrollOffset = 0;
         chat.Reception = original;
         pump(100);
-        Console.WriteLine("PASS Beacon refresh restores receiver focus, source, A/B choices, details and scroll position");
+        Console.WriteLine("PASS Beacon refresh restores receiver focus, source, details and scroll position");
     }
 
     public static void Run()
@@ -72,13 +69,6 @@ internal static class Reception15Checks
         var routes = rows.Select(r => new PropagationRoute(r.Receiver, r.At,
             [new("Sender", null, null), .. r.Hops.Select(h => h.Point),
                 new(r.Receiver, 45.05, r.Local ? -76.1 : -75.8)])).ToArray();
-        var comparison = new PathComparisonViewModel(rows, routes);
-        Check(comparison.A.Row == first && comparison.B.Row == best, "Compare the first local arrival with the strongest different path");
-        Check(comparison.Pair.Insight.Contains("100 ms") && comparison.Pair.Common.Contains("Hill") &&
-            !comparison.Pair.HasUncertainty, "Show the arrival gap and verified repeater");
-        comparison.SuggestFor(remote);
-        Check(comparison.A.Row == remote && comparison.B.Row == first &&
-            comparison.Pair.Insight.Contains("reported"), "Report separate receiver times without implying synchronized clocks");
         var plot = ReceptionMiniMap.BuildPlot(routes, rows, first);
         Check(plot.Lines.Count(l => !l.Dashed) == 1 && plot.Lines.Count(l => l.Dashed) == 3,
             "Highlight one route and dim alternatives");
@@ -92,7 +82,5 @@ internal static class Reception15Checks
         Check(snr.SignalTag == "Clearest" && !weaker.HasTag, "Only call a signal strongest when RSSI is available");
         ReceptionRow.RankSignals([snr, new("Hill", "hill", at, "", [], "")]);
         Check(!snr.HasTag, "Avoid ranking partial observations");
-        var uncertain = ComparisonChecks.Example().Pair;
-        Check(uncertain.HasUncertainty && !uncertain.Common.Contains("Hill"), "Keep local candidates out of shared repeaters");
     }
 }

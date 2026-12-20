@@ -20,9 +20,9 @@ internal static class ChatInspectorChecks
             Check(app.Settings.Current.AdvancedMode, "Radio details switch persists");
             chat.RevealMessage(message.Id);
             Check(chat.SearchMatch == message && message.IsHighlighted, "Search highlights the existing message");
-            chat.ComparePathsCommand.ExecuteAsync(message).GetAwaiter().GetResult();
+            chat.OpenReceptionCommand.ExecuteAsync(message).GetAwaiter().GetResult();
             Check(chat.InspectedMessage == message && chat.SearchMatch == null &&
-                chat.Reception is { Page: 1, CanCompare: true, Comparison.Choices.Count: 2 }, "Inline local path comparison");
+                chat.Reception is { LocalCount: 2, Timeline.Count: 2 }, "Both local receptions in the packet panel");
             chat.CloseInspectionCommand.Execute(null);
             Check(!chat.InspectionOpen && !message.IsHighlighted && chat.Reception == null, "Close clears reception selection");
 
@@ -35,7 +35,7 @@ internal static class ChatInspectorChecks
             app.Db.SaveMessage(outgoing);
             chat.LoadMessages();
             var echo = chat.Messages.Single(m => m.Id == outgoing.Id);
-            chat.CompareBeaconCommand.ExecuteAsync(echo).GetAwaiter().GetResult();
+            chat.OpenReceptionCommand.ExecuteAsync(echo).GetAwaiter().GetResult();
             Check(chat.InspectionOpen && echo.ReceptionBadge.Label == "No echo" && chat.Reception == null,
                 "A send without a verified echo never creates a route");
             app.Db.DeleteMessage(outgoing.Id);
@@ -56,7 +56,7 @@ internal static class ChatInspectorChecks
         chat.Activate(true);
         try
         {
-            chat.CompareBeaconCommand.ExecuteAsync(chat.Messages.Single()).GetAwaiter().GetResult();
+            chat.OpenReceptionCommand.ExecuteAsync(chat.Messages.Single()).GetAwaiter().GetResult();
             Check(!chat.InspectionOpen && !chat.BeaconBusy, "Custom-key hashtag cannot open an inspector");
         }
         finally

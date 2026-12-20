@@ -37,6 +37,7 @@ public sealed record ConversationListItem
     public bool HasUnreadActive => IsUnread && !IsMuted;
     public bool ShowCountBadge => Unread > 0 && !IsMuted;
     public bool HasMentions => Mentions > 0;
+    public bool MentionOnly => HasMentions && !ShowCountBadge;
     public string UnreadText => Unread > 99 ? "99+" : Unread.ToString();
     public bool ShowIcon => Kind != ChatFilter.Direct;
 }
@@ -80,6 +81,8 @@ public sealed partial class ChatsViewModel : ViewModelBase
     public ObservableCollection<object> ListRows { get; } = new();
     /// <summary>Every conversation regardless of the current search/filter.</summary>
     public IReadOnlyList<ConversationListItem> AllItems => _all;
+    internal string? ItemsRadioId { get; private set; }
+    internal event Action? ItemsUpdated;
 
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private ChatFilter _filter = ChatFilter.All;
@@ -195,7 +198,11 @@ public sealed partial class ChatsViewModel : ViewModelBase
         {
             HasArchivedDms = false;
             _all = new();
+            ItemsRadioId = null;
+            TotalUnread = 0;
+            UnreadSummary = "";
             ApplyFilter();
+            ItemsUpdated?.Invoke();
             return;
         }
         var db = Core.Db;
@@ -279,6 +286,8 @@ public sealed partial class ChatsViewModel : ViewModelBase
         var chats = _all.Count(x => x.Unread > 0);
         UnreadSummary = TotalUnread == 0 ? "" : L.Plural(chats, "{1} unread in {0} chat", "{1} unread in {0} chats", TotalUnread);
         ApplyFilter();
+        ItemsRadioId = radioId;
+        ItemsUpdated?.Invoke();
     }
 
     private static string OneLine(string s)

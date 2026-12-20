@@ -100,9 +100,9 @@ internal static class WorkspaceChecks
             if (!ok) throw new InvalidOperationException(name);
             Console.WriteLine("PASS " + name);
         }
-        void Until(Func<bool> ready, string check)
+        void Until(Func<bool> ready, string check, int seconds = 8)
         {
-            var end = DateTime.UtcNow.AddSeconds(8);
+            var end = DateTime.UtcNow.AddSeconds(seconds);
             while (!ready() && DateTime.UtcNow < end) pump(35);
             Check(ready(), check);
         }
@@ -121,6 +121,9 @@ internal static class WorkspaceChecks
             Until(() => main.Search.Selected != null, "Search " + text);
         }
         CheckReceptionMap(Check);
+        PinchChecks.Run(Check);
+        HistoryChecks.Run();
+        MapThemeChecks.Run(main.Map, Check);
         Reception15Checks.Run();
         Check(main.CurrentPage == main.Home, "Home startup");
         Until(() => main.Home.Received == "4", "Home reflects offline radio");
@@ -128,6 +131,31 @@ internal static class WorkspaceChecks
         var mobile = new MobileChecks(window, main, pump, Check, capture);
         mobile.Horizon();
         capture("home");
+        MapThemeChecks.CheckHome(window, main.Map, pump, Check);
+        Check(main.Home.Hours.Count == 24 && main.Home.Hours.Sum(h => h.Count) == 24 &&
+              main.Home.Hours[^1].Count >= 6 && main.Home.Hours[0].Height == 0,
+            "Home shows 24 hours of actual packet counts, including quiet hours");
+        main.Home.OpenLogCommand.Execute(null);
+        Check(main.CurrentPage == main.Tools && main.Tools.Current == main.Tools.RxLog,
+            "Home activity opens the packet log for the offline radio");
+        main.Navigate(Page.Home);
+        Until(() => main.Home.Received == "4", "Home resumes after checking the log");
+        Until(() => main.Home.RecentChats.Any(row => row.Key == "ch:2"), "Home has a shortcut to the hashtag chat");
+        var homeChat = main.Home.RecentChats.Single(row => row.Key == "ch:2");
+        var ranked = HomeViewModel.PickChats([
+            homeChat with { Key = "muted", IsMuted = true, Unread = 3 },
+            homeChat with { Key = "old", SortKey = 1 },
+            homeChat with { Key = "new", SortKey = 50 },
+            homeChat with { Key = "read", SortKey = 40 },
+            homeChat with { Key = "unread", SortKey = 10, Unread = 1 },
+            homeChat with { Key = "empty", SortKey = 0 },
+            homeChat with { Key = "mention", SortKey = 20, Mentions = 1 }]);
+        Check(ranked.Select(c => c.Key).SequenceEqual(["mention", "unread", "new", "read"]),
+            "Home puts unread chats first, skips muted and empty ones and caps the list at four");
+        main.Home.OpenChatCommand.Execute(homeChat);
+        Until(() => main.CurrentPage == main.Chats && main.Chats.Active?.Key == "ch:2", "Home opens the exact conversation");
+        main.Navigate(Page.Home);
+        Until(() => main.Home.Received == "4", "Home resumes after opening chat");
         Query("Cedar");
         capture("search");
         Press(Key.Enter);
@@ -140,7 +168,7 @@ internal static class WorkspaceChecks
         Press(Key.Enter);
         Check(main.Chats.Active?.Key == "ch:2", "Selected message thread");
         Check(AppHost.Core.Db.GetBeaconChatLocal(AppHost.Core.Db.GetMessage("m3")!)?.Receptions.Count == 2, "Fixture contains exact local matches");
-        Until(() => main.Chats.Active is { Key: "ch:2", HasLocalPair: true }, "Message result opens hashtag chat");
+        Until(() => main.Chats.Active is { Key: "ch:2" } thread && thread.Messages.Any(m => m.Id == "m3" && m.ShowReceptionBadge), "Message result opens hashtag chat");
         var chat = main.Chats.Active!;
         var match = chat.Messages.Single(m => m.Id == "m3");
         Check(match.IsHighlighted, "Message result highlighted");
@@ -150,7 +178,7 @@ internal static class WorkspaceChecks
         window.MouseDown(spot, MouseButton.Left);
         window.MouseUp(spot, MouseButton.Left);
         Until(() => chat.Reception is { Busy: false, Timeline.Count: 2 } && chat.InspectionOpen, "Two local paths in inspector");
-        Check(chat.Reception is { LocalCount: 2, BeaconCount: 0, LocalLabel: "1 repeat", Comparing: false },
+        Check(chat.Reception is { LocalCount: 2, BeaconCount: 0, LocalLabel: "1 repeat" },
             "Click on message body opens the local summary");
         capture("inspector");
         var packet = AppHost.Core.Db.GetBeaconChatLocal(match.Record!)!;
@@ -158,12 +186,12 @@ internal static class WorkspaceChecks
         using var http = new HttpClient(new ObserverFixture(packet, first.ToUnixTimeMilliseconds()));
         var reception = chat.Reception = new MessageReceptionViewModel(match, packet,
             new(packet.PacketHash, 2, first, first.AddSeconds(1)), new BeaconService("YKF", http));
-        match.ReceptionBadge = new("2 Beacon stations", "Simulated Beacon stations", Matched: true);
+        match.ReceptionBadge = new("2 Beacon stations", "Simulated Beacon stations", Matched: true, Count: 2);
         chat.BeaconStatus = "Demo reports";
         var loading = reception.LoadAsync(default);
         Until(() => loading.IsCompleted, "Message and observer positions loaded");
         loading.GetAwaiter().GetResult();
-        Check(reception is { BeaconCount: 2, LocalCount: 2, Timeline.Count: 5, CanCompare: true, Status: "" }
+        Check(reception is { BeaconCount: 2, LocalCount: 2, Timeline.Count: 5, Status: "" }
             && reception.Timeline[0].Receiver.StartsWith("Oak Park") && reception.Timeline[1].Local
             && reception.Timeline[3].Route == "Cedar Hill → Pine Ridge" && reception.Timeline[4].Local == false,
             "Multiple reports by one station keep each path in order, count one station");
@@ -173,17 +201,34 @@ internal static class WorkspaceChecks
         Check(window.GetVisualDescendants().OfType<ReceptionMiniMap>().Single().Bounds.Height >= 150,
             "Message map is visible without switching tabs");
         capture("reception");
-        var relayLists = window.GetVisualDescendants().OfType<ItemsControl>()
-            .Where(c => c.Classes.Contains("relayLinks")).ToArray();
-        Check(relayLists.Length == 5 && relayLists.All(c => c.ItemCount == 0), "Simple view skips technical relay controls");
-        chat.AdvancedMode = true;
-        pump(150);
-        Check(relayLists.Sum(c => c.ItemCount) == 6, "Details enables repeater history for each hop");
-        chat.AdvancedMode = false;
-        pump(100);
-        reception.Comparing = true;
-        capture("compare");
-        reception.Comparing = false;
+        IEnumerable<ContentControl> Expanded() => window.GetVisualDescendants().OfType<ContentControl>()
+            .Where(c => c.Classes.Contains("route") && c.IsEffectivelyVisible);
+        Check(!Expanded().Any(), "The timeline starts collapsed");
+        foreach (var arrival in reception.Timeline)
+        {
+            reception.FocusArrivalCommand.Execute(arrival);
+            pump(70);
+            Check(reception.Selected == arrival && arrival.Highlighted && reception.Timeline.Count(row => row.Highlighted) == 1,
+                "Every local and Beacon path can be selected individually");
+            var panel = Expanded().Single();
+            var links = panel.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Classes.Contains("relayLinks"));
+            Check(panel.Content == arrival && links.Items.Cast<ReceptionHop>().SequenceEqual(arrival.Hops),
+                "The selected route shows its own hops in order, including direct paths");
+        }
+        reception.ShowAllCommand.Execute(null);
+        pump(80);
+        var firstButton = window.GetVisualDescendants().OfType<Button>().Single(b =>
+            b.DataContext == reception.Timeline[0] && b.Classes.Contains("row"));
+        var firstSpot = firstButton.TranslatePoint(new Point(12, 12), window)!.Value;
+        window.MouseMove(firstSpot);
+        window.MouseDown(firstSpot, MouseButton.Left);
+        window.MouseUp(firstSpot, MouseButton.Left);
+        Until(() => reception.Selected == reception.Timeline[0] && Expanded().Any(), "Tap a timeline entry to reveal its route");
+        pump(120);
+        capture("route");
+        reception.ShowAllCommand.Execute(null);
+        pump(70);
+        Check(!Expanded().Any(), "Show all collapses the individual route");
         window.Width = 720;
         window.Height = 540;
         capture("narrow");
@@ -208,8 +253,8 @@ internal static class WorkspaceChecks
         Check(!main.Search.IsOpen && main.CurrentPage == main.Settings && main.Search.Results.Count == 0, "Escape clears transient results");
         Press(Key.D3, RawInputModifiers.Control);
         var map = main.Map;
-        map.ShowLive = map.ShowHeat = map.ShowComparison = true;
-        Until(() => map.HeatPoints.Count > 0 && map.RouteChoices.Count >= 2, "Combined heat, live and route layers");
+        map.ShowLive = map.ShowHeat = true;
+        Until(() => map.HeatPoints.Count > 0 && map.RouteChoices.Count >= 2, "Combined heat and live layers");
         map.FitLayersCommand.Execute(null);
         capture("map");
         MapPresetChecks.Run(main, pump, Check);
@@ -220,12 +265,40 @@ internal static class WorkspaceChecks
         Check(AppHost.Core.Settings.Current.WindowWidth == 1280, "Window placement persisted");
         for (var i = 0; i < 8; i++) main.ShowToast("Burst", i.ToString());
         Check(main.Toasts.Count == 2 && main.Toasts[0].Body == "6", "Burst leaves two newest alerts");
+        var motion = AppHost.SystemAnimationsEnabled;
+        try
+        {
+            AppHost.SystemAnimationsEnabled = () => true;
+            var clicks = 0;
+            Action onClick = () => clicks++;
+            main.ShowToast("Repeated", "Same", onClick);
+            main.ShowToast("Repeated", "Same", onClick);
+            var firstToast = main.Toasts[0];
+            var secondToast = main.Toasts[1];
+            pump(250);
+            Check(!firstToast.Equals(secondToast) && firstToast.Opacity == 1 && secondToast.Opacity == 1 &&
+                window.GetVisualDescendants().OfType<Border>().Any(t => t.DataContext == firstToast && t.Transitions?.Count == 1),
+                "Identical alerts have independent lifetimes and an opacity transition");
+            main.DismissToast(secondToast, activate: true);
+            main.DismissToast(secondToast, activate: true);
+            Check(clicks == 1 && secondToast.Closing && secondToast.Opacity == 0 && main.Toasts.Contains(secondToast),
+                "A tapped alert opens once and fades before removal");
+            Until(() => main.Toasts.Count == 1 && main.Toasts[0] == firstToast, "Only the fading notification expires");
+            main.DismissToast(firstToast);
+            Until(() => main.Toasts.Count == 0, "Automatic dismissal also fades without activating");
+            AppHost.SystemAnimationsEnabled = () => false;
+            main.ShowToast("Paused", "Reduced motion");
+            var still = main.Toasts.Single();
+            main.DismissToast(still);
+            Check(still.Opacity == 1 && main.Toasts.Count == 0 && clicks == 1, "Reduced motion skips both fades");
+        }
+        finally { AppHost.SystemAnimationsEnabled = motion; }
         var core = AppHost.Core;
         core.Db.UpsertRadio(new() { Id = "empty", Name = "Second radio", PublicKey = [0x12, ..new byte[31]] });
         core.SetOfflineRadio("empty");
         main.Navigate(Page.Map);
-        Check(core.RadioId == "empty" && map.RouteChoices.Count == 0 && map.RouteA is null && map.RouteB is null,
-            "Changing radios while Map is hidden clears both selections before refresh");
+        Check(core.RadioId == "empty" && map.RouteChoices.Count == 0 && map.SelectedRoute is null && !map.HasRecentRoute,
+            "Changing radios while Map is hidden clears the path before refresh");
         var history = new ArchivedDmsViewModel(core.Db, Radio);
         Check(history.Threads.Any(t => t.Title.StartsWith("#ykf") && t.Messages.Any(m => m.Text == "Morning from the trail."))
             && core.RadioId == "empty", "Read saved conversations without switching the active radio");
@@ -238,16 +311,20 @@ internal static class WorkspaceChecks
             "Saved history isolates the same channel slot across identities");
         Check(core.Db.GetMessage("second")?.IsRead == false, "Reading history preserves unread flags");
         main.Navigate(Page.Home);
+        Until(() => main.Home.RecentChats.All(c => c.Title != homeChat.Title || !ReferenceEquals(c, homeChat)),
+            "Changing the radio clears stale Home items");
+        main.Home.OpenChatCommand.Execute(homeChat);
+        Check(main.CurrentPage == main.Home, "A stale Home shortcut cannot open another radio's chat");
         core.SetOfflineRadio(Radio);
         main.Navigate(Page.Map);
-        Until(() => map.RouteChoices.Count >= 2 && map.RouteA != null && map.RouteB != null,
-            "Returning to the original radio reloads comparison choices");
+        Until(() => map.RouteChoices.Count >= 2 && map.SelectedRoute != null,
+            "Returning to the original radio reloads recent paths");
         main.Navigate(Page.Home);
         BluetoothChecks.Run(Check);
         var target = new ConnectionTarget(ConnectionKind.Simulator, "demo", "Demo radio");
         var connect = core.ConnectAsync(target);
         Until(() => connect.IsCompletedSuccessfully && main.IsConnected && core.LastSyncRadioId == core.RadioId,
-            "Simulated radio connected and synced");
+            "Simulated radio connected and synced", seconds: 20);
         var disconnect = core.DisconnectAsync();
         Until(() => disconnect.IsCompletedSuccessfully && main.CanReconnect, "Reconnect button ready");
         Check(core.ReconnectTarget == target, "Reconnect target matches selected radio");

@@ -7,22 +7,6 @@ namespace MC1.Windows.Services;
 
 public static class MapLabTools
 {
-    internal static int MapScore(BeaconChatLocal packet, HopLookup lookup)
-    {
-        var score = 0;
-        foreach (var arrival in packet.Receptions.OrderBy(r => r.ReceivedAt).Take(2))
-        {
-            PropagationPoint? previous = null;
-            foreach (var hash in arrival.Hops)
-            {
-                var next = Relay(lookup, Convert.FromHexString(hash));
-                if (previous != null && previous.ConnectsTo(next) && previous.Location != next.Location) score++;
-                previous = next;
-            }
-        }
-        return score;
-    }
-
     public static async Task InspectAsync(IReadOnlyList<PropagationRoute> routes)
     {
         if (AppHost.Main is not { } main) return;

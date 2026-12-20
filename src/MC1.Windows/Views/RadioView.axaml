@@ -54,7 +54,7 @@
   </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel x:Name="RadioPage" Margin="16,8,16,16" MaxWidth="860" HorizontalAlignment="Stretch" Spacing="5">
-      <TextBlock x:Name="PageTitle" Text="{l:T 'Radio'}" FontSize="30" FontWeight="Bold" LetterSpacing="-0.6" Margin="6,0,0,8"/>
+      <TextBlock x:Name="PageTitle" Text="{l:T 'Radio'}" FontSize="24" FontWeight="Bold" LetterSpacing="-0.6" Margin="6,0,0,8"/>
       <!-- Device header -->
       <Border x:Name="DeviceCard" Classes="glass" Padding="18,15">
         <Grid x:Name="DeviceHeader" ColumnDefinitions="Auto,*,Auto">
@@ -62,7 +62,7 @@
             <PathIcon Width="28" Height="28" Data="{StaticResource Icon.XcanRadio}" Foreground="{DynamicResource App.Local}" />
           </Border>
           <StackPanel x:Name="DeviceSummary" Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="1">
-            <TextBlock x:Name="DeviceTitle" Text="{Binding DeviceName}" Classes="h2" FontSize="21" TextWrapping="Wrap" />
+            <TextBlock x:Name="DeviceTitle" Text="{Binding DeviceName}" Classes="h2" FontSize="18" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Model}" TextWrapping="Wrap" Classes="secondary" Classes.emptyMetric="{Binding Model, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
             <TextBlock Text="{Binding Firmware}" TextWrapping="Wrap" Classes="caption" Classes.emptyMetric="{Binding Firmware, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
             <TextBlock Text="{Binding CurrentPresetName, StringFormat={l:T 'Preset: {0}'}}" Classes="caption" FontWeight="SemiBold"

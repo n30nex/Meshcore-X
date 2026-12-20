@@ -173,6 +173,13 @@ public static class StyleEval
             case "literal": return a.Count > 1 ? Literal(a[1]) : null;
             case "zoom": return ctx.Zoom;
             case "geometry-type": return f?.GeometryType;
+            // Liberty's administrative boundaries require numeric levels. MVT numbers decode as doubles.
+            case "typeof":
+                return (a.Count > 1 ? Eval(a[1], ctx) : null) switch
+                {
+                    null => "null", double => "number", bool => "boolean", string => "string",
+                    List<object?> => "array", SKColor => "color", _ => "object",
+                };
             case "get":
                 return a.Count > 1 && Eval(a[1], ctx) is string key ? Get(f, key) : null;
             case "has":

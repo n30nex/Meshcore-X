@@ -7,30 +7,35 @@ using MC1.Core.Services;
 namespace MC1.Windows.Services.VectorTiles;
 
 /// <summary>
-/// OpenFreeMap vector tiles drawn with the "dark" style (https://tiles.openfreemap.org/styles/dark).
+/// OpenFreeMap styles share one OpenMapTiles dataset and decoded tile cache.
 /// The style and the tile address list are fetched once and cached; vector tiles are cached on disk so zooming in
 /// past zoom 14 and redrawing never downloads them again. A copy of the style ships with the app for offline use.
 /// </summary>
 public sealed class OpenFreeMapSource
 {
-    public const string StyleUrl = "https://tiles.openfreemap.org/styles/dark";
-    private const string BundledStyle = "avares://MeshCoreOne/Assets/Map/openfreemap-dark.json";
+    private readonly string _styleName;
+    public string StyleUrl => $"https://tiles.openfreemap.org/styles/{_styleName}";
+    private string BundledStyle => $"avares://MeshCoreOne/Assets/Map/openfreemap-{_styleName}.json";
     private static readonly TimeSpan StyleMaxAge = TimeSpan.FromDays(7);
     private static readonly TimeSpan TileJsonMaxAge = TimeSpan.FromDays(1);
 
-    public static OpenFreeMapSource Dark { get; } = new();
+    public static OpenFreeMapSource Dark { get; } = new("dark");
+    public static OpenFreeMapSource Liberty { get; } = new("liberty");
 
-    private readonly HttpClient _http;
+    private static readonly HttpClient _http;
+    private static readonly SemaphoreSlim _downloads = new(6, 6);
+    private static readonly Dictionary<string, Task<VectorTile?>> _parsed = new();
+    private static readonly LinkedList<string> _parsedOrder = new();
+
     private readonly SemaphoreSlim _init = new(1, 1);
-    private readonly SemaphoreSlim _downloads = new(6, 6);
-    private readonly Dictionary<string, Task<VectorTile?>> _parsed = new();
-    private readonly LinkedList<string> _parsedOrder = new();
     private MapStyle? _style;
     private readonly Dictionary<string, MapStyle> _localized = new();
     private string? _tileTemplate;
     private int _maxZoom = 14;
 
-    private OpenFreeMapSource()
+    private OpenFreeMapSource(string styleName) => _styleName = styleName;
+
+    static OpenFreeMapSource()
     {
         var handler = new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(25) };
@@ -81,27 +86,30 @@ public sealed class OpenFreeMapSource
         try
         {
             if (_style is not null) return _style;
-            var path = Path.Combine(Folder, "dark-style.json");
-            string? json = null;
+            var path = Path.Combine(Folder, $"{_styleName}-style.json");
+            MapStyle? style = null;
             var fresh = File.Exists(path) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < StyleMaxAge;
             if (!fresh && !offlineOnly)
             {
                 try
                 {
-                    json = await _http.GetStringAsync(StyleUrl, ct).ConfigureAwait(false);
-                    MapStyle.Parse(json); // validate before caching
+                    var json = await _http.GetStringAsync(StyleUrl, ct).ConfigureAwait(false);
+                    style = MapStyle.Parse(json); // validate before caching
                     await TileService.WriteAtomicAsync(path, System.Text.Encoding.UTF8.GetBytes(json), ct).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException) { json = null; }
+                catch (Exception) when (!ct.IsCancellationRequested) { /* Keep any valid style and fall back locally. */ }
             }
-            if (json is null && File.Exists(path)) json = await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
-            if (json is null)
+            if (style is null && File.Exists(path))
+            {
+                try { style = MapStyle.Parse(await File.ReadAllTextAsync(path, ct).ConfigureAwait(false)); }
+                catch (Exception) when (!ct.IsCancellationRequested) { /* Use the bundled style if the cache is corrupt. */ }
+            }
+            if (style is null)
             {
                 using var s = AssetLoader.Open(new Uri(BundledStyle));
                 using var reader = new StreamReader(s);
-                json = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
+                style = MapStyle.Parse(await reader.ReadToEndAsync(ct).ConfigureAwait(false));
             }
-            var style = MapStyle.Parse(json);
             _maxZoom = Math.Clamp(style.SourceMaxZoom, 0, 16);
             _style = style;
             return style;
@@ -145,6 +153,8 @@ public sealed class OpenFreeMapSource
         lock (_parsed)
         {
             if (_parsed.TryGetValue(key, out var existing) && !existing.IsFaulted && !existing.IsCanceled && !(existing.IsCompletedSuccessfully && existing.Result is null)) return existing;
+            // Replace failed reads without leaving an old eviction entry for the same tile.
+            if (existing is not null) _parsedOrder.Remove(key);
             var task = LoadVectorTileAsync(z, x, y, offlineOnly, ct);
             _parsed[key] = task;
             _parsedOrder.AddLast(key);
@@ -217,9 +227,15 @@ public sealed class OpenFreeMapSource
     }
 
     /// <summary>Forgets cached style/tile addresses (after the tile cache is cleared).</summary>
-    public void Reset()
+    public static void ResetAll()
     {
         lock (_parsed) { _parsed.Clear(); _parsedOrder.Clear(); }
+        Dark.ResetStyle();
+        Liberty.ResetStyle();
+    }
+
+    private void ResetStyle()
+    {
         lock (_localized) _localized.Clear();
         _style = null;
         _tileTemplate = null;

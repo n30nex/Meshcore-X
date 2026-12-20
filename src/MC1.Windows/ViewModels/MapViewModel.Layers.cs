@@ -24,38 +24,42 @@ public sealed partial class MapViewModel
     [ObservableProperty] private bool _showReturnToChat;
     [ObservableProperty] private bool _showHeat;
     [ObservableProperty] private bool _showLive;
-    [ObservableProperty] private bool _showComparison;
+    [ObservableProperty] private bool _showRecentPaths;
     [ObservableProperty] private bool _showRegional;
     [ObservableProperty] private IReadOnlyList<MapRoute> _routeChoices = [];
-    [ObservableProperty] private MapRoute? _routeA;
-    [ObservableProperty] private MapRoute? _routeB;
+    [ObservableProperty] private MapRoute? _selectedRoute;
     [ObservableProperty] private string _activitySummary = "";
-    [ObservableProperty] private string _comparisonSummary = "";
     [ObservableProperty] private IReadOnlyList<MapPolyline> _displayLines = [];
     [ObservableProperty] private IReadOnlyList<(double Lat, double Lon, int Weight)> _heatPoints = [];
     [ObservableProperty] private bool _canFitLayers;
 
-    public MapPreset Preset => HasPath || ShowComparison ? MapPreset.Paths :
+    public MapPreset Preset => HasPath || ShowRecentPaths ? MapPreset.Paths :
         ShowHeat ? MapPreset.Coverage : ShowLive ? MapPreset.Live : MapPreset.Explore;
     public bool IsExplore => Preset == MapPreset.Explore;
     public bool IsLive => Preset == MapPreset.Live;
     public bool IsCoverage => Preset == MapPreset.Coverage;
     public bool IsPaths => Preset == MapPreset.Paths;
-    public bool MixedLayers => (ShowHeat && ShowLive) || (ShowComparison && (ShowHeat || ShowLive));
-    public bool CanInspectRoutes => _choicesRadio != null && _choicesRadio == Core.RadioId && (RouteA != null || RouteB != null);
-    private bool NeedsActivity => ShowHeat || ShowLive || ShowComparison;
+    public bool MixedLayers => ShowHeat && ShowLive;
+    public bool HasRecentRoute => ShowRecentPaths && SelectedRoute != null && _snapshot is { } snapshot &&
+        snapshot.Radio == Core.RadioId && _choicesRadio == snapshot.Radio;
+    private bool NeedsActivity => ShowHeat || ShowLive || ShowRecentPaths;
     private bool _switchingPreset;
     partial void OnShowHeatChanged(bool value) => LayersChanged();
     partial void OnShowLiveChanged(bool value) => LayersChanged();
-    partial void OnShowComparisonChanged(bool value) => LayersChanged();
+    partial void OnShowRecentPathsChanged(bool value) => LayersChanged();
     partial void OnLayersOpenChanged(bool value) => PointerText = "";
     partial void OnShowRegionalChanged(bool value) => UpdateFeeds();
     partial void OnShowOtherNodesChanged(bool value) => ComposeLayers();
-    partial void OnRouteAChanged(MapRoute? value) { if (!_bindingRoutes) ComposeLayers(); }
-    partial void OnRouteBChanged(MapRoute? value) { if (!_bindingRoutes) ComposeLayers(); }
+    partial void OnSelectedRouteChanged(MapRoute? value)
+    {
+        // Snapshot refresh keeps the selected route without moving a map the user has panned.
+        if (_bindingRoutes || !ShowRecentPaths) return;
+        ComposeLayers();
+        if (HasRecentRoute && value != null)
+            FitPoints(value.Route.Points.Where(p => p.Located).Select(p => p.Location).ToArray());
+    }
 
-    // Advanced layers may be combined, including by callers such as Home.
-    // Selecting a preset deliberately returns to one activity layer in a single feed update.
+    // A preset switches all activity layers in a single feed update.
     [RelayCommand]
     private void SelectPreset(MapPreset preset)
     {
@@ -74,7 +78,7 @@ public sealed partial class MapViewModel
         {
             ShowLive = preset == MapPreset.Live;
             ShowHeat = preset == MapPreset.Coverage;
-            ShowComparison = preset == MapPreset.Paths && !HasPath;
+            ShowRecentPaths = preset == MapPreset.Paths && !HasPath;
         }
         finally { _switchingPreset = false; }
         LayersChanged();
@@ -95,21 +99,15 @@ public sealed partial class MapViewModel
     [RelayCommand] private void ReturnToChat() => _main.Navigate(Page.Chats);
     [RelayCommand] private void ToggleLayers() => LayersOpen = !LayersOpen;
     [RelayCommand] private void FitLayers() => FitPoints(_overlayPoints);
-    private IEnumerable<MapRoute> SelectedRoutes =>
-        new[] { RouteA, RouteB }.OfType<MapRoute>().Distinct();
-    [RelayCommand] private Task InspectComparison() => !CanInspectRoutes ? Task.CompletedTask :
-        Guard(() => MapLabTools.InspectAsync(SelectedRoutes.Select(r => r.Route).ToArray()));
-
     [RelayCommand]
-    private Task ReplayRoutes() => Guard(async () =>
+    private Task ReplayRoute() => Guard(async () =>
     {
-        if (!CanInspectRoutes) return;
+        if (!HasRecentRoute || SelectedRoute?.Route is not { } route) return;
         // A log path starts at the first relay. The sender cannot be inferred from that relay.
-        var routes = SelectedRoutes.Select(r => new PropagationRoute(
-            r == RouteA ? "My radio · A" : "My radio · B", r.Route.HeardAt,
-            [new("Unknown sender", null, null), .. r.Route.Points])).ToList();
-        var replay = new PropagationViewModel("Recent paths · independent receptions", routes);
-        await AppHost.Dialogs.ShowDialog(replay, "Replay paths", 980, 690);
+        var reception = new PropagationRoute("My radio", route.HeardAt,
+            [new("Unknown sender", null, null), .. route.Points]);
+        var replay = new PropagationViewModel("Recent path", [reception]);
+        await AppHost.Dialogs.ShowDialog(replay, "Replay path", 980, 690);
     });
 
     public void OnHidden()
@@ -150,15 +148,16 @@ public sealed partial class MapViewModel
         ActivitySummary = notice;
         if (data?.Radio != _choicesRadio || !SameChoices(data?.Routes ?? []))
         {
-            var a = data?.Radio == _choicesRadio ? RouteA?.Route.Receiver : null;
-            var b = data?.Radio == _choicesRadio ? RouteB?.Route.Receiver : null;
+            var previous = data?.Radio == _choicesRadio ? SelectedRoute?.Route.Receiver : null;
             _bindingRoutes = true;
-            _choicesRadio = data?.Radio;
-            RouteChoices = data?.Routes ?? [];
-            RouteA = RouteChoices.FirstOrDefault(x => x.Route.Receiver == a) ?? RouteChoices.FirstOrDefault();
-            RouteB = RouteChoices.FirstOrDefault(x => x.Route.Receiver == b && x != RouteA)
-                ?? RouteChoices.FirstOrDefault(x => x != RouteA);
-            _bindingRoutes = false;
+            try
+            {
+                _choicesRadio = data?.Radio;
+                RouteChoices = data?.Routes ?? [];
+                SelectedRoute = RouteChoices.FirstOrDefault(x => x.Route.Receiver == previous)
+                    ?? RouteChoices.FirstOrDefault();
+            }
+            finally { _bindingRoutes = false; }
         }
         ComposeLayers();
     }
@@ -197,7 +196,17 @@ public sealed partial class MapViewModel
             var summary = new List<string>();
             if (ShowHeat) summary.Add($"{data.Activity.A.Mapped:N0} mapped receptions · 24 h");
             if (ShowLive) summary.Add($"{data.LiveStations.Count():N0} stations · {data.LiveRoutes.Take(12).Count()} paths · 15 min");
-            if (ShowComparison && !MixedLayers && data.Routes.Count > 0) summary.Add("Recent paths · 24 h");
+            if (ShowRecentPaths)
+            {
+                summary.Add(data.Routes.Count switch
+                {
+                    0 => "No relayed paths in the last 24 hours.",
+                    1 => "1 path · 24 h",
+                    _ => $"{data.Routes.Count} paths · 24 h"
+                });
+                if (SelectedRoute is { } selectedPath && !selectedPath.Route.Points.SkipLast(1).Any(p => p.Located))
+                    summary.Add("No known relay locations");
+            }
             ActivitySummary = string.Join("   ·   ", summary);
             if (ShowHeat)
                 foreach (var row in data.Activity.Rows.Where(r => r.Station.Located))
@@ -221,41 +230,33 @@ public sealed partial class MapViewModel
                     Id = existing?.Id ?? $"activity:{p.Lat},{p.Lon}", Label = existing?.Label ?? label,
                     Latitude = p.Lat, Longitude = p.Lon, Color = color,
                     Tag = existing?.Tag, Kind = existing?.Kind ?? MapMarkerKind.Hop,
-                    Badge = badge == "B" && existing?.Badge == "A" ? "A+B" : badge
+                    Badge = badge
                 };
                 if (found) markers[i] = marker;
                 else { byPosition.Add(p, markers.Count); markers.Add(marker); }
-            }
-
-            void Draw(MapRoute route, string badge, string color, bool dashed, double width)
-            {
-                lines.AddRange(route.Segments(color, dashed, width));
-                foreach (var p in route.Route.Points.Where(p => p.Located))
-                    Highlight(p.Location, p.Name, badge, color);
             }
 
             if (ShowLive)
             {
                 foreach (var row in data.LiveStations)
                     Highlight((row.Station.Lat, row.Station.Lon), row.Station.Name, "RX", "#007E85");
-                foreach (var route in data.LiveRoutes.Take(12)) Draw(route, "RX", "#007E85", false, 2);
-            }
-            if (ShowComparison)
-            {
-                if (RouteA != null) Draw(RouteA, "A", "#008F8A", false, 6);
-                if (RouteB != null && RouteB != RouteA) Draw(RouteB, "B", "#D85D0A", true, 2.5);
-                ComparisonSummary = RouteChoices.Count switch
+                foreach (var route in data.LiveRoutes.Take(12))
                 {
-                    0 => "No relayed paths in the last 24 hours.",
-                    1 => "Only one recent path.",
-                    _ when RouteA == RouteB => "Select two different routes.",
-                    _ => "Solid A · Dashed B · Gaps are unknown hops."
-                };
+                    lines.AddRange(route.Segments("#007E85", thickness: 2));
+                    foreach (var p in route.Route.Points.Where(p => p.Located))
+                        Highlight(p.Location, p.Name, "RX", "#007E85");
+                }
             }
-            else ComparisonSummary = "";
+            if (HasRecentRoute && SelectedRoute is { } routeChoice)
+            {
+                lines.AddRange(routeChoice.Segments("#008F8A", thickness: 4));
+                var hops = routeChoice.Route.Points;
+                for (var i = 0; i < hops.Count; i++)
+                    if (hops[i].Located)
+                        Highlight(hops[i].Location, hops[i].Name, (i + 1).ToString(), "#008F8A");
+            }
         }
-        else ComparisonSummary = "";
-        OnPropertyChanged(nameof(CanInspectRoutes));
+        OnPropertyChanged(nameof(HasRecentRoute));
         if (HasPath && _pathForInspection is { } path)
             foreach (var hop in path.Points.Where(p => p.Located))
             {

@@ -1,14 +1,16 @@
-# MeshCore-XCAN 1.5 for Android
+# MeshCore-XCAN 1.6 for Android
 
-**Public Preview 1** runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
+XCAN 1.6 runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
-## Install the preview
+## Install or update
 
-1. Download the APK from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1-android-preview.1). The release includes a SHA-256 checksum for verification.
+If you have the 1.5 public preview, install 1.6 over it to keep your local data.
+
+1. Download the APK from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.0-xcan.1). The release includes a SHA-256 checksum for verification.
 2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
 3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
 
-Chat now shows the sender, count and time together. A number beside the antenna counts Beacon stations. A number beside the handheld radio counts local paths. Tap the count or message to see who heard it, view the map and compare paths. Turn on **Advanced mode** for the extra signal and hop details.
+Chat now shows the sender, count and time together. A number beside the antenna counts Beacon stations. A number beside the handheld radio counts local paths. Tap the count or message to see who heard it, view the map and follow the timeline. Turn on **Advanced mode** for the extra signal and hop details.
 
 In **More → Settings**, search for **Chat text size** or **Bubble spacing** to adjust the layout.
 
@@ -17,7 +19,7 @@ In **More → Settings**, search for **Chat text size** or **Bubble spacing** to
 1. Choose the region your mesh uses, for example **YKF** for Waterloo Region. You can skip Beacon, change regions later, or opt in to an IP-based suggestion.
 2. Disconnect the companion from other apps. In XCAN, choose **Bluetooth → Scan**. Allow **Nearby devices** when asked. Android 8–11 uses Location permission for BLE discovery and may require Location to be on.
 3. Select your own MeshCore radio, tap **Connect** and confirm any pairing request on Android. Keep XCAN open for the initial contact, channel and message sync. A WiFi connection and a demo radio are also available.
-4. Open **Chats** and select a Public or standard hashtag message. **Reception** shows local repeats, matched Beacon observations and the timeline. Tap **Compare** for two available paths. A missing location or an unmatched packet can leave the map empty. Android Back closes the details before leaving a chat.
+4. Open **Chats** and select a Public or standard hashtag message. **Reception** shows local repeats, matched Beacon observations and the timeline. Tap an arrival to see the hops on its route. Tap again to collapse it. A missing location or an unmatched packet can leave the map empty. Android Back closes the details before leaving a chat.
 
 ## Listen with your screen off
 
@@ -33,10 +35,10 @@ Tap **Disconnect** on the connection notification or in XCAN to stop listening. 
 
 - **More → Settings → Workspace → Appearance → Animate horizon** lets you play the Canadaverse background when Android animations are disabled. XCAN pauses the horizon on the map and when you leave the app.
 - New Android profiles use Enter for line breaks. Tap the send arrow to transmit or change **Enter sends** in Chat settings.
-- USB serial transport is unavailable in this preview.
-- The radio delivers queued messages to the connected app. Another app may not receive that history when you switch back. Contacts, history and RX logs use app-private storage. Android automatic backup is disabled. Uninstalling the preview removes that local data.
+- USB serial transport is unavailable on Android.
+- The radio delivers queued messages to the connected app. Another app may not receive that history when you switch back. Contacts, history and RX logs use app-private storage. Android automatic backup is disabled. Uninstalling the app removes that local data.
 - The phone does not request the radio's private key for RX logging during sync. Normal direct messages still arrive through the companion. The RX packet inspector cannot decode private message bodies that require that key.
-- Keep RX logging on for local path comparisons. Beacon uses [live.meshcore.ca](https://live.meshcore.ca/) with your selected region. See [XCAN network access and privacy](../../XCAN.md). The IP suggestion is optional.
+- Keep RX logging on for local route history. Beacon uses [live.meshcore.ca](https://live.meshcore.ca/) with your selected region. See [XCAN network access and privacy](../../XCAN.md). The IP suggestion is optional.
 - To switch back to a computer, disconnect XCAN on Android first.
 
 ## Release process

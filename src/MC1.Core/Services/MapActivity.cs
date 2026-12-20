@@ -49,6 +49,7 @@ public sealed record ActivityRow(ActivityStation Station, ActivityCounts? A, Act
 
 public sealed record ActivitySample(ActivityWindow Window, ActivityCounts Counts, int Identified, int Mapped)
 {
+    public IReadOnlyList<int> HourlyPackets { get; init; } = [];
     public double PerHour => Counts.Total / Window.Hours;
 }
 
@@ -160,12 +161,16 @@ public static class MapActivity
         ActivitySample Collect(ActivityWindow window, Dictionary<string, ActivityCounts> results)
         {
             var total = new Counter();
+            // Reuse the daily read. Count all receptions, including unidentified hops.
+            const long hour = 3_600_000;
+            var hourly = window.EndMs - window.StartMs == 24 * hour ? new int[24] : [];
             var counters = new Dictionary<string, Counter>();
             int identified = 0, mapped = 0;
             foreach (var rx in db.ActivityReceptions(radioId, window))
             {
                 cancellation.ThrowIfCancellationRequested();
                 total.Add(rx);
+                if (hourly.Length > 0) hourly[(rx.ReceivedAt - window.StartMs) / hour]++;
                 if (LastHop(rx) is not { } key || blocked.Contains(key)) continue;
                 identified++;
                 if (!stations.TryGetValue(key, out var station))
@@ -175,7 +180,7 @@ public static class MapActivity
                 counter.Add(rx);
             }
             foreach (var (key, counter) in counters) results.Add(key, counter.Finish());
-            return new(window, total.Finish(), identified, mapped);
+            return new(window, total.Finish(), identified, mapped) { HourlyPackets = hourly };
         }
 
         var left = new Dictionary<string, ActivityCounts>();

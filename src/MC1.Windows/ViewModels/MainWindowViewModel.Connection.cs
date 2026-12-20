@@ -7,10 +7,12 @@ namespace MC1.Windows.ViewModels;
 
 public sealed partial class MainWindowViewModel
 {
-#if XCAN_15_PREVIEW
+#if XCAN_16_PREVIEW
+    public string ProductCaption => "1.6 Preview 3";
+#elif XCAN_15_PREVIEW
     public string ProductCaption => "1.5 Preview 3";
 #else
-    public string ProductCaption => "1.5";
+    public string ProductCaption => "1.6";
 #endif
 
     [ObservableProperty] private bool _connectionOpen;

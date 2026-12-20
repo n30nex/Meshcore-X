@@ -18,7 +18,6 @@ internal static partial class PerformanceChecks
         db.UpsertRadio(new RadioRecord { Id = radio, Name = "Demo", PublicKey = new byte[32] });
         db.UpsertChannel(new ChannelRecord { RadioId = radio, Idx = slot, Secret = ChannelSecrets.PublicChannelSecret });
         app.LoadOfflineRadio();
-        ComparisonChecks.Run();
         MapPerformanceChecks.Run();
         HorizonChecks.Run();
         var messages = new List<MessageRecord>();
@@ -136,8 +135,8 @@ internal static partial class PerformanceChecks
         Check(chat.IsBeaconChannel, "Hashtag Beacon controls");
         var vm = new MessageReceptionViewModel(chat.Messages.Single(), app.Db.GetBeaconChatLocal(message)!,
             null, new BeaconService("YKF"));
-        Check(vm.Caption.StartsWith("#ykf · YKF", StringComparison.Ordinal) && vm.CanCompare &&
-            vm.BuildRoutes().Count == 2, "Hashtag reception details and A/B routes");
+        Check(vm.Caption.StartsWith("#ykf · YKF", StringComparison.Ordinal) && vm.Timeline.Count == 2 &&
+            vm.BuildRoutes().Count == 2, "Hashtag reception includes both local routes");
         ChatInspectorChecks.Run(app, chat);
 
         channel.Secret = new byte[16];
@@ -166,9 +165,6 @@ internal static partial class PerformanceChecks
             new() { PathLength = 2, PathNodes = [0xBB] },
             new() { PathLength = 0x42, PathNodes = [0xAA, 1, 0xBB, 3] }], lookup, (51, -123));
         Check(routes.Count == 2 && routes[1].Points[0].Hash == "AA01", "Distinct, valid, variable-width flood routes");
-        BeaconChatLocal pair = new("test", [new(default, ["AA01", "BB03"], null, null),
-            new(default, ["AA01", "CC", "BB03"], null, null)], 0);
-        Check(MapLabTools.MapScore(pair, lookup) == 1, "Find a usable path without counting gaps");
         var first = routes[0].Points;
         var local = LocalRelay.Snapshot(contacts, []);
         var evidence = PathInspectorViewModel.Describe(first[0], 1, local);
