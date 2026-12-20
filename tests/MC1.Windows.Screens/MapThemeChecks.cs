@@ -1,3 +1,6 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using MC1.Windows.Controls;
 using MC1.Windows.Services;
 using MC1.Windows.Services.VectorTiles;
 using MC1.Windows.ViewModels;
@@ -5,6 +8,30 @@ using SkiaSharp;
 
 internal static class MapThemeChecks
 {
+    public static void CheckHome(Window window, MapViewModel map, Action<int> pump, Action<bool, string> check)
+    {
+        check(window.GetVisualDescendants().OfType<PathIcon>().Any(icon =>
+                icon.Classes.Contains("navGlyph") && icon.IsEffectivelyVisible && icon.DataContext is NavItem),
+            "Navigation uses the shared workspace icons");
+        var recent = window.GetVisualDescendants().OfType<MapControl>().Single(c => c.Name == "RecentActivityMap");
+        var original = map.LayerId;
+        try
+        {
+            foreach (var layer in map.Layers)
+            {
+                map.SelectedLayer = layer;
+                pump(2);
+                check(recent.LayerId == layer.Id && TileService.Layer(AppHost.Core.Settings.Current.MapLayer).Id == layer.Id,
+                    $"Home and the saved map style follow {layer.Id}");
+            }
+        }
+        finally
+        {
+            map.LayerId = original;
+            pump(2);
+        }
+    }
+
     public static void Run(MapViewModel map, Action<bool, string> check)
     {
         var original = map.LayerId;

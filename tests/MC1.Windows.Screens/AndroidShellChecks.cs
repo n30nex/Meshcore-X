@@ -48,6 +48,7 @@ internal static class AndroidShellChecks
                 Check(rejected && output.Length == 0, "Oversized imports fail before writing an oversized chunk");
             }
             Capture("home");
+            MapThemeChecks.CheckHome(window, vm.Map, pump, Check);
             shell.IsForeground = false;
             Check(!AppHost.Core.Messages.AppIsForeground && !vm.Home.Regional.IsRunning && !vm.HealthClockRunning,
                 "A sleeping phone stops Home and connection refreshes and preserves unread arrivals");
@@ -211,7 +212,11 @@ internal static class AndroidShellChecks
             pump(180);
             Check(vm.Map.LayerId == "Dark", "Switching from Liberty to Dark doesn't need a restart");
             Capture("dark");
-            styles.SelectedItem = initialLayer;
+            Dock(Page.Home);
+            Check(((MC1.Windows.Controls.MapControl)Named("RecentActivityMap")).LayerId == "Dark",
+                "Returning to Home uses the style chosen on Map");
+            Dock(Page.Map);
+            ((ComboBox)Named(styles.Name!)).SelectedItem = initialLayer;
             vm.Map.ShowRegional = true;
             shell.IsForeground = false;
             Check(!vm.Map.Regional.IsRunning, "No background regional map polling");

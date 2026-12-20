@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.6.0-xcan.1
+
+- Windows, macOS, Linux and Android share navigation icons, badges and alert styling. The recent activity map on Home uses the style selected on Map.
 
 - Street · Liberty now draws reeds on wetlands and a light paving pattern on pedestrian areas. Existing preview users get refreshed map images while keeping their saved vector tiles.
 - Pinch and pan the interactive map with two fingers. A second touch no longer opens a marker by accident.

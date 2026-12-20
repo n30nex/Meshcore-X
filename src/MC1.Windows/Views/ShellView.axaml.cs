@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Animation;
-using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -18,6 +17,11 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         if (mobile) ConfigurePhone();
+        // Re-read the motion preference on interaction, including after a settings change.
+        void UpdateMotion() => TabStrip.Classes.Set("motion",
+            Horizon.InForeground && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true));
+        TabStrip.AddHandler(PointerPressedEvent, (_, _) => UpdateMotion(), RoutingStrategies.Tunnel);
+        MobileActions.AddHandler(PointerPressedEvent, (_, _) => UpdateMotion(), RoutingStrategies.Tunnel);
         // The second tap on Chats steps back. A first tap from another tab must
         // still return to the same conversation, so capture the selection before it changes.
         (IPointer Pointer, NavItem Tab, bool Reselected)? press = null;
@@ -95,11 +99,6 @@ public partial class ShellView : UserControl
     private void ToastLoaded(object? sender, RoutedEventArgs e)
     {
         if (sender is not Border { DataContext: ToastItem item } toast || item.Closing) return;
-        if (More.IsVisible)
-        {
-            toast.BoxShadow = Avalonia.Media.BoxShadows.Parse("0 0 16 1 #5766C6FF");
-            toast.BorderThickness = new Thickness(1);
-        }
         if (item.Animated)
             toast.Transitions = new Transitions
             {
@@ -126,19 +125,12 @@ public partial class ShellView : UserControl
         StatusCaption.FontSize = RegionCaption.FontSize = 12;
         SearchButton.Margin = new Thickness(0, 0, 6, 0);
         ConnectionButton.Padding = new Thickness(8, 6);
-        LinkHalo.IsVisible = true;
         RegionCaption.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
         ConnectionDetails.Spacing = 5;
         SearchButton.MinHeight = SearchButton.MinWidth = ConnectionButton.MinHeight = 48;
         TabStrip.Margin = new Thickness(6, 2, 6, 4);
         TabStrip.Padding = new Thickness(3);
         TabStrip.CornerRadius = new CornerRadius(28);
-        TabBar.ItemTemplate = (IDataTemplate)Resources["PhoneTab"]!;
-        // Re-read the motion preference on interaction, including after a settings change.
-        void UpdateMotion() => TabStrip.Classes.Set("motion",
-            Horizon.InForeground && AppHost.SystemAnimationsEnabled?.Invoke() == true);
-        TabStrip.AddHandler(PointerPressedEvent, (_, _) => UpdateMotion(), RoutingStrategies.Tunnel);
-        MobileActions.AddHandler(PointerPressedEvent, (_, _) => UpdateMotion(), RoutingStrategies.Tunnel);
         TabBar.SelectionChanged += (_, _) => More.Classes.Set("chosen",
             TabBar.SelectedItem is NavItem { Page: Page.Tools or Page.Radio or Page.Settings or Page.CoreScope });
         TabColumns.ColumnDefinitions = new ColumnDefinitions("4*,*");

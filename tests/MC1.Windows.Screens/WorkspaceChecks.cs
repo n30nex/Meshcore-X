@@ -131,6 +131,7 @@ internal static class WorkspaceChecks
         var mobile = new MobileChecks(window, main, pump, Check, capture);
         mobile.Horizon();
         capture("home");
+        MapThemeChecks.CheckHome(window, main.Map, pump, Check);
         Check(main.Home.Hours.Count == 24 && main.Home.Hours.Sum(h => h.Count) == 24 &&
               main.Home.Hours[^1].Count >= 6 && main.Home.Hours[0].Height == 0,
             "Home shows 24 hours of actual packet counts, including quiet hours");

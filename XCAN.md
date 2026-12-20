@@ -1,26 +1,25 @@
-# MeshCore-XCAN 1.5
+# MeshCore-XCAN 1.6
 
 **Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64**
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
-## Testing 1.6 Preview 3
+## What's new in 1.6
 
-These changes are available in the development builds. The public downloads below are still for 1.5.
-
-- **Home** shows what your radio heard over the past 24 hours. Select the chart to open the RX log. Open a recent chat, repeater or route directly from its row.
+- **Chat** shows compact reception counts. Select a message for the reception map and timeline. Choose any arrival to follow that route, one at a time. The two-route comparison has been removed.
+- **Home** shows what your radio heard over the past 24 hours. Select the chart to open the RX log. Open a recent chat, repeater or route directly from its row. The recent activity map follows the style you select on Map.
 - **Map** supports two-finger zoom and pan. Use the style picker at the top left for **Dark** or **Street · Liberty**. Both use the same saved vector tiles. The 2D Liberty view omits 3D buildings and shaded relief.
 - **Chat and command lines** support keyboard history. Press **Up** to recall an earlier entry or **Down** to move forward. In a multiline draft, use the first or last line respectively. Go past the newest entry to return to your draft. Recalling text never sends it.
 - Chat uses up to 50 of your own loaded messages in that conversation. The radio and repeater consoles keep a short history in memory per target and omit recognized credential commands.
 - In-app alerts fade unless the platform reports reduced motion. Android system notifications keep their normal behaviour.
 
-Build with `-p:Preview16=true` for a separate desktop profile or the Android development package. Android Preview 3 updates the private preview when signed with the same development key.
-
 ## Get started
 
-On **Mac and Linux**, follow the [installation guide](https://github.com/n30nex/Meshcore-X/blob/v1.5.0-xcan.1/packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
+On **Android**, follow the [Android setup guide](src/MC1.Android/README.md) for installation, Bluetooth and notifications.
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+On **Mac and Linux**, follow the [installation guide](https://github.com/n30nex/Meshcore-X/blob/v1.6.0-xcan.1/packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
+
+1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.0-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.
@@ -59,7 +58,7 @@ Pour mettre à jour XCAN, fermez l’application, sauvegardez le dossier `%APPDA
 - **Settings → Workspace** controls Advanced mode, text size, spacing, compact layout, tab labels and accent colour. Resize panels by dragging their divider. The app remembers window size, position and map view. **Settings → Notifications** includes per-channel levels, mentions, favourite contacts and quiet hours in local time.
 - Select the radio at the top right to check the latest sync or reconnect using its saved connection. Choose **Connect** to select a different radio.
 
-Home and the regional map layer can fetch a regional repeater sample while open, with a five-minute refresh interval. The activity map follows the map preview preference. Local contact history and search stay on this PC.
+Home and the regional map layer can fetch a regional repeater sample while open, with a five-minute refresh interval. The activity map uses your saved map style when previews are enabled. Local contact history and search stay on this PC.
 
 ## View receptions in Public and hashtag channels
 

@@ -7,8 +7,8 @@
              x:Class="MC1.Windows.Views.ShellView"
              x:DataType="vm:MainWindowViewModel">
   <UserControl.Resources>
-    <DataTemplate x:Key="PhoneTab" x:DataType="vm:NavItem">
-      <Grid Background="Transparent" AutomationProperties.Name="{Binding Label}">
+    <DataTemplate x:Key="WorkspaceTab" x:DataType="vm:NavItem">
+      <Grid Background="Transparent" ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
         <StackPanel VerticalAlignment="Center" Spacing="1">
           <Panel Height="26">
             <Border Classes="navHalo"/>
@@ -21,9 +21,55 @@
                 IsVisible="{Binding Badge, Converter={x:Static conv:PositiveConverter.Instance}}">
           <TextBlock Text="{Binding Badge}"/>
         </Border>
+        <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
+                 IsVisible="{Binding Alert}"/>
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Border.tabStrip TextBlock.navlabel">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
+    </Style>
+    <Style Selector="Border.tabStrip PathIcon.navGlyph">
+      <Setter Property="Width" Value="19"/>
+      <Setter Property="Height" Value="19"/>
+      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
+      <Setter Property="RenderTransform" Value="scale(1)"/>
+    </Style>
+    <Style Selector="Border.tabStrip Border.navHalo">
+      <Setter Property="Background" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Width" Value="38"/>
+      <Setter Property="Height" Value="23"/>
+      <Setter Property="BoxShadow" Value="0 0 9 3 #B875CFFF"/>
+      <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Border.tabStrip.motion PathIcon.navGlyph">
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.tabStrip.motion Border.navHalo">
+      <Setter Property="Transitions">
+        <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.16"/></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.navHalo, Button#More.chosen Border.navHalo">
+      <Setter Property="Opacity" Value="0.19"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected PathIcon.navGlyph, Button#More.chosen PathIcon.navGlyph">
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="RenderTransform" Value="scale(1.09)"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected TextBlock.navlabel, Button#More.chosen TextBlock.navlabel">
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+    </Style>
+  </UserControl.Styles>
   <Grid Background="{DynamicResource Glass.Sky}" ClipToBounds="True">
     <!-- Fixed vector light field. No backdrop captures or per-frame blur on chat/map scroll. -->
     <Viewbox Stretch="Fill" IsHitTestVisible="False">
@@ -69,7 +115,7 @@
                 ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">
           <StackPanel x:Name="ConnectionDetails" Orientation="Horizontal" Spacing="8">
             <Panel VerticalAlignment="Center">
-              <Panel x:Name="LinkHalo" IsVisible="False" Width="9" Height="9">
+              <Panel Width="9" Height="9">
                 <Border Margin="-4" CornerRadius="9" Background="{DynamicResource App.Success}" Opacity="0.2" IsVisible="{Binding RadioReady}"/>
                 <Border Margin="-4" CornerRadius="9" Background="{DynamicResource App.Warning}" Opacity="0.2" IsVisible="{Binding NeedsAttention}"/>
               </Panel>
@@ -93,27 +139,12 @@
       <Border DockPanel.Dock="Bottom" x:Name="TabStrip" Classes="glass tabStrip" Classes.collapsed="{Binding NavCollapsed}"
               CornerRadius="36" Margin="12,2,12,12" Padding="5" BoxShadow="0 5 18 0 #2806152D">
         <Grid x:Name="TabColumns" ColumnDefinitions="*,0">
-        <ListBox x:Name="TabBar" Classes="tabs" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
+        <ListBox x:Name="TabBar" Classes="tabs" ItemTemplate="{StaticResource WorkspaceTab}"
+                 ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
                  AutomationProperties.Name="Navigation" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:NavItem">
-              <Grid Background="Transparent" ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
-                  <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Width="22" Height="22" HorizontalAlignment="Center"/>
-                  <TextBlock Classes="navlabel" Text="{Binding Label}" FontSize="11" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
-                </StackPanel>
-                <Border Classes="badge" Background="{DynamicResource App.Danger}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,6,0"
-                        IsVisible="{Binding Badge, Converter={x:Static conv:PositiveConverter.Instance}}">
-                  <TextBlock Text="{Binding Badge}"/>
-                </Border>
-                <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
-                         IsVisible="{Binding Alert}"/>
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
         </ListBox>
         <Button x:Name="More" IsVisible="False" Grid.Column="1" Command="{Binding ToggleConnectionCommand}"
                 CornerRadius="28" Padding="0" Background="Transparent" BorderThickness="0"
@@ -143,7 +174,7 @@
                   Margin="0,0,20,20" Width="340" ZIndex="10">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ToastItem">
-          <Border Classes="glassChrome" Margin="0,6,0,0" Padding="14,10" BoxShadow="0 6 20 0 #33000000" Cursor="Hand"
+          <Border Classes="glassChrome" Margin="0,6,0,0" Padding="14,10" BoxShadow="0 0 16 1 #5766C6FF" BorderThickness="1" Cursor="Hand"
                   Opacity="{Binding Opacity}" IsHitTestVisible="{Binding !Closing}"
                   PointerPressed="Toast_OnPointerPressed" Loaded="ToastLoaded">
             <StackPanel Spacing="2">

@@ -239,7 +239,7 @@
                 <Button Grid.Column="1" Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="Open map" Command="{Binding ViewActivityCommand}"/>
               </Grid>
               <Border Grid.Row="1" CornerRadius="14" ClipToBounds="True" MinHeight="162" IsVisible="{Binding ShowMap}">
-                <ctl:MapControl LayerId="{Binding Main.Map.LayerId}" IsInteractive="False" ShowLabels="True" Metric="{Binding Metric}"
+                <ctl:MapControl x:Name="RecentActivityMap" LayerId="{Binding Main.Map.LayerId, Mode=OneWay}" IsInteractive="False" ShowLabels="True" Metric="{Binding Metric}"
                          CenterLatitude="{Binding Latitude, Mode=OneWay}" CenterLongitude="{Binding Longitude, Mode=OneWay}"
                          Zoom="{Binding Zoom, Mode=OneWay}" Markers="{Binding Markers}" Lines="{Binding Lines}"/>
               </Border>
