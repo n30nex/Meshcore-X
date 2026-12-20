@@ -190,6 +190,7 @@ public sealed partial class ChatAppearanceViewModel : ViewModelBase
             Error = null;
         }
         catch (Exception ex) { Error = ex.Message; }
+        finally { AppHost.Dialogs.ReleaseImport(path); }
     }
 
     [RelayCommand]

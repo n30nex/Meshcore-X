@@ -22,14 +22,14 @@
         <Path Data="M 469,912 C 881,719 1017,922 1450,533 L 1450,911 Z" Fill="{DynamicResource Glass.Swell}"/>
       </Canvas>
     </Viewbox>
-    <ctl:CanadaverseHorizon Mode="{Binding Settings.BackgroundStyle}" Tab="{Binding SelectedNav.Page}"/>
+    <ctl:CanadaverseHorizon x:Name="Horizon" Mode="{Binding Settings.BackgroundStyle}" Tab="{Binding SelectedNav.Page}"/>
     <DockPanel>
       <DockPanel.IsEnabled>
         <MultiBinding Converter="{x:Static BoolConverters.And}">
           <Binding Path="!Search.IsOpen"/><Binding Path="!ConnectionOpen"/>
         </MultiBinding>
       </DockPanel.IsEnabled>
-      <Grid DockPanel.Dock="Top" Height="60" Margin="16,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto">
+      <Grid x:Name="Header" DockPanel.Dock="Top" Height="60" Margin="16,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto">
         <Image Source="/Assets/Xcan.png" Width="36" Height="36" Margin="0,0,10,0"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <TextBlock x:Name="FullName" Text="MeshCore-XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
@@ -38,7 +38,7 @@
             <TextBlock Text="{Binding ProductCaption}" Classes="caption" FontSize="11" FontWeight="SemiBold"/>
           </Border>
         </StackPanel>
-        <Button Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="topControl" Margin="0,0,8,0"
+        <Button x:Name="SearchButton" Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="topControl" Margin="0,0,8,0"
                 VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Search'}"
                 ToolTip.Tip="Search messages, stations, channels and settings (Ctrl+K)">
           <StackPanel Orientation="Horizontal" Spacing="10">
@@ -49,7 +49,7 @@
         <Button x:Name="ConnectionButton" Grid.Column="3" Classes="topControl"
                 Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="Radio and Beacon"
                 ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="8">
+          <StackPanel x:Name="ConnectionDetails" Orientation="Horizontal" Spacing="8">
             <Panel VerticalAlignment="Center">
               <Ellipse Width="9" Height="9" Fill="{DynamicResource App.TextTertiary}"/>
               <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Success}" IsVisible="{Binding RadioReady}"/>
@@ -61,8 +61,8 @@
             </StackPanel>
             <Border Width="1" Height="16" Background="{DynamicResource Glass.Hairline}"/>
             <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
-            <TextBlock Text="{Binding RegionCode}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <PathIcon Classes="tiny" Data="{StaticResource Icon.ChevronDown}" Foreground="{DynamicResource App.TextSecondary}"/>
+            <TextBlock x:Name="RegionCaption" Text="{Binding RegionCode}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <PathIcon x:Name="ConnectionArrow" Classes="tiny" Data="{StaticResource Icon.ChevronDown}" Foreground="{DynamicResource App.TextSecondary}"/>
           </StackPanel>
         </Button>
       </Grid>
@@ -70,6 +70,7 @@
       <!-- Reserve space for the dock so it never covers the composer or map controls. -->
       <Border DockPanel.Dock="Bottom" x:Name="TabStrip" Classes="glass tabStrip" Classes.collapsed="{Binding NavCollapsed}"
               CornerRadius="36" Margin="12,2,12,12" Padding="5" BoxShadow="0 5 18 0 #2806152D">
+        <Grid x:Name="TabColumns" ColumnDefinitions="*,0">
         <ListBox x:Name="TabBar" Classes="tabs" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
                  AutomationProperties.Name="Navigation" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
           <ListBox.ItemsPanel>
@@ -92,6 +93,16 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
+        <Button x:Name="More" IsVisible="False" Grid.Column="1" Command="{Binding ToggleConnectionCommand}"
+                CornerRadius="28" Padding="0" Background="Transparent" BorderThickness="0"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center"
+                AutomationProperties.Name="More">
+          <StackPanel Spacing="2">
+            <PathIcon Data="{StaticResource Icon.DotsHorizontal}" Width="22" Height="22" HorizontalAlignment="Center"/>
+            <TextBlock Classes="navlabel" Text="{l:T 'More'}" FontSize="11" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        </Grid>
       </Border>
 
       <Grid RowDefinitions="*,Auto">
@@ -103,7 +114,7 @@
     <ProgressBar Grid.Row="1" Height="3" IsVisible="{Binding IsSyncing}"
                  IsIndeterminate="{Binding SyncIndeterminate}" Value="{Binding SyncProgress}"/>
     <!-- Toasts -->
-    <ItemsControl Grid.Row="0" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+    <ItemsControl x:Name="Notifications" Grid.Row="0" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                   Margin="0,0,20,20" Width="340" ZIndex="10">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ToastItem">
@@ -121,7 +132,7 @@
   </DockPanel>
   <Grid x:Name="ConnectionLayer" IsVisible="{Binding ConnectionOpen}" KeyboardNavigation.TabNavigation="Cycle">
     <Border Background="#48050E19" PointerPressed="DismissConnection"/>
-    <Border Width="364" HorizontalAlignment="Right" Margin="8,62,14,14" VerticalAlignment="Top" Padding="18"
+    <Border x:Name="ConnectionCard" Width="364" HorizontalAlignment="Right" Margin="8,62,14,14" VerticalAlignment="Top" Padding="18"
             Classes="glassChrome" BoxShadow="0 12 38 0 #48000000">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12">
@@ -132,6 +143,26 @@
               <PathIcon Data="{StaticResource Icon.Close}" Classes="small"/>
             </Button>
           </Grid>
+          <UniformGrid x:Name="MobileActions" IsVisible="False" Columns="3">
+            <Button Tag="Radio" Click="NavigateFromMenu" MinHeight="58" HorizontalAlignment="Stretch" Margin="2" Padding="4">
+              <StackPanel Spacing="4" HorizontalAlignment="Center">
+                <PathIcon Data="{StaticResource Icon.XcanRadio}" Width="20" Height="20"/>
+                <TextBlock Text="{l:T 'Radio'}" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Button>
+            <Button Tag="Tools" Click="NavigateFromMenu" MinHeight="58" HorizontalAlignment="Stretch" Margin="2" Padding="4">
+              <StackPanel Spacing="4" HorizontalAlignment="Center">
+                <PathIcon Data="{StaticResource Icon.ToolboxOutline}" Width="20" Height="20"/>
+                <TextBlock Text="{l:T 'Tools'}" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Button>
+            <Button Tag="Settings" Click="NavigateFromMenu" MinHeight="58" HorizontalAlignment="Stretch" Margin="2" Padding="4">
+              <StackPanel Spacing="4" HorizontalAlignment="Center">
+                <PathIcon Data="{StaticResource Icon.CogOutline}" Width="20" Height="20"/>
+                <TextBlock Text="{l:T 'Settings'}" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Button>
+          </UniformGrid>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <StackPanel Spacing="3">
               <TextBlock Text="{Binding RadioName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -173,7 +204,7 @@
             </StackPanel>
             <Button Classes="link" Grid.Column="1" Content="{Binding BuzzerAction}" IsEnabled="{Binding !BuzzerBusy}" Command="{Binding ChangeBuzzerCommand}"/>
           </Grid>
-          <Button Classes="link" HorizontalAlignment="Left" Command="{Binding OpenRadioPageCommand}" Click="ConnectionAction">
+          <Button x:Name="RadioLink" Classes="link" HorizontalAlignment="Left" Command="{Binding OpenRadioPageCommand}" Click="ConnectionAction">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <PathIcon Classes="small" Data="{StaticResource Icon.XcanRadio}" Foreground="{DynamicResource App.Local}"/>
               <TextBlock Text="Radio settings"/>
@@ -198,14 +229,14 @@
   </Grid>
   <Grid x:Name="SearchLayer" IsVisible="{Binding Search.IsOpen}" KeyboardNavigation.TabNavigation="Cycle">
     <Border Background="#A1040E14" PointerPressed="DismissSearch"/>
-    <Border MaxWidth="640" Margin="16,58,16,20" Classes="glassChrome" Padding="14" VerticalAlignment="Top"
+    <Border x:Name="SearchCard" MaxWidth="640" Margin="16,58,16,20" Classes="glassChrome" Padding="14" VerticalAlignment="Top"
             BoxShadow="0 12 40 0 #66000000">
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
           <TextBox x:Name="Query" Text="{Binding Search.Query, Mode=TwoWay}" MaxLength="180"
                    Watermark="Search messages, stations, channels and settings" KeyDown="SearchKeyDown"
                    AutomationProperties.Name="Search this workspace" />
-          <Button Grid.Column="1" Content="Esc" Command="{Binding Search.CloseCommand}" VerticalAlignment="Center" />
+          <Button x:Name="CloseSearch" Grid.Column="1" Content="Esc" Command="{Binding Search.CloseCommand}" VerticalAlignment="Center" />
         </Grid>
         <ListBox Grid.Row="1" x:Name="Matches" MaxHeight="410" Classes="plain" ItemsSource="{Binding Search.Results}"
                  SelectedItem="{Binding Search.Selected, Mode=TwoWay}" AutoScrollToSelectedItem="True">
@@ -223,7 +254,7 @@
         </ListBox>
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
           <TextBlock Classes="caption" Text="{Binding Search.Hint}" TextWrapping="Wrap"/>
-          <TextBlock Grid.Column="1" Classes="caption" Text="↑ ↓  Select    Enter  Open" Margin="8,0,0,0"/>
+          <TextBlock x:Name="SearchKeys" Grid.Column="1" Classes="caption" Text="↑ ↓  Select    Enter  Open" Margin="8,0,0,0"/>
         </Grid>
       </Grid>
     </Border>

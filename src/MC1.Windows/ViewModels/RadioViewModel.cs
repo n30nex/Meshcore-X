@@ -680,7 +680,7 @@ public sealed partial class RadioViewModel : ViewModelBase
         {
             var key = await Core.Device.ExportPrivateKeyAsync();
             var path = await AppHost.Dialogs.PickSaveFile(L.T("Save private key"), $"{DeviceName}-private-key.txt", "txt", L.T("Text file"));
-            if (path is not null) await File.WriteAllTextAsync(path, Convert.ToHexString(key));
+            if (path is not null) await AppHost.Dialogs.WriteText(path, Convert.ToHexString(key));
         }, L.T("Export key"), L.T("Private key exported."));
     }
 

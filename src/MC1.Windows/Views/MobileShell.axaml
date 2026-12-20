@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MC1.Windows.Localization"
+             xmlns:views="using:MC1.Windows.Views"
+             xmlns:mobile="using:MC1.Windows.Views.Mobile"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.MobileShell"
+             x:DataType="vm:MainWindowViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border#ConnectionCard Button, Border#SearchCard Button">
+      <Setter Property="MinHeight" Value="44"/>
+    </Style>
+    <Style Selector="views|RadioView Grid.setting TextBlock, views|NoiseFloorView TextBlock, views|LineOfSightView TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="views|NoiseFloorView TextBlock.h1">
+      <Setter Property="FontSize" Value="21"/>
+    </Style>
+    <Style Selector="views|NoiseFloorView UniformGrid Border.card">
+      <Setter Property="Padding" Value="9"/>
+    </Style>
+    <Style Selector="views|NodeDiscoveryView TextBlock.caption">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:RxLogViewModel" x:DataType="vm:RxLogViewModel">
+      <mobile:PacketLog/>
+    </DataTemplate>
+    <DataTemplate DataType="vm:TracePathViewModel" x:DataType="vm:TracePathViewModel">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <views:TracePathView/>
+      </ScrollViewer>
+    </DataTemplate>
+    <!-- The desktop tools sidebar leaves too little working space on a phone. -->
+    <DataTemplate DataType="vm:ToolsViewModel" x:DataType="vm:ToolsViewModel">
+      <Grid RowDefinitions="Auto,*">
+        <ComboBox Margin="12,6" MinHeight="44" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                  AutomationProperties.Name="Tool">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ToolItem">
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <ContentControl Grid.Row="1" Content="{Binding Current}"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Grid x:Name="Root" Background="{DynamicResource Glass.Sky}">
+    <Decorator x:Name="Workspace"/>
+  </Grid>
+</UserControl>

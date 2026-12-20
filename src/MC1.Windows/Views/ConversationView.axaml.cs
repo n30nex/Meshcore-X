@@ -94,7 +94,8 @@ public partial class ConversationView : UserControl
         _vm.DividerPlaced += ScrollToDivider;
         _vm.RevealRequested += Reveal;
         RestoreReading();
-        Dispatcher.UIThread.Post(FocusComposer, DispatcherPriority.Background);
+        // A touch user opens a chat to read it. Bring up the keyboard only on explicit input.
+        if (!OperatingSystem.IsAndroid()) Dispatcher.UIThread.Post(FocusComposer, DispatcherPriority.Background);
     }
 
     private void RestoreReading()

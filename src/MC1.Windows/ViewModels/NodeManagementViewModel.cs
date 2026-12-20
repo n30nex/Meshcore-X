@@ -540,7 +540,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
             DateTimeOffset.FromUnixTimeMilliseconds(s.CapturedAt).ToString("o"), s.BatteryMv, s.NoiseFloor, s.LastRssi,
             s.LastSnr?.ToString(CultureInfo.InvariantCulture), s.Uptime, s.PacketsReceived, s.PacketsSent, s.Airtime,
             s.TelemetryJson is null ? "" : "\"" + s.TelemetryJson.Replace("\"", "\"\"") + "\"")));
-        await File.WriteAllLinesAsync(path, lines);
+        await AppHost.Dialogs.WriteText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine);
         Message = L.Plural(snaps.Count, "Exported {0} snapshot.", "Exported {0} snapshots.");
     }
 }

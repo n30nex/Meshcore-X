@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -8,9 +10,12 @@ namespace MC1.Windows.Views;
 
 public partial class ShellView : UserControl
 {
-    public ShellView()
+    public ShellView() : this(false) { }
+
+    internal ShellView(bool mobile)
     {
         InitializeComponent();
+        if (mobile) ConfigurePhone();
         // The second tap on Chats steps back. A first tap from another tab must
         // still return to the same conversation, so capture the selection before it changes.
         (IPointer Pointer, NavItem Tab, bool Reselected)? press = null;
@@ -40,6 +45,19 @@ public partial class ShellView : UserControl
             ShortName.IsVisible = !FullName.IsVisible;
             StatusCaption.MaxWidth = e.NewSize.Width < 640 ? 92 : 159;
             TabStrip.Classes.Set("short", e.NewSize.Height < 640);
+            if (mobile)
+            {
+                // The IME can leave very little room, especially in landscape.
+                Header.IsVisible = e.NewSize.Height >= 460;
+                TabStrip.IsVisible = e.NewSize.Height >= 360;
+                ShortName.IsVisible = !FullName.IsVisible && e.NewSize.Width >= 430;
+                ConnectionArrow.IsVisible = e.NewSize.Width >= 400;
+                if (e.NewSize.Width < 640)
+                {
+                    RegionCaption.MaxWidth = Math.Clamp(e.NewSize.Width - 229, 50, 100);
+                    StatusCaption.MaxWidth = Math.Clamp(e.NewSize.Width - (ShortName.IsVisible ? 362 : 285), 47, 135);
+                }
+            }
         };
         ConnectionLayer.PropertyChanged += (_, e) =>
         {
@@ -58,6 +76,47 @@ public partial class ShellView : UserControl
             if (e.Property != IsVisibleProperty || !SearchLayer.IsVisible) return;
             Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Query.IsEffectivelyVisible) Query.Focus(); });
         };
+    }
+
+    internal bool InForeground { set => Horizon.InForeground = value; }
+
+    private void ConfigurePhone()
+    {
+        Header.Height = 52;
+        Header.Margin = new Thickness(10, 0);
+        ConnectionButton.Padding = new Thickness(9, 6);
+        RegionCaption.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        ConnectionDetails.Spacing = 5;
+        SearchButton.MinHeight = SearchButton.MinWidth = ConnectionButton.MinHeight = 44;
+        TabStrip.Margin = new Thickness(6, 2, 6, 6);
+        TabStrip.Padding = new Thickness(3);
+        TabColumns.ColumnDefinitions = new ColumnDefinitions("4*,*");
+        More.IsVisible = MobileActions.IsVisible = true;
+        RadioLink.IsVisible = false;
+        // Preserve the desktop selection and unread bindings. Less frequent pages live in More.
+        TabBar.ContainerPrepared += (_, e) =>
+        {
+            if (TabBar.ItemFromContainer(e.Container) is NavItem tab)
+                e.Container.IsVisible = tab.Page is Page.Home or Page.Chats or Page.Contacts or Page.Map;
+        };
+        ConnectionCard.Margin = SearchCard.Margin = new Thickness(8);
+        ConnectionCard.Width = Notifications.Width = double.NaN;
+        ConnectionCard.MaxWidth = Notifications.MaxWidth = 420;
+        ConnectionCard.HorizontalAlignment = Notifications.HorizontalAlignment = HorizontalAlignment.Stretch;
+        ConnectionCard.VerticalAlignment = VerticalAlignment.Bottom;
+        ConnectionCard.Padding = new Thickness(14);
+        Notifications.Margin = new Thickness(8);
+        CloseSearch.Content = L.T("Close");
+        Query.Watermark = L.T("Search");
+        SearchKeys.IsVisible = false;
+    }
+
+    private void NavigateFromMenu(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name } || !Enum.TryParse<Page>(name, out var page) ||
+            DataContext is not MainWindowViewModel main) return;
+        main.CloseConnection();
+        main.Navigate(page);
     }
 
     private void DismissConnection(object? sender, PointerPressedEventArgs e)

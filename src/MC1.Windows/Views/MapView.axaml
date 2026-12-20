@@ -94,7 +94,7 @@
     <!-- Keep every tool accessible even with a short window or enlarged text. -->
     <!-- The wrapper measures zero while hidden, so fit-to-bounds can use the entire map. -->
     <Panel x:Name="MapTools" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,14,76,40">
-    <Border Classes="glassChrome" Padding="11" Width="342" CornerRadius="30">
+    <Border x:Name="ToolCard" Classes="glassChrome" Padding="11" Width="342" CornerRadius="30">
       <Border.IsVisible>
         <MultiBinding Converter="{x:Static BoolConverters.And}">
           <Binding Path="!IsDownloadPanelOpen"/>
@@ -346,7 +346,7 @@
     </Border>
 
     <!-- Offline download panel: saves the area inside the frame drawn on the map -->
-    <Border Classes="glassChrome" Padding="15" Margin="0,14,76,14" Width="330" HorizontalAlignment="Right" VerticalAlignment="Top"
+    <Border x:Name="DownloadCard" Classes="glassChrome" Padding="15" Margin="0,14,76,14" Width="330" HorizontalAlignment="Right" VerticalAlignment="Top"
             IsVisible="{Binding IsDownloadPanelOpen}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8">
@@ -400,7 +400,7 @@
     </Border>
 
     <!-- Selection card -->
-    <Border Classes="glassChrome" Padding="15" Margin="14,14,76,48" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+    <Border x:Name="SelectionCard" Classes="glassChrome" Padding="15" Margin="14,14,76,48" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom"
             IsVisible="{Binding HasSelection}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="8">

@@ -231,7 +231,7 @@ public sealed partial class RxLogViewModel : ToolPage
               .Append(Esc(r.ChannelName)).Append(',').Append(Esc(r.FromContactName)).Append(',').Append(Esc(r.DecodedText)).Append(',')
               .Append(r.PacketHash).Append(',').Append(Convert.ToHexString(r.RawPayload)).Append('\n');
         }
-        await File.WriteAllTextAsync(path, sb.ToString());
+        await AppHost.Dialogs.WriteText(path, sb.ToString());
         _main.ShowToast(L.T("Exported"), L.Plural(_all.Count, "{0} packet saved.", "{0} packets saved."));
     }
 

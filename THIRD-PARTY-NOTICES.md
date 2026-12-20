@@ -23,6 +23,7 @@ Versions below are the direct project references. The resolved build dependency 
 | Package | Version |
 |---|---|
 | Avalonia | 11.3.22 |
+| Avalonia.Android | 11.3.22 |
 | Avalonia.Controls.ColorPicker | 11.3.22 |
 | Avalonia.Desktop | 11.3.22 |
 | Avalonia.Fonts.Inter | 11.3.22 |
@@ -39,6 +40,7 @@ Versions below are the direct project references. The resolved build dependency 
 | Microsoft.Win32.SystemEvents | 10.0.12 |
 | Microsoft.WindowsAppSDK.Widgets | 2.0.5 |
 | QRCoder | 1.8.0 |
+| SkiaSharp (Android) | 3.119.4 |
 | System.IO.Ports | 10.0.12 |
 | System.Security.Cryptography.ProtectedData | 10.0.12 |
 | xunit | 2.9.3 |

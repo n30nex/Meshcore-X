@@ -21,7 +21,9 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is ISingleViewApplicationLifetime mobile)
+            InitializeMobile(mobile);
+        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 #if XCAN_15_PREVIEW
             Name = "MeshCore-XCAN 1.5 Preview 3";

@@ -51,6 +51,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
         BluetoothSupported = AppHost.Bluetooth is not null;
         foreach (var r in Core.Settings.Current.RecentConnections)
         {
+            if (!SerialSupported && r.Kind == ConnectionKind.Serial) continue;
             if (!BluetoothSupported && r.Kind == ConnectionKind.Bluetooth) continue;
             var alternate = Core.AlternateLink(r);
             if (!BluetoothSupported && alternate?.Kind == ConnectionKind.Bluetooth) alternate = null;
@@ -64,12 +65,13 @@ public sealed partial class ConnectViewModel : ViewModelBase
         {
             ConnectionKind.Tcp => 2,
             ConnectionKind.Simulator => 3,
-            ConnectionKind.Serial => 1,
+            ConnectionKind.Serial when SerialSupported => 1,
             ConnectionKind.Bluetooth when BluetoothSupported => 0,
-            _ => BluetoothSupported && OperatingSystem.IsWindows() ? 0 : 1,
+            _ => OperatingSystem.IsAndroid() ? (BluetoothSupported ? 0 : 2) : BluetoothSupported && OperatingSystem.IsWindows() ? 0 : 1,
         };
     }
 
+    public bool SerialSupported => !OperatingSystem.IsAndroid();
     public bool UsesSavedPin => OperatingSystem.IsWindows();
     public string PortPrompt => Ports.Count == 0 ? L.T("No serial ports found") : L.T("Choose a serial port");
 
@@ -98,7 +100,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
         ShowPairingHelp = false;
         if (value == 0 && BluetoothSupported && BleDevices.Count == 0 && !IsScanning) _ = Scan();
         if (value != 0) StopScan();
-        if (value == 1) RefreshPorts();
+        if (value == 1 && SerialSupported) RefreshPorts();
     }
 
     [RelayCommand]
@@ -126,7 +128,8 @@ public sealed partial class ConnectViewModel : ViewModelBase
         using var scan = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         _scanCts = scan;
         IsScanning = true;
-        var scanning = L.T("Scanning for MeshCore radios… make sure the radio is on and not connected to another app.");
+        var scanning = OperatingSystem.IsAndroid() ? L.T("Scanning for MeshCore radios…")
+            : L.T("Scanning for MeshCore radios… make sure the radio is on and not connected to another app.");
         BleStatus = scanning;
         try
         {

@@ -10,7 +10,7 @@
     <StackPanel Margin="24,18" Spacing="10">
       <TextBlock Classes="pagetitle" Text="{l:T 'Line of Sight'}" />
       <TextBlock Classes="hint" Text="{l:T 'Checks terrain between two points using elevation data, and estimates Fresnel-zone clearance and path loss. Works without a radio.'}" />
-      <Grid ColumnDefinitions="*,Auto,*">
+      <Grid x:Name="Endpoints" ColumnDefinitions="*,Auto,*">
         <Border Classes="group" Padding="14,10">
           <StackPanel Spacing="6">
             <TextBlock Classes="h3" Text="{l:T 'Point A'}" />
@@ -27,7 +27,7 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <Button Grid.Column="1" Classes="icon" VerticalAlignment="Center" Margin="6,0" ToolTip.Tip="{l:T 'Swap A and B'}" Command="{Binding SwapCommand}">
+        <Button x:Name="Swap" Grid.Column="1" Classes="icon" VerticalAlignment="Center" Margin="6,0" ToolTip.Tip="{l:T 'Swap A and B'}" Command="{Binding SwapCommand}">
           <PathIcon Data="{StaticResource Icon.SwapVertical}" RenderTransform="rotate(90deg)" />
         </Button>
         <Border Grid.Column="2" Classes="group" Padding="14,10">
@@ -75,7 +75,7 @@
       <Border Classes="group" Padding="16,10" IsVisible="{Binding HasResult}">
         <StackPanel Spacing="4">
           <TextBlock Text="{Binding Verdict}" Classes="h3" Foreground="{Binding VerdictColor, Converter={x:Static conv:HexBrushConverter.Instance}}" />
-          <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16">
+          <Grid x:Name="LossTable" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" MinWidth="184" />
               <ColumnDefinition Width="*" />

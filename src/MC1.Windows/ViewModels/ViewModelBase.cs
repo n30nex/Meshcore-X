@@ -163,6 +163,9 @@ public interface IDialogService
     Task<string?> Prompt(string title, string message, string initial = "", string? watermark = null, bool password = false);
     Task<string?> PickSaveFile(string title, string suggestedName, string extension, string description, string? startFolder = null);
     Task<string?> PickOpenFile(string title, string[] extensions, string description);
+    void ReleaseImport(string path) { }
+    Task WriteBytes(string path, byte[] data) => File.WriteAllBytesAsync(path, data);
+    Task WriteText(string path, string text) => WriteBytes(path, System.Text.Encoding.UTF8.GetBytes(text));
     Task CopyToClipboard(string text);
     Task<string?> ReadClipboard();
     Task ShowDialog(object viewModel, string title, double width = 520, double height = 600);

@@ -8,6 +8,8 @@ A Canadian community edition of MeshCore-X for Windows, macOS and Linux. Choose 
 
 [Mac and Linux downloads](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1) · [Install on Apple silicon, Intel Mac, x64 or ARM64 Linux](packaging/unix/README.md)
 
+[Android preview build and testing guide](src/MC1.Android/README.md) · ARM64 phones and x86-64 emulators
+
 **New in 1.5** — Move between chats, contacts and maps with the floating tab bar. The glass layout adapts to narrow windows. Pick a moving solar horizon, a still background or glass waves.
 
 In **Public** or a standard hashtag channel like **#ykf**, select a message to see local repeats and Beacon stations. Choose **Compare** to highlight two routes, see common relays and check the difference in reported arrival times. Keep RX logging on for local comparisons.

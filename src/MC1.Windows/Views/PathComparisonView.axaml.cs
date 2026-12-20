@@ -147,7 +147,7 @@ public partial class PathComparisonView : UserControl
             _image.Save(bytes);
             var file = await AppHost.Dialogs.PickSaveFile("Save anonymous diagram", "MeshCore-XCAN-paths.png", "png", "PNG image");
             if (file is null) return;
-            await File.WriteAllBytesAsync(file, bytes.ToArray());
+            await AppHost.Dialogs.WriteBytes(file, bytes.ToArray());
             Result.Text = "PNG saved locally.";
         }
         catch (Exception ex)

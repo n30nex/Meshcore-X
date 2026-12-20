@@ -6,7 +6,7 @@
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.TracePathView"
              x:DataType="vm:TracePathViewModel">
-  <Grid ColumnDefinitions="300,*">
+  <Grid x:Name="TraceLayout" ColumnDefinitions="300,*">
     <!-- Repeater picker -->
     <Border Classes="pane">
       <DockPanel>
@@ -35,8 +35,8 @@
       </DockPanel>
     </Border>
 
-    <ScrollViewer Grid.Column="1">
-      <StackPanel Margin="24,18" Spacing="10" MaxWidth="820" HorizontalAlignment="Stretch">
+    <ScrollViewer x:Name="PathScroller" Grid.Column="1">
+      <StackPanel x:Name="TraceOptions" Margin="24,18" Spacing="10" MaxWidth="820" HorizontalAlignment="Stretch">
         <TextBlock Classes="pagetitle" Text="{l:T 'Trace Path'}" />
         <TextBlock Classes="hint" Text="{l:T 'Sends a trace packet along a fixed route and reports the SNR each repeater measured. Use it to check how well links in your mesh work.'}" />
 

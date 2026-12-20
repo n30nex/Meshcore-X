@@ -666,7 +666,7 @@ public sealed partial class ShareContactViewModel : ViewModelBase
     {
         var path = await AppHost.Dialogs.PickSaveFile(L.T("Save QR code"), $"{Name}-meshcore.png", "png", L.T("PNG image"));
         if (path is null) return;
-        await File.WriteAllBytesAsync(path, QrService.RenderPng(Uri));
+        await AppHost.Dialogs.WriteBytes(path, QrService.RenderPng(Uri));
         Message = L.T("QR code saved.");
     }
 

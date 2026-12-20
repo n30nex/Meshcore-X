@@ -28,7 +28,18 @@ public sealed class CanadaverseHorizon : Control
 
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
     private readonly Stopwatch _elapsed = new();
-    private Window? _host;
+    private TopLevel? _host;
+    private bool _foreground = true;
+    internal bool InForeground
+    {
+        get => _foreground;
+        set
+        {
+            if (value == _foreground) return;
+            _foreground = value;
+            UpdatePlayback();
+        }
+    }
     private long _checkAfter;
     private float _animationTime;
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / 24);
@@ -56,7 +67,7 @@ public sealed class CanadaverseHorizon : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _host = TopLevel.GetTopLevel(this) as Window;
+        _host = TopLevel.GetTopLevel(this);
         if (_host != null) _host.PropertyChanged += WindowChanged;
         UpdatePlayback();
     }
@@ -91,14 +102,16 @@ public sealed class CanadaverseHorizon : Control
 
     private void UpdatePlayback()
     {
-        if (_host == null || SampleSeconds.HasValue ||
-            !CanPlay(Mode, Tab, IsEffectivelyVisible && _host.IsVisible, _host.IsActive, _host.WindowState == WindowState.Minimized))
+        var window = _host as Window;
+        if (_host == null || SampleSeconds.HasValue || !InForeground ||
+            !CanPlay(Mode, Tab, IsEffectivelyVisible && _host.IsVisible,
+                     window?.IsActive ?? true, window?.WindowState == WindowState.Minimized))
         {
             _timer.Stop();
             _elapsed.Stop();
             return;
         }
-        // Changes to Windows' animation preference take effect while the app is open.
+        // Changes to the system animation preference take effect while the app is open.
         var motion = AppHost.SystemAnimationsEnabled?.Invoke() ?? true;
         if (motion) _elapsed.Start();
         else _elapsed.Stop();

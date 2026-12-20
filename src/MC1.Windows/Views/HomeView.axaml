@@ -39,8 +39,8 @@
     </Style>
   </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="12" Margin="18,8,18,16" MaxWidth="1120">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+    <StackPanel x:Name="Cards" Spacing="12" Margin="18,8,18,16" MaxWidth="1120">
+      <Grid x:Name="Heading" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBlock Classes="h1" FontSize="30" FontWeight="Bold" LetterSpacing="-0.6" Margin="4,0,0,0" Text="Home" VerticalAlignment="Center"/>
         <Button Grid.Column="1" Classes="homeAction" Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Rim}" Command="{Binding OpenChatsCommand}" AutomationProperties.Name="{l:T 'Chats'}">
           <StackPanel Orientation="Horizontal" Spacing="7">
@@ -57,7 +57,7 @@
       </Grid>
       <Border Classes="glass" Padding="16,14">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-          <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource App.LocalTint}" VerticalAlignment="Center">
+          <Border x:Name="RadioIcon" Width="44" Height="44" CornerRadius="22" Background="{DynamicResource App.LocalTint}" VerticalAlignment="Center">
             <PathIcon Data="{Binding Main.StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.Local}" Width="21" Height="21"/>
           </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -78,7 +78,7 @@
         <TextBlock Classes="h3" FontSize="18" Margin="4,0" Text="Last 24 hours" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Right"/>
       </Grid>
-      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+      <Grid x:Name="Metrics" ColumnDefinitions="*,*,*" ColumnSpacing="12">
         <Border Classes="card" ToolTip.Tip="Repeaters heard directly or as the last stop before your radio">
           <StackPanel><TextBlock Classes="metric" Text="{Binding Heard}"/><TextBlock Classes="secondary" Text="Repeaters heard" TextWrapping="Wrap"/></StackPanel>
         </Border>
@@ -89,7 +89,7 @@
           <StackPanel><TextBlock Classes="metric" Foreground="{DynamicResource App.Text}" Text="{Binding Sent}"/><TextBlock Classes="secondary" Text="Messages sent" TextWrapping="Wrap"/></StackPanel>
         </Border>
       </Grid>
-      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+      <Grid x:Name="Activity" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
         <Border Classes="card">
           <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
             <Grid ColumnDefinitions="*,Auto">

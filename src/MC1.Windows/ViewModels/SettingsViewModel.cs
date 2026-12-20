@@ -343,10 +343,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <summary>Restoring works disconnected, or connected once the radio has synced (its part is then written right away).</summary>
     public bool CanRestore => !IsRadioConnected || Core.Status == LinkStatus.Ready;
     public bool HasPendingRadioWrite => PendingSummary is not null;
+    public bool IsDesktop => !OperatingSystem.IsAndroid();
     public bool HasWindowsIntegration => OperatingSystem.IsWindows();
     public string PlatformDescription => HasWindowsIntegration
         ? L.T("A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.")
-        : L.F("MeshCore LoRa companion for {0}", OperatingSystem.IsMacOS() ? "macOS" : "Linux");
+        : L.F("MeshCore LoRa companion for {0}", OperatingSystem.IsAndroid() ? "Android" : OperatingSystem.IsMacOS() ? "macOS" : "Linux");
     public bool CanAutoStart => AppHost.GetAutoStart is not null;
 
     partial void OnIsRadioConnectedChanged(bool value)
@@ -639,7 +640,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             var version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0.0";
             Mc1Backup.ExportSummary? summary = null;
             var bytes = await Task.Run(() => Mc1Backup.Export(Core, version, out summary));
-            await File.WriteAllBytesAsync(path, bytes);
+            await AppHost.Dialogs.WriteBytes(path, bytes);
             var text = L.F("Backup saved as {0}: {1}, {2}, {3}, {4} and your settings.", Path.GetFileName(path),
                 L.Plural(summary!.Messages, "{0} message", "{0} messages"),
                 L.Plural(summary.Contacts, "{0} contact", "{0} contacts"),
@@ -659,11 +660,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
         var path = await AppHost.Dialogs.PickOpenFile(L.T("Restore a backup"), [Mc1Backup.Extension, "zip"], L.T("MeshCore backup (.mc1backup)"));
         if (path is null) return;
+        try { await RestoreFromPath(path); }
+        finally { AppHost.Dialogs.ReleaseImport(path); }
+    }
+
+    private async Task RestoreFromPath(string path)
+    {
         if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
             if (!await RequireDisconnected()) return;
             // Backups from earlier versions of this app.
-            if (!await AppHost.Dialogs.Confirm(L.T("Restore backup?"), L.T("This replaces all messages, contacts and settings on this PC with the backup."), L.T("Restore"), true)) return;
+            if (!await AppHost.Dialogs.Confirm(L.T("Restore backup?"), IsDesktop ? L.T("This replaces all messages, contacts and settings on this PC with the backup.") : L.T("Replace all messages, contacts and settings in this app with the backup?"), L.T("Restore"), true)) return;
             await Guard(async () =>
             {
                 await Core.Backup.ImportAsync(path);
@@ -711,7 +718,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         if (!await RequireDisconnected()) return;
         var path = await AppHost.Dialogs.PickSaveFile(L.T("Export app settings"), "MeshCore-settings.json", "json", L.T("JSON file"));
         if (path is null) return;
-        await File.WriteAllTextAsync(path, Core.Settings.Export());
+        await AppHost.Dialogs.WriteText(path, Core.Settings.Export());
         Message = L.T("Settings exported.");
     }
 
@@ -957,7 +964,7 @@ public sealed partial class LogViewerViewModel : ViewModelBase
     {
         var path = await AppHost.Dialogs.PickSaveFile(L.T("Export log"), $"meshcoreone-log-{DateTime.Now:yyyyMMdd-HHmm}.txt", "txt", L.T("Text file"));
         if (path is null) return;
-        await File.WriteAllTextAsync(path, Core.Log.Export());
+        await AppHost.Dialogs.WriteText(path, Core.Log.Export());
     }
 
     [RelayCommand]

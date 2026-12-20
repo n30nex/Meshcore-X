@@ -33,7 +33,7 @@
       <!-- Device header -->
       <Border Classes="glass" Padding="18,15">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Border Width="56" Height="56" CornerRadius="28" VerticalAlignment="Center" Background="{DynamicResource App.LocalTint}">
+          <Border x:Name="RadioIcon" Width="56" Height="56" CornerRadius="28" VerticalAlignment="Center" Background="{DynamicResource App.LocalTint}">
             <PathIcon Width="28" Height="28" Data="{StaticResource Icon.XcanRadio}" Foreground="{DynamicResource App.Local}" />
           </Border>
           <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="1">
@@ -113,7 +113,7 @@
         <Border Classes="group">
           <StackPanel>
             <!-- Where the user is, for the preset recommendation (never written to the radio) -->
-            <Grid ColumnDefinitions="158,*,8,*" Classes="setting">
+            <Grid x:Name="AreaFields" ColumnDefinitions="158,*,8,*" Classes="setting">
               <TextBlock Classes="label" Text="{l:T 'Your area'}" />
               <ComboBox Grid.Column="1" ItemsSource="{Binding Area.Countries}" SelectedItem="{Binding Area.Country}" PlaceholderText="{l:T 'Country'}" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                 <ComboBox.ItemTemplate>
@@ -131,7 +131,7 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
             </Grid>
-            <Grid ColumnDefinitions="158,*,Auto" Margin="0,0,0,4">
+            <Grid x:Name="Recommendation" ColumnDefinitions="158,*,Auto" Margin="0,0,0,4">
               <TextBlock Grid.Column="1" Text="{Binding Area.RecommendationText}" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" />
               <Button Grid.Column="2" Classes="link" Content="{l:T 'Use this preset'}" Command="{Binding UseRecommendedPresetCommand}" IsVisible="{Binding CanUseRecommended}" Margin="8,0,0,0" />
             </Grid>
@@ -148,7 +148,7 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
             </Grid>
-            <TextBlock Text="{Binding MatchingPresetText}" Classes="caption" TextWrapping="Wrap" Margin="158,0,0,6" ToolTip.Tip="{x:Static vm:RadioHints.Preset}" />
+            <TextBlock x:Name="ActivePreset" Text="{Binding MatchingPresetText}" Classes="caption" TextWrapping="Wrap" Margin="158,0,0,6" ToolTip.Tip="{x:Static vm:RadioHints.Preset}" />
             <Expander Header="Manual LoRa settings" IsExpanded="{Binding ExpandManualTuning, Mode=OneTime}"
                       HorizontalAlignment="Stretch" Margin="0,0,0,6">
               <StackPanel Spacing="8">
@@ -198,7 +198,7 @@
                   </ComboBox.ItemTemplate>
                 </ComboBox>
               </Grid>
-              <TextBlock Text="{Binding RepeatRanges}" Classes="caption" Margin="158,0,0,6" TextWrapping="Wrap" />
+              <TextBlock x:Name="RepeatHint" Text="{Binding RepeatRanges}" Classes="caption" Margin="158,0,0,6" TextWrapping="Wrap" />
             </StackPanel>
           </StackPanel>
         </Border>

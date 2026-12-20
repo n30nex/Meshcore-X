@@ -420,6 +420,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
         var knowsRadio = Core.Db.GetRadios().Count > 0 || Core.IsConnected;
         _radioSetupPending = !knowsRadio && !store.Current.RadioSetupShown;
+        if (OperatingSystem.IsAndroid())
+        {
+            if (!knowsRadio) await ShowConnectDialog();
+            return;
+        }
         if (!showGuide && knowsRadio) return;
         if (showGuide) store.Update(s => s.WelcomeGuideShown ??= false); // seen from now on only once it's finished
 

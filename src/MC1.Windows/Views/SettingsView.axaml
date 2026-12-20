@@ -206,7 +206,7 @@
                 <ToggleSwitch IsChecked="{Binding StartMinimized}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ConnectOnLaunch" Title="{l:T 'Connect to the last radio on start'}"><ToggleSwitch IsChecked="{Binding ConnectOnLaunch}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartupAnimation" Title="{l:T 'Start-up animation'}" ToolTip.Tip="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}">
+              <ctl:SettingRow x:Name="Setting_StartupAnimation" IsVisible="{Binding IsDesktop}" Title="{l:T 'Start-up animation'}" ToolTip.Tip="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <Button Content="{l:T 'Play'}" Command="{Binding PlayStartupAnimationCommand}" />
                   <ToggleSwitch IsChecked="{Binding StartupAnimation}" AutomationProperties.HelpText="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}" />
@@ -237,7 +237,7 @@
         <!-- Workspace -->
         <StackPanel Classes="page" IsVisible="{Binding IsWorkspace}">
           <TextBlock Classes="h2" Text="Workspace" />
-          <TextBlock Classes="pagehint" Text="Changes apply immediately and stay on this PC." />
+          <TextBlock Classes="pagehint" Text="Changes apply immediately and stay on this device." />
           <Border Classes="group">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_AdvancedMode" Title="Advanced mode" Hint="Extra radio and reception details" ToolTip.Tip="Includes battery voltage and packet hashes.">
@@ -415,7 +415,7 @@
           <TextBlock Classes="groupname" Text="Schedule" />
           <Border Classes="group" IsEnabled="{Binding NotificationsEnabled}">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_QuietHours" Title="Quiet hours" Hint="Pause automatic alerts on this PC. Messages still arrive and unread counts keep updating.">
+              <ctl:SettingRow x:Name="Setting_QuietHours" Title="Quiet hours" Hint="Pause automatic alerts on this device. Messages still arrive and unread counts keep updating.">
                 <ToggleSwitch IsChecked="{Binding QuietHoursEnabled}" />
               </ctl:SettingRow>
               <ctl:SettingRow Title="From" Hint="Local time" IsVisible="{Binding QuietHoursEnabled}">
@@ -520,7 +520,7 @@
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_MapTiles" Title="{l:T 'Map tiles'}" Hint="{Binding TileCacheSize}"><Button Content="{l:T 'Clear'}" Command="{Binding ClearTileCacheCommand}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_LinkPreviewImages" Title="{l:T 'Link preview images'}"><Button Content="{l:T 'Clear'}" Command="{Binding ClearLinkPreviewsCommand}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_DataFolder" Title="{l:T 'Data folder'}" Hint="{Binding DataFolder}"><Button Content="{l:T 'Open'}" Command="{Binding OpenDataFolderCommand}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_DataFolder" IsVisible="{Binding IsDesktop}" Title="{l:T 'Data folder'}" Hint="{Binding DataFolder}"><Button Content="{l:T 'Open'}" Command="{Binding OpenDataFolderCommand}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
         </StackPanel>
