@@ -10,7 +10,10 @@
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
           <Border Classes="card" Padding="12,8">
             <StackPanel Spacing="5">
-              <TextBlock Text="A   /   Solid blue" FontWeight="SemiBold"/>
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Border Background="#2563EB" Width="26" Height="4" CornerRadius="2"/>
+                <TextBlock Text="Path A" FontWeight="SemiBold"/>
+              </StackPanel>
               <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival A"
                         ItemsSource="{Binding Choices}" SelectedIndex="{Binding IndexA, Mode=TwoWay}"/>
               <TextBlock Text="{Binding A.Details}" FontSize="13" TextWrapping="Wrap"/>
@@ -18,7 +21,13 @@
           </Border>
           <Border Classes="card" Grid.Column="1" Padding="12,8">
             <StackPanel Spacing="5">
-              <TextBlock Text="B   /   Dashed orange" FontWeight="SemiBold"/>
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <Border Background="#CC5800" Width="11" Height="4" CornerRadius="2"/>
+                  <Border Background="#CC5800" Width="11" Height="4" CornerRadius="2"/>
+                </StackPanel>
+                <TextBlock Text="Path B" FontWeight="SemiBold"/>
+              </StackPanel>
               <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival B"
                         ItemsSource="{Binding Choices}" SelectedIndex="{Binding IndexB, Mode=TwoWay}"/>
               <TextBlock Text="{Binding B.Details}" FontSize="13" TextWrapping="Wrap"/>
@@ -26,13 +35,16 @@
           </Border>
         </Grid>
         <StackPanel Grid.Row="1" Spacing="4" Margin="0,10">
-          <TextBlock Text="{Binding Pair.Summary}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding Pair.Insight}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="16"/>
+          <Grid IsVisible="{Binding Pair.HasCommon}" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <Border Background="#008660" Width="26" Height="5" CornerRadius="2"/>
+            <TextBlock Grid.Column="1" Text="{Binding Pair.Common}" TextWrapping="Wrap" FontWeight="SemiBold"
+                       ToolTip.Tip="Green links connect shared repeaters in the same direction. S numbers identify verified repeaters."/>
+          </Grid>
           <TextBlock Text="{Binding Pair.Split}" TextWrapping="Wrap" />
           <CheckBox IsVisible="{Binding HasEstimates}" IsChecked="{Binding ShowEstimates}"
-                    Content="Show estimated positions for unique local repeater matches"
+                    Content="Show estimated repeater locations"
                     ToolTip.Tip="These unverified candidates never count as shared relays or appear as identified relays in the PNG."/>
-          <TextBlock Classes="hint" TextWrapping="Wrap"
-                     Text="Green links follow the same direction. S numbers mark shared relays with matching full keys. (?) marks missing positions."/>
         </StackPanel>
         <Border Grid.Row="2" CornerRadius="10" ClipToBounds="True" MinHeight="240"
                 Background="{DynamicResource App.SurfaceAlt}" BorderBrush="{DynamicResource App.Border}" BorderThickness="1">
@@ -56,15 +68,26 @@
             <TextBlock Grid.Row="1" Text="B" FontWeight="Bold"/>
             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Pair.PathB}" TextWrapping="Wrap"/>
           </Grid>
-          <TextBlock Classes="hint" TextWrapping="Wrap"
-                     Text="Delays start with the first report. Clocks may differ. SNR and RSSI describe each final hop."/>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Pair.Summary}"/>
+          <TextBlock Classes="hint" TextWrapping="Wrap" Text="(?) Location unavailable  ·  Receiver clocks may differ"/>
           <TextBlock Classes="hint" TextWrapping="Wrap" IsVisible="{Binding !Pair.HasMap}"
                      Text="No verified locations for this pair. Showing the recorded hop order."/>
         </StackPanel>
         <WrapPanel Grid.Row="4">
-          <Button Classes="accent" Click="OpenPreview" Content="Preview Discord PNG" Margin="0,0,6,6"/>
-          <Button Command="{Binding InspectCommand}" Content="Terrain &amp; unknown hops" Margin="0,0,6,6"/>
+          <Button Classes="accent" Command="{Binding ReplayCommand}" AutomationProperties.Name="Replay paths" Margin="0,0,6,6">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{StaticResource Icon.XcanReplay}"/>
+              <TextBlock Text="Replay paths"/>
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding InspectCommand}" AutomationProperties.Name="Terrain and repeaters" Margin="0,0,6,6">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{StaticResource Icon.XcanTerrain}"/>
+              <TextBlock Text="Terrain &amp; repeaters"/>
+            </StackPanel>
+          </Button>
           <Button x:Name="SwitchView" Click="ToggleDiagram" IsVisible="{Binding Pair.HasMap}" Margin="0,0,6,6"/>
+          <Button Click="OpenPreview" Content="Export PNG…" Margin="0,0,6,6"/>
         </WrapPanel>
       </Grid>
     </ScrollViewer>

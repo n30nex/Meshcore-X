@@ -24,19 +24,9 @@ public static class RegionalMapTools
             return;
         }
         if (!await BeaconViewModel.EnsureRegionAsync()) return;
-        var vm = new BeaconViewModel(contact) { Standalone = true };
-        await ShowDetailAsync(vm, contact.DisplayName, vm.RefreshCommand.ExecuteAsync(null));
+        await ContactProfile.OpenAsync(contact, loadBeacon: true);
     }
 
-    internal static Task InspectAsync(BeaconNode node, string region)
-    {
-        var vm = new BeaconViewModel(null, new BeaconService(region)) { Standalone = true };
-        return ShowDetailAsync(vm, node.Name, vm.InspectAsync(node));
-    }
-
-    private static async Task ShowDetailAsync(BeaconViewModel vm, string name, Task load)
-    {
-        try { await AppHost.Dialogs.ShowDialog(vm, $"{name} · {vm.RegionLabel} · Repeater intelligence", 780, 690); }
-        finally { vm.Cancel(); await load; }
-    }
+    internal static Task InspectAsync(BeaconNode node, string region) =>
+        ContactProfile.OpenRegionalAsync(node, region);
 }

@@ -10,6 +10,8 @@
         WindowStartupLocation="CenterScreen">
   <!-- The shell (rebuilt when the language changes); overlays and the start-up animation are added on top. -->
   <Grid x:Name="Root">
-    <views:ShellView />
+    <LayoutTransformControl x:Name="WorkspaceScale">
+      <views:ShellView />
+    </LayoutTransformControl>
   </Grid>
 </Window>

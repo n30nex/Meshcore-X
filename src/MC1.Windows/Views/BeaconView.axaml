@@ -7,7 +7,7 @@
     <StackPanel Margin="{Binding Inset}" Spacing="9">
       <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
         <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-          <TextBlock Classes="h2" Text="{Binding Title}" />
+          <TextBlock Classes="h3" Text="{Binding Title}" Foreground="{DynamicResource App.Beacon}" TextWrapping="Wrap" />
           <TextBlock Classes="hint" Text="Compare adverts by full public key on live.meshcore.ca." TextWrapping="Wrap" />
         </StackPanel>
         <Button Grid.Column="1" Content="Load Beacon" Classes="accent" Command="{Binding RefreshCommand}" IsVisible="{Binding !Opened}" VerticalAlignment="Center" />

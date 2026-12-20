@@ -87,6 +87,7 @@ public sealed partial class MapViewModel : ViewModelBase
     /// <summary>Provided by the view: the area inside the offline-download frame.</summary>
     public Func<GeoBounds>? SelectionArea { get; set; }
     public Func<(double Width, double Height)>? ViewportSize { get; set; }
+    public Func<(double Width, double Height)>? ToolbarSize { get; set; }
 
     [ObservableProperty] private double _centerLatitude;
     [ObservableProperty] private double _centerLongitude;
@@ -106,6 +107,7 @@ public sealed partial class MapViewModel : ViewModelBase
 
     // selection panel
     [ObservableProperty] private bool _hasSelection;
+    [ObservableProperty] private bool _selectionToolsOpen;
     [ObservableProperty] private string _selName = "";
     [ObservableProperty] private string _selType = "";
     [ObservableProperty] private string _selDetail = "";
@@ -195,9 +197,10 @@ public sealed partial class MapViewModel : ViewModelBase
 
     private bool _shownOnce;
 
-    public void OnShown()
+    public void OnShown(bool fromChat = false)
     {
         _active = true;
+        ShowReturnToChat = fromChat && _main.Chats.Active != null;
         UpdateFilterClock();
         UpdateFeeds();
         Reload();
@@ -218,6 +221,12 @@ public sealed partial class MapViewModel : ViewModelBase
 
     public void Reload()
     {
+        if (HasPath && _pathRadio != Core.RadioId)
+        {
+            ResetPath();
+            ShowReturnToChat = false;
+            LayersChanged();
+        }
         var list = new List<MapMarker>();
         var contacts = Core.Contacts.GetAll();
         var now = DateTimeOffset.UtcNow;
@@ -282,6 +291,11 @@ public sealed partial class MapViewModel : ViewModelBase
         ComposeLayers();
     }
 
+    partial void OnSelectedMarkerChanging(MapMarker? oldValue, MapMarker? newValue)
+    {
+        if (newValue?.Id != oldValue?.Id) SelectionToolsOpen = false;
+    }
+
     partial void OnSelectedMarkerChanged(MapMarker? value)
     {
         HasSelection = value is not null;
@@ -291,7 +305,9 @@ public sealed partial class MapViewModel : ViewModelBase
         SelCanMessage = value?.Tag is ContactRecord { ContactType: ContactType.Chat or ContactType.Room or ContactType.Sensor };
         SelCanManage = value?.Tag is ContactRecord { ContactType: ContactType.Repeater or ContactType.Room or ContactType.Sensor };
         if (value is null) return;
-        SelName = value.Label;
+        // A co-located hop has no drawn label, but still needs a title when selected.
+        SelName = value.Label.Length > 0 ? value.Label :
+            _pathMarkers.FirstOrDefault(h => h.Id == value.Id)?.Label ?? L.T("Location");
         SelCoords = Formatters.Coordinates(value.Latitude, value.Longitude);
         var distance = DistanceFromSelf(value.Latitude, value.Longitude);
         switch (value.Tag)
@@ -327,6 +343,7 @@ public sealed partial class MapViewModel : ViewModelBase
 
     public void CenterOn(double lat, double lon, double zoom, string label)
     {
+        if (!IsExplore) SelectPreset(MapPreset.Explore);
         _pin = new MapMarker { Id = "pin", Latitude = lat, Longitude = lon, Label = label, Kind = MapMarkerKind.Pin, Color = "#E5484D" };
         Reload();
         CenterLatitude = lat;
@@ -380,7 +397,7 @@ public sealed partial class MapViewModel : ViewModelBase
         }
         if (SelfLocation is { } me) points.Add(me);
         FinishSegment();
-        HasPath = true;
+        FocusPath();
         PathSummary = L.Plural(hops.Count, "{0} hop", "{0} hops") + (unresolved > 0 ? " · " + L.F("{0} without a known location", unresolved) : "");
         Reload();
         if (points.Count > 0) FitPoints(points);
@@ -397,7 +414,7 @@ public sealed partial class MapViewModel : ViewModelBase
         ];
         Lines.Clear();
         Lines.Add(new MapPolyline { Points = [(a.Lat, a.Lon), (b.Lat, b.Lon)], Color = "#E5484D", Thickness = 3, Dashed = true });
-        HasPath = true;
+        FocusPath();
         PathSummary = $"{a.Label} → {b.Label} · {Formatters.Distance(RfCalculator.Distance(a.Lat, a.Lon, b.Lat, b.Lon))}";
         Reload();
         FitPoints([(a.Lat, a.Lon), (b.Lat, b.Lon)]);
@@ -406,13 +423,32 @@ public sealed partial class MapViewModel : ViewModelBase
     [RelayCommand]
     private void ClearPath()
     {
+        ResetPath();
+        LayersChanged();
+        Reload();
+    }
+
+    private string? _pathRadio;
+    private void FocusPath()
+    {
+        _pathRadio = Core.RadioId;
+        _pin = null;
+        SelectedMarker = null;
+        IsDownloadPanelOpen = false;
+        LayersOpen = false;
+        HasPath = true;
+        SetActivityLayers(MapPreset.Paths);
+    }
+
+    private void ResetPath()
+    {
+        _pathRadio = null;
         _pathForInspection = null;
         _pathMarkers.Clear();
         Lines.Clear();
         HasPath = false;
         PathSummary = null;
         _pin = null;
-        Reload();
     }
 
     internal void FitPoints(IReadOnlyCollection<(double Lat, double Lon)> pts)
@@ -437,19 +473,32 @@ public sealed partial class MapViewModel : ViewModelBase
         var west = pts.Min(p => p.Lon);
         var east = pts.Max(p => p.Lon);
         var (w, h) = ViewportSize?.Invoke() is { Width: > 0, Height: > 0 } size ? size : (900d, 600d);
-        // Centre the bounds in the space between the layer panel and zoom controls.
-        var left = LayersOpen && !IsDownloadPanelOpen ? Math.Min(324, w * .52) : 0;
-        var right = left > 0 ? 68 : 0;
-        Zoom = pts.Count == 1 ? 13 : Math.Min(15, MapMath.FitZoom(north, south, west, east, w - left - right, h, 56));
+        // Use the larger of the spaces beside or below the tools. On narrow
+        // windows a tall Layers pane should not push a short route behind it.
+        var tools = ToolbarSize?.Invoke() ?? (Width: 342d, Height: 168d);
+        double right = 70, left = 0, top = 0;
+        if (!IsDownloadPanelOpen)
+        {
+            var side = Math.Min(w - right - 145, Math.Max(0, tools.Width + 14));
+            var below = Math.Min(h - 145, Math.Max(0, tools.Height + 14));
+            if (tools.Height + 14 <= below && (w - right) * (h - below) > (w - right - side) * h)
+                top = below;
+            else left = Math.Max(0, side);
+        }
+        Zoom = pts.Count == 1 ? 13 : Math.Min(15, MapMath.FitZoom(north, south, west, east, w - left - right, h - top, 56));
         var (x0, y0) = MapMath.ToPixel(north, west, Zoom);
         var (x1, y1) = MapMath.ToPixel(south, east, Zoom);
-        var center = MapMath.FromPixel((x0 + x1 - left + right) / 2, (y0 + y1) / 2, Zoom);
+        var center = MapMath.FromPixel((x0 + x1 - left + right) / 2, (y0 + y1 - top) / 2, Zoom);
         CenterLatitude = center.Lat;
         CenterLongitude = Math.Clamp(center.Lon, -180, 180);
     }
 
     [RelayCommand]
-    private void FitAll() => FitPoints(Markers.Select(m => (m.Latitude, m.Longitude)).ToList());
+    private void FitAll()
+    {
+        if (!IsExplore && !ShowOtherNodes) ShowOtherNodes = true;
+        FitPoints(Markers.Select(m => (m.Latitude, m.Longitude)).ToList());
+    }
 
     [RelayCommand]
     private void CenterOnMe()
@@ -467,6 +516,7 @@ public sealed partial class MapViewModel : ViewModelBase
     [RelayCommand] private void ZoomOut() => Zoom = Math.Max(1, Math.Round(Zoom) - 1);
     [RelayCommand] private void SetLayer(string id) => LayerId = id;
     [RelayCommand] private void CloseSelection() => SelectedMarker = null;
+    [RelayCommand] private void ToggleSelectionTools() => SelectionToolsOpen = !SelectionToolsOpen;
 
     [RelayCommand]
     private void RunSearch()
@@ -474,6 +524,11 @@ public sealed partial class MapViewModel : ViewModelBase
         var q = Search.Trim();
         if (q.Length == 0) return;
         var hit = Markers.FirstOrDefault(m => m.Label.Contains(q, StringComparison.OrdinalIgnoreCase));
+        if (hit == null && _baseMarkers.Any(m => m.Label.Contains(q, StringComparison.OrdinalIgnoreCase)))
+        {
+            ShowOtherNodes = true;
+            hit = Markers.FirstOrDefault(m => m.Label.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
         if (hit is null) { _main.ShowToast(L.T("Not found"), L.F("No node named \"{0}\" has a location.", q)); return; }
         CenterLatitude = hit.Latitude;
         CenterLongitude = hit.Longitude;
@@ -564,7 +619,7 @@ public sealed partial class MapViewModel : ViewModelBase
     {
         if (SelectedMarker is not { } m) return;
         _main.Navigate(Page.Tools);
-        _main.Tools.OpenLineOfSight(SelfLocation, (m.Latitude, m.Longitude), m.Label);
+        _main.Tools.OpenLineOfSight(SelfLocation, (m.Latitude, m.Longitude), SelName);
     }
 
     [RelayCommand]

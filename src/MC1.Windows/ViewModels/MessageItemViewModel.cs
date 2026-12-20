@@ -37,6 +37,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public bool IsOutgoing { get; private set; }
     public string? SenderName { get; private set; }
     public string SenderDisplay { get; private set; } = "";
+    public string SenderInitials => Formatters.Initials(SenderDisplay);
     public string SenderColor { get; private set; } = "#2463EB";
     public string SenderKey { get; private set; } = "";
     public bool CanShowSender { get; private set; }

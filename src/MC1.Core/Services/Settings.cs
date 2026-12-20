@@ -223,6 +223,13 @@ public sealed class SettingsStore
         _path = path;
         IsFirstRun = !File.Exists(path);
         Current = Load();
+#if XCAN_15_PREVIEW
+        if (IsFirstRun)
+        {
+            Current.ChatFontSize = 15;
+            Current.BubbleSpacing = 10;
+        }
+#endif
     }
 
     public AppSettings Current { get; private set; }
@@ -327,7 +334,9 @@ public sealed class SecretStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_MAP_LAB
+#if XCAN_15_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-15Preview";
+#elif XCAN_MAP_LAB
     public const string ProfileName = "MeshCore-XCAN-MapLab";
 #elif XCAN_WORKSPACE_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-WorkspacePreview";

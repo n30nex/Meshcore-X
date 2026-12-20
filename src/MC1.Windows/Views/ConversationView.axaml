@@ -37,19 +37,19 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.reception.matched">
-      <Setter Property="Background" Value="#123D64" />
-      <Setter Property="Foreground" Value="#BCE6FF" />
+      <Setter Property="Background" Value="{DynamicResource App.BeaconTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource App.Beacon}" />
     </Style>
     <Style Selector="Button.reception.local">
-      <Setter Property="Background" Value="#4D3713" />
-      <Setter Property="Foreground" Value="#FFE29D" />
+      <Setter Property="Background" Value="{DynamicResource App.LocalTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource App.Local}" />
     </Style>
     <Style Selector="Button.reception:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource App.Accent}" />
       <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="Border.bubble.highlight">
-      <Setter Property="BoxShadow" Value="0 0 0 2 #47BADD" />
+      <Setter Property="BoxShadow" Value="0 0 0 2 #40C8B4" />
     </Style>
   </UserControl.Styles>
   <Grid x:Name="Workspace" ColumnDefinitions="*,0,0" RowDefinitions="*,0">
@@ -77,8 +77,9 @@
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
           <Button Classes="accent" Content="{l:T 'Sign in'}" Margin="0,0,6,0" IsVisible="{Binding IsRoom}" IsEnabled="{Binding !IsRoomSignedIn}"
                   Command="{Binding SignInToRoomCommand}" />
-          <Button Classes="icon" ToolTip.Tip="{l:T 'Background &amp; colours'}" Command="{Binding CustomizeAppearanceCommand}">
-            <PathIcon Data="{StaticResource Icon.PaletteOutline}" />
+          <Button Classes="icon" IsVisible="{Binding IsBeaconChannel}" IsEnabled="{Binding !BeaconBusy}"
+                  ToolTip.Tip="{Binding BeaconStatus}" AutomationProperties.Name="Refresh Beacon" Command="{Binding RefreshBeaconCommand}">
+            <PathIcon Data="{StaticResource Icon.XcanRefresh}" Foreground="{DynamicResource App.Beacon}" />
           </Button>
           <Button Classes="icon" ToolTip.Tip="{l:T 'Details'}" Command="{Binding OpenInfoCommand}">
             <PathIcon Data="{StaticResource Icon.InformationOutline}" />
@@ -88,6 +89,9 @@
             <Button.Flyout>
               <MenuFlyout>
                 <MenuItem Header="{l:T 'Conversation details'}" Command="{Binding OpenInfoCommand}" />
+                <MenuItem Header="Latest Beacon report" Command="{Binding CompareBeaconCommand}"
+                          CommandParameter="{Binding LatestBeaconMatch}" IsVisible="{Binding HasBeaconMatch}"/>
+                <MenuItem Header="Compare local paths" Command="{Binding FindLocalPairCommand}" IsVisible="{Binding HasLocalPair}"/>
                 <MenuItem Header="Radio details" ToggleType="CheckBox" IsChecked="{Binding AdvancedMode, Mode=TwoWay}"
                           ToolTip.Tip="Show signal strength, hops, repeats and advanced details throughout the app" />
                 <MenuItem Header="{l:T 'Pin'}" Command="{Binding TogglePinCommand}" IsVisible="{Binding !IsPinned}">
@@ -112,8 +116,14 @@
       </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Top" IsVisible="{Binding IsBeaconChannel}" Background="{DynamicResource App.Surface}"
+    <Border DockPanel.Dock="Top" Background="{DynamicResource App.Surface}"
             BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1" Padding="16,5">
+      <Border.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="IsBeaconChannel"/>
+          <Binding Path="AdvancedMode"/>
+        </MultiBinding>
+      </Border.IsVisible>
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
         <Button Classes="link" Command="{Binding ChooseBeaconRegionCommand}" ToolTip.Tip="Change Beacon region"
                 AutomationProperties.Name="Change Beacon region" VerticalAlignment="Center">
@@ -369,8 +379,23 @@
                       </ContextMenu>
                     </Grid.ContextMenu>
 
-                    <StackPanel Spacing="2" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
-                      <TextBlock Classes="sender" Text="{Binding SenderDisplay}" FontSize="13" FontWeight="SemiBold" Margin="10,6,0,0" HorizontalAlignment="Left">
+                    <Grid ColumnDefinitions="Auto,*">
+                    <Panel Width="40" IsVisible="{Binding CanShowSender}" VerticalAlignment="Top">
+                      <Border Width="31" Height="31" CornerRadius="16" Margin="0,2,9,0"
+                              IsVisible="{Binding ShowSender}" Background="{DynamicResource App.Chip}">
+                        <TextBlock Text="{Binding SenderInitials}" FontWeight="SemiBold" FontSize="11"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <TextBlock.Foreground>
+                            <MultiBinding Converter="{x:Static conv:SenderBrushConverter.Instance}">
+                              <Binding Path="SenderColor"/>
+                              <Binding Path="$self.ActualThemeVariant"/>
+                            </MultiBinding>
+                          </TextBlock.Foreground>
+                        </TextBlock>
+                      </Border>
+                    </Panel>
+                    <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
+                      <TextBlock Classes="sender" Text="{Binding SenderDisplay}" FontSize="13" FontWeight="SemiBold" Margin="2,3,0,0" HorizontalAlignment="Left">
                         <TextBlock.Foreground>
                           <MultiBinding Converter="{x:Static conv:SenderBrushConverter.Instance}">
                             <Binding Path="SenderColor"/>
@@ -421,14 +446,17 @@
                             <ctl:MapControl IsInteractive="False" ShowAttribution="False" Zoom="13" CenterLatitude="{Binding MapLat, Mode=OneWay}"
                                             CenterLongitude="{Binding MapLon, Mode=OneWay}" Markers="{Binding MapMarkers}" />
                           </Border>
-                          <!-- Footer -->
-                          <WrapPanel HorizontalAlignment="Right">
+                        </StackPanel>
+                      </Border>
+                      <Border Classes="underpill" CornerRadius="9" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
+                          <WrapPanel>
                             <Button Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
                                     Command="{Binding Conversation.CompareBeaconCommand}" CommandParameter="{Binding}"
                                     IsVisible="{Binding ShowReceptionBadge}" Margin="0,0,6,0"
                                     ToolTip.Tip="{Binding ReceptionBadge.Hint}" AutomationProperties.Name="{Binding ReceptionBadge.AccessibleName}">
                               <StackPanel Orientation="Horizontal" Spacing="5">
-                                <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Broadcast}" Foreground="{Binding $parent[Button].Foreground}" />
+                                <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanBeacon}" IsVisible="{Binding !ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
+                                <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                                 <TextBlock Text="{Binding ReceptionBadge.Label}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}" />
                               </StackPanel>
                             </Button>
@@ -454,11 +482,10 @@
                               </StackPanel>
                             </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" FontSize="11" Margin="4,0" Opacity="0.85" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" FontSize="11" Margin="4,0" Foreground="{DynamicResource App.TextSecondary}" VerticalAlignment="Center"/>
                             <PathIcon Classes="tiny" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" IsVisible="{Binding IsOutgoing}"
                                       ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding StatusText}" />
                           </WrapPanel>
-                        </StackPanel>
                       </Border>
                       <!-- Reactions -->
                       <ItemsControl ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}" Margin="6,0"
@@ -483,6 +510,7 @@
                       </Border>
                     </StackPanel>
 
+                    </Grid>
                     <!-- Hover actions -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0" Spacing="0"
                                 IsVisible="{Binding #Row.IsPointerOver}">
@@ -540,10 +568,8 @@
   <Border x:Name="Inspector" Grid.Column="2" Background="{DynamicResource App.Surface}" BorderBrush="{DynamicResource App.Border}"
           BorderThickness="0,1,0,0" IsVisible="{Binding InspectionOpen}" ClipToBounds="True">
     <DockPanel>
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="14,8,10,4">
-        <TextBlock Classes="h3" Text="Reception" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <CheckBox Grid.Column="1" Content="Details" FontSize="12" Margin="4,0,6,0" IsChecked="{Binding AdvancedMode, Mode=TwoWay}"
-                  ToolTip.Tip="Show signal strength, hops, repeats and advanced details throughout the app"/>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="18,10,12,6">
+        <TextBlock Classes="h2" Text="Reception" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         <Button Grid.Column="2" Classes="icon" Command="{Binding CloseInspectionCommand}" AutomationProperties.Name="Close reception panel" ToolTip.Tip="Close reception panel (Esc)">
           <PathIcon Data="{StaticResource Icon.Close}"/>
         </Button>

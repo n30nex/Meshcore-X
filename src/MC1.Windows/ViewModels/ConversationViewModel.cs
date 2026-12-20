@@ -16,6 +16,21 @@ public sealed partial class ConversationViewModel : ViewModelBase
 {
     private const int PageSize = 200;
     private readonly MainWindowViewModel _main;
+    private readonly string _radioId;
+    private (string, string, string) ReadingKey => (_radioId, Key, Channel?.Id ?? "");
+    internal event Action? LeavingChat;
+    internal event Action? ReadingRestored;
+    internal ChatsViewModel.ReadingPosition? ReadingPosition =>
+        _main?.Chats?.ReadingPositions.TryGetValue(ReadingKey, out var position) == true ? position : null;
+
+    internal void RememberPosition(ChatsViewModel.ReadingPosition? position)
+    {
+        if (_retired || !_open || _main?.Chats?.ReadingPositions is not { } positions) return;
+        positions.Remove(ReadingKey);
+        if (position is null) return;
+        if (positions.Count >= 64) positions.Remove(positions.Keys.First());
+        positions[ReadingKey] = position.Value;
+    }
     private readonly Debouncer _reload;
     private int _limit = PageSize;
     private bool _active;
@@ -24,6 +39,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private ConversationViewModel(string key, ConversationKind kind, MainWindowViewModel main)
     {
         Key = key;
+        _radioId = Core.RadioId ?? "";
         Kind = kind;
         _main = main;
         _reload = new Debouncer(TimeSpan.FromMilliseconds(60), LoadMessages);
@@ -42,6 +58,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
             vm = new ConversationViewModel(key, ConversationKind.Room, main) { Room = r };
         vm?.RefreshHeader();
         vm?.RefreshAppearance();
+        if (vm?.ReadingPosition is { } saved && Core.Messages.UnreadCount(key) == 0)
+            vm._limit = Math.Clamp(saved.Depth + 10, PageSize, MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth);
         vm?.LoadMessages();
         vm?.LoadDraft();
         return vm;
@@ -182,6 +200,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     public void Deactivate()
     {
+        LeavingChat?.Invoke();
         SaveDraft();
         // A later debounced save from this (closed) chat must not overwrite what a newer view of it saves.
         _retired = true;
@@ -205,6 +224,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     public void SetOpen(bool open)
     {
+        bool returning = open && !_open;
+        if (_open && !open) LeavingChat?.Invoke();
         _open = open;
         if (open) ScheduleBeacon();
         else StopBeacon();
@@ -213,6 +234,12 @@ public sealed partial class ConversationViewModel : ViewModelBase
         // Coming back to the chat (window restored, page shown): place the "New messages" line above what arrived
         // meanwhile, then count it as read.
         if (open && _active && !_unreadHeld && Core.Messages.UnreadCount(Key) > 0) LoadMessages();
+        else if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
+        {
+            if (saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
+                _ = InspectMessage(selected, InspectionAction.Paths);
+            ReadingRestored?.Invoke();
+        }
     }
 
     private bool _open;

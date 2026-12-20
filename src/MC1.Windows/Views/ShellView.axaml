@@ -7,36 +7,52 @@
              x:DataType="vm:MainWindowViewModel">
   <!-- The app's content: navigation rail, the current page, status bar and toasts. Rebuilt when the language changes. -->
   <Grid>
-  <DockPanel IsEnabled="{Binding !Search.IsOpen}">
-    <Grid DockPanel.Dock="Top" Height="54" Background="#0A151C" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
-      <Image Source="/Assets/Xcan.png" Width="34" Height="34" Margin="18,0,10,0"/>
-      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-        <TextBlock Text="MeshCore-XCAN" FontWeight="Bold" FontSize="17" Foreground="#EFFFF7"/>
-        <TextBlock Text="CANADAVERSE" Foreground="#71DFED" FontSize="10" LetterSpacing="1.8"/>
-      </StackPanel>
-      <Button Grid.Column="2" Command="{Binding Search.ShowCommand}" Background="#13262F" BorderBrush="#355763"
-              CornerRadius="7" Padding="10,6" MinHeight="34" Margin="8,0,12,0" VerticalAlignment="Center"
-              AutomationProperties.Name="{l:T 'Search'}"
-              ToolTip.Tip="Search contacts, repeaters, channels, messages and settings (Ctrl+K)">
-        <StackPanel Orientation="Horizontal" Spacing="9">
-          <PathIcon Data="{StaticResource Icon.Magnify}" Classes="small" Foreground="#71DFED" />
-          <TextBlock Text="{l:T 'Search'}" Foreground="#DCF9F2"/>
-          <TextBlock Text="Ctrl+K" Foreground="#A7BEC7" FontSize="12" VerticalAlignment="Center"/>
+  <DockPanel>
+    <DockPanel.IsEnabled>
+      <MultiBinding Converter="{x:Static BoolConverters.And}">
+        <Binding Path="!Search.IsOpen"/><Binding Path="!ConnectionOpen"/>
+      </MultiBinding>
+    </DockPanel.IsEnabled>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource App.SurfaceAlt}"
+            BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1">
+      <Grid Height="58" Margin="16,0" ColumnDefinitions="Auto,*,Auto,Auto">
+        <Image Source="/Assets/Xcan.png" Width="33" Height="33" Margin="0,0,10,0"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="MeshCore-XCAN" FontWeight="SemiBold" FontSize="17" Foreground="{DynamicResource App.Text}"/>
+          <Border x:Name="VersionTag" Classes="chip" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ProductCaption}" Classes="caption" FontSize="11"/>
+          </Border>
         </StackPanel>
-      </Button>
-      <Button x:Name="Browse" Grid.Column="3" Content="{l:T 'Repeaters'}" Classes="link"
-              ToolTip.Tip="{l:T 'Browse regional repeaters'}" AutomationProperties.Name="{l:T 'Browse regional repeaters'}"
-              Foreground="#CEDEE5" Command="{Binding BrowseRegionCommand}" MinHeight="34" Padding="8,4" Margin="0,0,12,0" VerticalAlignment="Center"/>
-      <Button Grid.Column="4" Background="#17313B" BorderBrush="#355763" CornerRadius="7" Padding="12,6"
-              VerticalAlignment="Center" MinHeight="34" Margin="0,0,16,0" Command="{Binding ChangeRegionCommand}" ToolTip.Tip="{l:T 'Choose your Beacon region'}">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" Foreground="#B2F678"/>
-          <TextBlock Text="{Binding RegionLabel}" Foreground="#DCF9F2" FontWeight="SemiBold"/>
-          <PathIcon Classes="tiny" Data="{StaticResource Icon.ChevronRight}" Foreground="#71DFED"/>
-        </StackPanel>
-      </Button>
-      <Border Grid.ColumnSpan="5" VerticalAlignment="Bottom" Height="1" Classes="spectrum"/>
-    </Grid>
+        <Button Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="row" Padding="10,6"
+                Margin="4,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Search'}"
+                ToolTip.Tip="Search messages, stations, channels and settings (Ctrl+K)">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Data="{StaticResource Icon.Magnify}" Classes="small" Foreground="{DynamicResource App.TextSecondary}"/>
+            <TextBlock x:Name="SearchHint" Text="Ctrl+K" Classes="caption"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="ConnectionButton" Grid.Column="3" CornerRadius="10" Padding="12,8" MinHeight="36"
+                Background="{DynamicResource App.Surface}" BorderBrush="{DynamicResource App.Border}"
+                Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="Radio and Beacon"
+                ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <Panel VerticalAlignment="Center">
+              <Ellipse Width="8" Height="8" Fill="{DynamicResource App.TextTertiary}"/>
+              <Ellipse Width="8" Height="8" Fill="{DynamicResource App.Success}" IsVisible="{Binding RadioReady}"/>
+              <Ellipse Width="8" Height="8" Fill="{DynamicResource App.Warning}" IsVisible="{Binding NeedsAttention}"/>
+            </Panel>
+            <TextBlock MaxWidth="159" Text="{Binding ConnectionSummary}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+            <StackPanel x:Name="HeaderBattery">
+              <TextBlock Text="{Binding BatteryText}" Classes="caption" IsVisible="{Binding HasBattery}" ToolTip.Tip="{Binding BatteryHint}"/>
+            </StackPanel>
+            <Border Width="1" Background="{DynamicResource App.Border}" Margin="2,1"/>
+            <PathIcon Classes="small" Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
+            <TextBlock Text="{Binding RegionCode}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <PathIcon Classes="tiny" Data="{StaticResource Icon.ChevronDown}" Foreground="{DynamicResource App.TextSecondary}"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
     <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*">
 
     <!-- Navigation rail (can be minimised to a slim icon strip) -->
@@ -49,16 +65,6 @@
             <PathIcon Classes="small" Data="{Binding NavToggleIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.TextSecondary}" />
           </Button>
         </StackPanel>
-        <Button x:Name="LinkButton" DockPanel.Dock="Bottom" Classes="icon" HorizontalAlignment="Center" Margin="0,0,0,14"
-                Command="{Binding ConnectOrDisconnectCommand}"
-                ToolTip.Tip="{Binding StatusText}">
-          <Grid>
-            <PathIcon Classes="large" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}"
-                      Foreground="{DynamicResource App.TextSecondary}" />
-            <Ellipse Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                     Fill="{DynamicResource App.Success}" IsVisible="{Binding IsConnected}" />
-          </Grid>
-        </Button>
         <ListBox Classes="navrail" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NavItem">
@@ -85,46 +91,8 @@
     <!-- CoreScope keeps its own area once opened, hidden while other pages show, so its page isn't reloaded -->
     <ContentControl Grid.Row="0" Grid.Column="1" Content="{Binding CoreScopePage}" IsVisible="{Binding IsCoreScopeShown}" />
 
-    <!-- Status bar -->
-    <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource App.Surface}" BorderBrush="{DynamicResource App.Border}"
-            BorderThickness="0,1,0,0" Padding="12,5">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}">
-          <PathIcon Classes="small" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.TextSecondary}" />
-          <TextBlock Grid.Column="1" Classes="caption" TextTrimming="CharacterEllipsis">
-            <Run Text="{Binding RadioName}" FontWeight="SemiBold" /><Run Text="  ·  " /><Run Text="{Binding StatusText}" />
-          </TextBlock>
-        </Grid>
-        <ProgressBar Grid.Column="1" Height="4" Width="70" VerticalAlignment="Center"
-                     IsVisible="{Binding IsSyncing}" IsIndeterminate="{Binding SyncIndeterminate}" Value="{Binding SyncProgress}" />
-        <Button Grid.Column="2" Classes="link" IsVisible="{Binding ContactsFull}" Command="{Binding OpenRadioPageCommand}"
-                ToolTip.Tip="{l:T 'The radio\'s contact table is full. Remove contacts or enable \'overwrite oldest\' in auto-add settings.'}">
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <PathIcon Classes="small" Data="{StaticResource Icon.AlertOutline}" Foreground="{DynamicResource App.Warning}" />
-            <TextBlock Classes="caption" Text="{l:T 'Contacts full'}" Foreground="{DynamicResource App.Warning}" />
-          </StackPanel>
-        </Button>
-        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasBattery}" VerticalAlignment="Center"
-                    ToolTip.Tip="{Binding BatteryHint}">
-          <PathIcon Classes="small" Data="{Binding BatteryIcon, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.TextSecondary}" />
-          <TextBlock Classes="caption" Text="{Binding BatteryText}" />
-        </StackPanel>
-        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" ToolTip.Tip="{Binding SyncHint}">
-          <PathIcon Classes="small" Data="{StaticResource Icon.Sync}" Foreground="{DynamicResource App.TextSecondary}" />
-          <TextBlock x:Name="SyncLabel" Classes="caption" Text="{Binding SyncAge}"/>
-        </StackPanel>
-        <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" ToolTip.Tip="{Binding BeaconHint}">
-          <PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" Foreground="{DynamicResource App.Accent}" IsVisible="{Binding !BeaconError}"/>
-          <PathIcon Classes="small" Data="{StaticResource Icon.AlertOutline}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding BeaconError}"/>
-          <TextBlock Classes="caption" Text="{Binding BeaconHealth}"/>
-        </StackPanel>
-        <Button Grid.Column="6" Content="Reconnect" Classes="accent" IsVisible="{Binding CanReconnect}" Command="{Binding ReconnectCommand}"
-                ToolTip.Tip="{Binding ReconnectHint}" Padding="12,3" FontSize="12" />
-        <Button Grid.Column="7" Content="{Binding ConnectButtonText}" Command="{Binding ConnectOrDisconnectCommand}" Padding="12,3" FontSize="12"
-                ToolTip.Tip="Connect to a radio, disconnect, or cancel automatic reconnection" />
-      </Grid>
-    </Border>
-
+    <ProgressBar Grid.Row="1" Grid.Column="1" Height="3" IsVisible="{Binding IsSyncing}"
+                 IsIndeterminate="{Binding SyncIndeterminate}" Value="{Binding SyncProgress}"/>
     <!-- Toasts -->
     <ItemsControl Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                   Margin="0,0,20,80" Width="340" ZIndex="10">
@@ -142,6 +110,77 @@
     </ItemsControl>
     </Grid>
   </DockPanel>
+  <Grid x:Name="ConnectionLayer" IsVisible="{Binding ConnectionOpen}" KeyboardNavigation.TabNavigation="Cycle">
+    <Border Background="#48050E19" PointerPressed="DismissConnection"/>
+    <Border Width="364" HorizontalAlignment="Right" Margin="8,54,14,14" VerticalAlignment="Top" Padding="16"
+            Classes="card" CornerRadius="14" BoxShadow="0 12 38 0 #48000000">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="h2" Text="Radio and Beacon" VerticalAlignment="Center"/>
+            <Button x:Name="ClosePanel" Classes="icon" Command="{Binding CloseConnectionCommand}" Grid.Column="1"
+                    ToolTip.Tip="Close (Esc)" AutomationProperties.Name="Close connection panel">
+              <PathIcon Data="{StaticResource Icon.Close}" Classes="small"/>
+            </Button>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="3">
+              <TextBlock Text="{Binding RadioName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Classes="caption" Text="{Binding StatusText}" TextWrapping="Wrap"/>
+              <TextBlock Classes="caption" Text="{Binding SyncAge}" ToolTip.Tip="{Binding SyncHint}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasBattery}" VerticalAlignment="Top" ToolTip.Tip="{Binding BatteryHint}">
+              <PathIcon Classes="small" Data="{Binding BatteryIcon, Converter={x:Static conv:IconConverter.Instance}}"/>
+              <TextBlock Text="{Binding BatteryText}" FontSize="13"/>
+            </StackPanel>
+          </Grid>
+          <ProgressBar Height="4" IsVisible="{Binding IsSyncing}" IsIndeterminate="{Binding SyncIndeterminate}" Value="{Binding SyncProgress}"/>
+          <WrapPanel>
+            <Button Content="Reconnect" Classes="accent" IsVisible="{Binding CanReconnect}" Command="{Binding ReconnectCommand}" Margin="0,0,8,0"
+                    ToolTip.Tip="{Binding ReconnectHint}" Click="ConnectionAction"/>
+            <Button Content="{Binding ConnectButtonText}" Command="{Binding ConnectOrDisconnectCommand}" Click="ConnectionAction"/>
+          </WrapPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding RadioReady}">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <PathIcon Classes="small" Data="{StaticResource Icon.XcanClock}" Foreground="{DynamicResource App.Local}"/>
+                <TextBlock Text="Radio clock" FontWeight="SemiBold"/>
+              </StackPanel>
+              <TextBlock Classes="caption" Text="{Binding ClockSummary}" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Button Classes="link" Grid.Column="1" Content="Sync clock" Command="{Binding SyncPanelClockCommand}" VerticalAlignment="Center"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding BuzzerAvailable}">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
+                        ToolTip.Tip="Controls the T1000-E hardware tone. Connected alerts depend on its firmware.">
+              <PathIcon Classes="small" Data="{StaticResource Icon.XcanBuzzer}" Foreground="{DynamicResource App.Local}"/>
+              <TextBlock Text="{Binding BuzzerLabel}"/>
+            </StackPanel>
+            <Button Classes="link" Grid.Column="1" Content="{Binding BuzzerAction}" IsEnabled="{Binding !BuzzerBusy}" Command="{Binding ChangeBuzzerCommand}"/>
+          </Grid>
+          <Button Classes="link" HorizontalAlignment="Left" Command="{Binding OpenRadioPageCommand}" Click="ConnectionAction">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Classes="small" Data="{StaticResource Icon.XcanRadio}" Foreground="{DynamicResource App.Local}"/>
+              <TextBlock Text="Radio settings"/>
+              <TextBlock Text="Contacts full" Foreground="{DynamicResource App.StatusAlert}" IsVisible="{Binding ContactsFull}"/>
+            </StackPanel>
+          </Button>
+          <Border Height="1" Background="{DynamicResource App.Border}"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <PathIcon Classes="small" Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
+                <TextBlock Text="Beacon" Foreground="{DynamicResource App.Beacon}" FontWeight="SemiBold"/>
+              </StackPanel>
+              <TextBlock Text="{Binding BeaconHealth}" Classes="caption" ToolTip.Tip="{Binding BeaconHint}" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Choose region" Command="{Binding ChangeRegionCommand}" VerticalAlignment="Center" Click="ConnectionAction"/>
+          </Grid>
+          <Button Classes="link" HorizontalAlignment="Left" Content="Browse regional repeaters" Command="{Binding BrowseRegionCommand}" Click="ConnectionAction"/>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
   <Grid x:Name="SearchLayer" IsVisible="{Binding Search.IsOpen}" KeyboardNavigation.TabNavigation="Cycle">
     <Border Background="#A1040E14" PointerPressed="DismissSearch"/>
     <Border MaxWidth="640" Margin="30,44,30,26" Classes="card" Padding="14" VerticalAlignment="Top"

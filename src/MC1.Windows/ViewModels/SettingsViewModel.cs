@@ -8,6 +8,8 @@ using MC1.Windows.Services;
 
 namespace MC1.Windows.ViewModels;
 
+public sealed record InterfaceScaleChoice(double Factor, string Label);
+
 public sealed partial class SettingsViewModel : ViewModelBase
 {
     private readonly MainWindowViewModel _main;
@@ -152,6 +154,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private bool _advancedMode;
     [ObservableProperty] private bool _compactLayout;
     [ObservableProperty] private bool _startOnHome;
+    public IReadOnlyList<InterfaceScaleChoice> InterfaceScales { get; } =
+        [new(0.9, "90%"), new(1, "100% (default)"), new(1.1, "110%"), new(1.25, "125%")];
+    [ObservableProperty] private InterfaceScaleChoice _interfaceScale = null!;
+    [ObservableProperty] private string _scaleHint = "";
     [ObservableProperty] private double _chatFontSize;
     [ObservableProperty] private double _bubbleSpacing;
     public double PreviewSpacing => CompactLayout ? BubbleSpacing / 2 : BubbleSpacing;
@@ -387,6 +393,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         AdvancedMode = s.AdvancedMode;
         CompactLayout = s.CompactLayout;
         StartOnHome = s.StartOnHome;
+        InterfaceScale = InterfaceScales.FirstOrDefault(item => item.Factor == s.FontScale) ?? InterfaceScales[1];
         ChatFontSize = Math.Clamp(s.ChatFontSize, 11, 28);
         BubbleSpacing = Math.Clamp(s.BubbleSpacing, 0, 24);
         CompactChatList = s.CompactChatList;
@@ -451,6 +458,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;
             case nameof(CompactLayout): s.CompactLayout = CompactLayout; break;
             case nameof(StartOnHome): s.StartOnHome = StartOnHome; break;
+            case nameof(InterfaceScale) when InterfaceScale != null: s.FontScale = InterfaceScale.Factor; break;
             case nameof(ChatFontSize): s.ChatFontSize = Math.Clamp(ChatFontSize, 11, 28); break;
             case nameof(BubbleSpacing): s.BubbleSpacing = Math.Clamp(BubbleSpacing, 0, 24); break;
             case nameof(CompactChatList): s.CompactChatList = CompactChatList; break;

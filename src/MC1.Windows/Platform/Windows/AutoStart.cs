@@ -11,7 +11,11 @@ public static class AutoStart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+#if XCAN_15_PREVIEW
+    private const string ValueName = AppPaths.ProfileName;
+#else
     private const string ValueName = "MeshCore";
+#endif
     public const string Argument = "--autostart";
 
     private static string? Command => Environment.ProcessPath is { } exe ? $"\"{exe}\" {Argument}" : null;

@@ -261,6 +261,16 @@
                   </ComboBox.ItemTemplate>
                 </ComboBox>
               </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_InterfaceScale" Title="Interface size" Hint="{Binding ScaleHint}">
+                <ComboBox ItemsSource="{Binding InterfaceScales}" SelectedItem="{Binding InterfaceScale}"
+                          MinWidth="160" AutomationProperties.Name="Interface size">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:InterfaceScaleChoice">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ChatFontSize" Title="Chat text size" Hint="Default 14">
                 <NumericUpDown Value="{Binding ChatFontSize}" Minimum="11" Maximum="28" Increment="1" FormatString="0" Width="124" />
               </ctl:SettingRow>

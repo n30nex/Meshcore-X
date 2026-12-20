@@ -11,10 +11,16 @@ git diff --quiet HEAD --
 if ($LASTEXITCODE -ne 0) { throw 'Tracked build inputs changed after checkout.' }
 
 $name = 'MeshCore-XCAN'
-$program = Get-Item -LiteralPath "dist/$name-x64.exe"
+$product = $name
 $version = ([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-if ($program.VersionInfo.ProductName -ne $name) {
-    throw 'Only public MeshCore-XCAN builds can be packaged.'
+if ($version -like '1.5.0-xcan.preview.*') {
+    if ($env:GITHUB_EVENT_NAME -ne 'pull_request') { throw 'Preview packages are for pull request validation only.' }
+    $name = 'MeshCore-XCAN-1.5-Preview'
+    $product = 'MeshCore-XCAN 1.5 Preview'
+}
+$program = Get-Item -LiteralPath "dist/$name-x64.exe"
+if ($program.VersionInfo.ProductName -ne $product) {
+    throw 'The product does not match the selected XCAN build.'
 }
 if ($program.VersionInfo.ProductVersion -ne "$version+$revision") {
     throw 'The program version and source commit do not match the checkout.'
@@ -31,6 +37,9 @@ git archive --format=zip "--prefix=$name-source/" "--output=$work/$name-source.z
 if ($LASTEXITCODE -ne 0) { throw 'Could not archive the corresponding source.' }
 
 Copy-Item -LiteralPath $program.FullName, 'XCAN.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md' -Destination $work
+if ($name -eq 'MeshCore-XCAN-1.5-Preview') {
+    Copy-Item -LiteralPath 'XCAN-1.5-PREVIEW.md' -Destination $work
+}
 Copy-Item -LiteralPath licenses -Recurse -Destination $work
 @(
     "$name $version for Windows x64"

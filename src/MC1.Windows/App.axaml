@@ -8,18 +8,24 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://MeshCoreOne/Assets/Icons.axaml" />
+        <ResourceInclude Source="avares://MeshCoreOne/Assets/XcanIcons.axaml" />
       </ResourceDictionary.MergedDictionaries>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="App.Local" Color="#006C63"/>
+          <SolidColorBrush x:Key="App.Beacon" Color="#4059AB"/>
+          <SolidColorBrush x:Key="App.LocalTint" Color="#DDF4F0"/>
+          <SolidColorBrush x:Key="App.BeaconTint" Color="#E8EDFF"/>
+          <SolidColorBrush x:Key="App.StatusAlert" Color="#875A00"/>
           <SolidColorBrush x:Key="Xcan.Cyan" Color="#006579"/>
-          <SolidColorBrush x:Key="App.Background" Color="#EDF5F5" />
+          <SolidColorBrush x:Key="App.Background" Color="#F2F6FA" />
           <SolidColorBrush x:Key="App.Surface" Color="#FFFFFF" />
           <SolidColorBrush x:Key="App.SurfaceAlt" Color="#F7F8FB" />
-          <SolidColorBrush x:Key="App.Sidebar" Color="#DEEBEE" />
+          <SolidColorBrush x:Key="App.Sidebar" Color="#E8EFF5" />
           <SolidColorBrush x:Key="App.Border" Color="#DDE2EA" />
           <SolidColorBrush x:Key="App.Text" Color="#141A24" />
           <SolidColorBrush x:Key="App.TextSecondary" Color="#5F6B7C" />
-          <SolidColorBrush x:Key="App.TextTertiary" Color="#8A94A4" />
+          <SolidColorBrush x:Key="App.TextTertiary" Color="#637487" />
           <SolidColorBrush x:Key="App.BubbleIn" Color="#FFFFFF" />
           <SolidColorBrush x:Key="App.BubbleInBorder" Color="#E1E6EE" />
           <SolidColorBrush x:Key="App.BubbleOut" Color="#06788B" />
@@ -31,22 +37,27 @@
           <SolidColorBrush x:Key="App.CodeBackground" Color="#0F1720" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="Xcan.Cyan" Color="#71DFED"/>
-          <SolidColorBrush x:Key="App.Background" Color="#080E12" />
-          <SolidColorBrush x:Key="App.Surface" Color="#101D25" />
-          <SolidColorBrush x:Key="App.SurfaceAlt" Color="#0B161D" />
-          <SolidColorBrush x:Key="App.Sidebar" Color="#091218" />
-          <SolidColorBrush x:Key="App.Border" Color="#283F4C" />
-          <SolidColorBrush x:Key="App.Text" Color="#EFFAF9" />
-          <SolidColorBrush x:Key="App.TextSecondary" Color="#A9BFCA" />
-          <SolidColorBrush x:Key="App.TextTertiary" Color="#8AA7B5" />
-          <SolidColorBrush x:Key="App.BubbleIn" Color="#142931" />
-          <SolidColorBrush x:Key="App.BubbleInBorder" Color="#223E49" />
+          <SolidColorBrush x:Key="App.Local" Color="#53E1CE"/>
+          <SolidColorBrush x:Key="App.Beacon" Color="#A9BAFF"/>
+          <SolidColorBrush x:Key="App.LocalTint" Color="#193736"/>
+          <SolidColorBrush x:Key="App.BeaconTint" Color="#222F4D"/>
+          <SolidColorBrush x:Key="App.StatusAlert" Color="#FFCB72"/>
+          <SolidColorBrush x:Key="Xcan.Cyan" Color="#53E1CE"/>
+          <SolidColorBrush x:Key="App.Background" Color="#0B121B" />
+          <SolidColorBrush x:Key="App.Surface" Color="#101A26" />
+          <SolidColorBrush x:Key="App.SurfaceAlt" Color="#0E1722" />
+          <SolidColorBrush x:Key="App.Sidebar" Color="#0D1722" />
+          <SolidColorBrush x:Key="App.Border" Color="#263749" />
+          <SolidColorBrush x:Key="App.Text" Color="#F1F6FC" />
+          <SolidColorBrush x:Key="App.TextSecondary" Color="#ADBECF" />
+          <SolidColorBrush x:Key="App.TextTertiary" Color="#98AFC4" />
+          <SolidColorBrush x:Key="App.BubbleIn" Color="#192737" />
+          <SolidColorBrush x:Key="App.BubbleInBorder" Color="#223244" />
           <SolidColorBrush x:Key="App.BubbleOut" Color="#06788B" />
           <SolidColorBrush x:Key="App.BubbleOutText" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="App.Selection" Color="#143D47" />
+          <SolidColorBrush x:Key="App.Selection" Color="#173C42" />
           <SolidColorBrush x:Key="App.Hover" Color="#19333F" />
-          <SolidColorBrush x:Key="App.Chip" Color="#1C343F" />
+          <SolidColorBrush x:Key="App.Chip" Color="#213245" />
           <SolidColorBrush x:Key="App.Mention" Color="#3A3120" />
           <SolidColorBrush x:Key="App.CodeBackground" Color="#0A0D10" />
         </ResourceDictionary>
@@ -70,8 +81,8 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#06788B" RegionColor="#EDF5F5" />
-        <ColorPaletteResources x:Key="Dark" Accent="#168498" RegionColor="#080E12" />
+        <ColorPaletteResources x:Key="Light" Accent="#06788B" RegionColor="#F2F6FA" />
+        <ColorPaletteResources x:Key="Dark" Accent="#168498" RegionColor="#0B121B" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />

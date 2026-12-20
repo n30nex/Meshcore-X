@@ -11,16 +11,37 @@ public partial class ShellView : UserControl
         InitializeComponent();
         SizeChanged += (_, e) =>
         {
-            Browse.IsVisible = e.NewSize.Width >= 800;
-            LinkButton.IsVisible = e.NewSize.Height >= 620;
-            SyncLabel.IsVisible = e.NewSize.Width >= 820;
+            VersionTag.IsVisible = e.NewSize.Width >= 900;
+            SearchHint.IsVisible = e.NewSize.Width >= 800;
+            HeaderBattery.IsVisible = e.NewSize.Width >= 840;
         };
+        ConnectionLayer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty) return;
+            if (ConnectionLayer.IsVisible) ClosePanel.Focus();
+            else if (ConnectionButton.IsEffectivelyVisible) ConnectionButton.Focus();
+        };
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Escape || !ConnectionLayer.IsVisible) return;
+            (DataContext as MainWindowViewModel)?.CloseConnection();
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         SearchLayer.PropertyChanged += (_, e) =>
         {
             if (e.Property != IsVisibleProperty || !SearchLayer.IsVisible) return;
             Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Query.IsEffectivelyVisible) Query.Focus(); });
         };
     }
+
+    private void DismissConnection(object? sender, PointerPressedEventArgs e)
+    {
+        (DataContext as MainWindowViewModel)?.CloseConnection();
+        e.Handled = true;
+    }
+
+    private void ConnectionAction(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        => (DataContext as MainWindowViewModel)?.CloseConnection();
 
     private void DismissSearch(object? sender, PointerPressedEventArgs e)
     {

@@ -84,6 +84,8 @@ public sealed class SimulatedRadio : IMeshTransport
     public int LastContactUpdateLength { get; private set; }
 
     private bool SimulateClockBootstrap { get; set; }
+    public bool BuzzerMuted { get; set; }
+    public int BuzzerWrites { get; private set; }
     internal int ClockUpdates { get; private set; }
     internal int ClockRestarts { get; private set; }
     internal bool IgnoreClockUpdate { get; set; }
@@ -706,6 +708,7 @@ public sealed class SimulatedRadio : IMeshTransport
                 return key.ToLowerInvariant() switch
                 {
                     "name" => "> " + _name,
+                    "buzzer" when SimulateClockBootstrap => BuzzerMuted ? "> off" : "> on",
                     "radio" => "> " + RadioText(),
                     "tx" => "> " + _tx.ToString(inv),
                     "lat" => "> " + _lat.ToString("0.000000", inv),
@@ -724,6 +727,10 @@ public sealed class SimulatedRadio : IMeshTransport
                 switch (key.ToLowerInvariant())
                 {
                     case "name": _name = value ?? ""; return "OK";
+                    case "buzzer" when SimulateClockBootstrap && value is "on" or "off":
+                        BuzzerMuted = value == "off";
+                        BuzzerWrites++;
+                        return "OK";
                     case "tx" when sbyte.TryParse(value, inv, out var tx): _tx = tx; return "OK";
                     case "lat" when double.TryParse(value, inv, out var la): _lat = la; return "OK";
                     case "lon" when double.TryParse(value, inv, out var lo): _lon = lo; return "OK";

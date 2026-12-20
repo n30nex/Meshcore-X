@@ -94,7 +94,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:HomeRepeater">
                   <Button Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRepeaterCommand}"
-                          CommandParameter="{Binding}" IsEnabled="{Binding Station.Located}" ToolTip.Tip="{Binding Station.Name}">
+                          CommandParameter="{Binding}" ToolTip.Tip="Open repeater profile">
                     <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="5">
                       <TextBlock Text="{Binding Station.Name}" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Grid.Column="1" Text="{Binding Heard}" Classes="caption" VerticalAlignment="Center"/>

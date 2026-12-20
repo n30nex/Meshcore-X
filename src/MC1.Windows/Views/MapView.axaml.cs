@@ -17,7 +17,8 @@ public partial class MapView : UserControl
         DetachedFromVisualTree += (_, _) => { _attached = false; Bind(null); };
         Map.PointerLocationChanged += (lat, lon) =>
         {
-            if (DataContext is MapViewModel vm) vm.PointerText = string.Create(CultureInfo.InvariantCulture, $"{lat:0.00000}, {lon:0.00000}");
+            if (DataContext is MapViewModel { LayersOpen: true } vm)
+                vm.PointerText = string.Create(CultureInfo.InvariantCulture, $"{lat:0.00000}, {lon:0.00000}");
         };
         Map.MapContextRequested += ShowContextMenu;
         SearchBox.KeyDown += (_, e) =>
@@ -39,6 +40,7 @@ public partial class MapView : UserControl
             _bound.VisibleBounds = null;
             _bound.SelectionArea = null;
             _bound.ViewportSize = null;
+            _bound.ToolbarSize = null;
         }
         _bound = vm;
         if (vm != null)
@@ -46,6 +48,7 @@ public partial class MapView : UserControl
             vm.VisibleBounds = () => Map.VisibleBounds();
             vm.SelectionArea = () => Map.SelectionBounds();
             vm.ViewportSize = () => (Map.Bounds.Width, Map.Bounds.Height);
+            vm.ToolbarSize = () => (MapTools.Bounds.Width, MapTools.Bounds.Height);
         }
     }
 

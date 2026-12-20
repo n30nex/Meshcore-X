@@ -357,7 +357,7 @@
   <!-- Chat bubbles -->
   <Style Selector="Border.bubble">
     <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="Padding" Value="11,7" />
+    <Setter Property="Padding" Value="14,9" />
     <Setter Property="MaxWidth" Value="560" />
   </Style>
   <Style Selector="Border.bubble.incoming">
@@ -380,7 +380,7 @@
     <Setter Property="Foreground" Value="{DynamicResource App.BubbleOutText}" />
   </Style>
   <Style Selector="ctl|MessageText">
-    <Setter Property="LinkBrush" Value="{DynamicResource App.Accent}" />
+    <Setter Property="LinkBrush" Value="{DynamicResource Xcan.Cyan}" />
     <Setter Property="SelectionBrush" Value="#662463EB" />
     <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
   </Style>

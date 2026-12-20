@@ -174,6 +174,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedNavChanged(NavItem value)
     {
+        ConnectionOpen = false;
+        var fromChat = CurrentPage == Chats;
         if (CurrentPage == Home) Home.Deactivate();
         if (CurrentPage == Map) Map.OnHidden();
         if (CurrentPage == Contacts) Contacts.HideInspector();
@@ -192,7 +194,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (CurrentPage is CoreScopeViewModel shown) CoreScopePage = shown;
         Chats.SetVisible(value.Page == Page.Chats);
         if (value.Page == Page.Home) Home.Activate();
-        if (value.Page == Page.Map) Map.OnShown();
+        if (value.Page == Page.Map) Map.OnShown(fromChat);
         if (value.Page == Page.Contacts) Contacts.Reload();
         if (value.Page == Page.Radio) Radio.OnShown();
         if (value.Page == Page.Settings) Settings.OnShown();
@@ -316,6 +318,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var target = Core.ReconnectTarget;
         CanReconnect = Core.Status is LinkStatus.Disconnected or LinkStatus.Failed && target is not null;
         ReconnectHint = target is null ? "" : $"Reconnect to {target.Describe()}";
+        UpdateConnection();
         if (CurrentPage == Contacts) Contacts.UpdateTimes();
     }
 
