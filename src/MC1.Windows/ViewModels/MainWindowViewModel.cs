@@ -93,8 +93,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary>The CoreScope page once it has been opened: kept on screen (hidden) so its browser isn't reloaded.</summary>
     [ObservableProperty] private CoreScopeViewModel? _coreScopePage;
 
-    // Keep just the active conversation's controls when leaving Chats. Users who
-    // start on Home pay no chat layout cost until they first visit the tab.
+    // Retain one thread view. Desktop Home can also prepare the list while idle.
     [ObservableProperty] private ChatsViewModel? _chatsPage;
     public bool IsChatsShown => CurrentPage == Chats;
     public ViewModelBase? PageContent => IsChatsShown || IsCoreScopeShown ? null : CurrentPage;

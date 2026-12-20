@@ -136,7 +136,8 @@
           </StackPanel>
         </Button>
         <Grid>
-          <ListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}">
+          <ListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}"
+                   ContextRequested="ChatMenuRequested">
             <ListBox.Styles>
               <Style Selector="ListBox.chatlist ListBoxItem.sectionheader">
                 <Setter Property="Padding" Value="0" />
@@ -161,36 +162,6 @@
               </DataTemplate>
               <DataTemplate DataType="vm:ConversationListItem">
                 <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
-                  <Grid.ContextMenu>
-                    <ContextMenu>
-                      <MenuItem Header="{l:T 'Mark as read'}" Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ToggleReadStateCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsUnread}">
-                        <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.CheckAll}" /></MenuItem.Icon>
-                      </MenuItem>
-                      <MenuItem Header="{l:T 'Mark as unread'}" Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ToggleReadStateCommand}" CommandParameter="{Binding}" IsVisible="{Binding !IsUnread}">
-                        <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.EmailOutline}" /></MenuItem.Icon>
-                      </MenuItem>
-                      <MenuItem Header="{l:T 'Mute notifications'}" Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ToggleMuteCommand}" CommandParameter="{Binding}" IsVisible="{Binding !IsMuted}">
-                        <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.BellOffOutline}" /></MenuItem.Icon>
-                      </MenuItem>
-                      <MenuItem Header="{l:T 'Unmute notifications'}" Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ToggleMuteCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsMuted}">
-                        <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.BellOutline}" /></MenuItem.Icon>
-                      </MenuItem>
-                      <MenuItem Header="{l:T 'Pin'}" Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).TogglePinCommand}" CommandParameter="{Binding}" IsVisible="{Binding !IsPinned}">
-                        <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.PinOutline}" /></MenuItem.Icon>
-                      </MenuItem>
-                      <MenuItem Header="{l:T 'Unpin'}" Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).TogglePinCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsPinned}">
-                        <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Pin}" /></MenuItem.Icon>
-                      </MenuItem>
-                      <MenuItem Header="{l:T 'Background &amp; colours…'}" Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).CustomizeAppearanceCommand}" CommandParameter="{Binding}">
-                        <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.PaletteOutline}" /></MenuItem.Icon>
-                      </MenuItem>
-                      <!-- Delete last, like the iPhone app. -->
-                      <Separator />
-                      <MenuItem Header="{l:T 'Clear history…'}" Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ClearConversationCommand}" CommandParameter="{Binding}">
-                        <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.DeleteOutline}" /></MenuItem.Icon>
-                      </MenuItem>
-                    </ContextMenu>
-                  </Grid.ContextMenu>
                   <ctl:Avatar Classes="listAvatar" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
                   <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="2">
                     <DockPanel>

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MC1.Windows.ViewModels;
@@ -70,6 +71,56 @@ public partial class ChatsView : UserControl
         {
             if (DataContext is ChatsViewModel vm && (e.Source as Control)?.DataContext is ConversationListItem row) vm.ReopenActive(row.Key);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    // Build actions only on demand, for the original item even if the virtualized
+    // list rebinds the container while its context menu is open.
+    private void ChatMenuRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (e.Handled || _vm is not { } vm || e.Source is not Control source) return;
+        var pointer = e.TryGetPosition(null, out _);
+        var owner = source as ListBoxItem ?? source.FindAncestorOfType<ListBoxItem>();
+        if (!pointer && owner == null && ConversationList.SelectedIndex >= 0)
+            owner = ConversationList.ContainerFromIndex(ConversationList.SelectedIndex) as ListBoxItem;
+        if (owner is not { ContextMenu: null, DataContext: ConversationListItem item }) return;
+
+        var menu = new ContextMenu();
+        void Add(string label, string icon, System.Windows.Input.ICommand command)
+        {
+            var action = new MenuItem { Header = label, Command = command, CommandParameter = item };
+            if (this.TryFindResource(icon, ActualThemeVariant, out var value) && value is Geometry glyph)
+                action.Icon = new PathIcon { Classes = { "small" }, Data = glyph };
+            menu.Items.Add(action);
+        }
+
+        Add(item.IsUnread ? L.T("Mark as read") : L.T("Mark as unread"),
+            item.IsUnread ? "Icon.CheckAll" : "Icon.EmailOutline", vm.ToggleReadStateCommand);
+        Add(item.IsMuted ? L.T("Unmute notifications") : L.T("Mute notifications"),
+            item.IsMuted ? "Icon.BellOutline" : "Icon.BellOffOutline", vm.ToggleMuteCommand);
+        Add(item.IsPinned ? L.T("Unpin") : L.T("Pin"),
+            item.IsPinned ? "Icon.Pin" : "Icon.PinOutline", vm.TogglePinCommand);
+        Add(L.T("Background & colours…"), "Icon.PaletteOutline", vm.CustomizeAppearanceCommand);
+        menu.Items.Add(new Separator());
+        Add(L.T("Clear history…"), "Icon.DeleteOutline", vm.ClearConversationCommand);
+
+        owner.ContextMenu = menu;
+        menu.PlacementTarget = owner;
+        if (!pointer) menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
+        owner.DataContextChanged += Dismiss;
+        owner.DetachedFromVisualTree += Dismiss;
+        menu.Closed += Closed;
+        e.Handled = true;
+        menu.Open(owner);
+
+        void Dismiss(object? sender, EventArgs args) => menu.Close();
+        void Closed(object? sender, RoutedEventArgs args)
+        {
+            owner.DataContextChanged -= Dismiss;
+            owner.DetachedFromVisualTree -= Dismiss;
+            menu.Closed -= Closed;
+            menu.PlacementTarget = null;
+            owner.ContextMenu = null;
+        }
     }
 
     private void BindChats(ChatsViewModel? vm)

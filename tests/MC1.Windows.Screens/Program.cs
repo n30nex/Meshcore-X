@@ -69,7 +69,7 @@ AppBuilder.Configure<App>()
 
 void Pump(int ms)
 {
-    if (only is ["workspace"] or ["android-shell"])
+    if (only is ["workspace"] or ["android-shell"] or ["chat-navigation"])
     {
         // Run the dispatcher including timers used by the live feed and local RX matcher.
         using var timeout = new CancellationTokenSource(ms);
@@ -175,7 +175,7 @@ if (workspaceCheck)
 {
     try
     {
-        if (only is ["chat-navigation"]) ChatNavigationChecks.Run(win, vm);
+        if (only is ["chat-navigation"]) ChatNavigationChecks.Run(win, vm, Pump);
         else WorkspaceChecks.Run(win, vm, Pump, Shot);
     }
     finally
@@ -377,20 +377,14 @@ if (only is null || only.Contains("01b-chats-pinned") || only.Contains("01c-chat
         vm.Chats.Reload();
         Shot("01b-chats-pinned");
         var row = win.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault(i => i.DataContext is ConversationListItem { IsPinned: true });
-        var owner = row?.GetVisualDescendants().OfType<Control>().FirstOrDefault(g => g.ContextMenu is not null);
-        var menu = owner?.ContextMenu;
-        if (owner is not null && menu is not null && (only is null || only.Contains("01c-chats-menu")))
+        if (row != null && (only is null || only.Contains("01c-chats-menu")))
         {
-            // Headless there's no mouse position: show it under the row, as a right-click there would.
-            var placement = menu.Placement;
-            menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
-            for (var attempt = 0; attempt < 5 && !menu.IsOpen; attempt++)
-            {
-                Pump(300);
-                menu.Open(owner);
-            }
+            var point = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), win)!.Value;
+            win.MouseMove(point);
+            win.MouseDown(point, Avalonia.Input.MouseButton.Right);
+            win.MouseUp(point, Avalonia.Input.MouseButton.Right);
             Pump(500);
-            menu.Placement = placement;
+            var menu = row.ContextMenu ?? throw new InvalidOperationException("Missing chat menu");
             if (TopLevel.GetTopLevel(menu) is { } popup && !ReferenceEquals(popup, win))
             {
                 popup.CaptureRenderedFrame()?.Save(Path.Combine(outDir, $"01c-chats-menu-{theme.ToLowerInvariant()}.png"));

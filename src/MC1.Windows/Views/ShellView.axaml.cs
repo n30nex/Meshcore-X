@@ -4,6 +4,7 @@ using Avalonia.Animation;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MC1.Windows.ViewModels;
 
@@ -17,6 +18,11 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         if (mobile) ConfigurePhone();
+        else
+        {
+            Loaded += (_, _) => QueueChatList();
+            DataContextChanged += (_, _) => QueueChatList();
+        }
         // Re-read the motion preference on interaction, including after a settings change.
         void UpdateMotion() => TabStrip.Classes.Set("motion",
             Horizon.InForeground && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true));
@@ -80,6 +86,34 @@ public partial class ShellView : UserControl
             if (e.Property != IsVisibleProperty || !SearchLayer.IsVisible) return;
             Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Query.IsEffectivelyVisible) Query.Focus(); });
         };
+    }
+
+    // Wait for Home's first layout and the optional splash to finish. Keep the
+    // host hidden throughout, so this cannot affect focus or mark a chat read.
+    private void QueueChatList()
+    {
+        if (!IsLoaded || DataContext is not MainWindowViewModel main ||
+            TopLevel.GetTopLevel(this) is not Window window || main.ChatsPage != null) return;
+        if (window.Content is Panel root && root.Children.OfType<Controls.StartupSplash>().FirstOrDefault() is { } splash)
+            splash.Finished += Queue;
+        else Queue();
+
+        // Leave the first Home render free of list construction. If the user
+        // opens Chats immediately the regular navigation path wins instead.
+        void Queue() => DispatcherTimer.RunOnce(() =>
+        {
+            if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || window.WindowState == WindowState.Minimized ||
+                main.CurrentPage != main.Home || main.ChatsPage != null || main.Chats.Active != null ||
+                main.Chats.ListRows.Count == 0 || main.ConnectionOpen || main.Search.IsOpen) return;
+            main.ChatsPage = main.Chats;
+            ChatsHost.ApplyTemplate();
+            ChatsHost.Presenter?.UpdateChild();
+            if (ChatsHost.Presenter?.Child is ChatsView list && ActivePage.Bounds.Size is { Width: > 0, Height: > 0 } size)
+            {
+                list.Measure(size);
+                list.Arrange(new Rect(size));
+            }
+        }, TimeSpan.FromMilliseconds(150), DispatcherPriority.ApplicationIdle);
     }
 
     internal bool InForeground { set => Horizon.InForeground = value; }

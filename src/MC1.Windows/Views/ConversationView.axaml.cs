@@ -50,12 +50,31 @@ public partial class ConversationView : UserControl
         InspectorSplitter.DragCompleted += (_, _) => RememberPanelWidth();
         InspectorSplitter.KeyUp += (_, e) => { if (e.Key is Key.Left or Key.Right) RememberPanelWidth(); };
         Composer.AddHandler(KeyDownEvent, Composer_OnKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // A user scroll can also cause the virtual panel to measure new rows.
+        // Let that input take precedence over a coincident layout correction.
+        Scroller.AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            if (e.Delta.Y > 0) LeaveEnd();
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        Scroller.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key is Key.Up or Key.PageUp or Key.Home) LeaveEnd();
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        Scroller.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (_stickToBottom && e.GetCurrentPoint(Scroller).Properties.IsLeftButtonPressed &&
+                (e.Pointer.Type == PointerType.Touch ||
+                 e.Source is Visual v && v.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>() != null))
+                LeaveEnd();
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Scroller.ScrollChanged += (_, e) =>
         {
             if (_placingMessage) return;
             var distance = Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y;
-            // Content grew (new message laid out, picture loaded) while following the end: keep following it.
-            if (_stickToBottom && e.OffsetDelta.Y == 0 && (e.ExtentDelta.Y > 0 || e.ViewportDelta.Y != 0))
+            // Measuring variable-height rows can change both extent and offset at once.
+            // Keep following the end for either direction of reflow, including when
+            // reception badges shrink the estimated extent but clip the last bubble.
+            if (_stickToBottom && (e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0))
             {
                 if (distance > 1) Scroller.ScrollToEnd();
                 return;
@@ -65,6 +84,19 @@ public partial class ConversationView : UserControl
             UpdateJump(distance);
         };
         Scroller.SizeChanged += (_, _) => { if (_stickToBottom && !_placingMessage) ScrollToEnd(); };
+    }
+
+    private void LeaveEnd()
+    {
+        if (!_stickToBottom || Scroller.Offset.Y <= 0) return;
+        _stickToBottom = false;
+        // A gesture can be consumed by a child or end without moving the list.
+        var request = _scrollRequest;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_scrollRequest == request && Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y <= 1)
+                _stickToBottom = true;
+        }, DispatcherPriority.ContextIdle);
     }
 
     private bool _phoneLayout;
