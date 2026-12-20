@@ -10,7 +10,7 @@ public sealed record PathDiagram(int[] A, int[] B, int Shared, long? RoundedDelt
 
 public sealed record ArrivalChoice(int Index, ReceptionRow Row, PropagationRoute Route)
 {
-    public string Caption => $"{Index + 1} · {Row.Receiver} · {Row.Clock}";
+    public string Caption => $"{Row.Receiver} · {Row.Via} · {Row.Delay}";
     public string Details => $"{Row.HopCount}  ·  {Row.Delay}  ·  " +
         (string.IsNullOrWhiteSpace(Row.Signal) ? "No signal data" : Row.Signal);
     public override string ToString() => Caption;
@@ -23,6 +23,11 @@ public sealed class PathComparison
     public IReadOnlyList<MapPolyline> Lines { get; }
     public bool HasMap => Markers.Count > 0;
     public string Summary { get; }
+    public string Insight { get; }
+    public string Common { get; }
+    public bool HasCommon => Common.Length != 0;
+    public bool HasUncertainty { get; }
+    public bool DifferentReceivers { get; }
     public string Split { get; }
     public string PathA { get; }
     public string PathB { get; }
@@ -43,6 +48,12 @@ public sealed class PathComparison
         PathA = Describe(a, Diagram.A);
         PathB = Describe(b, Diagram.B);
         var delta = b.Row.At - a.Row.At;
+        Insight = DescribeTiming(a.Row, b.Row, delta);
+        Common = keys.Count == 0 ? "" : "Shared · " + string.Join(", ", a.Row.Hops
+            .Where(h => h.VerifiedKey is { } key && keys.ContainsKey(key))
+            .DistinctBy(h => h.VerifiedKey).Select(h => h.Name));
+        HasUncertainty = a.Row.Uncertain || b.Row.Uncertain;
+        DifferentReceivers = a.Row.ObserverId != b.Row.ObserverId;
         var timing = delta == TimeSpan.Zero ? "Same recorded time" :
             $"{(delta > TimeSpan.Zero ? "A" : "B")} first by {Math.Abs(delta.TotalSeconds):0.###} s";
         var gaps = Routes.Sum(r => r.Points.Count(p => !p.Located));
@@ -105,6 +116,27 @@ public sealed class PathComparison
                 }
             }
         }
+    }
+
+    private static string DescribeTiming(ReceptionRow a, ReceptionRow b, TimeSpan delta)
+    {
+        if (delta == TimeSpan.Zero) return "Both receptions have the same recorded time.";
+        var (early, late) = delta > TimeSpan.Zero ? (a, b) : (b, a);
+        var gap = Math.Abs(delta.TotalMilliseconds) < 1000 ? $"{Math.Abs(delta.TotalMilliseconds):0} ms"
+            : $"{Math.Abs(delta.TotalSeconds):0.##} s";
+        if (early.ObserverId != late.ObserverId)
+            return early.Receiver != late.Receiver
+                ? $"{early.Receiver} reported this message {gap} before {late.Receiver}."
+                : $"Path {(early == a ? "A" : "B")} was reported {gap} earlier.";
+
+        string Source(ReceptionRow row) => row.Hops.Count == 0 ? "the direct path" :
+            row.Hops[^1].VerifiedKey != null ? row.Hops[^1].Name : "";
+        var first = Source(early);
+        var second = Source(late);
+        var receiver = early.Local ? "Your radio" : early.Receiver;
+        if (first.Length > 0 && second.Length > 0 && first != second)
+            return $"{receiver} heard the message via {first} {gap} before {second}.";
+        return $"{receiver} heard path {(early == a ? "A" : "B")} {gap} earlier.";
     }
 
     private static string DescribeSplit(IReadOnlyList<ReceptionHop> a, IReadOnlyList<ReceptionHop> b, int[] aliases)
@@ -178,9 +210,33 @@ public sealed partial class PathComparisonViewModel : ViewModelBase
             throw new ArgumentException("Comparison requires two or more arrivals with corresponding routes.");
         Choices = timeline.Select((r, i) => new ArrivalChoice(i, r, routes[i])).ToArray();
         _indexA = Choices.FirstOrDefault(c => c.Row.Local)?.Index ?? 0;
-        _indexB = (Choices.FirstOrDefault(c => c.Row.ObserverId != A.Row.ObserverId)
-            ?? Choices.First(c => c.Index != IndexA)).Index;
+        _indexB = Alternative(A).Index;
         Pair = BuildPair();
+    }
+
+    // Prefer two different routes measured by the same radio when comparable
+    // signal data exists. Otherwise compare the earliest reports from two receivers.
+    private ArrivalChoice Alternative(ArrivalChoice a)
+    {
+        bool Distinct(ArrivalChoice b) => !a.Row.Hops.Select(h => h.VerifiedKey ?? h.Point.Hash)
+            .SequenceEqual(b.Row.Hops.Select(h => h.VerifiedKey ?? h.Point.Hash), StringComparer.OrdinalIgnoreCase);
+        var peers = Choices.Where(b => b.Index != a.Index && b.Row.ObserverId == a.Row.ObserverId && Distinct(b)).ToArray();
+        var best = peers.FirstOrDefault(b => b.Row.HasTag);
+        if (best == null && a.Row.HasTag) best = peers.FirstOrDefault();
+        return best ?? Choices.FirstOrDefault(b => b.Row.ObserverId != a.Row.ObserverId)
+            ?? peers.FirstOrDefault() ?? Choices.First(b => b.Index != a.Index);
+    }
+
+    internal void SuggestFor(ReceptionRow row)
+    {
+        if (Choices.FirstOrDefault(c => c.Row == row) is { } a) Select(a.Index, Alternative(a).Index);
+    }
+
+    [RelayCommand]
+    private async Task Replay()
+    {
+        var map = new PropagationViewModel("Compared paths", [A.Route, B.Route]);
+        await Guard(() => AppHost.Dialogs.ShowDialog(map, "Replay paths", 980, 690), "Could not replay paths");
     }
 
     private void Select(int a, int b)

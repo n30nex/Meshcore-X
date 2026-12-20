@@ -10,7 +10,8 @@ namespace MC1.Windows.ViewModels;
 
 public enum ChatFilter { All, Unread, Direct, Channels, Rooms }
 
-public sealed partial class ConversationListItem : ObservableObject
+// Immutable snapshots compare by displayed state, including relative time and badge changes.
+public sealed record ConversationListItem
 {
     public required string Key { get; init; }
     public required string Title { get; init; }
@@ -48,6 +49,10 @@ public sealed record ChatSectionHeader(ChatFilter Group, string Title, int Count
 
 public sealed partial class ChatsViewModel : ViewModelBase
 {
+    // In-memory and scoped to this window. Never retain bubbles, message bodies or channel secrets.
+    internal readonly record struct ReadingPosition(string? Id, double Top, int Depth, string? SelectedId);
+    internal Dictionary<(string Radio, string Chat, string ChannelId), ReadingPosition> ReadingPositions { get; } = new();
+
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
     private List<ConversationListItem> _all = new();
@@ -116,10 +121,23 @@ public sealed partial class ChatsViewModel : ViewModelBase
     {
         if (_rebuilding) return;
         if (newValue is not null && Active is not null && Active.Key == newValue.Key) return;
+        SwitchChat(newValue);
+    }
+
+    private void SwitchChat(ConversationListItem? row)
+    {
         Active?.Deactivate();
-        Active = newValue is null ? null : ConversationViewModel.Create(newValue.Key, _main);
+        Active = row is null ? null : ConversationViewModel.Create(row.Key, _main);
         Active?.Activate(_visible);
         if (Active is null && Core.Settings.Current.LastConversation is not null) Core.Settings.Update(s => s.LastConversation = null);
+    }
+
+    // An active chat may have disappeared from Unread after opening. Back must still save
+    // its draft and stop treating incoming messages as read even when Selected is null.
+    internal void CloseActive()
+    {
+        if (Selected != null) Selected = null;
+        else SwitchChat(null);
     }
 
     public void SetVisible(bool visible)
@@ -184,7 +202,7 @@ public sealed partial class ChatsViewModel : ViewModelBase
         HasArchivedDms = db.HasArchivedDms(radioId);
         var last = db.GetChatPreviews(radioId);
         var list = new List<ConversationListItem>();
-        foreach (var c in db.GetContacts(radioId))
+        foreach (var c in db.GetChatContacts(radioId))
         {
             if (c.IsBlocked) continue;
             var key = MessageService.DmKey(c.Id);
@@ -254,7 +272,9 @@ public sealed partial class ChatsViewModel : ViewModelBase
             });
         }
         // Pinned chats first (newest first among them), then the rest.
-        _all = list.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.SortKey).ToList();
+        var previous = _all.ToDictionary(row => row.Key);
+        _all = list.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.SortKey)
+            .Select(row => previous.TryGetValue(row.Key, out var old) && old == row ? old : row).ToList();
         TotalUnread = _all.Where(x => !x.IsMuted).Sum(x => x.Unread);
         var chats = _all.Count(x => x.Unread > 0);
         UnreadSummary = TotalUnread == 0 ? "" : L.Plural(chats, "{1} unread in {0} chat", "{1} unread in {0} chats", TotalUnread);
@@ -299,8 +319,8 @@ public sealed partial class ChatsViewModel : ViewModelBase
         _rebuilding = true;
         try
         {
-            Conversations.Clear();
-            ListRows.Clear();
+            var visible = new List<ConversationListItem>(items.Count);
+            var rows = new List<object>(items.Count + 4);
             var groups = items.ToLookup(GroupOf);
             foreach (var kind in new[] { ChatFilter.All, ChatFilter.Channels, ChatFilter.Direct, ChatFilter.Rooms })
             {
@@ -314,16 +334,35 @@ public sealed partial class ChatsViewModel : ViewModelBase
                     _ => L.T("Rooms"),
                 };
                 var expanded = !Collapsed.Contains(kind);
-                ListRows.Add(new ChatSectionHeader(kind, title, group.Count(), group.Where(c => !c.IsMuted).Sum(c => c.Unread), expanded));
+                rows.Add(new ChatSectionHeader(kind, title, group.Count(), group.Where(c => !c.IsMuted).Sum(c => c.Unread), expanded));
                 if (!expanded) continue;
-                foreach (var row in group) { Conversations.Add(row); ListRows.Add(row); }
+                foreach (var row in group) { visible.Add(row); rows.Add(row); }
             }
+            UpdateRows(Conversations, visible);
+            UpdateRows(ListRows, rows);
             // Keep the active conversation without recreating it.
             Selected = selectedKey is null ? null : Conversations.FirstOrDefault(c => c.Key == selectedKey);
         }
         finally { _rebuilding = false; }
         IsEmpty = items.Count == 0;
         UpdateEmptyState();
+    }
+
+    // Each chat and group occurs once. Remove obsolete snapshots first so that a new
+    // message moving one chat to the top doesn't rebind all the intervening controls.
+    private static void UpdateRows<T>(ObservableCollection<T> current, List<T> next)
+    {
+        if (current.SequenceEqual(next)) return;
+        var remaining = next.ToHashSet();
+        for (int i = current.Count - 1; i >= 0; --i)
+            if (!remaining.Contains(current[i])) current.RemoveAt(i);
+        remaining.IntersectWith(current);
+        for (int i = 0; i < next.Count; i++)
+        {
+            var row = next[i];
+            if (!remaining.Contains(row)) current.Insert(i, row);
+            else if (!Equals(current[i], row)) current.Move(current.IndexOf(row), i);
+        }
     }
 
     private void UpdateEmptyState()

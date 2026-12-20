@@ -10,12 +10,47 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => ObserveScale(Vm?.Settings);
+        Root.SizeChanged += (_, _) => ApplyScale();
+        Closed += (_, _) => ObserveScale(null);
         AddHandler(KeyDownEvent, OnGlobalKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DropEvent, OnDrop);
         DragDrop.SetAllowDrop(this, true);
     }
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
+
+    private SettingsViewModel? _settings;
+    private double _appliedScale = 1;
+
+    private void ObserveScale(SettingsViewModel? settings)
+    {
+        if (_settings != null) _settings.PropertyChanged -= ScaleChanged;
+        _settings = settings;
+        if (_settings == null) return;
+        _settings.PropertyChanged += ScaleChanged;
+        ApplyScale();
+    }
+
+    private void ScaleChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SettingsViewModel.InterfaceScale)) ApplyScale();
+    }
+
+    private void ApplyScale()
+    {
+        if (_settings?.InterfaceScale is not { } selected) return;
+        // Allow the shell to reflow. Preserve the minimum usable workspace on smaller displays
+        // without overwriting the user's preferred zoom or saved window dimensions.
+        var size = Root.Bounds;
+        var limit = Math.Max(1, Math.Min(size.Width / MinWidth, size.Height / MinHeight));
+        var scale = Math.Min(selected.Factor, limit);
+        _settings.ScaleHint = scale < selected.Factor
+            ? $"Using {scale:P0} to fit this window" : "";
+        if (scale == _appliedScale) return;
+        _appliedScale = scale;
+        WorkspaceScale.LayoutTransform = new Avalonia.Media.ScaleTransform(scale, scale);
+    }
 
     private PixelPoint? _normalPosition;
     private Size _normalSize;
@@ -103,12 +138,9 @@ public partial class MainWindow : Window
     /// </summary>
     public void RebuildShell(MainWindowViewModel vm)
     {
-        if (Content is not Panel root) return;
-        var old = root.Children.OfType<ShellView>().FirstOrDefault();
-        var index = old is null ? 0 : root.Children.IndexOf(old);
-        if (old is not null) root.Children.Remove(old);
+        WorkspaceScale.Child = null;
         DataContext = vm;
-        root.Children.Insert(index, new ShellView());
+        WorkspaceScale.Child = new ShellView();
         foreach (var host in _overlayHosts)
         {
             var content = host.Content;
@@ -129,8 +161,8 @@ public partial class MainWindow : Window
         _overlayHosts.Add(host);
         var card = new Border
         {
-            Width = width,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            MaxWidth = width,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             Margin = new Thickness(16),
             Child = new ScrollViewer { Content = host },
@@ -212,6 +244,11 @@ public partial class MainWindow : Window
     private void OnGlobalKeyDown(object? sender, KeyEventArgs e)
     {
         if (Vm is not { } vm || _overlayHosts.Count != 0) return;
+        if (vm.ConnectionOpen && (e.Key == Key.Escape || (e.Key == Key.K && e.KeyModifiers.HasFlag(KeyModifiers.Control))))
+        {
+            vm.CloseConnection();
+            if (e.Key == Key.Escape) { e.Handled = true; return; }
+        }
         if (vm.Search.IsOpen)
         {
             if (e.Key == Key.Escape) { vm.Search.Close(); e.Handled = true; }

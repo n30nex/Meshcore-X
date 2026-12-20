@@ -25,7 +25,7 @@
                 </StackPanel>
               </Border>
               <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsSwitching}">
-                <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" VerticalAlignment="Center" />
+                <ProgressBar IsIndeterminate="{Binding IsSwitching}" Width="40" MinWidth="40" VerticalAlignment="Center" />
                 <TextBlock Text="{l:T 'Switching…'}" VerticalAlignment="Center" />
               </StackPanel>
               <Button Content="{Binding ActionText}" IsVisible="{Binding ShowAction}" IsEnabled="{Binding CanAct}"

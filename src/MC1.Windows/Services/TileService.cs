@@ -39,7 +39,7 @@ public sealed class TileService
 
     // Avoid formatting a path for every cached tile on each redraw. Capture the
     // language with the request so a language change cannot pollute a different cache.
-    private readonly record struct TileKey(string LayerId, string Language, int Z, int X, int Y)
+    internal readonly record struct TileKey(string LayerId, string Language, int Z, int X, int Y)
     {
         public static TileKey For(string layer, int z, int x, int y) =>
             new(layer, Layer(layer).IsVector ? MapLabelLocalizer.NameLanguage(L.Code) : "", z, x, y);
@@ -65,8 +65,41 @@ public sealed class TileService
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("MeshCore-Windows/1.0 (+https://github.com/meshcore-dev)");
     }
 
-    /// <summary>Raised on the UI thread when a tile finished loading.</summary>
-    public event Action? TileLoaded;
+    // Tile decoding finishes on workers. Schedule one dispatcher callback for
+    // all completions since the previous drain, even during a fast disk-cache hit.
+    internal sealed class TileCompletions
+    {
+        private readonly object _gate = new();
+        private List<TileKey> _ready = [];
+
+        internal bool Enqueue(TileKey key)
+        {
+            lock (_gate)
+            {
+                _ready.Add(key);
+                return _ready.Count == 1;
+            }
+        }
+
+        internal List<TileKey> Drain()
+        {
+            lock (_gate)
+            {
+                var batch = _ready;
+                _ready = [];
+                return batch;
+            }
+        }
+    }
+
+    private readonly TileCompletions _completions = new();
+    internal event Action<List<TileKey>>? TilesLoaded;
+    private void PublishTiles()
+    {
+        // Always drain, even if the last map detached while the callback was queued.
+        var batch = _completions.Drain();
+        TilesLoaded?.Invoke(batch);
+    }
 
     public bool OfflineOnly { get; set; }
 
@@ -100,9 +133,10 @@ public sealed class TileService
     }
 
     /// <summary>Returns the tile if it is in memory; otherwise starts loading it and returns null.</summary>
-    public Bitmap? GetTile(string layer, int z, int x, int y)
+    public Bitmap? GetTile(string layer, int z, int x, int y) => GetTile(TileKey.For(layer, z, x, y));
+
+    internal Bitmap? GetTile(TileKey key)
     {
-        var key = TileKey.For(layer, z, x, y);
         lock (_lock)
         {
             if (_memory.TryGetValue(key, out var node))
@@ -123,13 +157,15 @@ public sealed class TileService
 
     private void QueueLoad(TileKey key) => _ = Task.Run(() => LoadAsync(key));
 
+    internal const int MaxFallbackLevels = 4;
+
     /// <summary>Returns a lower-zoom ancestor that is already in memory, used as a blurry placeholder.</summary>
     public (Bitmap Bitmap, int Dz, int Ox, int Oy)? GetFallback(string layer, int z, int x, int y)
     {
         var key = TileKey.For(layer, z, x, y);
         lock (_lock)
         {
-            for (var dz = 1; dz <= 4 && z - dz >= 0; dz++)
+            for (var dz = 1; dz <= MaxFallbackLevels && z - dz >= 0; dz++)
             {
                 var px = x >> dz;
                 var py = y >> dz;
@@ -171,7 +207,8 @@ public sealed class TileService
                     _memory.Remove(last.Value.Key);
                 }
             }
-            Dispatcher.UIThread.Post(() => TileLoaded?.Invoke(), DispatcherPriority.Background);
+            if (_completions.Enqueue(key))
+                Dispatcher.UIThread.Post(PublishTiles, DispatcherPriority.Background);
         }
         catch { /* Missing or invalid tile. Retry after a cooldown. */ }
         finally

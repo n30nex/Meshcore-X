@@ -199,7 +199,7 @@ public sealed partial class ConversationViewModel
             if (FindSummary(packet) is { } summary)
             {
                 var count = summary.ObserverCount;
-                var label = count == 1 ? "1 receiver" : $"{count} receivers";
+                var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
                 item.ReceptionBadge = new(label,
                     $"Beacon reporting stations across all regions, not read receipts. {LocalDescription(item, packet)}" +
                     (_networkError == null ? "" : " Cached results. Refresh Beacon to retry."), Matched: true);
@@ -210,7 +210,7 @@ public sealed partial class ConversationViewModel
             {
                 var reason = _beacon.Region.Length == 0 ? "Choose a region to compare with Beacon."
                     : _networkError ?? (_fetched == default ? "Checking Beacon…" : $"No match in recent {_beacon.Region} reports.");
-                item.ReceptionBadge = new(packet.Receptions.Count == 1 ? "Local path" : $"{packet.Receptions.Count} local paths",
+                item.ReceptionBadge = new(packet.Receptions.Count == 1 ? "1 local path" : $"{packet.Receptions.Count} local paths",
                     $"{LocalDescription(item, packet)} {reason}", LocalOnly: true);
             }
         }
@@ -335,15 +335,19 @@ public sealed partial class ConversationViewModel
                 Reception = null;
                 return;
             }
-            var vm = new MessageReceptionViewModel(item, local, FindSummary(local), _beacon)
-            {
-                Page = action is InspectionAction.Compare or InspectionAction.Export ? 1 : Reception?.Page ?? 0
-            };
-            var prior = Reception?.Comparison;
-            Reception = vm;
+            // A first click can show local results immediately. During a refresh keep
+            // the current map, timeline and controls interactive while Beacon loads.
+            var previous = Reception;
+            var compare = action is InspectionAction.Compare or InspectionAction.Export;
+            var vm = new MessageReceptionViewModel(item, local, FindSummary(local), _beacon) { Comparing = compare };
+            if (previous == null) Reception = vm;
             await vm.LoadAsync(ct);
             if (ct.IsCancellationRequested || !Current()) return;
-            if (prior != null) vm.RestorePair(prior);
+            if (previous != null)
+            {
+                vm.RestoreState(previous, compare);
+                Reception = vm;
+            }
             if (action == InspectionAction.Replay) await vm.ReplayCommand.ExecuteAsync(null);
             if (action == InspectionAction.Repeaters) await vm.RepeatersCommand.ExecuteAsync(null);
             if (action == InspectionAction.Export) await vm.ExportCommand.ExecuteAsync(null);

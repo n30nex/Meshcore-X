@@ -17,9 +17,10 @@ public sealed partial class ReceptionHop(string radioId, BeaconHop hop) : ViewMo
     };
     public bool CanOpen { get; } = hop.PublicKey is { Length: 64 } && hop.Confidence is "high" or "local";
     public string Hint { get; } = hop.Confidence == "local"
-        ? "Possible local match. Open this candidate’s Beacon history."
-        : "Open this repeater’s Beacon history.";
-    public PropagationPoint Point { get; } = hop.Confidence == "local" ? new(hop.Label, null, null) { Hash = hop.Hash }
+        ? "Possible local match. Open the candidate profile."
+        : "Open repeater profile";
+    public PropagationPoint Point { get; } = hop.Confidence != "high" || hop.PublicKey is not { Length: 64 }
+        ? new(hop.Label, null, null) { Hash = hop.Hash }
         : new(hop.Label, hop.Latitude, hop.Longitude) { Hash = hop.Hash };
     internal PropagationPoint? Candidate { get; } = hop.Confidence == "local" && hop.PublicKey is { Length: 64 } &&
         new PropagationPoint(hop.Label, hop.Latitude, hop.Longitude) { Hash = hop.Hash } is { Located: true } estimate
@@ -30,29 +31,62 @@ public sealed partial class ReceptionHop(string radioId, BeaconHop hop) : ViewMo
     [RelayCommand]
     private Task Open() => Guard(async () =>
     {
-        if (!CanOpen || !await BeaconViewModel.EnsureRegionAsync()) return;
+        if (!CanOpen || Core.Messages.ScreenLocked || Core.RadioId != radioId) return;
         var key = Convert.FromHexString(hop.PublicKey!);
         // An external repeater can be inspected without adding it to the radio or database.
         var contact = Core.Db.GetContactByKey(radioId, key) ?? new ContactRecord
         {
-            RadioId = radioId, PublicKey = key, Name = hop.Label, Type = (int)ContactType.Repeater
+            RadioId = radioId, PublicKey = key, Name = hop.Label, Type = (int)ContactType.Repeater,
+            Latitude = hop.Latitude ?? 0, Longitude = hop.Longitude ?? 0
         };
-        var vm = new BeaconViewModel(contact) { Standalone = true };
-        var load = vm.RefreshCommand.ExecuteAsync(null);
-        try { await AppHost.Dialogs.ShowDialog(vm, $"{contact.DisplayName} · {contact.ShortKey} · Beacon", 745, 680); }
-        finally { vm.Cancel(); await load; }
+        if (!contact.IsBlocked) await ContactProfile.OpenAsync(contact);
     }, "Could not open repeater");
 }
 
-public sealed record ReceptionRow(string Receiver, string? ObserverId, DateTimeOffset At, string Signal,
-    IReadOnlyList<ReceptionHop> Hops, string Delay)
+public sealed partial class ReceptionRow(string receiver, string? observerId, DateTimeOffset at, string signal,
+    IReadOnlyList<ReceptionHop> hops, string delay) : ObservableObject
 {
+    public string Receiver { get; } = receiver;
+    public string? ObserverId { get; } = observerId;
+    public DateTimeOffset At { get; } = at;
+    public string Signal { get; } = signal;
+    public IReadOnlyList<ReceptionHop> Hops { get; } = hops;
+    public string Delay { get; } = delay;
+    public double? Rssi { get; init; }
+    public double? Snr { get; init; }
+    public string SignalTag { get; internal set; } = "";
+    public bool HasTag => SignalTag.Length > 0;
+    public bool Uncertain { get; } = hops.Any(h => h.VerifiedKey == null);
+    [ObservableProperty] private bool _highlighted;
     public string Clock => At.LocalDateTime.ToString("HH:mm:ss.fff");
     public string HopCount => Hops.Count switch { 0 => "Direct", 1 => "1 hop", _ => $"{Hops.Count} hops" };
-    public string Via => Hops.Count == 0 ? "Direct" : $"Via {Hops[^1].Label}";
+    public string Via => Hops.Count == 0 ? "Direct" : $"Via {Hops[^1].Name}";
     public bool Local => ObserverId is null;
-    public string Route { get; } = Hops.Count == 0 ? "Direct" : string.Join(" → ", Hops.Select(h => h.Name));
+    public string Route { get; } = hops.Count == 0 ? "Direct" : string.Join(" → ", hops.Select(h => h.Name));
     public string TimeHint => At.LocalDateTime.ToString("ddd, MMM d · HH:mm:ss.fff");
+
+    // Compare final-hop levels only within one receiver. RSSI measures strength,
+    // SNR describes clarity. No badge for a tie, missing data or a sole sample.
+    internal static void RankSignals(IEnumerable<ReceptionRow> arrivals)
+    {
+        foreach (var group in arrivals.GroupBy(r => r.ObserverId))
+        {
+            var rows = group.ToList();
+            if (rows.Count < 2) continue;
+            foreach (var row in rows) row.SignalTag = "";
+            if (rows.All(r => r.Rssi is double d && double.IsFinite(d)))
+                Tag(r => r.Rssi!.Value, "Strongest");
+            else if (rows.All(r => r.Snr is double d && double.IsFinite(d)))
+                Tag(r => r.Snr!.Value, "Clearest");
+
+            void Tag(Func<ReceptionRow, double> level, string tag)
+            {
+                var best = rows.Max(level);
+                if (rows.Count(r => level(r) == best) == 1)
+                    rows.First(r => level(r) == best).SignalTag = tag;
+            }
+        }
+    }
 }
 
 public sealed partial class MessageReceptionViewModel : ViewModelBase
@@ -87,13 +121,20 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     public string Caption { get; }
     public string Body { get; }
     public string PacketHash => _local.PacketHash;
+    public string BeaconTitle => _service.Region.Length == 0 ? "Beacon" : $"Beacon · {_service.Region}";
     [ObservableProperty] private int _page;
     public bool Comparing
     {
         get => Page == 1;
         set => Page = value ? 1 : 0;
     }
-    partial void OnPageChanged(int value) => OnPropertyChanged(nameof(Comparing));
+    partial void OnPageChanged(int value)
+    {
+        if (value == 1 && Comparison != null && HasFocus && (Selected ?? DisplayRows.FirstOrDefault()) is { } row)
+            Comparison.SuggestFor(row);
+        OnPropertyChanged(nameof(Comparing));
+        OnPropertyChanged(nameof(ShowUncertainty));
+    }
     public int LocalCount => _local.Receptions.Count;
     public string LocalLabel => _outgoing
         ? (LocalCount == 1 ? "1 echo" : $"{LocalCount} echoes")
@@ -110,6 +151,68 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanCompare))]
     private IReadOnlyList<ReceptionRow> _timeline = [];
     public bool CanCompare => Timeline.Count >= 2;
+    [ObservableProperty] private bool _radioDetails;
+    [ObservableProperty] private IReadOnlyList<ReceptionRow> _displayRows = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFocus))]
+    private ReceptionRow? _selected;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFocus))]
+    private bool _localOnly;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFocus))]
+    private bool _beaconOnly;
+    public bool HasFocus => Selected != null || LocalOnly || BeaconOnly;
+    public bool HasBeacon => BeaconCount > 0;
+    public bool ShowUncertainty => !Comparing && DisplayRows.Any(r => r.Uncertain);
+
+    partial void OnSelectedChanged(ReceptionRow? oldValue, ReceptionRow? newValue)
+    {
+        if (oldValue != null) oldValue.Highlighted = false;
+        if (newValue != null) newValue.Highlighted = true;
+    }
+
+    private void Filter(bool local, bool beacon)
+    {
+        Comparing = false;
+        Selected = null;
+        LocalOnly = local;
+        BeaconOnly = beacon;
+        DisplayRows = local || beacon ? Timeline.Where(r => r.Local == local).ToArray() : Timeline;
+        OnPropertyChanged(nameof(ShowUncertainty));
+    }
+
+    [RelayCommand] private void LocalPaths() => Filter(!LocalOnly, false);
+    [RelayCommand] private void BeaconPaths()
+    {
+        if (HasBeacon) Filter(false, !BeaconOnly);
+    }
+    [RelayCommand] private void ShowAll() => Filter(false, false);
+    [RelayCommand] private void FocusArrival(ReceptionRow? row)
+    {
+        Comparing = false;
+        Selected = ReferenceEquals(Selected, row) ? null : row;
+    }
+
+    internal void FocusLocation((double Lat, double Lon) location)
+    {
+        var rows = DisplayRows.ToHashSet();
+        var routes = BuildRoutes();
+        var candidates = new List<ReceptionRow>();
+        for (var i = 0; i < routes.Count; i++)
+        {
+            if (!rows.Contains(Timeline[i])) continue;
+            var receiver = routes[i].Points[^1];
+            if (receiver.Located && receiver.Location == location) candidates.Add(Timeline[i]);
+        }
+        if (candidates.Count > 0)
+        {
+            int next = Selected == null ? 0 : candidates.IndexOf(Selected) + 1;
+            Selected = next == candidates.Count ? null : candidates[next];
+            return;
+        }
+        var hops = DisplayRows.SelectMany(r => r.Hops)
+            .Where(h => h.Point.Located && h.Point.Location == location && h.VerifiedKey != null)
+            .DistinctBy(h => h.VerifiedKey).Take(2).ToList();
+        if (hops.Count == 1) hops[0].OpenCommand.Execute(null);
+    }
 
     internal bool Matches(BeaconChatLocal packet, BeaconChannelSummary? summary) =>
         _summary == summary && _local.PacketHash == packet.PacketHash && _local.ChannelHash == packet.ChannelHash &&
@@ -117,17 +220,37 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             pair.First.ReceivedAt == pair.Second.ReceivedAt && pair.First.Snr == pair.Second.Snr &&
             pair.First.Rssi == pair.Second.Rssi && pair.First.Hops.SequenceEqual(pair.Second.Hops));
 
-    internal void RestorePair(PathComparisonViewModel previous)
+    internal double ScrollOffset { get; set; }
+
+    // Times and recorded prefixes survive resolution of a possible relay to a
+    // verified one. Labels, observer display names and list positions can change.
+    private static bool SameArrival(ReceptionRow row, ReceptionRow previous) =>
+        row.ObserverId == previous.ObserverId && row.At == previous.At &&
+        row.Hops.Select(h => h.Point.Hash).SequenceEqual(
+            previous.Hops.Select(h => h.Point.Hash), StringComparer.OrdinalIgnoreCase);
+
+    internal void RestoreState(MessageReceptionViewModel previous, bool forceComparison = false)
+    {
+        if (Conversation != previous.Conversation || _radio != previous._radio || _service.Region != previous._service.Region ||
+            PacketHash != previous.PacketHash || _local.ChannelHash != previous._local.ChannelHash) return;
+
+        RadioDetails = previous.RadioDetails;
+        Filter(previous.LocalOnly, previous.BeaconOnly && HasBeacon);
+        if (previous.Selected is { } old)
+            Selected = DisplayRows.FirstOrDefault(r => SameArrival(r, old));
+        Comparing = forceComparison || (previous.Comparing && CanCompare);
+        if (Comparing == previous.Comparing) ScrollOffset = previous.ScrollOffset;
+        if (previous.Comparison is { } pair) RestorePair(pair);
+    }
+
+    private void RestorePair(PathComparisonViewModel previous)
     {
         if (Comparison is not { } current) return;
-        ArrivalChoice? Find(ArrivalChoice old) => current.Choices.FirstOrDefault(c =>
-            c.Row.ObserverId == old.Row.ObserverId && c.Row.At == old.Row.At &&
-            c.Row.Hops.Select(h => h.Point.Hash).SequenceEqual(old.Row.Hops.Select(h => h.Point.Hash)));
-        if (Find(previous.A) is { } a && Find(previous.B) is { } b && a.Index != b.Index)
-        {
-            current.IndexA = a.Index;
-            current.IndexB = b.Index;
-        }
+        var a = current.Choices.FirstOrDefault(c => SameArrival(c.Row, previous.A.Row));
+        var b = current.Choices.FirstOrDefault(c => SameArrival(c.Row, previous.B.Row));
+        if (a != null) current.IndexA = a.Index;
+        if (b != null && a != b) current.IndexB = b.Index;
+        current.ShowEstimates = previous.ShowEstimates && current.HasEstimates;
     }
 
     public async Task LoadAsync(CancellationToken ct)
@@ -194,10 +317,17 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             Add(string.IsNullOrEmpty(r.Iata) ? r.ObserverName : $"{r.ObserverName} · {r.Iata}",
                 r.ObserverId, r.HeardAt, r.Snr, r.Rssi, r.Hops);
 
+        ReceptionRow.RankSignals(rows);
         Paths = rows.OrderByDescending(r => r.Local).ThenBy(r => r.At).ToArray();
         Timeline = rows.OrderBy(r => r.At).ToArray();
         var stations = Timeline.Where(r => !r.Local).DistinctBy(r => r.ObserverId).ToArray();
         var receivers = BeaconCount = stations.Length;
+        OnPropertyChanged(nameof(HasBeacon));
+        var selected = Selected;
+        if (!HasBeacon) BeaconOnly = false;
+        DisplayRows = LocalOnly || BeaconOnly ? Timeline.Where(r => r.Local == LocalOnly).ToArray() : Timeline;
+        Selected = selected == null ? null : DisplayRows.FirstOrDefault(r => SameArrival(r, selected));
+        OnPropertyChanged(nameof(ShowUncertainty));
         BeaconLabel = receivers switch { 0 => "", 1 => "1 station", _ => $"{receivers} stations" };
         BeaconNames = string.Join(", ", stations.Select(r => r.Receiver));
         LocalNames = string.Join(", ", Timeline.Where(r => r.Local)
@@ -213,7 +343,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             var delta = time - first;
             var delay = delta == TimeSpan.Zero ? "First" : delta.TotalSeconds < 1 ?
                 $"+{delta.TotalMilliseconds:0} ms" : $"+{delta.TotalSeconds:0.###} s";
-            rows.Add(new(receiver, id, time, signal, hops.Select(h => new ReceptionHop(_radio, h)).ToArray(), delay));
+            rows.Add(new(receiver, id, time, signal, hops.Select(h => new ReceptionHop(_radio, h)).ToArray(), delay)
+                { Rssi = rssi, Snr = snr });
         }
     }
 
@@ -248,6 +379,16 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         }).ToArray();
     }
 
+    // The miniature and its full-screen tools must show the same filtered arrivals,
+    // including duplicate copies received on different paths at the same station.
+    internal IReadOnlyList<PropagationRoute> VisibleRoutes()
+    {
+        var routes = BuildRoutes();
+        if (DisplayRows == Timeline) return routes;
+        var visible = DisplayRows.ToHashSet();
+        return routes.Where((_, i) => visible.Contains(Timeline[i])).ToArray();
+    }
+
     [RelayCommand]
     private Task Compare(ReceptionRow? selected) => OpenComparison(selected, false);
 
@@ -255,7 +396,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private Task Export() => OpenComparison(null, true);
 
     [RelayCommand]
-    private Task Repeaters() => Guard(() => Services.MapLabTools.InspectAsync(BuildRoutes()));
+    private Task Repeaters() => Guard(() => Services.MapLabTools.InspectAsync(
+        Comparing && Comparison != null ? Comparison.Pair.Routes : VisibleRoutes()));
 
     private Task OpenComparison(ReceptionRow? selected, bool preview) => Guard(async () =>
     {
@@ -283,7 +425,15 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     [RelayCommand]
     private Task Replay() => Guard(async () =>
     {
-        var map = new PropagationViewModel($"{Origin}   ·   {Caption}", BuildRoutes());
+        if (Comparing && Comparison != null)
+        {
+            await Comparison.ReplayCommand.ExecuteAsync(null);
+            return;
+        }
+        var map = new PropagationViewModel($"{Origin}   ·   {Caption}", VisibleRoutes());
+        if (Selected != null)
+            for (var i = 0; i < DisplayRows.Count; i++)
+                if (DisplayRows[i] == Selected) { map.SelectedIndex = i; break; }
         await AppHost.Dialogs.ShowDialog(map, "Message propagation", 980, 690);
     }, "Could not replay paths");
 }

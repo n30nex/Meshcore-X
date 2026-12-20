@@ -8,6 +8,8 @@ using MC1.Windows.Services;
 
 namespace MC1.Windows.ViewModels;
 
+public sealed record InterfaceScaleChoice(double Factor, string Label);
+
 public sealed partial class SettingsViewModel : ViewModelBase
 {
     private readonly MainWindowViewModel _main;
@@ -23,12 +25,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
         Action settingsChanged = () => Ui(() =>
         {
             OnPropertyChanged(nameof(RegionLabel));
-            // The command palette can change these even when Settings isn't open.
-            if (Core.Settings.Current.AdvancedMode != AdvancedMode || Core.Settings.Current.CompactLayout != CompactLayout)
+            // A command or settings import can change these while Settings is closed.
+            var current = Core.Settings.Current;
+            if (current.AdvancedMode != AdvancedMode || current.CompactLayout != CompactLayout ||
+                current.BackgroundStyle != BackgroundStyle)
             {
                 _loading = true;
-                AdvancedMode = Core.Settings.Current.AdvancedMode;
-                CompactLayout = Core.Settings.Current.CompactLayout;
+                AdvancedMode = current.AdvancedMode;
+                CompactLayout = current.CompactLayout;
+                BackgroundStyle = current.BackgroundStyle;
                 _loading = false;
             }
         });
@@ -94,7 +99,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         if (Categories.FirstOrDefault(c => c.Id == id) is { } c) SelectedCategory = c;
     }
 
-    /// <summary>The navigation rail is shown as a slim icon strip.</summary>
+    /// <summary>The tab bar is shown as a slim icon strip.</summary>
     public bool CompactSidebar
     {
         get => _main.NavCollapsed;
@@ -129,6 +134,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     /// <summary>The theme picker's options (shown text, same order as <see cref="ThemeValues"/>).</summary>
     public IReadOnlyList<string> Themes => _themeLabels;
+    public IReadOnlyList<string> BackgroundChoices { get; } =
+        ["Canadaverse", L.T("Still horizon"), L.T("Glass waves")];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BackgroundIndex))]
+    private WorkspaceBackdrop _backgroundStyle;
+    public int BackgroundIndex
+    {
+        get => Enum.IsDefined(BackgroundStyle) ? (int)BackgroundStyle : 0;
+        set
+        {
+            if (value >= 0 && value < BackgroundChoices.Count) BackgroundStyle = (WorkspaceBackdrop)value;
+        }
+    }
     public IReadOnlyList<int> DirectAttemptOptions { get; } = DmSendBudget.DirectChoices;
     public IReadOnlyList<int> FloodAttemptOptions { get; } = DmSendBudget.FloodChoices;
 
@@ -152,6 +169,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private bool _advancedMode;
     [ObservableProperty] private bool _compactLayout;
     [ObservableProperty] private bool _startOnHome;
+    public IReadOnlyList<InterfaceScaleChoice> InterfaceScales { get; } =
+        [new(0.9, "90%"), new(1, "100% (default)"), new(1.1, "110%"), new(1.25, "125%")];
+    [ObservableProperty] private InterfaceScaleChoice _interfaceScale = null!;
+    [ObservableProperty] private string _scaleHint = "";
     [ObservableProperty] private double _chatFontSize;
     [ObservableProperty] private double _bubbleSpacing;
     public double PreviewSpacing => CompactLayout ? BubbleSpacing / 2 : BubbleSpacing;
@@ -322,6 +343,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <summary>Restoring works disconnected, or connected once the radio has synced (its part is then written right away).</summary>
     public bool CanRestore => !IsRadioConnected || Core.Status == LinkStatus.Ready;
     public bool HasPendingRadioWrite => PendingSummary is not null;
+    public bool HasWindowsIntegration => OperatingSystem.IsWindows();
+    public string PlatformDescription => HasWindowsIntegration
+        ? L.T("A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.")
+        : L.F("MeshCore LoRa companion for {0}", OperatingSystem.IsMacOS() ? "macOS" : "Linux");
     public bool CanAutoStart => AppHost.GetAutoStart is not null;
 
     partial void OnIsRadioConnectedChanged(bool value)
@@ -383,10 +408,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _loading = true;
         var s = Core.Settings.Current;
         Theme = ThemeLabel(s.Theme);
+        BackgroundStyle = s.BackgroundStyle;
         Accent = WorkspaceAccent.Resolve(s.AccentColor);
         AdvancedMode = s.AdvancedMode;
         CompactLayout = s.CompactLayout;
         StartOnHome = s.StartOnHome;
+        InterfaceScale = InterfaceScales.FirstOrDefault(item => item.Factor == s.FontScale) ?? InterfaceScales[1];
         ChatFontSize = Math.Clamp(s.ChatFontSize, 11, 28);
         BubbleSpacing = Math.Clamp(s.BubbleSpacing, 0, 24);
         CompactChatList = s.CompactChatList;
@@ -447,10 +474,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 AppHost.UnreadChanged?.Invoke(Core.RadioId is null ? 0 : Core.Messages.TotalUnread());
                 break;
             case nameof(Theme): s.Theme = ThemeValue; break;
+            case nameof(BackgroundStyle): s.BackgroundStyle = BackgroundStyle; break;
             case nameof(Accent): s.AccentColor = Accent.Hex; break;
             case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;
             case nameof(CompactLayout): s.CompactLayout = CompactLayout; break;
             case nameof(StartOnHome): s.StartOnHome = StartOnHome; break;
+            case nameof(InterfaceScale) when InterfaceScale != null: s.FontScale = InterfaceScale.Factor; break;
             case nameof(ChatFontSize): s.ChatFontSize = Math.Clamp(ChatFontSize, 11, 28); break;
             case nameof(BubbleSpacing): s.BubbleSpacing = Math.Clamp(BubbleSpacing, 0, 24); break;
             case nameof(CompactChatList): s.CompactChatList = CompactChatList; break;
@@ -500,7 +529,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     private CoreScopeLinkViewModel? _coreScope;
 
-    /// <summary>The link to the user's state or region CoreScope (its tab appears in the sidebar once linked).</summary>
+    /// <summary>The link to the user's state or region CoreScope (its tab appears in the tab bar once linked).</summary>
     public CoreScopeLinkViewModel CoreScope => _coreScope ??= new CoreScopeLinkViewModel(_main);
 
     public void OnShown()

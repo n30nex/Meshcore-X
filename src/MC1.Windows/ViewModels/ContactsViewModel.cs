@@ -63,14 +63,19 @@ public sealed partial class ContactsViewModel : ViewModelBase
 
     private readonly MainWindowViewModel _main;
     private readonly Debouncer _reload;
-    private List<ContactRecord> _contacts = new();
+    private IReadOnlyList<ContactRecord> _contacts = [];
 
     public ContactsViewModel(MainWindowViewModel main)
     {
         _main = main;
         _sortOrder = Enum.IsDefined(Core.Settings.Current.ContactsSortOrder) ? Core.Settings.Current.ContactsSortOrder : NodeSortOrder.LastHeard;
         _isRadioReady = Core.IsReady;
-        _reload = new Debouncer(TimeSpan.FromMilliseconds(200), Reload);
+        // Navigation always reloads the current radio. Check visibility when the
+        // debounce expires so an event queued before leaving cannot rebuild a hidden list.
+        _reload = new Debouncer(TimeSpan.FromMilliseconds(200), () =>
+        {
+            if (_main.CurrentPage == this) Reload();
+        });
         var history = new Debouncer(TimeSpan.FromSeconds(3), () =>
         {
             if (_main.CurrentPage == this) Detail?.LoadHistory();
@@ -79,8 +84,11 @@ public sealed partial class ContactsViewModel : ViewModelBase
         OnData(c => { if (c.Kind is DataKind.Contacts or DataKind.Discovered or DataKind.Radio) _reload.Trigger(); });
         Action onSettings = () => Ui(() =>
         {
-            if (Detail is { } detail && detail.Advanced != Core.Settings.Current.AdvancedMode)
-                detail.Refresh();
+            if (Detail is { } detail)
+            {
+                if (detail.Advanced != Core.Settings.Current.AdvancedMode) detail.Refresh();
+                else detail.UpdateLocation();
+            }
             var region = BeaconViewModel.CurrentRegion;
             if (region == _region) return;
             _region = region;
@@ -94,6 +102,7 @@ public sealed partial class ContactsViewModel : ViewModelBase
         {
             IsRadioReady = Core.IsReady;
             Detail?.UpdateRadioState();
+            Detail?.UpdateLocation();
         }));
     }
 
@@ -183,11 +192,11 @@ public sealed partial class ContactsViewModel : ViewModelBase
 
     public void Reload()
     {
-        _contacts = Core.Contacts.GetAll().ToList();
+        _contacts = Core.Contacts.GetAll();
+        _blockedSenders = Core.Contacts.BlockedSenders();
         ApplyFilter();
         Discovered.Clear();
         foreach (var d in Core.Contacts.GetDiscovered()) Discovered.Add(new DiscoveredRow { Node = d });
-        _blockedSenders = Core.Contacts.BlockedSenders().ToList();
         var max = Core.Capabilities?.MaxContacts ?? Core.Radio?.MaxContacts ?? 0;
         CountText = max > 0 ? L.F("{0} of {1} on radio", _contacts.Count, max) : L.Plural(_contacts.Count, "{0} contact", "{0} contacts");
         // The open detail follows the reloaded list; a contact that's gone (removed on the radio) closes it.
@@ -202,7 +211,7 @@ public sealed partial class ContactsViewModel : ViewModelBase
         }
     }
 
-    private List<BlockedSenderRecord> _blockedSenders = [];
+    private IReadOnlyList<BlockedSenderRecord> _blockedSenders = [];
 
     /// <summary>The radio's advertised position (for "Distance"), when it has one.</summary>
     private static (double Lat, double Lon)? SelfLocation =>
@@ -356,14 +365,18 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
 {
     private readonly MainWindowViewModel _main;
 
-    public ContactDetailViewModel(ContactRecord contact, MainWindowViewModel main)
+    public ContactDetailViewModel(ContactRecord contact, MainWindowViewModel main, bool profileOnly = false,
+        BeaconViewModel? beacon = null)
     {
         _main = main;
         Contact = contact;
-        Beacon = new BeaconViewModel(contact);
+        ProfileOnly = profileOnly;
+        Beacon = beacon ?? new BeaconViewModel(contact);
         Refresh();
     }
 
+    public bool ProfileOnly { get; }
+    public Action? Close { get; set; }
     public ContactRecord Contact { get; private set; }
     public BeaconViewModel Beacon { get; }
     public ObservableCollection<DetailRow> Info { get; } = new();
@@ -407,7 +420,7 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
 
     public void Refresh()
     {
-        Contact = Core.Db.GetContact(Contact.Id) ?? Contact;
+        if (!ProfileOnly) Contact = Core.Db.GetContact(Contact.Id) ?? Contact;
         var c = Contact;
         Name = c.DisplayName;
         TypeText = Formatters.TypeName(c.ContactType) + (c.Nickname is not null ? " · " + L.F("advertised as \"{0}\"", c.Name) : "");
@@ -421,13 +434,16 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
         CanMessage = c.ContactType is ContactType.Chat or ContactType.Room or ContactType.Sensor;
         CanManage = c.ContactType is ContactType.Repeater or ContactType.Room or ContactType.Sensor;
         IsRoom = c.ContactType == ContactType.Room;
-        HasLocation = c.HasLocation;
         Advanced = Core.Settings.Current.AdvancedMode;
         UpdateTimes();
-        LocationText = c.HasLocation ? Formatters.Coordinates(c.Latitude, c.Longitude) : "No location advertised";
-        var lookup = Core.Contacts.LookupPath();
-        RouteText = c.IsFloodRouted ? L.T("Flood (no known path)") : c.HopCount == 0 ? L.T("Direct (neighbour)") : L.Plural(c.HopCount, "{0} hop: {1}", "{0} hops: {1}",
-            string.Join(" → ", PathEncoding.HopHexes(c.OutPath, c.HashSize).Select(h => lookup.Name(Convert.FromHexString(h)) is { } n ? $"{n} ({h})" : h)));
+        UpdateLocation();
+        RouteText = "";
+        if (!ProfileOnly && Advanced)
+        {
+            var lookup = Core.Contacts.LookupPath();
+            RouteText = c.IsFloodRouted ? L.T("Flood (no known path)") : c.HopCount == 0 ? L.T("Direct (neighbour)") : L.Plural(c.HopCount, "{0} hop: {1}", "{0} hops: {1}",
+                string.Join(" → ", PathEncoding.HopHexes(c.OutPath, c.HashSize).Select(h => lookup.Name(Convert.FromHexString(h)) is { } n ? $"{n} ({h})" : h)));
+        }
         _refreshing = true;
         NotificationLevel = (NotificationLevel)c.NotificationLevel;
         ShareTelemetryBase = c.ContactFlags.HasFlag(ContactFlags.TelemetryBase);
@@ -436,14 +452,12 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
         _refreshing = false;
         Info.Clear();
         Info.Add(new(L.T("Public key"), Convert.ToHexString(c.PublicKey)[..16] + "…"));
-        Info.Add(new(L.T("Last advert"), Formatters.AgoSeconds(c.LastAdvert)));
-        Info.Add(new(L.T("Last heard"), Formatters.AgoMs(c.LastHeard)));
+        if (c.LastAdvert > 0) Info.Add(new(L.T("Last advert"), Formatters.AgoSeconds(c.LastAdvert)));
+        if (c.LastHeard > 0) Info.Add(new(L.T("Last heard"), Formatters.AgoMs(c.LastHeard)));
         if (Advanced && c.InboundHops is { } ih) Info.Add(new(L.T("Advert reached us in"), L.Plural(ih, "{0} hop", "{0} hops"), RadioHints.Hops));
-        if (c.HasLocation)
+        if (HasLocation)
         {
             Info.Add(new(L.T("Location"), Formatters.Coordinates(c.Latitude, c.Longitude)));
-            if (Core.SelfInfo is { } self && (self.Latitude != 0 || self.Longitude != 0))
-                Info.Add(new(L.T("Distance"), Formatters.Distance(RfCalculator.Distance(self.Latitude, self.Longitude, c.Latitude, c.Longitude))));
         }
     }
 
@@ -451,7 +465,7 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
 
     partial void OnNotificationLevelChanged(NotificationLevel value)
     {
-        if (!_refreshing) Core.Contacts.SetNotificationLevel(Contact, value);
+        if (!_refreshing && !ProfileOnly) Core.Contacts.SetNotificationLevel(Contact, value);
     }
 
     /// <summary>Runs a radio action; <paramref name="failed"/> turns the error message into the whole (translated) failure sentence.</summary>
@@ -585,6 +599,8 @@ public sealed partial class ContactDetailViewModel : ViewModelBase
     [RelayCommand]
     private void ShowOnMap()
     {
+        if (!HasLocation) return;
+        Close?.Invoke();
         _main.Navigate(Page.Map);
         _main.Map.CenterOn(Contact.Latitude, Contact.Longitude, 14, Contact.DisplayName);
     }

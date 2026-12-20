@@ -14,7 +14,7 @@
     <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
       <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <ProgressBar IsIndeterminate="True" Width="50" MinWidth="50" IsVisible="{Binding Busy}" VerticalAlignment="Center" />
+        <ProgressBar IsIndeterminate="{Binding Busy}" Width="50" MinWidth="50" IsVisible="{Binding Busy}" VerticalAlignment="Center" />
         <Button Content="{l:T 'Cancel'}" Command="{Binding CancelCommand}" IsCancel="True" />
         <Button Classes="accent" Content="{l:T 'Apply'}" Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}" />
       </StackPanel>

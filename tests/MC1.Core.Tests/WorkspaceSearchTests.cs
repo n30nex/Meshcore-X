@@ -49,4 +49,44 @@ public sealed class WorkspaceSearchTests
         Assert.Equal("16", hits.First().MessageId);
         Assert.Equal("5", hits.Last().MessageId);
     }
+
+    [Fact]
+    public async Task NewerMatchesInLaterChatsDisplaceOlderResults()
+    {
+        await using var fixture = new AppFixture();
+        var db = fixture.App.Db;
+        db.UpsertChannel(new() { RadioId = "a", Name = "Public", Idx = 0 });
+        db.UpsertChannel(new() { RadioId = "a", Name = "#ykf", Idx = 1 });
+        for (int i = 0; i < 28; i++)
+            db.SaveMessage(new() { RadioId = "a", Id = i.ToString(), ChannelIndex = i % 2,
+                SortDate = i + 100, Text = i % 2 == 0 ? "École" : "Tonight", SenderName = i % 2 == 0 ? null : "École" });
+
+        var hits = db.SearchWorkspace("a", "éCOLE");
+        Assert.Equal(Enumerable.Range(16, 12).Reverse().Select(i => i.ToString()), hits.Select(h => h.MessageId));
+        Assert.Equal("École · Tonight", hits[0].Preview);
+        Assert.Equal("École", hits[1].Preview);
+    }
+
+    [Fact]
+    public async Task HistoryLimitAppliesBeforeFilteringAndSeparatelyForEachChat()
+    {
+        await using var fixture = new AppFixture();
+        var db = fixture.App.Db;
+        db.UpsertChannel(new() { RadioId = "a", Name = "Public", Idx = 0 });
+        db.UpsertChannel(new() { RadioId = "a", Name = "#ykf", Idx = 1 });
+        using (var connection = db.Open())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = """
+                WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n < @depth)
+                INSERT INTO Messages(Id, RadioId, ChannelIndex, SortDate, Text)
+                SELECT 'public-' || n, 'a', 0, 100+n, CASE WHEN n<2 THEN 'Needle' ELSE 'Noise' END
+                FROM seq
+                """;
+            command.Parameters.AddWithValue("@depth", AppDatabase.WorkspaceHistoryDepth);
+            command.ExecuteNonQuery();
+        }
+        db.SaveMessage(new() { RadioId = "a", Id = "ykf", ChannelIndex = 1, SortDate = 1, Text = "Needle" });
+        Assert.Equal(new[] { "public-1", "ykf" }, db.SearchWorkspace("a", "needle").Select(h => h.MessageId));
+    }
 }

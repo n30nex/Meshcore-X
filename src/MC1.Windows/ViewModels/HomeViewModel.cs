@@ -123,21 +123,23 @@ public sealed partial class HomeViewModel : ViewModelBase
     [RelayCommand] private void ViewActivity()
     {
         Main.Navigate(Page.Map);
-        Main.Map.ShowLive = true;
+        Main.Map.SelectPresetCommand.Execute(_usingDailyActivity ? MapPreset.Coverage : MapPreset.Live);
         if (ShowMap)
         {
-            if (_usingDailyActivity) Main.Map.ShowHeat = true;
             Main.Map.FitPoints(Markers.Select(m => (m.Latitude, m.Longitude)).Concat(Lines.SelectMany(l => l.Points)).ToArray());
         }
     }
 
     [RelayCommand]
-    private void OpenRepeater(HomeRepeater repeater)
+    private Task OpenRepeater(HomeRepeater repeater)
     {
         var s = repeater.Station;
-        if (!s.Located) return;
-        Main.Navigate(Page.Map);
-        Main.Map.CenterOn(s.Lat, s.Lon, 12, s.Name);
+        if (s.Key.Length != 64 || !s.Key.All(Uri.IsHexDigit) || Core.RadioId is not { } radio) return Task.CompletedTask;
+        return Guard(() => ContactProfile.OpenAsync(new ContactRecord
+        {
+            RadioId = radio, PublicKey = Convert.FromHexString(s.Key), Name = s.Name,
+            Latitude = s.Lat, Longitude = s.Lon, Type = (int)MeshCore.ContactType.Repeater
+        }));
     }
 
     [RelayCommand]

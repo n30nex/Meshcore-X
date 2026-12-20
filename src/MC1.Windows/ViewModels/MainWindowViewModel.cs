@@ -79,7 +79,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public string RegionLabel => RegionPickerViewModel.CurrentLabel;
     [RelayCommand] private Task ChangeRegion() => RegionPickerViewModel.ChooseAsync();
     [RelayCommand] private Task BrowseRegion() => BeaconViewModel.BrowseAsync();
-    /// <summary>The sidebar's pages; CoreScope is there only while a CoreScope link is saved.</summary>
+    /// <summary>The tab bar's pages; CoreScope is there only while a CoreScope link is saved.</summary>
     public ObservableCollection<NavItem> NavItems { get; }
 
     /// <summary>The CoreScope tab, while a link is saved (null otherwise).</summary>
@@ -137,16 +137,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty] private NavItem _selectedNav;
 
-    /// <summary>The navigation rail is minimised to an icon strip.</summary>
+    /// <summary>The tab bar shows only icons.</summary>
     [ObservableProperty] private bool _navCollapsed;
-
-    public string NavToggleIcon => NavCollapsed ? "Icon.Forwardburger" : "Icon.Backburger";
-    public string NavToggleTip => NavCollapsed ? L.T("Expand the sidebar (Ctrl+B)") : L.T("Minimise the sidebar (Ctrl+B)");
 
     partial void OnNavCollapsedChanged(bool value)
     {
-        OnPropertyChanged(nameof(NavToggleIcon));
-        OnPropertyChanged(nameof(NavToggleTip));
         if (Core.Settings.Current.NavCollapsed != value) Core.Settings.Update(s => s.NavCollapsed = value);
     }
 
@@ -174,6 +169,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedNavChanged(NavItem value)
     {
+        ConnectionOpen = false;
+        var fromChat = CurrentPage == Chats;
         if (CurrentPage == Home) Home.Deactivate();
         if (CurrentPage == Map) Map.OnHidden();
         if (CurrentPage == Contacts) Contacts.HideInspector();
@@ -192,7 +189,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (CurrentPage is CoreScopeViewModel shown) CoreScopePage = shown;
         Chats.SetVisible(value.Page == Page.Chats);
         if (value.Page == Page.Home) Home.Activate();
-        if (value.Page == Page.Map) Map.OnShown();
+        if (value.Page == Page.Map) Map.OnShown(fromChat);
         if (value.Page == Page.Contacts) Contacts.Reload();
         if (value.Page == Page.Radio) Radio.OnShown();
         if (value.Page == Page.Settings) Settings.OnShown();
@@ -245,9 +242,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             _ => (L.T("Not connected"), "Icon.LanDisconnect"),
         };
         IsBusy = c.Status is LinkStatus.Connecting or LinkStatus.Syncing;
-        IsSyncing = c.Sync is not null;
-        SyncIndeterminate = c.Sync is not { Total: > 0 };
-        SyncProgress = c.Sync is { Total: > 0 } s ? 100.0 * s.Current / s.Total : 0;
+        UpdateSyncProgress(c.Sync);
         ConnectButtonText = c.Status is LinkStatus.Ready or LinkStatus.Syncing or LinkStatus.Connecting or LinkStatus.Reconnecting ? L.T("Disconnect") : L.T("Connect");
         var pct = c.BatteryPercent;
         HasBattery = pct is not null && c.IsConnected;
@@ -276,6 +271,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         NavItems.First(n => n.Page == Page.Chats).Badge = UnreadTotal;
         RefreshHealth();
         NavItems.First(n => n.Page == Page.Radio).Alert = c.Status is LinkStatus.Failed or LinkStatus.Reconnecting || ContactsFull;
+    }
+
+    internal void UpdateSyncProgress(SyncProgress? sync)
+    {
+        // Both progress bars stay in the shell after a sync. Stop their animation when idle.
+        IsSyncing = sync is not null;
+        SyncIndeterminate = sync is { Total: <= 0 };
+        SyncProgress = sync is { Total: > 0 } ? 100.0 * sync.Current / sync.Total : 0;
     }
 
     private static readonly TimeSpan MessageSyncLabelDelay = TimeSpan.FromMilliseconds(500);
@@ -316,6 +319,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var target = Core.ReconnectTarget;
         CanReconnect = Core.Status is LinkStatus.Disconnected or LinkStatus.Failed && target is not null;
         ReconnectHint = target is null ? "" : $"Reconnect to {target.Describe()}";
+        UpdateConnection();
         if (CurrentPage == Contacts) Contacts.UpdateTimes();
     }
 
@@ -461,10 +465,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         var s = Core.Settings.Current;
         Core.LoadOfflineRadio();
-        Chats.Reload();
-        // Reopen the chat that was on screen last time; messages that arrived since get a "New messages" line.
+        // OpenByKey already loads the conversation list, including when a saved key no longer exists.
         if (s.LastConversation?.Split('|', 2) is [var rid, var key] && rid == Core.RadioId && SelectedNav.Page is Page.Chats or Page.Home)
             Chats.OpenByKey(key);
+        else
+            Chats.Reload();
         if (s.ConnectOnLaunch && s.LastConnection is { } last)
         {
             try { await Core.ConnectAsync(last); }

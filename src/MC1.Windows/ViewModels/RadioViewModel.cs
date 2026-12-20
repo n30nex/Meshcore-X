@@ -28,7 +28,13 @@ public sealed partial class RadioViewModel : ViewModelBase
     public RadioViewModel(MainWindowViewModel main)
     {
         _main = main;
-        _reload = new Debouncer(TimeSpan.FromMilliseconds(250), Reload);
+        _reload = new Debouncer(TimeSpan.FromMilliseconds(250), () =>
+        {
+            // Keep the clock warning and session state current everywhere. The
+            // settings editor and saved radio list reload on every visit.
+            if (_main.CurrentPage == this) Reload();
+            else RefreshLinkState(Core);
+        });
         OnStatus(_reload.Trigger);
         OnData(c => { if (c.Kind == DataKind.Radio) _reload.Trigger(); });
         Area = new PresetAreaPicker();
@@ -159,23 +165,28 @@ public sealed partial class RadioViewModel : ViewModelBase
     [ObservableProperty] private string _newVarValue = "";
     [ObservableProperty] private string _knownRegions = "";
 
+    private void RefreshLinkState(MeshApp core)
+    {
+        IsConnected = core.IsConnected;
+        if (_noticeSession != core.Session)
+        {
+            _noticeSession = core.Session;
+            Message = null;
+            if (_noticeSession != null) ClockProgress = null;
+        }
+        CanReviewClock = core.CanRepairClock;
+        ClockNotice = !core.IsReady ? null : core.ClockRepairStatus ??
+            (core.IsRadioClockAhead ? core.ClockReading?.Message : null);
+        if (core.IsReady && core.ClockRepairStatus is not null) ClockProgress = null;
+    }
+
     public void Reload()
     {
         _loading = true;
         try
         {
             var core = Core;
-            IsConnected = core.IsConnected;
-            if (_noticeSession != core.Session)
-            {
-                _noticeSession = core.Session;
-                Message = null;
-                if (_noticeSession != null) ClockProgress = null;
-            }
-            CanReviewClock = core.CanRepairClock;
-            ClockNotice = !core.IsReady ? null : core.ClockRepairStatus ??
-                (core.IsRadioClockAhead ? core.ClockReading?.Message : null);
-            if (core.IsReady && core.ClockRepairStatus is not null) ClockProgress = null;
+            RefreshLinkState(core);
             var s = core.SelfInfo;
             var caps = core.Capabilities;
             var radio = core.Radio;
@@ -628,7 +639,9 @@ public sealed partial class RadioViewModel : ViewModelBase
             ClockProgress = null;
             var detail = plan.Affected == 0
                 ? L.T("No contact dates need changing. Restart the radio and check its clock again?")
-                : L.F("Check that Windows shows the right time. Save a copy of {0} contacts on this PC, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected);
+                : !OperatingSystem.IsWindows()
+                    ? L.F("Check your computer’s clock. Save a local copy of {0} contacts, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected)
+                    : L.F("Check that Windows shows the right time. Save a copy of {0} contacts on this PC, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected);
             if (!await AppHost.Dialogs.Confirm(L.F("Fix the clock on {0}?", plan.Name), detail,
                 plan.Affected == 0 ? L.T("Restart") : L.T("Fix and restart"))) return;
             ClockProgress = L.T("Verifying radio and contacts…");

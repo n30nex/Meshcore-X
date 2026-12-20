@@ -35,7 +35,7 @@ public sealed class LanguageOption
     }
 
     public static LanguageOption WindowsDefault() =>
-        new(null, L.T("Windows default"), L.Languages.First(l => l.Code == L.SystemLanguageCode).NativeName);
+        new(null, OperatingSystem.IsWindows() ? L.T("Windows default") : L.T("System default"), L.Languages.First(l => l.Code == L.SystemLanguageCode).NativeName);
 
     /// <summary>The languages, in the order the iOS app lists them; with "Windows default" first when asked for.</summary>
     public static List<LanguageOption> All(bool withWindowsDefault)
@@ -90,24 +90,13 @@ public sealed partial class WelcomeGuideViewModel : ViewModelBase
             _steps.Add(new(L.T("Choose your language"),
                 L.T("Pick the language for MeshCore's menus, buttons and messages."),
                 "Icon.Translate", IsLanguage: true));
-            _steps.Add(new(L.T("Welcome to MeshCore-XCAN"),
-                L.T("Send messages without internet or cell service. Your MeshCore radio talks to other radios over LoRa, and repeaters pass messages along so they reach further."),
-                null, IsLogo: true));
-            _steps.Add(new(L.T("Chats and channels"),
-                L.T("Direct messages go to one person. Channels — Public, #hashtags and private ones — reach everyone who has them. The + next to the message box adds emoji, pictures, your location or a contact."),
-                "Icon.ChatOutline"));
-            _steps.Add(new(L.T("Contacts and the map"),
-                L.T("Radios you hear show up in Contacts, and the ones that share a position appear on the Map. The Tools help you trace paths, check line of sight and manage your repeaters."),
-                "Icon.MapOutline"));
             _steps.Add(new(L.T("Your radio and Beacon"),
-                L.T("You can browse regional repeaters without connecting a radio. To use your own companion, disconnect it from other apps first. You can change the Beacon region in Settings."),
-                "Icon.BellOutline", HasToggles: true));
+                L.T("Open a Public or hashtag message to see who heard it. Choose a reception to follow its path. Direct messages stay local."),
+                "Icon.MapOutline", HasToggles: true));
         }
         if (_includeConnect || _connectOnly)
             _steps.Add(new(L.T("Connect your radio"),
-                _connectOnly
-                    ? L.T("You haven't connected a radio yet. Connect over Bluetooth, a USB cable or WiFi — then give it a name and pick the radio preset for your area.")
-                    : L.T("Connect over Bluetooth, a USB cable or WiFi. Right after, you'll give your radio a name and pick the radio preset for your area."),
+                L.T("Choose Bluetooth, USB or WiFi. You can also try the demo radio without connecting any hardware."),
                 "Icon.AccessPoint", IsConnect: true));
     }
 

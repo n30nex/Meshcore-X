@@ -121,16 +121,53 @@ public sealed class MapControl : Control
         Cursor = new Cursor(StandardCursorType.Hand);
     }
 
+    // An incoming tile can improve this map only if the last render was
+    // missing it or could use it as a sharper placeholder. Mini-maps share
+    // the same tile service but often have unrelated viewports.
+    internal sealed class MissingTiles
+    {
+        private readonly HashSet<TileService.TileKey> _wanted = [];
+
+        internal void Clear() => _wanted.Clear();
+
+        internal void Watch(TileService.TileKey tile, int? fallbackDepth)
+        {
+            _wanted.Add(tile);
+            int limit = Math.Min(tile.Z, fallbackDepth is int depth ? depth - 1 : TileService.MaxFallbackLevels);
+            for (int dz = 1; dz <= limit; dz++)
+                _wanted.Add(tile with { Z = tile.Z - dz, X = tile.X >> dz, Y = tile.Y >> dz });
+        }
+
+        internal bool NeedsRedraw(List<TileService.TileKey> ready)
+        {
+            if (_wanted.Count == 0) return false;
+            foreach (var key in ready)
+            {
+                if (!_wanted.Contains(key)) continue;
+                Clear(); // One invalidation suffices until the next Render.
+                return true;
+            }
+            return false;
+        }
+    }
+
+    private readonly MissingTiles _missingTiles = new();
+    private void OnTilesLoaded(List<TileService.TileKey> ready)
+    {
+        if (_missingTiles.NeedsRedraw(ready)) InvalidateVisual();
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        TileService.Instance.TileLoaded += InvalidateVisual;
+        TileService.Instance.TilesLoaded += OnTilesLoaded;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        TileService.Instance.TileLoaded -= InvalidateVisual;
+        TileService.Instance.TilesLoaded -= OnTilesLoaded;
+        _missingTiles.Clear();
         _heat?.Dispose();
     }
 
@@ -229,6 +266,7 @@ public sealed class MapControl : Control
 
     public override void Render(DrawingContext ctx)
     {
+        _missingTiles.Clear();
         var w = Bounds.Width;
         var h = Bounds.Height;
         if (w <= 0 || h <= 0) return;
@@ -258,13 +296,17 @@ public sealed class MapControl : Control
                 {
                     var wx = ((tx % n) + n) % n;
                     var dest = new Rect((tx * MapMath.TileSize - left) * s, (ty * MapMath.TileSize - top) * s, tileScreen + 0.5, tileScreen + 0.5);
-                    var bmp = TileService.Instance.GetTile(layer.Id, zi, wx, ty);
+                    var key = TileService.TileKey.For(layer.Id, zi, wx, ty);
+                    var bmp = TileService.Instance.GetTile(key);
                     if (bmp is not null)
                     {
                         ctx.DrawImage(bmp, new Rect(0, 0, bmp.Size.Width, bmp.Size.Height), dest);
                     }
-                    else if (TileService.Instance.GetFallback(layer.Id, zi, wx, ty) is { } fb)
+                    else
                     {
+                        var fallback = TileService.Instance.GetFallback(layer.Id, zi, wx, ty);
+                        _missingTiles.Watch(key, fallback?.Dz);
+                        if (fallback is not { } fb) continue;
                         var part = fb.Bitmap.Size.Width / (1 << fb.Dz);
                         ctx.DrawImage(fb.Bitmap, new Rect(fb.Ox * part, fb.Oy * part, part, part), dest);
                     }

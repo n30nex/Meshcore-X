@@ -1,0 +1,93 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Original XCAN symbols on a 24-unit grid. Filled contours inherit the control's foreground. -->
+
+  <!-- Handheld receiver, transmitter and signal. -->
+  <StreamGeometry x:Key="Icon.XcanRadio">
+    M5 6V2Q5 1 6 1Q7 1 7 2V6H12V5Q12 4 13 4H14Q15 4 15 5V6
+    Q18 6 18 9V20Q18 23 15 23H6Q3 23 3 20V9Q3 6 5 6Z
+    M6 8Q5 8 5 9V20Q5 21 6 21H15Q16 21 16 20V9Q16 8 15 8Z
+    M7 10H14V13H7Z M7 15H14V16.6H7Z M7 18H11V19.5H7Z
+    M17 3L18 1.3Q23 4 22.7 10H20.7Q21 5.2 17 3Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanBeacon">
+    M5 1L6.4 2.5C1.9 6.5 1.9 12 6.4 16L5 17.5C-0.4 12.8 -0.4 5.7 5 1Z
+    M19 1L17.6 2.5C22.1 6.5 22.1 12 17.6 16L19 17.5C24.4 12.8 24.4 5.7 19 1Z
+    M8 4L9.4 5.5C7 7.6 7 10.9 9.4 13L8 14.5C4.6 11.4 4.6 7.1 8 4Z
+    M16 4L14.6 5.5C17 7.6 17 10.9 14.6 13L16 14.5C19.4 11.4 19.4 7.1 16 4Z
+    M10.5 11A2.3 2.3 0 1 1 13.5 11L18 22.5H15.7L14.7 20H9.3L8.3 22.5H6Z
+    M10.1 18H13.9L12 13Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanLive">
+    M2 11H6.4L9.2 3Q9.6 2 10.5 2Q11.4 2 11.7 3L14.2 16.2L16.4 11.6
+    Q16.7 11 17.5 11H22Q23 11 23 12Q23 13 22 13H18.1L14.8 20.6
+    Q14.4 21.5 13.6 21.5Q12.8 21.5 12.5 20.5L10 7L8 12.1Q7.7 13 6.9 13H2Q1 13 1 12Q1 11 2 11Z
+  </StreamGeometry>
+
+  <!-- Route playback, A/B comparison, terrain and the three other map presets. -->
+  <StreamGeometry x:Key="Icon.XcanReplay">
+    M4.5 5.8A10 10 0 1 1 2 13H4.2A7.8 7.8 0 1 0 6.2 7.2L9.4 10H2V3.5Z
+    M10 7.8L17 12L10 16.2Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanCompare">
+    M8.3 6H18L15 3L16.5 1.5L22 7L16.5 12.5L15 11L18 8H8.3A3.5 3.5 0 1 1 8.3 6Z
+    M3.5 7A1.5 1.5 0 1 0 6.5 7A1.5 1.5 0 1 0 3.5 7Z
+    M15.7 18H6L9 21L7.5 22.5L2 17L7.5 11.5L9 13L6 16H15.7A3.5 3.5 0 1 1 15.7 18Z
+    M17.5 17A1.5 1.5 0 1 0 20.5 17A1.5 1.5 0 1 0 17.5 17Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanTerrain">
+    M1 19L8 5Q9 3.1 10 5L14 13L16 9Q17 7.1 18 9L23 19Q23.6 21 22 21H2Q.4 21 1 19Z
+    M3.5 19H14.5L9 8Z M16.8 19H20.5L17 12L15.2 15.8Z
+    M14.5 4.5A2.5 2.5 0 1 0 19.5 4.5A2.5 2.5 0 1 0 14.5 4.5Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanExplore">
+    M1.5 12A10.5 10.5 0 1 1 22.5 12A10.5 10.5 0 1 1 1.5 12Z
+    M3.5 12A8.5 8.5 0 1 0 20.5 12A8.5 8.5 0 1 0 3.5 12Z
+    M17.5 6.5L14 14L6.5 17.5L10 10Z
+    M10.8 12A1.2 1.2 0 1 1 13.2 12A1.2 1.2 0 1 1 10.8 12Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanCoverage">
+    M12 1A6.5 6.5 0 0 1 18.5 7.5C18.5 10.9 15 14.9 12 18C9 14.9 5.5 10.9 5.5 7.5A6.5 6.5 0 0 1 12 1Z
+    M12 3A4.5 4.5 0 0 0 7.5 7.5Q7.5 10.2 12 15Q16.5 10.2 16.5 7.5A4.5 4.5 0 0 0 12 3Z
+    M10 7.5A2 2 0 1 1 14 7.5A2 2 0 1 1 10 7.5Z
+    M6.2 14L7.1 15.8C-0.9 18 4.9 21 12 21C19.1 21 24.9 18 16.9 15.8L17.8 14
+    C27.3 17 22.5 23 12 23C1.5 23 -3.3 17 6.2 14Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanPaths">
+    M8.4 4H18A4.5 4.5 0 0 1 18 13H6A2.5 2.5 0 0 0 6 18H15.6A3.5 3.5 0 1 1 15.6 20
+    H6A4.5 4.5 0 0 1 6 11H18A2.5 2.5 0 0 0 18 6H8.4A3.5 3.5 0 1 1 8.4 4Z
+    M3.5 5A1.5 1.5 0 1 0 6.5 5A1.5 1.5 0 1 0 3.5 5Z
+    M17.5 19A1.5 1.5 0 1 0 20.5 19A1.5 1.5 0 1 0 17.5 19Z
+  </StreamGeometry>
+
+  <!-- Connection panel. -->
+  <StreamGeometry x:Key="Icon.XcanStatus">
+    M2 21V17Q2 15.5 3.5 15.5Q5 15.5 5 17V21Z
+    M7.5 21V13Q7.5 11.5 9 11.5Q10.5 11.5 10.5 13V21Z
+    M13 21V9Q13 7.5 14.5 7.5Q16 7.5 16 9V21Z
+    M18.5 21V5Q18.5 3.5 20 3.5Q21.5 3.5 21.5 5V21Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanClock">
+    M1.5 12A10.5 10.5 0 1 1 22.5 12A10.5 10.5 0 1 1 1.5 12Z
+    M3.5 12A8.5 8.5 0 1 0 20.5 12A8.5 8.5 0 1 0 3.5 12Z
+    M11 6Q11 5 12 5Q13 5 13 6V11.4L17.1 13.8Q18 14.3 17.5 15.2Q17 16.1 16.1 15.6L11 12.6Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanBattery">
+    M4 5H17Q20 5 20 8V9H21.5Q23 9 23 10.5V13.5Q23 15 21.5 15H20V16Q20 19 17 19H4Q1 19 1 16V8Q1 5 4 5Z
+    M4 7Q3 7 3 8V16Q3 17 4 17H17Q18 17 18 16V8Q18 7 17 7Z
+    M5 9H8V15H5Z M10 9H13V15H10Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanBluetooth">
+    M10.5 1L12.5 1L19 7.5L14.5 12L19 16.5L12.5 23H10.5V14L6 18.5L4.5 17L9.5 12L4.5 7L6 5.5L10.5 10Z
+    M12.5 4V11L16 7.5Z M12.5 13V20L16 16.5Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanRefresh">
+    M2 11A10 10 0 0 1 19.5 5.5L22 3V10H15L18.1 6.9A8 8 0 0 0 4 11Z
+    M22 13A10 10 0 0 1 4.5 18.5L2 21V14H9L5.9 17.1A8 8 0 0 0 20 13Z
+  </StreamGeometry>
+  <StreamGeometry x:Key="Icon.XcanBuzzer">
+    M2 8H6L12 3H14V21H12L6 16H2Q1 16 1 15V9Q1 8 2 8Z
+    M3 10V14H6.8L12 18.3V5.7L6.8 10Z
+    M16 8L17.5 6.5C20.6 9.7 20.6 14.3 17.5 17.5L16 16C18.2 13.6 18.2 10.4 16 8Z
+    M18.8 5.2L20.2 3.8C24.9 8.5 24.9 15.5 20.2 20.2L18.8 18.8C22.7 14.9 22.7 9.1 18.8 5.2Z
+  </StreamGeometry>
+</ResourceDictionary>

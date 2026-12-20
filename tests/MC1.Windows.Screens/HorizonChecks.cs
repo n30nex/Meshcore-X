@@ -1,0 +1,38 @@
+using MC1.Windows.Controls;
+using SkiaSharp;
+
+internal static class HorizonChecks
+{
+    public static void Run()
+    {
+        using var bitmap = new SKBitmap(1280, 820, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(bitmap);
+        bool Draw(float time, bool dark = true, int width = 1280)
+        {
+            canvas.Clear(SKColors.Transparent);
+            return CanadaverseHorizon.Draw(canvas, width, 820, time, dark);
+        }
+
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException(message);
+        }
+
+        Check(!Draw(0, width: 0), "Empty bounds must skip rasterization");
+        Check(Draw(2), "The first visible frame needs a particle layer");
+        var first = bitmap.GetPixelSpan().ToArray();
+        Check(first.Any(p => p != 0), "The horizon layer must be visible");
+        for (int i = 0; i < 8; i++)
+            Check(!Draw(2), "An unrelated repaint regenerated the particles");
+        Check(bitmap.GetPixelSpan().SequenceEqual(first), "A cached frame must be identical");
+        Check(Draw(3) && !bitmap.GetPixelSpan().SequenceEqual(first), "Motion must advance the layer");
+        Check(Draw(2, dark: false) && !bitmap.GetPixelSpan().SequenceEqual(first), "Theme change must refresh the layer");
+        Check(Draw(2, dark: false, width: 520) && !Draw(2, dark: false, width: 520), "Narrow cache did not settle");
+        canvas.Save();
+        canvas.Scale(2);
+        Check(Draw(2, dark: false, width: 520), "Display scale change must invalidate the layer");
+        canvas.Restore();
+        Check(Draw(2) && bitmap.GetPixelSpan().SequenceEqual(first), "Returning to the desktop should reproduce the scene");
+        Console.WriteLine("Horizon checks passed. Repaints reuse identical pixels, motion and display changes refresh the scene.");
+    }
+}

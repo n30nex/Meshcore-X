@@ -2,19 +2,23 @@
 
 ![A radio tower above a Canadian lake at sunset](src/MC1.Windows/Assets/XcanHorizon.png)
 
-A Canadian community edition of MeshCore-X for Windows x64. Choose a local IATA region, browse repeaters without a radio and compare receptions in Public and standard hashtag channels with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
+A Canadian community edition of MeshCore-X for Windows, macOS and Linux. Choose a local IATA region, browse repeaters without a radio and compare receptions in Public and standard hashtag channels with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
 [Download Windows x64](https://github.com/n30nex/Meshcore-X/releases/latest/download/MeshCore-XCAN-x64.zip) · [Release and SHA-256](https://github.com/n30nex/Meshcore-X/releases/latest) · [Getting started and privacy](XCAN.md) · [Canadaverse](https://canadaverse.org/meshcore-xcan/)
 
-**New in 1.4** — Select a message in **Public** or **#ykf** to see who heard it, follow its route on a map and compare arrival times alongside the chat. Keep RX logging enabled for local comparisons.
+[Mac and Linux downloads](https://github.com/n30nex/Meshcore-X/releases/tag/v1.5.0-xcan.1) · [Install on Apple silicon, Intel Mac, x64 or ARM64 Linux](packaging/unix/README.md)
 
-Start on **Home** for a 24-hour activity summary. Use **Ctrl+K** to find messages and settings, combine map layers, review a contact’s signal history or set quiet hours. [See what changed in 1.4](XCAN.md#whats-new-in-14).
+**New in 1.5** — Move between chats, contacts and maps with the floating tab bar. The glass layout adapts to narrow windows. Pick a moving solar horizon, a still background or glass waves.
+
+In **Public** or a standard hashtag channel like **#ykf**, select a message to see local repeats and Beacon stations. Choose **Compare** to highlight two routes, see common relays and check the difference in reported arrival times. Keep RX logging on for local comparisons.
+
+Press **Ctrl+K** to jump to messages, stations and settings. Open the radio status panel for battery, clock, reconnect and Beacon controls. [Explore the changes in 1.5](XCAN.md#whats-new-in-15).
 
 ![First-launch region picker](docs/images/xcan-region.png)
 
 **Map tools** — Compare two arrivals of the same channel message on a map. Inspect unknown relays, check terrain between adjacent nodes and save a redacted diagram for Discord. Use the RX heatmap to explore recent links, compare antenna test periods or browse regional repeaters and their advert history.
 
-MeshCore-XCAN uses its own profile. The unsigned ZIP includes source, checksums, licences and no personal data. See [XCAN.md](XCAN.md) for upgrades, map controls and network access.
+MeshCore-XCAN uses its own profile. Downloads include matching source, checksums and licences. They contain no personal profiles. See [XCAN.md](XCAN.md) for upgrades, map controls and network access.
 
 ## Credits
 

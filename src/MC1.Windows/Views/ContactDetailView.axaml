@@ -6,80 +6,109 @@
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.ContactDetailView"
              x:DataType="vm:ContactDetailViewModel">
-  <ScrollViewer>
-    <StackPanel Margin="20,18" MaxWidth="760" HorizontalAlignment="Stretch" Spacing="4">
+  <UserControl.Styles>
+    <Style Selector="WrapPanel.profileActions > Button">
+      <Setter Property="MinHeight" Value="60"/>
+      <Setter Property="MinWidth" Value="60"/>
+      <Setter Property="Padding" Value="7,8"/>
+      <Setter Property="CornerRadius" Value="18"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.profileTool">
+      <Setter Property="Background" Value="{DynamicResource Glass.Panel}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+    </Style>
+    <Style Selector="WrapPanel.profileActions PathIcon">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="WrapPanel.profileActions TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="MinHeight" Value="38"/>
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="10,12,14,12" MaxWidth="760" HorizontalAlignment="Stretch" Spacing="6">
       <!-- Header -->
-      <Grid ColumnDefinitions="Auto,*" Margin="0,0,32,0">
-        <ctl:Avatar Size="64" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
+      <Grid ColumnDefinitions="Auto,*" Margin="2,0,40,0">
+        <Border Background="{DynamicResource Glass.Panel}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Rim}"
+                Padding="4" CornerRadius="40" VerticalAlignment="Center">
+          <ctl:Avatar Size="66" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" />
+        </Border>
         <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
           <DockPanel>
             <PathIcon DockPanel.Dock="Right" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding Name}" Classes="h1" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Name}" Classes="h1" FontSize="27" FontWeight="Bold" TextWrapping="Wrap"/>
           </DockPanel>
           <TextBlock Text="{Binding TypeText}" Classes="secondary" TextWrapping="Wrap"/>
-          <TextBlock Text="{Binding LastHeard}" Classes="caption"/>
-          <TextBlock Text="{Binding LocationText}" Classes="caption" TextWrapping="Wrap" ToolTip.Tip="Location last advertised by this contact"/>
-          <TextBlock Text="{Binding RouteText}" IsVisible="{Binding Advanced}" Classes="caption" TextWrapping="Wrap" ToolTip.Tip="Outgoing route stored on this radio. A hop is one relay along the path."/>
+          <WrapPanel>
+            <TextBlock Text="{Binding LastHeard}" Classes="caption" Margin="0,0,12,0"/>
+            <TextBlock Text="{Binding Distance}" Classes="caption" ToolTip.Tip="Straight-line distance from your radio"/>
+          </WrapPanel>
+          <TextBlock Text="{Binding LocationText}" Classes="caption" IsVisible="{Binding !HasLocation}"/>
+          <TextBlock Text="{Binding RouteText}" IsVisible="{Binding RouteText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Classes="caption" TextWrapping="Wrap" ToolTip.Tip="Outgoing route stored on this radio. A hop is one relay along the path."/>
         </StackPanel>
       </Grid>
 
       <!-- Actions -->
-      <WrapPanel Margin="0,16,0,4">
+      <WrapPanel Classes="profileActions" Margin="0,10,0,0" IsVisible="{Binding !ProfileOnly}">
         <Button Classes="accent" Margin="0,0,8,8" Command="{Binding MessageCommand}" IsVisible="{Binding CanMessage}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+          <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.MessageTextOutline}" Foreground="White" />
             <TextBlock Text="{l:T 'Message'}" Foreground="White" />
           </StackPanel>
         </Button>
         <Button Classes="accent" Margin="0,0,8,8" Command="{Binding ManageCommand}" IsVisible="{Binding CanManage}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+          <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.Wrench}" Foreground="White" />
             <TextBlock Text="{l:T 'Manage'}" Foreground="White" />
           </StackPanel>
         </Button>
-        <Button Margin="0,0,8,8" Command="{Binding PingCommand}" IsEnabled="{Binding !Busy}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Classes="profileTool" Margin="0,0,8,8" Command="{Binding PingCommand}" IsEnabled="{Binding !Busy}">
+          <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.Radar}" />
             <TextBlock Text="{l:T 'Ping'}" />
           </StackPanel>
         </Button>
-        <Button Margin="0,0,8,8" Command="{Binding RequestTelemetryCommand}" IsEnabled="{Binding !Busy}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Classes="profileTool" Margin="0,0,8,8" Command="{Binding RequestTelemetryCommand}" IsEnabled="{Binding !Busy}">
+          <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.Thermometer}" />
             <TextBlock Text="{l:T 'Telemetry'}" />
           </StackPanel>
         </Button>
         <!-- Firmware 1.18: CLI commands to this contact's own radio (it answers only if its owner allowed this radio). -->
-        <Button Margin="0,0,8,8" Command="{Binding RemoteCommandsCommand}" IsVisible="{Binding ShowsRemoteCli}" IsEnabled="{Binding CanRemoteCli}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Classes="profileTool" Margin="0,0,8,8" Command="{Binding RemoteCommandsCommand}" IsVisible="{Binding ShowsRemoteCli}" IsEnabled="{Binding CanRemoteCli}">
+          <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.Console}" />
             <TextBlock Text="{l:T 'Remote commands'}" />
           </StackPanel>
         </Button>
-        <Button Margin="0,0,8,8" Command="{Binding ShareCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Classes="profileTool" Margin="0,0,8,8" Command="{Binding ShareCommand}">
+          <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.Qrcode}" />
             <TextBlock Text="{l:T 'Share'}" />
           </StackPanel>
         </Button>
-        <Button Margin="0,0,8,8" Command="{Binding ShowOnMapCommand}" IsVisible="{Binding HasLocation}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Classes="small" Data="{StaticResource Icon.MapMarkerOutline}" />
-            <TextBlock Text="{l:T 'Map'}" />
-          </StackPanel>
-        </Button>
         <!-- Confirmed by the radio, so only while it's ready (the hint says why otherwise). -->
-        <Button Margin="0,0,8,8" Command="{Binding ToggleFavoriteCommand}" IsEnabled="{Binding CanToggleFavorite}"
+        <Button Classes="profileTool" Margin="0,0,8,8" Command="{Binding ToggleFavoriteCommand}" IsEnabled="{Binding CanToggleFavorite}"
                 ToolTip.Tip="{l:T 'Favorites are saved on your radio, so changing one needs the connection.'}" ToolTip.ShowOnDisabled="True">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+          <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.StarOutline}" IsVisible="{Binding !IsSettingFavorite}" />
-            <ProgressBar IsIndeterminate="True" Width="14" MinWidth="14" IsVisible="{Binding IsSettingFavorite}" VerticalAlignment="Center" />
+            <ProgressBar IsIndeterminate="{Binding IsSettingFavorite}" Width="14" MinWidth="14" IsVisible="{Binding IsSettingFavorite}" VerticalAlignment="Center" />
             <TextBlock Text="{l:T 'Favorite'}" IsVisible="{Binding !IsFavorite}" />
             <TextBlock Text="{l:T 'Unfavorite'}" IsVisible="{Binding IsFavorite}" />
           </StackPanel>
         </Button>
-        <Button Margin="0,0,8,8">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Classes="profileTool" Margin="0,0,8,8">
+          <StackPanel Spacing="4">
             <PathIcon Classes="small" Data="{StaticResource Icon.DotsHorizontal}" />
             <TextBlock Text="{l:T 'More'}" />
           </StackPanel>
@@ -102,19 +131,31 @@
       </WrapPanel>
 
       <Border Classes="banner" IsVisible="{Binding ActionResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <ProgressBar IsIndeterminate="True" Width="40" IsVisible="{Binding Busy}" VerticalAlignment="Center" />
+        <DockPanel>
+          <ProgressBar DockPanel.Dock="Left" Margin="0,0,8,0" IsIndeterminate="{Binding Busy}" Width="40" IsVisible="{Binding Busy}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding ActionResult}" TextWrapping="Wrap" />
-        </StackPanel>
+        </DockPanel>
       </Border>
 
-      <Border Classes="card" Padding="14,10" Margin="0,2,0,6">
+      <Border Classes="card" Padding="18,10,18,14" Margin="0,2,0,4">
         <StackPanel Spacing="6">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h3" Text="Local signal · 7 days" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <TextBlock Classes="h3" Foreground="{DynamicResource App.Local}" Text="On this radio · 7 days" TextWrapping="Wrap" VerticalAlignment="Center"/>
             <Button Grid.Column="1" Classes="link" Command="{Binding RefreshHistoryCommand}" Content="Refresh" ToolTip.Tip="Read this radio’s RX log again"/>
           </Grid>
           <TextBlock Classes="caption" Text="{Binding SampleNote}" TextWrapping="Wrap"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14" Margin="0,6"
+                IsVisible="{Binding RecentPaths.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="caption" Text="Most common path"/>
+              <TextBlock FontWeight="SemiBold" Text="{Binding Reception.Path}" FontSize="17" TextWrapping="Wrap"/>
+              <TextBlock Classes="caption" Text="{Binding Reception.Frequency}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="2" ToolTip.Tip="Median of available local signal readings">
+              <TextBlock Classes="caption" Text="{Binding Reception.SignalLabel}"/>
+              <TextBlock FontWeight="SemiBold" Text="{Binding Reception.TypicalSignal}" FontSize="17"/>
+            </StackPanel>
+          </Grid>
           <StackPanel Spacing="2" IsVisible="{Binding Samples.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
             <ItemsControl ItemsSource="{Binding Samples}" Height="50" VerticalAlignment="Bottom">
               <ItemsControl.ItemsPanel>
@@ -122,18 +163,20 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AdvertSignal">
-                  <Border Width="7" Background="{DynamicResource App.Accent}" CornerRadius="2" VerticalAlignment="Bottom"
+                  <Border Width="7" Background="{DynamicResource App.Local}" CornerRadius="4" VerticalAlignment="Bottom"
                           Height="{Binding Height}" ToolTip.Tip="{Binding Hint}"/>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Classes="caption" Text="Signal above noise · oldest to newest" TextWrapping="Wrap"
+            <TextBlock Classes="caption" Text="Signal above noise · oldest to newest" Margin="0,4,0,0" TextWrapping="Wrap"
                        ToolTip.Tip="Up to 24 local advert readings. Taller bars indicate higher SNR, on a scale of −24 to +20 dB."/>
           </StackPanel>
+          <TextBlock Classes="caption" FontWeight="SemiBold" Margin="0,8,0,0" Text="Recent receptions"
+                     IsVisible="{Binding RecentPaths.Count, Converter={x:Static conv:PositiveConverter.Instance}}"/>
           <ItemsControl ItemsSource="{Binding RecentPaths}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:InboundRoute">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,4" ToolTip.Tip="{Binding Hint}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,6" ToolTip.Tip="{Binding Hint}">
                   <TextBlock Classes="caption" Text="{Binding When}"/>
                   <StackPanel Grid.Column="1" Spacing="2">
                     <TextBlock Text="{Binding Path}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
@@ -143,68 +186,86 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Classes="caption" IsVisible="{Binding RecentPaths.Count, Converter={x:Static conv:PositiveConverter.Instance}}"
-                     Text="Inbound advert paths · ? marks an unknown or ambiguous relay" TextWrapping="Wrap"/>
         </StackPanel>
       </Border>
-      <ContentControl Content="{Binding Beacon}" HorizontalContentAlignment="Stretch" Margin="0,8,0,0" />
-      <TextBlock Classes="section" Text="{l:T 'DETAILS'}" />
-      <Border Classes="group">
-        <ItemsControl ItemsSource="{Binding Info}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:DetailRow">
-              <Grid ColumnDefinitions="2*,3*" Classes="setting" MinHeight="34" ToolTip.Tip="{Binding Hint}">
-                <TextBlock Text="{Binding Label}" Classes="label secondary" />
-                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" TextWrapping="Wrap" />
-              </Grid>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </Border>
-
-      <StackPanel IsVisible="{Binding HasTelemetry}">
-        <TextBlock Classes="section" Text="{l:T 'TELEMETRY'}" />
-        <Border Classes="group">
-          <ItemsControl ItemsSource="{Binding Telemetry}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:DetailRow">
-                <Grid ColumnDefinitions="2*,3*" Classes="setting" MinHeight="34">
-                  <TextBlock Text="{Binding Label}" Classes="label secondary" />
-                  <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+      <StackPanel Spacing="4" IsVisible="{Binding HasLocation}" Margin="2,0">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock Classes="caption" Text="{Binding LocationText}" TextWrapping="Wrap"
+                     VerticalAlignment="Center" ToolTip.Tip="Last advertised location"/>
+          <Button Grid.Column="1" Classes="link" Command="{Binding ShowOnMapCommand}" Content="Show on map"/>
+        </Grid>
+        <Border IsVisible="{Binding ShowLocationMap}" Height="160" CornerRadius="20" BorderThickness="1" BorderBrush="{DynamicResource Glass.Rim}" ClipToBounds="True">
+          <ctl:MapControl IsInteractive="False" Focusable="False" ShowLabels="False" Metric="{Binding Metric}"
+                          Zoom="12" CenterLatitude="{Binding ProfileLatitude, Mode=OneWay}"
+                          CenterLongitude="{Binding ProfileLongitude, Mode=OneWay}" Markers="{Binding LocationMarkers}"/>
         </Border>
       </StackPanel>
+      <ContentControl Content="{Binding Beacon}" HorizontalContentAlignment="Stretch" Margin="0,8,0,0" />
+      <Expander Header="Contact details" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+        <StackPanel Spacing="4">
+          <Border Classes="group">
+            <ItemsControl ItemsSource="{Binding Info}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DetailRow">
+                  <Grid ColumnDefinitions="2*,3*" Classes="setting" MinHeight="42" ToolTip.Tip="{Binding Hint}">
+                    <TextBlock Text="{Binding Label}" Classes="label secondary" />
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
 
-      <TextBlock Classes="section" Text="{l:T 'NOTIFICATIONS'}" IsVisible="{Binding CanMessage}" />
-      <Border Classes="group" IsVisible="{Binding CanMessage}">
-        <Grid ColumnDefinitions="*,Auto" Classes="setting">
-          <TextBlock Classes="label" Text="{l:T 'Notify me about messages from this contact'}" />
-          <ComboBox Grid.Column="1" ItemsSource="{Binding Levels}" SelectedItem="{Binding NotificationLevel}" MinWidth="160" VerticalAlignment="Center">
-            <ComboBox.ItemTemplate>
-              <DataTemplate><TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" /></DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </Grid>
-      </Border>
+          <StackPanel IsVisible="{Binding HasTelemetry}">
+            <TextBlock Classes="section" Text="{l:T 'TELEMETRY'}" />
+            <Border Classes="group">
+              <ItemsControl ItemsSource="{Binding Telemetry}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:DetailRow">
+                    <Grid ColumnDefinitions="2*,3*" Classes="setting" MinHeight="42">
+                      <TextBlock Text="{Binding Label}" Classes="label secondary" />
+                      <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
 
-      <TextBlock Classes="section" Text="{l:T 'SHARE MY TELEMETRY WITH THIS CONTACT'}" />
-      <Border Classes="group">
-        <StackPanel Margin="0,6">
-          <TextBlock Classes="hint" Text="{l:T 'Applies when your radio\'s telemetry mode is \'Trusted contacts only\' (Radio → Telemetry).'}" Margin="0,0,0,6" />
-          <CheckBox Content="{l:T 'Battery and basic status'}" IsChecked="{Binding ShareTelemetryBase}" />
-          <CheckBox Content="{l:T 'Location'}" IsChecked="{Binding ShareTelemetryLocation}" />
-          <CheckBox Content="{l:T 'Environment sensors'}" IsChecked="{Binding ShareTelemetryEnvironment}" />
-          <Button Content="{l:T 'Save'}" HorizontalAlignment="Left" Margin="0,6,0,4" Command="{Binding SaveTelemetryPermissionsCommand}" />
+          <TextBlock Classes="section" Text="{l:T 'PUBLIC KEY'}" />
+          <Border Classes="group" Padding="16,10">
+            <SelectableTextBlock Text="{Binding PublicKey}" Classes="mono" TextWrapping="Wrap" FontSize="12" />
+          </Border>
         </StackPanel>
-      </Border>
+      </Expander>
+      <Expander Header="Notifications and sharing" IsVisible="{Binding !ProfileOnly}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="section" Text="{l:T 'NOTIFICATIONS'}" IsVisible="{Binding CanMessage}" />
+          <Border Classes="group" IsVisible="{Binding CanMessage}">
+            <Grid ColumnDefinitions="*,Auto" Classes="setting">
+              <TextBlock Classes="label" Text="{l:T 'Notify me about messages from this contact'}" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding Levels}" SelectedItem="{Binding NotificationLevel}" MinWidth="160" VerticalAlignment="Center">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate><TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" /></DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
 
-      <TextBlock Classes="section" Text="{l:T 'PUBLIC KEY'}" />
-      <Border Classes="group" Padding="16,10">
-        <SelectableTextBlock Text="{Binding PublicKey}" Classes="mono" TextWrapping="Wrap" FontSize="12" />
-      </Border>
+          <TextBlock Classes="section" Text="{l:T 'SHARE MY TELEMETRY WITH THIS CONTACT'}" />
+          <Border Classes="group">
+            <StackPanel Margin="0,6">
+              <TextBlock Classes="hint" Text="{l:T 'Applies when your radio\'s telemetry mode is \'Trusted contacts only\' (Radio → Telemetry).'}" Margin="0,0,0,6" />
+              <CheckBox Content="{l:T 'Battery and basic status'}" IsChecked="{Binding ShareTelemetryBase}" />
+              <CheckBox Content="{l:T 'Location'}" IsChecked="{Binding ShareTelemetryLocation}" />
+              <CheckBox Content="{l:T 'Environment sensors'}" IsChecked="{Binding ShareTelemetryEnvironment}" />
+              <Button Content="{l:T 'Save'}" HorizontalAlignment="Left" Margin="0,6,0,4" Command="{Binding SaveTelemetryPermissionsCommand}" />
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
+      </Expander>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

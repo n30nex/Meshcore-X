@@ -57,18 +57,20 @@ public sealed partial class SettingsViewModel
         if (CanAutoStart) Add("general", "StartMinimized", "Start in the notification area", "startup minimized tray");
         Add("general", "ConnectOnLaunch", "Connect to the last radio on start", "startup auto connect launch");
         Add("general", "StartupAnimation", "Start-up animation", "startup splash");
-        Add("general", "StartupSound", "Start-up sound", "startup audio sound effects");
+        if (HasWindowsIntegration) Add("general", "StartupSound", "Start-up sound", "startup audio sound effects");
         Add("general", "AutoReconnect", "Reconnect automatically", "connection wireless link bluetooth wifi USB");
-        Add("general", "MinimizeToTray", "Keep running in the tray when closed", "background minimize close");
-        Add("general", "BluetoothPin", "Bluetooth PIN", "pairing code radio connection");
+        if (HasWindowsIntegration) Add("general", "MinimizeToTray", "Keep running in the tray when closed", "background minimize close");
+        if (HasWindowsIntegration) Add("general", "BluetoothPin", "Bluetooth PIN", "pairing code radio connection");
         Add("general", "CoreScope", "CoreScope", "network analyzer URL");
 
         Add("workspace", "AdvancedMode", "Advanced mode", "simple mode details telemetry radio controls");
         Add("workspace", "CompactLayout", "Compact layout", "density compact comfortable spacing chat list");
-        Add("workspace", "CompactSidebar", "Slim sidebar", "navigation rail icons labels Ctrl+B");
+        Add("workspace", "CompactSidebar", "Compact tab bar", "bottom navigation dock slim sidebar icons labels Ctrl+B");
         Add("workspace", "ResetPaneWidths", "Reset panel widths", "chat contacts reception sidebar size layout splitter");
         Add("workspace", "Theme", "Theme", "appearance light dark system");
+        Add("workspace", "BackgroundStyle", "Background", "appearance animated background animation Canadaverse still horizon glass waves wallpaper reduced motion");
         Add("workspace", "Accent", "Accent colour", "appearance color glacier maple spruce pacific aurora autumn");
+        Add("workspace", "InterfaceScale", "Interface size", "appearance zoom display scale text font larger smaller accessibility UI");
         Add("workspace", "ChatFontSize", "Chat text size", "messages font readability larger");
         Add("workspace", "BubbleSpacing", "Bubble spacing", "chat message gaps density");
 
@@ -87,7 +89,7 @@ public sealed partial class SettingsViewModel
         Add("looks", "ResetChatLooks", "Reset all chat looks…", "restore appearance themes");
 
         Add("notifications", "NotificationsEnabled", "In-app notifications", "alerts banners");
-        Add("notifications", "ShowUnreadOnTaskbar", "Unread badge", "taskbar tray icons");
+        if (HasWindowsIntegration) Add("notifications", "ShowUnreadOnTaskbar", "Unread badge", "taskbar tray icons");
         Add("notifications", "QuietHours", "Quiet hours", "do not disturb dnd schedule silence snooze start end pause night");
         Add("notifications", "NotifyDirectMessages", "Direct messages", "private alerts DM");
         Add("notifications", "NotifyFavoritesOnly", "Direct messages from favourites only", "favorite stations starred contacts");

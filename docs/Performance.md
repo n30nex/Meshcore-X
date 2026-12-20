@@ -26,6 +26,20 @@ The baseline is the source tree from `v1.2.0-xcan.1` (main at `448593e`). An ide
 
 Unchanged bubbles emitted zero property or reaction collection notifications across 29 refreshes, down from 112,143. In separate offline map checks, scrubbing through 200 four-point reception routes took 22.30 ms before and 1.24 ms after (median of seven warm runs). A run of 100 marker hit tests over 2,500 synthetic markers took 131.15 ms before and 5.96 ms after. These measure the individual operations. Display frame rate, battery life and live radio latency need physical testing.
 
+## Windows desktop follow-up against XCAN 1.4
+
+The desktop fixture in `--check-performance` seeds 350 contacts, four channels with 5,000 messages each, direct messages, a blocked contact, a draft and unread counts. It also tests pinning, filtering, collapsing sections and archiving a chat. The same workload ran against the 1.4 desktop assemblies from `e2249b0` and the candidate on one Windows PC. Each column reports the median of three alternating Release runs with tiered compilation disabled, four warmups and 25 timed iterations per operation.
+
+| Operation | 1.4 | Candidate | Managed bytes per run on the calling thread |
+| --- | ---: | ---: | ---: |
+| Refresh 16 unchanged chat rows | 4.46 ms | 1.45 ms | 358,251 → 73,081 |
+| Search for a common word | 6.27 ms | 3.36 ms | 465,494 → 232,968 |
+| Search for a missing word | 79.43 ms | 57.74 ms | 4,759,769 → 2,142,480 |
+
+The two chat collections emitted 1,044 change events in 1.4 and zero in the candidate across 29 identical refreshes. The map test queues 128 tile completions before one UI dispatch, verifies unrelated viewports ignore them and checks that higher-resolution tiles replace placeholders. The workspace suite covers hidden pages and a burst of 500 startup notifications. These are offline checks. Frame rates, working set and live Bluetooth latency were outside this benchmark.
+
+For a separate Windows test profile, add `-p:PerformancePreview=true` to the publish command. This build uses `MeshCore-XCAN-PerformancePreview` for its data and single-instance routing. The standard build keeps the original profile.
+
 ## Resource and upgrade behaviour
 
 - SQLite schema 4 adds four partial indexes in a transaction. Existing messages and RX rows remain intact. The first open after upgrade spends time and disk space building indexes. Tests cover older schemas, tied timestamps, retention and radio isolation.

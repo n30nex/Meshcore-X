@@ -121,9 +121,12 @@ internal static class WorkspaceChecks
             Until(() => main.Search.Selected != null, "Search " + text);
         }
         CheckReceptionMap(Check);
+        Reception15Checks.Run();
         Check(main.CurrentPage == main.Home, "Home startup");
         Until(() => main.Home.Received == "4", "Home reflects offline radio");
         Check(main.Home.ShowMap && main.Home.Stations.Count > 0, "Local activity preview includes heard stations");
+        var mobile = new MobileChecks(window, main, pump, Check, capture);
+        mobile.Horizon();
         capture("home");
         Query("Cedar");
         capture("search");
@@ -131,6 +134,8 @@ internal static class WorkspaceChecks
         Until(() => main.Contacts.Detail is { Samples.Count: 18, RecentPaths.Count: 3 }, "Contact history and recent paths");
         Check(main.Contacts.Detail is { HasLocation: true, Beacon.Opened: false }, "Location shown without automatic public key lookup");
         capture("contact");
+        ContactProfileChecks.Run(main, Check);
+        mobile.Contact();
         Query("Waterloo");
         Press(Key.Enter);
         Check(main.Chats.Active?.Key == "ch:2", "Selected message thread");
@@ -153,7 +158,7 @@ internal static class WorkspaceChecks
         using var http = new HttpClient(new ObserverFixture(packet, first.ToUnixTimeMilliseconds()));
         var reception = chat.Reception = new MessageReceptionViewModel(match, packet,
             new(packet.PacketHash, 2, first, first.AddSeconds(1)), new BeaconService("YKF", http));
-        match.ReceptionBadge = new("2 receivers", "Simulated Beacon stations", Matched: true);
+        match.ReceptionBadge = new("2 Beacon stations", "Simulated Beacon stations", Matched: true);
         chat.BeaconStatus = "Demo reports";
         var loading = reception.LoadAsync(default);
         Until(() => loading.IsCompleted, "Message and observer positions loaded");
@@ -182,6 +187,8 @@ internal static class WorkspaceChecks
         window.Width = 720;
         window.Height = 540;
         capture("narrow");
+        Reception15Checks.CheckRefresh(window, chat, reception, match, packet, http, pump);
+        mobile.Thread();
         window.Width = 1280;
         window.Height = 820;
         pump(120);
@@ -192,6 +199,8 @@ internal static class WorkspaceChecks
         Query("Advanced mode");
         Press(Key.Enter);
         capture("appearance");
+        mobile.Settings();
+        InterfaceScaleChecks.Run(window, main, pump, Check);
         Press(Key.K, RawInputModifiers.Control);
         Press(Key.Down);
         Check(main.Search.Selected == main.Search.Results[1], "Arrow selection");
@@ -203,6 +212,8 @@ internal static class WorkspaceChecks
         Until(() => map.HeatPoints.Count > 0 && map.RouteChoices.Count >= 2, "Combined heat, live and route layers");
         map.FitLayersCommand.Execute(null);
         capture("map");
+        MapPresetChecks.Run(main, pump, Check);
+        ChatReadingChecks.Run(window, main, pump, Check);
         Press(Key.D0, RawInputModifiers.Control);
         Check(main.CurrentPage == main.Home, "Keyboard Home navigation");
         window.SavePlacement();
@@ -250,6 +261,9 @@ internal static class WorkspaceChecks
         Until(() => checkAhead.IsCompletedSuccessfully && main.Radio.ClockNotice?.Contains("ahead") == true,
             "Radio explains forward-only sync when the companion is ahead");
         Check(!main.Radio.CanReviewClock, "No contact repair on an unverified firmware");
+        main.ToggleConnectionCommand.Execute(null);
+        Check(!main.BuzzerAvailable, "Unsupported radios do not show buzzer controls");
+        main.CloseConnection();
         var stillAhead = session.GetTimeAsync();
         Until(() => stillAhead.IsCompletedSuccessfully && stillAhead.Result > DateTimeOffset.UtcNow.AddMinutes(1),
             "Sync leaves the ahead clock alone");
@@ -274,11 +288,29 @@ internal static class WorkspaceChecks
         Check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Review clock fix" &&
             b.IsEffectivelyVisible && b.IsEnabled), "Clock review is visible on the Radio page");
         Check(clockRadio.LastContactUpdateLength == 0, "Opening clock review page sends no contact writes");
+        main.ToggleConnectionCommand.Execute(null);
+        Until(() => main.BuzzerAvailable && !main.BuzzerBusy && main.BuzzerAction == "Mute", "Read T1000-E buzzer state");
+        Check(clockRadio.BuzzerWrites == 0, "Opening connection settings is read-only");
+        capture("connection");
+        clockRadio.BuzzerMuted = true;
+        var refresh = main.ChangeBuzzerCommand.ExecuteAsync(null);
+        Until(() => refresh.IsCompletedSuccessfully && main.BuzzerAction == "Unmute", "Refresh after hardware button press");
+        Check(clockRadio.BuzzerWrites == 0, "Do not act on stale buzzer settings");
+        foreach (var action in new[] { "Mute", "Unmute", "Mute" })
+        {
+            var change = main.ChangeBuzzerCommand.ExecuteAsync(null);
+            Until(() => change.IsCompletedSuccessfully && main.BuzzerAction == action, "Buzzer verified after change");
+            Check(clockRadio.BuzzerMuted == (action == "Unmute"), "Buzzer control reflects radio readback");
+        }
+        Check(clockRadio.BuzzerWrites == 3, "One write per explicit change");
+        Press(Key.Escape);
+        Check(!main.ConnectionOpen && !main.BuzzerAvailable, "Escape closes connection controls");
         var endClock = core.DisconnectAsync();
         Until(() => endClock.IsCompletedSuccessfully && !main.Radio.CanReviewClock && main.Radio.ClockNotice == null,
             "Disconnect clears the clock banner");
         main.Navigate(Page.Home);
         core.SetOfflineRadio(Radio);
         Until(() => main.SyncAge == "No sync yet" && !main.CanReconnect, "Selected radio owns sync time and reconnect target");
+        IdlePageChecks.Run(main, pump, Check);
     }
 }

@@ -10,7 +10,7 @@ namespace MC1.Windows.Views;
 
 public partial class SettingsView : UserControl
 {
-    /// <summary>Below this width the category list moves from the left column to a strip across the top.</summary>
+    /// <summary>Below this width use a category picker next to search to leave the page room to scroll.</summary>
     private const double NarrowWidth = 720;
     private bool? _narrow;
     private SettingsViewModel? _model;
@@ -75,9 +75,12 @@ public partial class SettingsView : UserControl
     private void ApplyLayout(double width)
     {
         var narrow = width < NarrowWidth;
-        if (!narrow) NavHost.Width = width < 900 ? 200 : 230;
+        if (!narrow) NavHost.Width = width < 900 ? 212 : 238;
         if (_narrow == narrow) return;
         _narrow = narrow;
+        NavTitle.IsVisible = CategoryList.IsVisible = !narrow;
+        CompactCategory.IsVisible = narrow;
+        SettingSearch.Margin = narrow ? default : new Thickness(0, 0, 0, 10);
         if (narrow)
         {
             Grid.SetColumn(NavHost, 0);
@@ -85,10 +88,8 @@ public partial class SettingsView : UserControl
             Grid.SetRow(NavHost, 0);
             Grid.SetRowSpan(NavHost, 1);
             NavHost.Width = double.NaN;
-            NavHost.Padding = new Thickness(16, 14, 16, 4);
-            NavHost.BorderThickness = new Thickness(0, 0, 0, 1);
-            NavTitle.Margin = new Thickness(2, 0, 0, 10);
-            CategoryList.Classes.Add("strip");
+            NavHost.Padding = new Thickness(8);
+            NavHost.Margin = new Thickness(12, 4, 12, 0);
             Grid.SetColumn(PageScroller, 0);
             Grid.SetColumnSpan(PageScroller, 2);
             PageHost.Margin = new Thickness(16, 16, 16, 24);
@@ -99,13 +100,11 @@ public partial class SettingsView : UserControl
             Grid.SetColumnSpan(NavHost, 1);
             Grid.SetRow(NavHost, 0);
             Grid.SetRowSpan(NavHost, 2);
-            NavHost.Padding = new Thickness(14, 20, 10, 12);
-            NavHost.BorderThickness = new Thickness(0, 0, 1, 0);
-            NavTitle.Margin = new Thickness(10, 0, 0, 14);
-            CategoryList.Classes.Remove("strip");
+            NavHost.Padding = new Thickness(12, 16, 12, 12);
+            NavHost.Margin = new Thickness(12, 4, 0, 10);
             Grid.SetColumn(PageScroller, 1);
             Grid.SetColumnSpan(PageScroller, 1);
-            PageHost.Margin = new Thickness(28, 22, 28, 28);
+            PageHost.Margin = new Thickness(20, 14, 20, 20);
         }
     }
 }

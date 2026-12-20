@@ -5,149 +5,239 @@
              x:Class="MC1.Windows.Views.MessageReceptionView"
              x:DataType="vm:MessageReceptionViewModel">
   <UserControl.Styles>
-    <Style Selector="Image.receptionHeading">
-      <Setter Property="Width" Value="28"/>
-      <Setter Property="Height" Value="28"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
-    </Style>
     <Style Selector="TextBlock.receptionHeading">
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="FontSize" Value="17"/>
     </Style>
     <Style Selector="Button.link">
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
       <Setter Property="FontSize" Value="13"/>
-      <Setter Property="MinHeight" Value="28"/>
+      <Setter Property="MinHeight" Value="36"/>
+    </Style>
+    <Style Selector="Button.row">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="Padding" Value="10,8"/>
+    </Style>
+    <Style Selector="Button.row.active">
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
+    </Style>
+    <Style Selector="Button.action, ToggleButton.action">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="MinHeight" Value="46"/>
+      <Setter Property="Padding" Value="2,5"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="ToggleButton.chip">
+      <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="CornerRadius" Value="18"/>
+      <Setter Property="MinHeight" Value="36"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Hairline}"/>
+    </Style>
+    <Style Selector="ToggleButton:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Blue}"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Hairline}"/>
+      <Setter Property="CornerRadius" Value="14"/>
     </Style>
     <Style Selector="Ellipse.source">
-      <Setter Property="Width" Value="9"/>
-      <Setter Property="Height" Value="9"/>
-      <Setter Property="Fill" Value="#3678E4"/>
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="Height" Value="10"/>
+      <Setter Property="Fill" Value="{DynamicResource App.Beacon}"/>
     </Style>
-    <Style Selector="Ellipse.source.local"><Setter Property="Fill" Value="#02A684"/></Style>
+    <Style Selector="Ellipse.source.local"><Setter Property="Fill" Value="{DynamicResource App.Local}"/></Style>
     <Style Selector="ItemsControl.relayLinks.expanded" x:DataType="vm:ReceptionRow">
       <Setter Property="ItemsSource" Value="{Binding Hops}"/>
     </Style>
   </UserControl.Styles>
   <ScrollViewer x:Name="DetailsScroll" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="8" Margin="14,2,14,16">
-      <Grid x:Name="Excerpt" ColumnDefinitions="Auto,*" ColumnSpacing="8" ToolTip.Tip="{Binding Caption}">
-        <TextBlock Text="{Binding Origin}" MaxWidth="112" FontSize="13" FontWeight="SemiBold"
-                   Foreground="{DynamicResource Xcan.Cyan}" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Grid.Column="1" Text="{Binding Body}" FontSize="13" ToolTip.Tip="{Binding Body}" TextTrimming="CharacterEllipsis"/>
+    <StackPanel Spacing="10" Margin="14,2,14,16">
+      <Grid x:Name="Excerpt" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" Margin="3,0" ToolTip.Tip="{Binding Caption}">
+        <Border Width="3" CornerRadius="2" Background="{DynamicResource Glass.Ink}"/>
+        <TextBlock Grid.Column="1" Text="{Binding Origin}" MaxWidth="112" FontSize="13" FontWeight="SemiBold"
+                   Foreground="{DynamicResource App.Local}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Column="2" Text="{Binding Body}" FontSize="13" Foreground="{DynamicResource App.TextSecondary}" ToolTip.Tip="{Binding Body}" TextTrimming="CharacterEllipsis"/>
       </Grid>
-
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Classes="receptionHeading" Source="/Assets/Reception/radio.png"/>
-        <TextBlock Classes="receptionHeading" Grid.Column="1" Text="Heard by"/>
-        <Button Classes="link" Grid.Column="2" Content="Refresh" VerticalAlignment="Center" Command="{Binding Conversation.RefreshBeaconCommand}"
-                IsEnabled="{Binding !Conversation.BeaconBusy}" ToolTip.Tip="Refresh Beacon"/>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5" Margin="2,-3,0,-6" IsVisible="{Binding !Comparing}">
+        <TextBlock Classes="receptionHeading" Text="Who heard it?" ToolTip.Tip="{Binding Total}"/>
+        <Button Classes="link" Grid.Column="1" Content="Show all" IsVisible="{Binding HasFocus}" Command="{Binding ShowAllCommand}"/>
+        <Button Classes="icon" Grid.Column="2" MinHeight="40" MinWidth="40" Command="{Binding Conversation.RefreshBeaconCommand}"
+                IsEnabled="{Binding !Conversation.BeaconBusy}" ToolTip.Tip="Refresh Beacon" AutomationProperties.Name="Refresh Beacon">
+          <PathIcon Classes="small" Data="{StaticResource Icon.XcanRefresh}"/>
+        </Button>
       </Grid>
-      <Border CornerRadius="9" Background="{DynamicResource App.SurfaceAlt}" Padding="11,9">
-        <StackPanel Spacing="7">
-          <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="2">
-            <Ellipse Classes="source local"/>
-            <TextBlock Grid.Column="1" Text="My radio" FontWeight="SemiBold"/>
-            <TextBlock Grid.Column="2" Text="{Binding LocalLabel}" ToolTip.Tip="{Binding Total}" Foreground="{DynamicResource Xcan.Cyan}"/>
-            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="hint" Text="{Binding LocalNames}"
-                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LocalNames}"/>
-          </Grid>
-          <Border Background="{DynamicResource App.Border}" Height="1"/>
-          <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="1">
-            <Ellipse Classes="source"/>
-            <TextBlock Grid.Column="1" Text="Beacon" FontWeight="SemiBold" ToolTip.Tip="Stations reporting over MQTT"/>
-            <TextBlock Grid.Column="2" Text="{Binding BeaconLabel}" Foreground="{DynamicResource Xcan.Cyan}"/>
-            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding BeaconNames}" Classes="hint"
-                       IsVisible="{Binding BeaconNames, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" ToolTip.Tip="{Binding BeaconNames}"/>
-            <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" Classes="hint"
-                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
-          </Grid>
+      <Border CornerRadius="20" Background="{DynamicResource Glass.Field}" Padding="3" IsVisible="{Binding !Comparing}">
+        <StackPanel IsEnabled="{Binding !Busy}">
+          <Button Classes="row" Classes.active="{Binding LocalOnly}" Command="{Binding LocalPathsCommand}" ToolTip.Tip="Filter by my radio">
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="9" RowSpacing="2">
+              <Border Grid.RowSpan="2" Background="{DynamicResource App.LocalTint}" Width="34" Height="34" CornerRadius="17">
+                <PathIcon Data="{StaticResource Icon.XcanRadio}" Foreground="{DynamicResource App.Local}" Width="20" Height="20"/>
+              </Border>
+              <TextBlock Grid.Column="1" Text="My radio" FontWeight="SemiBold"/>
+              <TextBlock Grid.Column="2" Text="{Binding LocalLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource App.Local}"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="hint" Text="{Binding LocalNames}"
+                         TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LocalNames}"/>
+            </Grid>
+          </Button>
+          <Border Background="{DynamicResource Glass.Hairline}" Height="1" Margin="52,0,12,0"/>
+          <Button Classes="row" Classes.active="{Binding BeaconOnly}" Command="{Binding BeaconPathsCommand}"
+                  IsHitTestVisible="{Binding HasBeacon}" Focusable="{Binding HasBeacon}" ToolTip.Tip="Filter by Beacon stations">
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="9" RowSpacing="2">
+              <Border Grid.RowSpan="3" Background="{DynamicResource App.BeaconTint}" Width="34" Height="34" CornerRadius="17">
+                <PathIcon Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}" Width="20" Height="20"/>
+              </Border>
+              <TextBlock Grid.Column="1" Text="{Binding BeaconTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="2" Text="{Binding BeaconLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource App.Beacon}"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding BeaconNames}" Classes="hint"
+                         IsVisible="{Binding HasBeacon}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BeaconNames}"/>
+              <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" Classes="hint"
+                         IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
+            </Grid>
+          </Button>
         </StackPanel>
       </Border>
       <ProgressBar Height="2" IsVisible="{Binding Busy}" IsIndeterminate="{Binding Busy}"/>
-
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Classes="receptionHeading" Source="/Assets/Reception/map.png"/>
-        <TextBlock Classes="receptionHeading" Grid.Column="1" Text="Paths"/>
-        <Button Grid.Column="2" Classes="link" Content="Repeaters" VerticalAlignment="Center" Margin="0,0,12,0" Command="{Binding RepeatersCommand}" IsEnabled="{Binding !Busy}"/>
-        <Button Grid.Column="3" Classes="link" Content="Replay" VerticalAlignment="Center" Command="{Binding ReplayCommand}" IsEnabled="{Binding !Busy}" ToolTip.Tip="Open full map"/>
-      </Grid>
-      <Button Classes="flat" Padding="0" CornerRadius="9" BorderThickness="0" ClipToBounds="True" Background="{DynamicResource App.SurfaceAlt}"
-              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Open full path map"
-              Command="{Binding ReplayCommand}" IsEnabled="{Binding !Busy}" ToolTip.Tip="Open full map">
-        <ctl:ReceptionMiniMap/>
-      </Button>
-
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Classes="receptionHeading" Source="/Assets/Reception/clock.png"/>
-        <TextBlock Grid.Column="1" Text="Timeline" Classes="receptionHeading" ToolTip.Tip="Local times at each receiver. Relay times are not recorded."/>
-        <ToggleButton Grid.Column="2" IsChecked="{Binding Comparing, Mode=TwoWay}" IsEnabled="{Binding !Busy}" IsVisible="{Binding CanCompare}"
-                      Padding="10,4" FontSize="13" Content="Compare paths"/>
-      </Grid>
-      <Border CornerRadius="9" Background="{DynamicResource App.SurfaceAlt}" Padding="10" IsVisible="{Binding Comparing}">
+      <Border CornerRadius="20" ClipToBounds="True" Background="{DynamicResource Glass.Field}"
+              BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1">
+        <ctl:ReceptionMiniMap Cursor="Hand" AutomationProperties.Name="Message paths. Select a marker or open the full map."/>
+      </Border>
+      <Border CornerRadius="20" Padding="3" Background="{DynamicResource Glass.Field}">
+        <UniformGrid Rows="1">
+          <Button Classes="action" Command="{Binding ReplayCommand}" IsEnabled="{Binding !Busy}"
+                  AutomationProperties.Name="Replay" ToolTip.Tip="Replay on the full map">
+            <StackPanel Spacing="3">
+              <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanReplay}"/>
+              <TextBlock Text="Replay" FontSize="12" FontWeight="SemiBold"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="action" Command="{Binding RepeatersCommand}" IsEnabled="{Binding !Busy}"
+                  AutomationProperties.Name="Repeaters" ToolTip.Tip="Inspect repeaters">
+            <StackPanel Spacing="3">
+              <PathIcon Width="18" Height="18" Data="{StaticResource Icon.RadioTower}"/>
+              <TextBlock Text="Repeaters" FontSize="12" FontWeight="SemiBold"/>
+            </StackPanel>
+          </Button>
+          <ToggleButton Classes="action" IsChecked="{Binding Comparing, Mode=TwoWay}" IsEnabled="{Binding !Busy}"
+                        IsVisible="{Binding CanCompare}" AutomationProperties.Name="Compare paths" ToolTip.Tip="Compare paths">
+            <StackPanel Spacing="3">
+              <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanCompare}"/>
+              <TextBlock Text="Compare" FontSize="12" FontWeight="SemiBold"/>
+            </StackPanel>
+          </ToggleButton>
+        </UniformGrid>
+      </Border>
+      <Border CornerRadius="20" Background="{DynamicResource Glass.Field}" Padding="12" IsVisible="{Binding Comparing}">
         <StackPanel Spacing="6">
           <TextBlock Text="Waiting for another reception" IsVisible="{Binding !CanCompare}" Classes="hint"/>
-          <StackPanel Spacing="7" IsEnabled="{Binding !Busy}" IsVisible="{Binding CanCompare}">
-            <Grid ColumnDefinitions="18,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
-              <TextBlock Text="A" FontWeight="Bold" VerticalAlignment="Center"/>
+          <StackPanel Spacing="10" IsEnabled="{Binding !Busy}" IsVisible="{Binding CanCompare}">
+            <Grid ColumnDefinitions="24,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="6">
+              <Border CornerRadius="12" Background="#225BD1" Width="24" Height="24" ToolTip.Tip="Solid blue path">
+                <TextBlock Text="A" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
               <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival A"
                         ItemsSource="{Binding Comparison.Choices}" SelectedIndex="{Binding Comparison.IndexA, Mode=TwoWay}"/>
-              <TextBlock Grid.Row="1" Grid.Column="1" Classes="hint" Text="{Binding Comparison.Pair.PathA}" TextWrapping="Wrap"/>
-              <TextBlock Grid.Row="2" Text="B" FontWeight="Bold" VerticalAlignment="Center"/>
-              <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival B"
+              <Border Grid.Row="1" CornerRadius="12" Background="#AD4800" Width="24" Height="24" ToolTip.Tip="Dashed orange path">
+                <TextBlock Text="B" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Arrival B"
                         ItemsSource="{Binding Comparison.Choices}" SelectedIndex="{Binding Comparison.IndexB, Mode=TwoWay}"/>
-              <TextBlock Grid.Row="3" Grid.Column="1" Classes="hint" Text="{Binding Comparison.Pair.PathB}" TextWrapping="Wrap"/>
             </Grid>
-            <TextBlock Text="{Binding Comparison.Pair.Summary}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Comparison.Pair.Insight}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Comparison.Pair.Common}" IsVisible="{Binding Comparison.Pair.HasCommon}"
+                       Classes="hint" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2"/>
             <TextBlock Text="{Binding Comparison.Pair.Split}" FontSize="13" TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Content="View on map" Classes="accent" Command="{Binding CompareCommand}"/>
-              <Button Content="Export" Command="{Binding ExportCommand}" ToolTip.Tip="Preview a diagram before saving"/>
-            </StackPanel>
+            <TextBlock Text="Receiver clocks may differ" Classes="caption" IsVisible="{Binding Comparison.Pair.DifferentReceivers}"/>
+            <WrapPanel>
+              <Button Content="Full comparison" Classes="accent" MinHeight="40" Margin="0,0,8,4" Command="{Binding CompareCommand}"/>
+              <Button Content="Export" CornerRadius="20" MinHeight="40" Command="{Binding ExportCommand}" ToolTip.Tip="Preview a diagram before saving"/>
+            </WrapPanel>
           </StackPanel>
+          <Button Content="Show all receptions" Classes="link" Command="{Binding ShowAllCommand}"/>
         </StackPanel>
       </Border>
-      <ItemsControl ItemsSource="{Binding Timeline}">
+      <Grid ColumnDefinitions="*,Auto" Margin="2,0,0,-5" IsVisible="{Binding !Comparing}">
+        <StackPanel Orientation="Horizontal" Spacing="7" ToolTip.Tip="Reported arrival times. Receiver clocks may differ.">
+          <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanClock}" Foreground="{DynamicResource Glass.Ink}"/>
+          <TextBlock Text="Timeline" Classes="receptionHeading"/>
+        </StackPanel>
+        <ToggleButton Grid.Column="1" IsVisible="{Binding !Conversation.AdvancedMode}" IsChecked="{Binding RadioDetails, Mode=TwoWay}"
+                      Classes="chip" FontSize="12" Content="Radio details" ToolTip.Tip="Show exact times, signal levels and repeater profiles"/>
+      </Grid>
+      <TextBlock Text="?  Unconfirmed repeater" Classes="caption" IsVisible="{Binding ShowUncertainty}" Foreground="{DynamicResource App.StatusAlert}"/>
+      <ItemsControl ItemsSource="{Binding DisplayRows}" IsVisible="{Binding !Comparing}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:ReceptionRow">
-            <Grid ColumnDefinitions="92,18,*" Margin="0,0,0,1">
-              <StackPanel Margin="0,6" Spacing="2" ToolTip.Tip="{Binding TimeHint}">
-                <TextBlock Text="{Binding Clock}" FontSize="12" FontFamily="{StaticResource App.MonoFont}"/>
-                <TextBlock Text="{Binding Delay}" Classes="caption" Foreground="{DynamicResource Xcan.Cyan}" TextTrimming="CharacterEllipsis"/>
-              </StackPanel>
-              <Border Grid.Column="1" Background="{DynamicResource App.Border}" Width="1"/>
-              <Ellipse Grid.Column="1" Classes="source" Classes.local="{Binding Local}" VerticalAlignment="Top" Margin="0,10,0,0"/>
-              <StackPanel Grid.Column="2" Spacing="3" Margin="6,5,0,6">
-                <TextBlock Text="{Binding Receiver}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Receiver}"/>
-                <TextBlock Text="{Binding Route}" Classes="hint" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Route}"/>
-                <StackPanel IsVisible="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).Conversation.AdvancedMode}">
+            <StackPanel Margin="0,0,0,1">
+              <Button Classes="row" Classes.active="{Binding Highlighted}" ToolTip.Tip="{Binding TimeHint}"
+                      Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).FocusArrivalCommand}" CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="11,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="9" RowSpacing="2">
+                  <Border Grid.RowSpan="2" Background="{DynamicResource Glass.Hairline}" Width="2" Margin="0,-9"/>
+                  <Ellipse Classes="source" Classes.local="{Binding Local}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Receiver}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Receiver}"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Delay}" FontSize="13" Foreground="{DynamicResource App.TextSecondary}" HorizontalAlignment="Right"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Route}" Classes="hint" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Route}"/>
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding SignalTag}" IsVisible="{Binding HasTag}" HorizontalAlignment="Right"
+                             FontSize="12" Foreground="{DynamicResource App.Local}" ToolTip.Tip="Among the arrivals at this receiver"/>
+                </Grid>
+              </Button>
+              <StackPanel Margin="30,0,4,7" Spacing="3">
+                <StackPanel.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                    <Binding Path="$parent[UserControl].((vm:MessageReceptionViewModel)DataContext).RadioDetails"/>
+                    <Binding Path="$parent[UserControl].((vm:MessageReceptionViewModel)DataContext).Conversation.AdvancedMode"/>
+                  </MultiBinding>
+                </StackPanel.IsVisible>
+                <WrapPanel>
+                  <TextBlock Text="{Binding Clock}" FontSize="12" Margin="0,0,9,0" FontFamily="{StaticResource App.MonoFont}"/>
                   <TextBlock Text="{Binding Signal}" Classes="caption" TextWrapping="Wrap"/>
-                  <ItemsControl Classes="relayLinks" Classes.expanded="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).Conversation.AdvancedMode}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:ReceptionHop">
-                        <Button Classes="link" IsEnabled="{Binding CanOpen}" Content="{Binding Label}" ToolTip.Tip="{Binding Hint}" Margin="0,0,7,0"
-                                Command="{Binding OpenCommand}"/>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <WrapPanel>
-                    <Button Classes="link" Content="Terrain" Margin="0,0,12,0"
-                            Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).InspectArrivalCommand}" CommandParameter="{Binding}"/>
-                    <Button Classes="link" Content="Compare as B"
-                            IsVisible="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).CanCompare}"
-                            IsEnabled="{Binding !$parent[UserControl].((vm:MessageReceptionViewModel)DataContext).Busy}"
-                            Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).CompareCommand}" CommandParameter="{Binding}"/>
-                  </WrapPanel>
-                </StackPanel>
+                </WrapPanel>
+                <ItemsControl Classes="relayLinks" Classes.expanded="{Binding $parent[StackPanel].IsVisible}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ReceptionHop">
+                      <Button Classes="link" IsEnabled="{Binding CanOpen}" Content="{Binding Label}" ToolTip.Tip="{Binding Hint}" Margin="0,0,7,0"
+                              Command="{Binding OpenCommand}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <WrapPanel>
+                  <Button Classes="link" Margin="0,0,12,0" AutomationProperties.Name="Terrain"
+                          Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).InspectArrivalCommand}" CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Classes="small" Data="{StaticResource Icon.XcanTerrain}" Foreground="{Binding $parent[Button].Foreground}"/>
+                      <TextBlock Text="Terrain" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="link" Content="Compare as B"
+                          IsVisible="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).CanCompare}"
+                          IsEnabled="{Binding !$parent[UserControl].((vm:MessageReceptionViewModel)DataContext).Busy}"
+                          Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).CompareCommand}" CommandParameter="{Binding}"/>
+                </WrapPanel>
               </StackPanel>
-            </Grid>
+            </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <SelectableTextBlock Text="{Binding PacketHash}" FontSize="12" FontFamily="{StaticResource App.MonoFont}" TextWrapping="Wrap"
-                           IsVisible="{Binding Conversation.AdvancedMode}" ToolTip.Tip="Verified packet hash"/>
+                           ToolTip.Tip="Verified packet hash">
+        <SelectableTextBlock.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.Or}">
+            <Binding Path="RadioDetails"/>
+            <Binding Path="Conversation.AdvancedMode"/>
+          </MultiBinding>
+        </SelectableTextBlock.IsVisible>
+      </SelectableTextBlock>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

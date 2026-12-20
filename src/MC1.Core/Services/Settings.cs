@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 namespace MC1.Core.Services;
 
 public enum ConnectionKind { Serial, Tcp, Bluetooth, Simulator }
+public enum WorkspaceBackdrop { Horizon, Still, Glass }
 
 /// <summary>Where to find a radio. <see cref="Address"/> is a COM port, "host:port", a Bluetooth address or "demo".</summary>
 public sealed record ConnectionTarget(ConnectionKind Kind, string Address, string? DisplayName = null, int Port = 5000)
@@ -41,6 +42,7 @@ public sealed class AppSettings
     /// <summary>The app's language ("es", "zh-Hans", …); null follows Windows' display language.</summary>
     public string? Language { get; set; }
     public string Theme { get; set; } = "Dark";
+    public WorkspaceBackdrop BackgroundStyle { get; set; } = WorkspaceBackdrop.Horizon;
     public string AccentColor { get; set; } = "#06788B";
     public double FontScale { get; set; } = 1.0;
     public bool CompactChatList { get; set; }
@@ -223,6 +225,13 @@ public sealed class SettingsStore
         _path = path;
         IsFirstRun = !File.Exists(path);
         Current = Load();
+        // Give new installations the glass theme defaults. Keep saved appearance choices on upgrade.
+        if (IsFirstRun)
+        {
+            Current.AccentColor = "#0561D9";
+            Current.ChatFontSize = 15;
+            Current.BubbleSpacing = 10;
+        }
     }
 
     public AppSettings Current { get; private set; }
@@ -247,7 +256,16 @@ public sealed class SettingsStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(Current, Options));
+            var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows())
+            {
+                // The settings may include a radio PIN. Create privately, even before the atomic rename.
+                tmp = _path + "." + Path.GetRandomFileName();
+                options.Mode = FileMode.CreateNew;
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+            using (var stream = new FileStream(tmp, options))
+                JsonSerializer.Serialize(stream, Current, Options);
             File.Move(tmp, _path, true);
         }
         Changed?.Invoke();
@@ -268,7 +286,7 @@ public sealed class SettingsStore
     }
 }
 
-/// <summary>Stores remote-node passwords encrypted for the current Windows user (DPAPI).</summary>
+/// <summary>Keeps passwords in memory. Only Windows persists them, encrypted with per-user DPAPI.</summary>
 public sealed class SecretStore
 {
     private readonly string _path;
@@ -285,9 +303,9 @@ public sealed class SecretStore
     {
         try
         {
-            if (!File.Exists(_path)) return new();
+            if (!OperatingSystem.IsWindows() || !File.Exists(_path)) return new();
             var raw = File.ReadAllBytes(_path);
-            var json = Encoding.UTF8.GetString(Unprotect(raw));
+            var json = Encoding.UTF8.GetString(ProtectedData.Unprotect(raw, Entropy, DataProtectionScope.CurrentUser));
             return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new();
         }
         catch { return new(); }
@@ -295,15 +313,11 @@ public sealed class SecretStore
 
     private void Persist()
     {
+        if (!OperatingSystem.IsWindows()) return;
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        File.WriteAllBytes(_path, Protect(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(_entries))));
+        var data = JsonSerializer.SerializeToUtf8Bytes(_entries);
+        File.WriteAllBytes(_path, ProtectedData.Protect(data, Entropy, DataProtectionScope.CurrentUser));
     }
-
-    private static byte[] Protect(byte[] data) =>
-        OperatingSystem.IsWindows() ? ProtectedData.Protect(data, Entropy, DataProtectionScope.CurrentUser) : data;
-
-    private static byte[] Unprotect(byte[] data) =>
-        OperatingSystem.IsWindows() ? ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser) : data;
 
     private static readonly byte[] Entropy = "MeshCore.XCAN.Windows.v1"u8.ToArray();
 
@@ -327,15 +341,40 @@ public sealed class SecretStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_MAP_LAB
+#if XCAN_15_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-15Preview3";
+#elif XCAN_MAP_LAB
     public const string ProfileName = "MeshCore-XCAN-MapLab";
 #elif XCAN_WORKSPACE_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-WorkspacePreview";
+#elif XCAN_PERFORMANCE_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-PerformancePreview";
 #else
     public const string ProfileName = "MeshCore-XCAN";
 #endif
-    public static string Root { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProfileName);
-    public static string LocalRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProfileName);
+    public static string Root { get; set; } = ProfileDirectory(Environment.SpecialFolder.ApplicationData);
+    public static string LocalRoot => ProfileDirectory(Environment.SpecialFolder.LocalApplicationData);
+
+    // A fresh Unix account may not have ~/.config yet. Never put a profile in the working directory.
+    private static string ProfileDirectory(Environment.SpecialFolder folder)
+    {
+        var parent = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.Create);
+        if (!Path.IsPathFullyQualified(parent)) throw new IOException("Could not locate the user data folder.");
+        return Path.Combine(parent, ProfileName);
+    }
+
+    internal static void EnsureRoot()
+    {
+        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(Root);
+        else
+        {
+            const UnixFileMode ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            Directory.CreateDirectory(Root, ownerOnly);
+            // Never change permissions on a custom folder supplied by a caller.
+            if (Root == ProfileDirectory(Environment.SpecialFolder.ApplicationData))
+                File.SetUnixFileMode(Root, ownerOnly);
+        }
+    }
 
     public static string Database => Path.Combine(Root, "meshcoreone.db");
     public static string Settings => Path.Combine(Root, "settings.json");

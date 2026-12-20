@@ -8,6 +8,12 @@
              x:Class="MC1.Windows.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <UserControl.Resources>
+    <DataTemplate x:Key="CategoryLabel" x:DataType="vm:SettingsCategory">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+        <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource Glass.Ink}" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+      </Grid>
+    </DataTemplate>
     <!-- Small chat preview used in the chat-looks list -->
     <DataTemplate x:Key="ThemeSwatch" x:DataType="svc:ChatAppearance">
       <Border Width="56" Height="38" CornerRadius="8" ClipToBounds="True" BorderBrush="{DynamicResource App.Border}" BorderThickness="1"
@@ -24,22 +30,41 @@
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
+    <Style Selector="ctl|SettingRow">
+      <!-- Keep small switches alongside their labels on phone-sized windows.
+           Wider controls still stack when they need most of the row. -->
+      <Setter Property="WrapWidth" Value="366"/>
+    </Style>
     <Style Selector="ToggleSwitch">
       <Setter Property="OnContent" Value="" />
       <Setter Property="OffContent" Value="" />
       <Setter Property="MinWidth" Value="0" />
-      <Setter Property="Margin" Value="0,0,-12,0" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Margin" Value="8,0,-12,0" />
+      <Setter Property="RenderTransform" Value="scale(1.16)"/>
     </Style>
     <Style Selector="StackPanel.page">
-      <Setter Property="Spacing" Value="6" />
+      <Setter Property="Spacing" Value="8" />
+    </Style>
+    <Style Selector="StackPanel.page > TextBlock.h2">
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Margin" Value="4,0,0,4"/>
+    </Style>
+    <Style Selector="Border.group">
+      <Setter Property="Padding" Value="18,6"/>
+    </Style>
+    <Style Selector="ctl|SettingRow > ComboBox">
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="MinHeight" Value="38"/>
     </Style>
     <Style Selector="ctl|SettingRow.match TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
     </Style>
     <Style Selector="Button.result">
-      <Setter Property="Background" Value="{DynamicResource App.Surface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource Glass.Panel}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}" />
+      <Setter Property="CornerRadius" Value="17" />
     </Style>
     <Style Selector="Button.result:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource App.Hover}" />
@@ -53,46 +78,40 @@
       <Setter Property="FontSize" Value="13" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}" />
-      <Setter Property="Margin" Value="4,14,0,2" />
+      <Setter Property="Margin" Value="10,12,0,0" />
     </Style>
     <Style Selector="TextBlock.match">
       <Setter Property="Foreground" Value="{DynamicResource Xcan.Cyan}" />
     </Style>
-    <!-- Category list: a column on the left, or a wrapping strip of chips on top when narrow -->
+    <!-- Categories share a selection between the desktop list and compact picker. -->
     <Style Selector="ListBox.catnav">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="ListBox.catnav ListBoxItem">
-      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="MinHeight" Value="44" />
       <Setter Property="Margin" Value="0,1" />
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="CornerRadius" Value="15" />
     </Style>
     <Style Selector="ListBox.catnav ListBoxItem:selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}" />
     </Style>
-    <Style Selector="ListBox.catnav.strip">
-      <Setter Property="ItemsPanel">
-        <ItemsPanelTemplate>
-          <WrapPanel Orientation="Horizontal" />
-        </ItemsPanelTemplate>
-      </Setter>
-    </Style>
-    <Style Selector="ListBox.catnav.strip ListBoxItem">
-      <Setter Property="Padding" Value="10,5" />
-      <Setter Property="Margin" Value="0,0,6,6" />
-      <Setter Property="CornerRadius" Value="16" />
-      <Setter Property="Background" Value="{DynamicResource App.Chip}" />
+    <Style Selector="ListBox.catnav ListBoxItem:selected TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
   </UserControl.Styles>
 
   <Grid x:Name="Root" ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
     <!-- Categories -->
-    <Border x:Name="NavHost" Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" Width="230" Padding="14,20,10,12"
-            BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,1,0" Background="{DynamicResource App.Surface}">
+    <Border x:Name="NavHost" Classes="glass" Grid.RowSpan="2" Width="238" Padding="12,16,12,12" Margin="12,4,0,10">
       <DockPanel>
-        <TextBlock x:Name="NavTitle" DockPanel.Dock="Top" Classes="pagetitle" Text="{l:T 'Settings'}" Margin="10,0,0,14" />
+        <TextBlock x:Name="NavTitle" DockPanel.Dock="Top" Classes="pagetitle" Text="{l:T 'Settings'}" Margin="8,0,0,14" FontSize="28" FontWeight="Bold" LetterSpacing="-0.6" TextTrimming="CharacterEllipsis"/>
+        <ComboBox x:Name="CompactCategory" DockPanel.Dock="Left" IsVisible="False" Width="202" CornerRadius="20" MinHeight="42"
+                  Margin="0,0,8,0" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
+                  ItemTemplate="{StaticResource CategoryLabel}" AutomationProperties.Name="Settings category"/>
         <TextBox x:Name="SettingSearch" DockPanel.Dock="Top" Margin="0,0,0,10" Text="{Binding SearchQuery}"
+                 MinHeight="42" CornerRadius="21" Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Hairline}"
                  Watermark="Find a setting" AutomationProperties.Name="Search settings" KeyDown="SearchKeyDown"
                  ToolTip.Tip="Press Enter to open the first match or Esc to return."
                  AutomationProperties.HelpText="Press Enter to open the first match or Esc to return.">
@@ -107,16 +126,7 @@
           </TextBox.InnerRightContent>
         </TextBox>
         <ListBox x:Name="CategoryList" Classes="catnav" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:SettingsCategory">
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <PathIcon Classes="small" Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" />
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+                 ItemTemplate="{StaticResource CategoryLabel}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
       </DockPanel>
     </Border>
 
@@ -202,7 +212,7 @@
                   <ToggleSwitch IsChecked="{Binding StartupAnimation}" AutomationProperties.HelpText="{l:T 'Plays when MeshCore starts, not when you reopen it from the tray'}" />
                 </StackPanel>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartupSound" Title="{l:T 'Start-up sound'}" ToolTip.Tip="{l:T 'Sound effects with the start-up animation'}" IsEnabled="{Binding StartupAnimation}">
+              <ctl:SettingRow x:Name="Setting_StartupSound" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Start-up sound'}" ToolTip.Tip="{l:T 'Sound effects with the start-up animation'}" IsEnabled="{Binding StartupAnimation}">
                 <ToggleSwitch IsChecked="{Binding StartupSound}" AutomationProperties.HelpText="{l:T 'Sound effects with the start-up animation'}" />
               </ctl:SettingRow>
             </StackPanel>
@@ -213,13 +223,13 @@
               <!-- The radio's Bluetooth and WiFi links: switch between them -->
               <ContentControl Content="{Binding Links}" IsVisible="{Binding Links.HasRows}" />
               <ctl:SettingRow x:Name="Setting_AutoReconnect" Title="{l:T 'Reconnect automatically'}" Hint="{l:T 'If the link drops'}"><ToggleSwitch IsChecked="{Binding AutoReconnect}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_MinimizeToTray" Title="{l:T 'Keep running in the tray when closed'}" Hint="{l:T 'Messages keep arriving'}"><ToggleSwitch IsChecked="{Binding MinimizeToTray}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_BluetoothPin" Title="{l:T 'Bluetooth PIN'}" Hint="{l:T 'Default 123456, or the PIN on the radio\'s screen'}">
+              <ctl:SettingRow x:Name="Setting_MinimizeToTray" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Keep running in the tray when closed'}" Hint="{l:T 'Messages keep arriving'}"><ToggleSwitch IsChecked="{Binding MinimizeToTray}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_BluetoothPin" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Bluetooth PIN'}" Hint="{l:T 'Default 123456, or the PIN on the radio\'s screen'}">
                 <TextBox Text="{Binding BluetoothPin}" MaxLength="6" Width="120" />
               </ctl:SettingRow>
             </StackPanel>
           </Border>
-          <!-- The state's or region's CoreScope: once linked, it gets its own tab in the sidebar -->
+          <!-- Once linked, CoreScope gets its own tab. -->
           <TextBlock x:Name="Setting_CoreScope" Classes="groupname" Text="CoreScope" />
           <ContentControl Content="{Binding CoreScope}" />
         </StackPanel>
@@ -236,7 +246,7 @@
               <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Compact layout" Hint="Less space between messages">
                 <ToggleSwitch IsChecked="{Binding CompactLayout}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CompactSidebar" Title="{l:T 'Slim sidebar'}" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_CompactSidebar" Title="Compact tab bar" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ResetPaneWidths" Title="Reset panel widths" Hint="Chats, reception and contacts">
                 <Button Content="{l:T 'Reset'}" Command="{Binding ResetPaneWidthsCommand}" />
               </ctl:SettingRow>
@@ -247,6 +257,11 @@
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_Theme" Title="{l:T 'Theme'}">
                 <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" MinWidth="160" />
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_BackgroundStyle" Title="{l:T 'Background'}"
+                              Hint="Canadaverse follows Windows animation settings.">
+                <ComboBox ItemsSource="{Binding BackgroundChoices}" SelectedIndex="{Binding BackgroundIndex, Mode=TwoWay}"
+                          MinWidth="160" AutomationProperties.Name="Background" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_Accent" Title="Accent colour" ToolTip.Tip="Buttons, highlights and default outgoing messages.">
                 <ComboBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" MinWidth="160"
@@ -261,10 +276,20 @@
                   </ComboBox.ItemTemplate>
                 </ComboBox>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ChatFontSize" Title="Chat text size" Hint="Default 14">
+              <ctl:SettingRow x:Name="Setting_InterfaceScale" Title="Interface size" Hint="{Binding ScaleHint}">
+                <ComboBox ItemsSource="{Binding InterfaceScales}" SelectedItem="{Binding InterfaceScale}"
+                          MinWidth="160" AutomationProperties.Name="Interface size">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:InterfaceScaleChoice">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_ChatFontSize" Title="Chat text size" Hint="Default 15">
                 <NumericUpDown Value="{Binding ChatFontSize}" Minimum="11" Maximum="28" Increment="1" FormatString="0" Width="124" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_BubbleSpacing" Title="Bubble spacing" Hint="Default 6">
+              <ctl:SettingRow x:Name="Setting_BubbleSpacing" Title="Bubble spacing" Hint="Default 10">
                 <NumericUpDown Value="{Binding BubbleSpacing}" Minimum="0" Maximum="24" Increment="1" FormatString="0" Width="124" />
               </ctl:SettingRow>
             </StackPanel>
@@ -384,7 +409,7 @@
           <Border Classes="group">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_NotificationsEnabled" Title="{l:T 'In-app notifications'}" Hint="{l:T 'Shown only inside MeshCore-XCAN'}"><ToggleSwitch IsChecked="{Binding NotificationsEnabled}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ShowUnreadOnTaskbar" Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_ShowUnreadOnTaskbar" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
           <TextBlock Classes="groupname" Text="Schedule" />
@@ -443,7 +468,7 @@
               </ctl:SettingRow>
               <ctl:SettingRow Title="{l:T 'Lock screen widget'}" Hint="{Binding WidgetDescription}" WrapWidth="620" IsVisible="{Binding HasWidget}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <ProgressBar IsIndeterminate="True" Width="60" IsVisible="{Binding IsWidgetBusy}" VerticalAlignment="Center" />
+                  <ProgressBar IsIndeterminate="{Binding IsWidgetBusy}" Width="60" IsVisible="{Binding IsWidgetBusy}" VerticalAlignment="Center" />
                   <Button Classes="accent" Content="{Binding WidgetInstallText}" Command="{Binding InstallWidgetCommand}" IsVisible="{Binding WidgetCanInstall}" IsEnabled="{Binding !IsWidgetBusy}" />
                   <Button Content="{l:T 'Remove'}" Command="{Binding RemoveWidgetCommand}" IsVisible="{Binding WidgetCanRemove}" IsEnabled="{Binding !IsWidgetBusy}" />
                 </StackPanel>
@@ -524,7 +549,7 @@
               <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3">
                 <TextBlock Text="MeshCore-XCAN" FontWeight="SemiBold" FontSize="16" />
                 <TextBlock Text="{Binding Version, StringFormat={l:T 'Version {0}'}}" Classes="caption" />
-                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'A Windows app for MeshCore LoRa mesh radios, over Bluetooth, USB and WiFi.'}" />
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding PlatformDescription}" />
                 <WrapPanel Margin="0,4,0,0">
                   <Button Classes="link" Content="meshcore.io" ToolTip.Tip="{l:T 'The official MeshCore website'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://meshcore.io" Margin="0,0,16,0" />
                   <Button Classes="link" Content="XCAN source" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/n30nex/Meshcore-X" Margin="0,0,16,0" />

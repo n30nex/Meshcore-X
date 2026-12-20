@@ -1,0 +1,67 @@
+using MC1.Core.Services;
+using Xunit;
+
+namespace MC1.Core.Tests;
+
+public sealed class DesktopProfileTests
+{
+    [Fact]
+    public void FreshInstallUsesGlassDefaultsAndUpgradeKeepsUserChoices()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "settings.json");
+            var fresh = new SettingsStore(path);
+            Assert.Equal("#0561D9", fresh.Current.AccentColor);
+            Assert.Equal(15, fresh.Current.ChatFontSize);
+            Assert.Equal(10, fresh.Current.BubbleSpacing);
+            fresh.Update(s => { s.AccentColor = "#06788B"; s.ChatFontSize = 14; s.BubbleSpacing = 6; });
+            var saved = new SettingsStore(path);
+            Assert.Equal("#06788B", saved.Current.AccentColor);
+            Assert.Equal(14, saved.Current.ChatFontSize);
+            Assert.Equal(6, saved.Current.BubbleSpacing);
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void SettingsRoundTripWithPrivateUnixPermissions()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "settings.json");
+            var settings = new SettingsStore(path);
+            settings.Update(s => s.Theme = "Light");
+            settings.Update(s => s.BeaconRegion = "YKF");
+            var readback = new SettingsStore(path);
+            Assert.Equal("Light", readback.Current.Theme);
+            Assert.Equal("YKF", readback.Current.BeaconRegion);
+            Assert.Single(Directory.GetFiles(dir.FullName));
+            if (!OperatingSystem.IsWindows())
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void RemotePasswordsAreSessionOnlyWithoutWindowsProtection()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "secrets.bin");
+            var store = new SecretStore(path);
+            byte[] node = [1, 2, 3];
+            store.SetPassword(node, "test-value");
+            Assert.Equal("test-value", store.GetPassword(node));
+            Assert.False(File.Exists(path));
+            Assert.Null(new SecretStore(path).GetPassword(node));
+            store.DeletePassword(node);
+            Assert.Null(store.GetPassword(node));
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+}

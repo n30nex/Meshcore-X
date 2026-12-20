@@ -5,7 +5,7 @@ using MC1.Windows.Services;
 using MC1.Windows.ViewModels;
 using MeshCore;
 
-internal static class PerformanceChecks
+internal static partial class PerformanceChecks
 {
     // Isolated profile, synthetic packets, no radio, HTTP or external image loads.
     public static async Task RunAsync(string root)
@@ -19,6 +19,8 @@ internal static class PerformanceChecks
         db.UpsertChannel(new ChannelRecord { RadioId = radio, Idx = slot, Secret = ChannelSecrets.PublicChannelSecret });
         app.LoadOfflineRadio();
         ComparisonChecks.Run();
+        MapPerformanceChecks.Run();
+        HorizonChecks.Run();
         var messages = new List<MessageRecord>();
         for (var i = 0; i < 200; i++)
         {
@@ -110,6 +112,7 @@ internal static class PerformanceChecks
             ambiguous.TraceContact([0xAB, 2])?.Name == "Hill", "Colliding hop prefixes");
         CheckPlayback();
         CheckInspection(app, radio);
+        CheckDesktopLoad(app);
         Console.WriteLine("Chat, RX and replay checks passed.");
     }
 
