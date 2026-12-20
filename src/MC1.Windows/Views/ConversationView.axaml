@@ -565,28 +565,34 @@
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                               </StackPanel>
                             </Button>
-                            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Conversation.AdvancedMode}" Opacity="0.86" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding MetaText}" FontSize="11" IsVisible="{Binding HasMeta}" VerticalAlignment="Center"
-                                       ToolTip.Tip="Signal-to-noise ratio in dB and any region scope" />
-                            <Border Classes="footchip" IsVisible="{Binding HasHopChip}" ToolTip.Tip="{Binding HopTip}" AutomationProperties.Name="{Binding HopTip}" BorderBrush="{Binding #HopCount.Foreground}">
-                              <StackPanel Orientation="Horizontal" Spacing="2">
-                                <PathIcon Classes="chip" Data="{StaticResource Icon.Hop}" />
-                                <TextBlock x:Name="HopCount" Text="{Binding HopCount}" FontSize="11" />
-                              </StackPanel>
-                            </Border>
-                            <Border Classes="footchip" IsVisible="{Binding HasHeardChip}" ToolTip.Tip="{Binding HeardTip}" AutomationProperties.Name="{Binding HeardTip}" BorderBrush="{Binding #HeardCount.Foreground}">
-                              <StackPanel Orientation="Horizontal" Spacing="2">
-                                <PathIcon Classes="chip" Data="{StaticResource Icon.Ear}" />
-                                <TextBlock x:Name="HeardCount" Text="{Binding HeardCount}" FontSize="11" />
-                              </StackPanel>
-                            </Border>
-                            <Border Classes="footchip" IsVisible="{Binding HasRepeatChip}" ToolTip.Tip="{Binding RepeatTip}" AutomationProperties.Name="{Binding RepeatTip}" BorderBrush="{Binding #RepeatCount.Foreground}">
-                              <StackPanel Orientation="Horizontal" Spacing="2">
-                                <PathIcon Classes="chip" Data="{StaticResource Icon.Repeat}" />
-                                <TextBlock x:Name="RepeatCount" Text="{Binding RepeatCount}" FontSize="11" />
-                              </StackPanel>
-                            </Border>
-                            </StackPanel>
+                            <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding Conversation.AdvancedMode}" VerticalAlignment="Center">
+                              <ContentControl.DataTemplates>
+                                <DataTemplate DataType="vm:MessageItemViewModel">
+                                  <StackPanel Orientation="Horizontal" Spacing="4" Opacity="0.86">
+                                    <TextBlock Text="{Binding MetaText}" FontSize="11" IsVisible="{Binding HasMeta}" VerticalAlignment="Center"
+                                               ToolTip.Tip="Signal-to-noise ratio in dB and any region scope" />
+                                    <Border Classes="footchip" IsVisible="{Binding HasHopChip}" ToolTip.Tip="{Binding HopTip}" AutomationProperties.Name="{Binding HopTip}" BorderBrush="{Binding #HopCount.Foreground}">
+                                      <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <PathIcon Classes="chip" Data="{StaticResource Icon.Hop}" />
+                                        <TextBlock x:Name="HopCount" Text="{Binding HopCount}" FontSize="11" />
+                                      </StackPanel>
+                                    </Border>
+                                    <Border Classes="footchip" IsVisible="{Binding HasHeardChip}" ToolTip.Tip="{Binding HeardTip}" AutomationProperties.Name="{Binding HeardTip}" BorderBrush="{Binding #HeardCount.Foreground}">
+                                      <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <PathIcon Classes="chip" Data="{StaticResource Icon.Ear}" />
+                                        <TextBlock x:Name="HeardCount" Text="{Binding HeardCount}" FontSize="11" />
+                                      </StackPanel>
+                                    </Border>
+                                    <Border Classes="footchip" IsVisible="{Binding HasRepeatChip}" ToolTip.Tip="{Binding RepeatTip}" AutomationProperties.Name="{Binding RepeatTip}" BorderBrush="{Binding #RepeatCount.Foreground}">
+                                      <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <PathIcon Classes="chip" Data="{StaticResource Icon.Repeat}" />
+                                        <TextBlock x:Name="RepeatCount" Text="{Binding RepeatCount}" FontSize="11" />
+                                      </StackPanel>
+                                    </Border>
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ContentControl.DataTemplates>
+                            </ContentControl>
                             <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" Classes="messageStamp" Margin="4,0" Foreground="{DynamicResource App.TextSecondary}" VerticalAlignment="Center"/>
                             <PathIcon Classes="tiny" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" IsVisible="{Binding IsOutgoing}"
                                       ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding StatusText}" />
@@ -624,23 +630,29 @@
                         <PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" />
                         <Button.Flyout>
                           <Flyout Placement="Top">
-                            <StackPanel Spacing="4">
-                              <ItemsControl ItemsSource="{Binding Conversation.QuickEmoji}">
-                                <ItemsControl.ItemsPanel>
-                                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="x:String">
-                                    <Button Classes="emoji" Content="{Binding}" Click="ReactEmoji_OnClick" />
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                              <Expander Header="{l:T 'More'}">
-                                <ScrollViewer MaxHeight="240" Width="350">
-                                  <ItemsControl ItemsSource="{x:Static svc:EmojiCatalog.Groups}" ItemTemplate="{StaticResource EmojiGroupTemplate}" />
-                                </ScrollViewer>
-                              </Expander>
-                            </StackPanel>
+                            <ContentControl Content="{Binding}">
+                              <ContentControl.DataTemplates>
+                                <DataTemplate DataType="vm:MessageItemViewModel">
+                                  <StackPanel Spacing="4">
+                                    <ItemsControl ItemsSource="{Binding Conversation.QuickEmoji}">
+                                      <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                      </ItemsControl.ItemsPanel>
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                          <Button Classes="emoji" Content="{Binding}" Click="ReactEmoji_OnClick" />
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Expander Header="{l:T 'More'}">
+                                      <ScrollViewer MaxHeight="240" Width="350">
+                                        <ItemsControl ItemsSource="{x:Static svc:EmojiCatalog.Groups}" ItemTemplate="{StaticResource EmojiGroupTemplate}" />
+                                      </ScrollViewer>
+                                    </Expander>
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ContentControl.DataTemplates>
+                            </ContentControl>
                           </Flyout>
                         </Button.Flyout>
                       </Button>

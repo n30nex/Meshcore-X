@@ -115,6 +115,16 @@ internal static class ChatNavigationChecks
             var row = Named<ItemsControl>("MessageList").GetVisualDescendants().OfType<Grid>()
                 .Single(g => g.Name == "Row" && g.DataContext == target);
             Check(row.ContextMenu is null, $"Channel {slot} defers its message menu until requested");
+            var react = row.GetVisualDescendants().OfType<Button>().Single(b => b.Flyout is Flyout);
+            var flyout = (Flyout)react.Flyout!;
+            var picker = (ContentControl)flyout.Content!;
+            Check(!picker.GetVisualDescendants().OfType<Expander>().Any(), "The emoji picker waits for a reaction request");
+            flyout.ShowAt(react);
+            Paint(window);
+            Check(picker.Content == target && picker.GetVisualDescendants().OfType<Expander>().Any(),
+                $"Channel {slot} opens the emoji picker for the right message");
+            flyout.Hide();
+            Paint(window);
             var bubble = row.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("bubble"));
             var point = bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
             window.MouseMove(point);
@@ -151,6 +161,37 @@ internal static class ChatNavigationChecks
         main.Chats.OpenSearchResult("ch:0", "bench0-5");
         Paint(window);
         Check(InView("bench0-5"), "History search brings an older page into view");
+        Select(2);
+        Paint(window);
+        var current = main.Chats.Active!;
+        var list = Named<ItemsControl>("MessageList");
+        var viewer = Named<ScrollViewer>("Scroller");
+        var scrollPoint = viewer.TranslatePoint(new Point(140, viewer.Viewport.Height / 2), window)!.Value;
+        window.MouseMove(scrollPoint);
+        for (int i = 0; i < 4 && viewer.Offset.Y > 1; i++)
+        {
+            window.MouseWheel(scrollPoint, new Vector(0, 500));
+            Paint(window);
+        }
+        var first = current.Messages[0];
+        var before = list.ContainerFromIndex(0)?.TranslatePoint(default, viewer)?.Y ??
+            throw new InvalidOperationException($"Expected first row after scrolling to the top, offset {viewer.Offset.Y}");
+        current.LoadOlderCommand.Execute(null);
+        Paint(window);
+        var previousFirst = current.Messages.IndexOf(first);
+        var after = previousFirst > 0 ? list.ContainerFromIndex(previousFirst)?.TranslatePoint(default, viewer)?.Y : null;
+        Check(after is { } top && Math.Abs(top - before) <= 2,
+            $"Loading an earlier page keeps the previous first message in place (row {previousFirst}, {before} to {after})");
+        int Chips() => list.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("footchip"));
+        current.AdvancedMode = false;
+        Paint(window);
+        Check(Chips() == 0, "Compact message rows omit advanced radio controls");
+        current.AdvancedMode = true;
+        Paint(window);
+        Check(Chips() > 0, "Enabling radio details builds signal controls in place");
+        current.AdvancedMode = false;
+        Paint(window);
+        Check(Chips() == 0, "Disabling radio details releases the hidden controls");
         main.Chats.Selected = null;
         Paint(window);
         Check(!window.GetVisualDescendants().OfType<TextBox>().Any(c => c.Name == "Composer" && c.IsEffectivelyVisible),
@@ -322,5 +363,81 @@ internal static class ChatNavigationChecks
         Paint(window);
         if (Maps() != 0) throw new InvalidOperationException("Map retained on a recycled text row");
         Console.WriteLine("PASS Coordinate previews appear on demand and are released for text rows");
+
+        // Reproduce the two live arrival paths in the offline demo database. An
+        // inactive window and a closed channel both accumulate real unread counts.
+        var service = AppHost.Core.Messages;
+        var jump = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "JumpButton");
+        void Receive(int slot, int sequence)
+        {
+            bool read = service.IsConversationOpen($"ch:{slot}");
+            var stamp = (uint)now.AddSeconds(180 + sequence).ToUnixTimeSeconds();
+            db.SaveMessage(new() { RadioId = "demo", ChannelIndex = slot, Id = $"arrival-{sequence}",
+                SenderName = "Lake Station", Text = $"New report {sequence}", Timestamp = stamp,
+                SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = read });
+            if (!read) db.IncrementChannelUnread("demo", slot, false);
+            if (main.Chats.Active!.Key == $"ch:{slot}") main.Chats.Active.LoadMessages();
+            Paint(window);
+        }
+        void Select(int slot)
+        {
+            main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == $"ch:{slot}");
+            Paint(window);
+        }
+        void CheckReading((int Index, string Id, double Top) before, string phase, int pending)
+        {
+            var after = FirstVisible();
+            if (after.Id != before.Id || Math.Abs(after.Top - before.Top) > 2 || !jump.IsEffectivelyVisible)
+                throw new InvalidOperationException($"Reading position changed during {phase}: {before} -> {after}");
+            var text = jump.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Name == "JumpText").Text;
+            if (text?.Split(' ')[0] != pending.ToString())
+                throw new InvalidOperationException($"Expected {pending} new messages during {phase}, got {text}");
+        }
+        void CheckLatest(int sequence)
+        {
+            Paint(window);
+            var row = messages.ContainerFromIndex(messages.ItemCount - 1);
+            if (row?.DataContext is not MessageItemViewModel item || item.Id != $"arrival-{sequence}" ||
+                row.TranslatePoint(new Point(0, row.Bounds.Height), viewer) is not { } bottom ||
+                bottom.Y > viewer.Viewport.Height + 1 || Remaining() > 1 || jump.IsEffectivelyVisible)
+                throw new InvalidOperationException($"Arrival {sequence} should be visible at the end without a stale jump button");
+        }
+
+        var reading = FirstVisible();
+        Receive(0, 1);
+        CheckReading(reading, "a foreground arrival", 1);
+        service.AppIsForeground = false;
+        Receive(0, 2);
+        CheckReading(reading, "a background arrival", 2);
+        service.AppIsForeground = true;
+        main.Chats.SetVisible(true);
+        Paint(window);
+        CheckReading(reading, "reactivating Public with unread traffic", 2);
+        var target = jump.TranslatePoint(new Point(jump.Bounds.Width / 2, jump.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(target);
+        window.MouseDown(target, MouseButton.Left);
+        window.MouseUp(target, MouseButton.Left);
+        CheckLatest(2);
+        Receive(0, 3);
+        CheckLatest(3);
+        Console.WriteLine("PASS Public holds its position through reactivation and Jump to latest restores following");
+
+        Select(2);
+        window.MouseMove(point);
+        window.MouseWheel(point, new Vector(0, 6));
+        Paint(window);
+        var regional = FirstVisible();
+        if (Remaining() <= 120) throw new InvalidOperationException("Expected older #ykf history");
+        Select(0);
+        Receive(2, 4);
+        Select(2);
+        CheckReading(regional, "reopening #ykf with an unread arrival", 1);
+        Receive(2, 5);
+        CheckReading(regional, "a second #ykf arrival", 2);
+        window.MouseWheel(point, new Vector(0, -120));
+        CheckLatest(5);
+        Receive(2, 6);
+        CheckLatest(6);
+        Console.WriteLine("PASS Unread #ykf restores older history and wheeling to the bottom clears the jump button");
     }
 }

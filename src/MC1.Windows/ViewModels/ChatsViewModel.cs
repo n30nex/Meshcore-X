@@ -52,7 +52,8 @@ public sealed record ChatSectionHeader(ChatFilter Group, string Title, int Count
 public sealed partial class ChatsViewModel : ViewModelBase
 {
     // In-memory and scoped to this window. Never retain bubbles, message bodies or channel secrets.
-    internal readonly record struct ReadingPosition(string? Id, double Top, int Depth, string? SelectedId);
+    internal readonly record struct ReadingPosition(string? Id, double Top, int Depth, string? SelectedId,
+        string? LastId = null, int Pending = 0);
     internal Dictionary<(string Radio, string Chat, string ChannelId), ReadingPosition> ReadingPositions { get; } = new();
 
     private readonly MainWindowViewModel _main;
