@@ -1,6 +1,8 @@
 # MeshCore-XCAN 1.5 for Android
 
-**Preview 2** runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan.preview`. Install over Preview 1 with the same signing key to keep your profile, chats and RX logs.
+**Preview 3** runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan.preview`. Install over Preview 1 or 2 with the same signing key to keep your profile, chats and RX logs.
+
+This preview reduces background redraws, pauses hidden screens while Bluetooth keeps listening and makes typing easier on narrow screens. Android frame diagnostics record command codes and sizes without the raw radio payload.
 
 ## First connection
 
@@ -13,7 +15,7 @@
 
 Connect to your Bluetooth radio with XCAN open. Allow notifications when Android asks. Once the radio is ready, the quiet Bluetooth notification shows **Listening for messages**. You can now switch apps or lock your phone. The same connection handles radio traffic and automatic reconnects. WiFi and demo sessions do not start this service.
 
-Tap a message alert to open its chat during the session. Each chat gets one card that updates with the latest message and clears when read. XCAN uses your channel levels, muted contacts, mention filters and quiet hours. When the app is open, it uses in-app alerts.
+Tap a message alert to open the unread chat for the matching radio profile. Each chat gets one card that updates with the latest message and clears when read. XCAN uses your channel levels, muted contacts, mention filters and quiet hours. When the app is open, it uses in-app alerts.
 
 Under **More → Settings → Notifications**, choose **Android notifications** for permissions, sound and lock-screen visibility. **Send a test notification** checks alerts without sending anything over the radio. Turning off message alerts leaves Bluetooth running. Denying Android notification permission hides the alerts and the connection card.
 

@@ -22,6 +22,10 @@ public sealed partial class NavItem(Page page, string label, string iconKey) : O
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly Debouncer _statusRefresh;
+    private readonly DispatcherTimer _healthClock = new() { Interval = TimeSpan.FromSeconds(10) };
+    private volatile bool _suspended;
+    internal bool HealthClockRunning => _healthClock.IsEnabled;
+    internal bool WorkspaceVisible => !_suspended;
 
     public MainWindowViewModel()
     {
@@ -49,8 +53,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (Core.Settings.Current.StartOnHome) Navigate(Page.Home);
         Track(() => { Home.Deactivate(); Map.OnHidden(); Contacts.HideInspector(); Search.Close(); });
         _statusRefresh = new Debouncer(TimeSpan.FromMilliseconds(80), RefreshStatus);
-        OnStatus(_statusRefresh.Trigger);
-        OnData(c => { if (c.Kind is DataKind.Radio or DataKind.Conversations) _statusRefresh.Trigger(); });
+        void QueueStatus() { if (!_suspended) _statusRefresh.Trigger(); }
+        OnStatus(QueueStatus);
+        OnData(c => { if (c.Kind is DataKind.Radio or DataKind.Conversations) QueueStatus(); });
         Action settingsChanged = () => Ui(() =>
         {
             SyncCoreScope();
@@ -62,10 +67,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Track(() => Core.Settings.Changed -= settingsChanged);
         SyncCoreScope();
         RefreshStatus();
-        var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-        clock.Tick += (_, _) => RefreshHealth();
-        clock.Start();
-        Track(clock.Stop);
+        _healthClock.Tick += (_, _) => RefreshHealth();
+        _healthClock.Start();
+        Track(_healthClock.Stop);
     }
 
     public WorkspaceSearchViewModel Search { get; }
@@ -188,8 +192,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         };
         if (CurrentPage is CoreScopeViewModel shown) CoreScopePage = shown;
         Chats.SetVisible(value.Page == Page.Chats);
-        if (value.Page == Page.Home) Home.Activate();
-        if (value.Page == Page.Map) Map.OnShown(fromChat);
+        if (value.Page == Page.Home && !_suspended) Home.Activate();
+        if (value.Page == Page.Map)
+        {
+            if (_suspended) Map.ShowReturnToChat = fromChat && Chats.Active != null;
+            else Map.OnShown(fromChat);
+        }
         if (value.Page == Page.Contacts) Contacts.Reload();
         if (value.Page == Page.Radio) Radio.OnShown();
         if (value.Page == Page.Settings) Settings.OnShown();
@@ -200,6 +208,31 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         SelectedNav = NavItems.FirstOrDefault(n => n.Page == page) ?? NavItems.First(n => n.Page == Page.Settings);
 
     partial void OnUnreadTotalChanged(int value) => AppHost.UnreadChanged?.Invoke(value);
+
+    // Keep the radio, message queue and alerts running. Only the visible page
+    // needs local history snapshots, region requests or relative-time updates.
+    internal void SetMobileForeground(bool active)
+    {
+        Core.Messages.AppIsForeground = active;
+        if (_suspended == !active) return;
+        _suspended = !active;
+        if (!active)
+        {
+            _healthClock.Stop();
+            Search.Close();
+            if (CurrentPage == Home) Home.Deactivate();
+            if (CurrentPage == Map) Map.OnHidden();
+            if (CurrentPage == Chats) Chats.Active?.SuspendBeacon();
+            return;
+        }
+
+        _healthClock.Start();
+        OnWindowActivated();
+        if (CurrentPage == Home) Home.Activate(resuming: true);
+        if (CurrentPage == Map) Map.OnShown(Map.ShowReturnToChat);
+        if (CurrentPage == Tools && Tools.Current == Tools.RxLog) Tools.RxLog.Resume();
+        RefreshStatus();
+    }
 
     /// <summary>Called when the window comes back to the foreground: the chat on screen counts as read.</summary>
     public void OnWindowActivated()
@@ -215,6 +248,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private void RefreshStatus()
     {
+        if (_suspended) return;
         var c = Core;
         MaybeOfferRadioSetup();
         IsConnected = c.IsConnected;
@@ -466,12 +500,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         });
     }
 
-    public async Task AutoConnectOnLaunch()
+    public async Task AutoConnectOnLaunch(Func<MeshApp, string?>? launchChat = null)
     {
         var s = Core.Settings.Current;
         Core.LoadOfflineRadio();
         // OpenByKey already loads the conversation list, including when a saved key no longer exists.
-        if (s.LastConversation?.Split('|', 2) is [var rid, var key] && rid == Core.RadioId && SelectedNav.Page is Page.Chats or Page.Home)
+        if (launchChat?.Invoke(Core) is { } target)
+            OpenConversation(target);
+        else if (s.LastConversation?.Split('|', 2) is [var rid, var key] && rid == Core.RadioId && SelectedNav.Page is Page.Chats or Page.Home)
             Chats.OpenByKey(key);
         else
             Chats.Reload();

@@ -13,6 +13,7 @@ public sealed partial class MapRegionFeed : ObservableObject
     private CancellationTokenSource? _request;
     private DateTimeOffset? _checked;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMinutes(5) };
+    internal bool IsRunning => _clock.IsEnabled;
     private Action? _updated;
 
     public MapRegionFeed() => _clock.Tick += (_, _) => Load();
@@ -27,7 +28,7 @@ public sealed partial class MapRegionFeed : ObservableObject
     internal void Start(Action? updated = null)
     {
         _updated = updated;
-        if (_clock.IsEnabled) return;
+        if (IsRunning) return;
         AppHost.Core.Settings.Changed += SettingsChanged;
         _clock.Start();
         Load();
@@ -45,14 +46,14 @@ public sealed partial class MapRegionFeed : ObservableObject
 
     private void SettingsChanged() => Dispatcher.UIThread.Post(() =>
     {
-        if (_clock.IsEnabled && Region != BeaconViewModel.CurrentRegion) Load();
+        if (IsRunning && Region != BeaconViewModel.CurrentRegion) Load();
     });
 
     [RelayCommand] private void Refresh() => Load(force: true);
 
     private void Load(bool force = false)
     {
-        if (!_clock.IsEnabled) return;
+        if (!IsRunning) return;
         var code = BeaconViewModel.CurrentRegion;
         Enabled = code.Length > 0 && !TileService.Instance.OfflineOnly;
         if (Region != code || !Enabled)

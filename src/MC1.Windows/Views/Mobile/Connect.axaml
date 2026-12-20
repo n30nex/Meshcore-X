@@ -1,18 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:MC1.Windows.Localization"
+             xmlns:ime="using:Avalonia.Input.TextInput"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.Mobile.Connect"
              x:DataType="vm:ConnectViewModel">
   <UserControl.Styles>
     <Style Selector="Button">
-      <Setter Property="MinHeight" Value="44"/>
-      <Setter Property="CornerRadius" Value="22"/>
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="CornerRadius" Value="24"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="TabItem">
-      <Setter Property="MinHeight" Value="46"/>
+      <Setter Property="MinHeight" Value="48"/>
       <Setter Property="Padding" Value="6,6"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
@@ -43,6 +44,7 @@
               <Border Classes="card" Padding="4" Margin="0,0,0,5">
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <Button Classes="row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{l:T 'Reconnect'}"
                           Command="{Binding $parent[UserControl].((vm:ConnectViewModel)DataContext).ConnectRecentCommand}" CommandParameter="{Binding}">
                     <Grid ColumnDefinitions="32,*">
                       <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource Xcan.Cyan}"/>
@@ -52,11 +54,11 @@
                       </StackPanel>
                     </Grid>
                   </Button>
-                  <Button Grid.Column="1" Classes="icon" IsVisible="{Binding HasAlternate}" Width="44" AutomationProperties.Name="{Binding AlternateText}"
+                  <Button Grid.Column="1" Classes="icon" IsVisible="{Binding HasAlternate}" Width="48" AutomationProperties.Name="{Binding AlternateText}"
                           Command="{Binding $parent[UserControl].((vm:ConnectViewModel)DataContext).ConnectAlternateCommand}" CommandParameter="{Binding}">
                     <PathIcon Data="{StaticResource Icon.CellphoneLink}"/>
                   </Button>
-                  <Button Grid.Column="2" Classes="icon" Width="44" AutomationProperties.Name="{l:T 'Remove'}"
+                  <Button Grid.Column="2" Classes="icon" Width="48" AutomationProperties.Name="{l:T 'Remove'}" AutomationProperties.HelpText="{Binding Title}"
                           Command="{Binding $parent[UserControl].((vm:ConnectViewModel)DataContext).RemoveRecentCommand}" CommandParameter="{Binding}">
                     <PathIcon Data="{StaticResource Icon.Close}" Classes="small"/>
                   </Button>
@@ -72,7 +74,7 @@
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Margin="0,6,0,0">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Text="{Binding BleStatus}" Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Content="{l:T 'Scan'}" IsVisible="{Binding !IsScanning}" Command="{Binding ScanCommand}" Padding="20,6"/>
+            <Button Grid.Column="1" x:Name="ScanAction" Content="{l:T 'Scan'}" IsVisible="{Binding !IsScanning}" Command="{Binding ScanCommand}" Padding="20,6"/>
             <Button Grid.Column="1" Content="{l:T 'Stop'}" IsVisible="{Binding IsScanning}" Command="{Binding StopScanCommand}" Padding="20,6"/>
           </Grid>
           <Panel Grid.Row="1">
@@ -87,6 +89,7 @@
               <ProgressBar IsIndeterminate="{Binding IsScanning}" IsVisible="{Binding IsScanning}" Width="128" MinWidth="0"/>
             </StackPanel>
             <ListBox Classes="radios" Background="Transparent" ItemsSource="{Binding BleDevices}" IsVisible="{Binding HasBluetoothDevices}"
+                     AutomationProperties.Name="Bluetooth radios"
                      SelectedItem="{Binding SelectedBle, Mode=TwoWay}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:BleDeviceRow">
@@ -115,8 +118,10 @@
           <StackPanel Margin="0,14" Spacing="10">
             <TextBlock Classes="h3" Text="On your local network"/>
             <Grid ColumnDefinitions="*,82" ColumnSpacing="8">
-              <TextBox Watermark="{l:T 'IP address or host name'}" Text="{Binding Host}" MinHeight="46"/>
-              <TextBox Grid.Column="1" Watermark="5000" Text="{Binding Port}" MinHeight="46" AutomationProperties.Name="Port"/>
+              <TextBox Watermark="{l:T 'IP address or host name'}" Text="{Binding Host}" MinHeight="48"
+                       ime:TextInputOptions.ContentType="Url" AutomationProperties.Name="{l:T 'IP address or host name'}"/>
+              <TextBox Grid.Column="1" Watermark="5000" Text="{Binding Port}" MinHeight="48" AutomationProperties.Name="Port"
+                       ime:TextInputOptions.ContentType="Digits"/>
             </Grid>
             <Button Classes="accent" Content="{l:T 'Connect'}" Command="{Binding ConnectTcpCommand}" HorizontalAlignment="Stretch"/>
           </StackPanel>

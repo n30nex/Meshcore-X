@@ -97,10 +97,19 @@ public sealed partial class ConversationViewModel
         _beaconTimer.Start();
     }
 
+    // Leave the selected packet and comparison intact when Android pauses.
+    // Resume any interrupted fetch even if the local packet has not changed.
+    internal void SuspendBeacon() => StopBeacon();
+
     private void StopBeacon()
     {
         if (!_active || !_open || !IsBeaconChannel || Core.Messages.ScreenLocked) CloseInspection();
-        else _inspectionPending?.Cancel();
+        else if (_inspectionPending is { } pending)
+        {
+            _resumeInspection = true;
+            _inspectionPending = null;
+            pending.Cancel();
+        }
         _beaconTimer?.Stop();
         _beaconPending?.Cancel();
         _rescan = false;
@@ -219,7 +228,7 @@ public sealed partial class ConversationViewModel
         if (InspectedMessage is { } selected)
         {
             var evidence = local.GetValueOrDefault(selected.Id);
-            if (force || (evidence is null ? Reception != null :
+            if (_resumeInspection || force || (evidence is null ? Reception != null :
                     Reception?.Matches(evidence, FindSummary(evidence)) != true))
             {
                 if (_inspectionPending != null) _inspectionChanged = true;
@@ -281,11 +290,13 @@ public sealed partial class ConversationViewModel
     public bool InspectionOpen => InspectedMessage != null;
     private CancellationTokenSource? _inspectionPending;
     private bool _inspectionChanged;
+    private bool _resumeInspection;
     private enum InspectionAction { Paths, Compare, Replay, Repeaters, Export }
 
     [RelayCommand]
     private void CloseInspection()
     {
+        _resumeInspection = false;
         _inspectionPending?.Cancel();
         _inspectionPending = null;
         if (InspectedMessage is { } item) item.IsHighlighted = false;
@@ -319,6 +330,7 @@ public sealed partial class ConversationViewModel
         ClearSearchMatch();
         if (InspectedMessage != item) CloseInspection();
         _inspectionPending?.Cancel();
+        _resumeInspection = false;
         _inspectionChanged = false;
         using var pending = _inspectionPending = new CancellationTokenSource();
         var ct = pending.Token;

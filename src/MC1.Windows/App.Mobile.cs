@@ -12,6 +12,7 @@ public partial class App
 {
     // The platform registers the Android radio implementation before Avalonia starts.
     public static Action<MeshApp>? ConfigureMobile { get; set; }
+    public static Func<MeshApp, string?>? MobileLaunchChat { get; set; }
     private MobileShell? _phone;
     private MobileDialogs? _dialogs;
 
@@ -47,7 +48,9 @@ public partial class App
             try
             {
                 var main = AppHost.Main!;
-                await main.AutoConnectOnLaunch();
+                var destination = MobileLaunchChat;
+                MobileLaunchChat = null;
+                await main.AutoConnectOnLaunch(destination);
                 await main.StartFirstRunAsync();
             }
             catch (Exception ex)
@@ -65,10 +68,6 @@ public partial class App
 
     public void SetMobileForeground(bool active)
     {
-        if (_phone == null || _core == null) return;
-        _phone.IsForeground = active;
-        _core.Messages.AppIsForeground = active;
-        if (active) AppHost.Main?.OnWindowActivated();
-        else AppHost.Main?.Search.Close();
+        if (_phone != null) _phone.IsForeground = active;
     }
 }

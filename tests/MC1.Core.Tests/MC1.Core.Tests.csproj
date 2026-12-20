@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/MC1.Core/MC1.Core.csproj" />
+    <Compile Include="../../src/MC1.Android/AlertRoutes.cs" Link="Android/AlertRoutes.cs" />
   </ItemGroup>
 </Project>

@@ -11,11 +11,15 @@
     <Style Selector="views|MobileShell ListBox.phoneStrip ListBoxItem">
       <Setter Property="Padding" Value="11,3"/>
       <Setter Property="Margin" Value="1,0"/>
-      <Setter Property="MinHeight" Value="42"/>
-      <Setter Property="MinWidth" Value="42"/>
-      <Setter Property="CornerRadius" Value="21"/>
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="CornerRadius" Value="24"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.icon, views|MobileShell ToggleButton.directorySegment">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="MinWidth" Value="48"/>
     </Style>
     <Style Selector="views|MobileShell ListBox.phoneStrip TextBlock">
       <Setter Property="FontSize" Value="13"/>

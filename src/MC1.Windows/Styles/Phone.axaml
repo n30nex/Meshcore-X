@@ -28,8 +28,8 @@
   <Style Selector="Button.accent, Button.xcan">
     <Setter Property="FontSize" Value="14"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="MinHeight" Value="44"/>
-    <Setter Property="CornerRadius" Value="20"/>
+    <Setter Property="MinHeight" Value="48"/>
+    <Setter Property="CornerRadius" Value="24"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
@@ -37,7 +37,7 @@
     <Setter Property="Opacity" Value="0.76"/>
   </Style>
   <Style Selector="ComboBoxItem">
-    <Setter Property="MinHeight" Value="44"/>
+    <Setter Property="MinHeight" Value="48"/>
   </Style>
   <Style Selector="TextBox">
     <Setter Property="CornerRadius" Value="16"/>
@@ -47,8 +47,8 @@
     <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
     <Setter Property="Foreground" Value="{DynamicResource App.Text}"/>
     <Setter Property="CornerRadius" Value="24"/>
-    <Setter Property="MinWidth" Value="44"/>
-    <Setter Property="MinHeight" Value="44"/>
+    <Setter Property="MinWidth" Value="48"/>
+    <Setter Property="MinHeight" Value="48"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>

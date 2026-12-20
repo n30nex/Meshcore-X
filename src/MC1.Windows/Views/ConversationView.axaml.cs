@@ -74,9 +74,24 @@ public partial class ConversationView : UserControl
         _phoneLayout = true;
         ThreadHeader.Padding = new Thickness(4, 6);
         MessageList.Margin = new Thickness(10, 0);
-        JumpButton.Height = 44;
-        JumpButton.CornerRadius = new CornerRadius(22);
+        JumpButton.Height = SendButton.Height = SendButton.Width = PlusButton.Height = PlusButton.Width = 48;
+        CloseReception.MinWidth = CloseReception.MinHeight = Composer.MinHeight = 48;
+        JumpButton.CornerRadius = SendButton.CornerRadius = PlusButton.CornerRadius =
+            CloseReception.CornerRadius = new CornerRadius(24);
         PlusMenu.MaxWidth = ContactPanel.MaxWidth = EmojiPanel.MaxWidth = 256;
+
+        // Dock the composer before optional banners so it still fits above the keyboard.
+        // Long drafts and suggestions scroll inside their own controls in a short viewport.
+        ThreadDock.Children.Move(ThreadDock.Children.IndexOf(ComposerBar), 0);
+        ToolTip.SetTip(SendButton, L.T("Send"));
+        void SizeComposer(double height)
+        {
+            Composer.MaxHeight = Math.Clamp(height * .22, 48, 132);
+            MentionList.MaxHeight = Math.Clamp(height * .26, 58, 180);
+            ComposerBar.Padding = height < 320 ? new Thickness(5, 2) : new Thickness(10, 8, 10, 10);
+        }
+        SizeComposer(Workspace.Bounds.Height);
+        Workspace.SizeChanged += (_, e) => SizeComposer(e.NewSize.Height);
 
         // Keep the type in the header. Slot, scope and route remain in conversation details.
         ChatSubtitle.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(ConversationViewModel.Subtitle))

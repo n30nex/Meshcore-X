@@ -25,8 +25,8 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
 
     public async Task ConnectAsync(CancellationToken ct = default)
     {
-        if (IsConnected) return;
         ct.ThrowIfCancellationRequested();
+        if (IsConnected) return;
         // One callback, GATT client and reader per attempt. A late notification or disconnect
         // from the previous connection cannot affect a newly reconnected radio.
         var link = new Link();
@@ -55,6 +55,10 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
     {
         var link = Volatile.Read(ref _current);
         if (link?.Ready != true) throw new TransportException(Disconnected);
+        // Without a response, Android can silently truncate an oversized ATT
+        // write. MeshCore frames cannot be split across UART characteristics.
+        if (payload.Length > link.MaxWriteSize)
+            throw new TransportException($"This radio accepts up to {link.MaxWriteSize} bytes per Bluetooth frame.");
         await _writes.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -103,6 +107,7 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
         private BluetoothGatt? _gatt;
         private BluetoothGattCharacteristic? _rx;
         private GattWriteType _writeType;
+        private volatile int _attPayload = 20;
         private volatile bool _ready;
 
         public readonly Channel<byte[]> Frames = Channel.CreateBounded<byte[]>(
@@ -110,6 +115,7 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
         public CancellationToken Closed => _closed.Token;
         public bool Ready => _ready && !Closed.IsCancellationRequested;
         public bool HasWritten { get; private set; }
+        public int MaxWriteSize => _writeType == GattWriteType.NoResponse ? _attPayload : int.MaxValue;
 
         public async Task OpenAsync(BluetoothGatt gatt, CancellationToken ct)
         {
@@ -181,8 +187,20 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
         public override void OnServicesDiscovered(BluetoothGatt? gatt, GattStatus status) =>
             _services.TrySetResult(status);
 
-        public override void OnMtuChanged(BluetoothGatt? gatt, int mtu, GattStatus status) =>
+        public override void OnServiceChanged(BluetoothGatt? gatt)
+        {
+            // A live session now holds stale characteristic handles. Let the
+            // normal reconnect path rediscover UART and subscribe on a fresh link.
+            if (Ready) Close();
+        }
+
+        public override void OnMtuChanged(BluetoothGatt? gatt, int mtu, GattStatus status)
+        {
+            // Use the actual negotiated size, not the size requested above.
+            // An ATT Write Command uses one byte for the opcode and two for the handle.
+            if (status == GattStatus.Success) _attPayload = Math.Max(0, mtu - 3);
             _mtu.TrySetResult(status);
+        }
 
         public override void OnDescriptorWrite(BluetoothGatt? gatt, BluetoothGattDescriptor? descriptor, GattStatus status)
         {

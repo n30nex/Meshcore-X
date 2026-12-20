@@ -60,7 +60,12 @@ public sealed class AndroidBluetooth(Context context, Func<Task<bool>> requestPe
             ?? throw new TransportException("Could not start a Bluetooth connection.");
     }
 
-    public async Task ScanAsync(Action<BleDeviceInfo> onFound, CancellationToken ct)
+    // Looking up bonded devices and registering a scanner can block on the
+    // Bluetooth process. The view model already marshals results to the UI.
+    public Task ScanAsync(Action<BleDeviceInfo> onFound, CancellationToken ct) =>
+        Task.Run(() => ScanCoreAsync(onFound, ct), ct);
+
+    private async Task ScanCoreAsync(Action<BleDeviceInfo> onFound, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         try
@@ -96,6 +101,9 @@ public sealed class AndroidBluetooth(Context context, Func<Task<bool>> requestPe
 
     private sealed class ScanResults(Action<BleDeviceInfo> onFound, CancellationToken ct) : ScanCallback
     {
+        // One cache per scan. Only throttle radios already identified, since
+        // a later scan response can contain a missing name or service UUID.
+        private readonly Dictionary<string, long> _lastReported = new(StringComparer.Ordinal);
         public readonly TaskCompletionSource Finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public void Stop() => Finished.TrySetResult();
 
@@ -107,13 +115,19 @@ public sealed class AndroidBluetooth(Context context, Func<Task<bool>> requestPe
             if (ct.IsCancellationRequested || Finished.Task.IsCompleted || result?.Device is not { } device) return;
             try
             {
-                var name = result.ScanRecord?.DeviceName ?? device.Name ?? "";
-                if (!IsRadio(name) && result.ScanRecord?.ServiceUuids?.Any(id => Service.Equals(id.Uuid)) != true) return;
-                if (device.Address is { } address)
-                    onFound(new BleDeviceInfo(address, string.IsNullOrWhiteSpace(name) ? "MeshCore" : name,
-                        result.Rssi, device.BondState == Bond.Bonded));
+                if (device.Address is not { } address) return;
+                var now = Environment.TickCount64;
+                if (_lastReported.TryGetValue(address, out var previous) && now - previous < 1000) return;
+                var record = result.ScanRecord;
+                var name = record?.DeviceName;
+                if (string.IsNullOrWhiteSpace(name)) name = device.Name;
+                if ((name is null || !IsRadio(name)) && record?.ServiceUuids?.Any(id => Service.Equals(id.Uuid)) != true) return;
+                _lastReported[address] = now;
+                onFound(new BleDeviceInfo(address, string.IsNullOrWhiteSpace(name) ? "MeshCore" : name,
+                    result.Rssi, device.BondState == Bond.Bonded));
             }
             catch (Java.Lang.SecurityException) { Finished.TrySetException(new TransportException(PermissionError)); }
+            catch (Java.Lang.IllegalStateException) { Finished.TrySetException(new TransportException("Check that Bluetooth is on and scan again.")); }
         }
     }
 }

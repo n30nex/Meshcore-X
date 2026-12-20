@@ -14,6 +14,7 @@ public sealed partial class HomeViewModel : ViewModelBase
     public MainWindowViewModel Main { get; }
     public MapRegionFeed Regional => Main.Map.Regional;
     private readonly MapActivityFeed _feed;
+    private string? _displayedRadio;
     private bool _usingDailyActivity;
 
     public HomeViewModel(MainWindowViewModel main)
@@ -37,10 +38,13 @@ public sealed partial class HomeViewModel : ViewModelBase
     [ObservableProperty] private string _mapNote = "";
     public bool Metric => Core.Settings.Current.UseMetricUnits;
 
-    public void Activate()
+    public void Activate(bool resuming = false)
     {
         OnPropertyChanged(nameof(Metric));
-        Update(null, "Loading local history…");
+        // A brief trip to the lock screen should not tear down the map while
+        // loading a replacement snapshot. Never show another radio's history.
+        if (!resuming || _displayedRadio == null || _displayedRadio != Core.RadioId)
+            Update(null, "Loading local history…");
         Regional.Start();
         _feed.Start();
     }
@@ -61,6 +65,7 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     private void Update(MapSnapshot? data, string notice)
     {
+        _displayedRadio = data?.Radio;
         if (data is null)
         {
             Received = Sent = Heard = "—";

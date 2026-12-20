@@ -75,10 +75,10 @@
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
       <Setter Property="MaxLines" Value="1"/>
     </Style>
-    <Style Selector="views|MobileShell Button.reception, views|MobileShell Button.reaction, views|MobileShell Button.link">
-      <Setter Property="MinHeight" Value="42"/>
-      <Setter Property="MinWidth" Value="42"/>
-      <Setter Property="CornerRadius" Value="21"/>
+    <Style Selector="views|MobileShell Button.reception, views|MobileShell Button.reaction, views|MobileShell Button.link, views|MobileShell Border.chathead Button.icon, views|MobileShell Border.composerbar Button.icon, views|MobileShell Border#MentionList Button.row">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="CornerRadius" Value="24"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="views|MobileShell Button.reception">
@@ -113,7 +113,7 @@
       <Border Background="{DynamicResource App.Background}" Opacity="{Binding Appearance.ImageDim}" IsVisible="{Binding Appearance.HasImage}" />
     </Panel>
 
-  <DockPanel>
+  <DockPanel x:Name="ThreadDock">
     <Border DockPanel.Dock="Top" x:Name="ThreadHeader" Classes="glassChrome chathead" Padding="9,8" Margin="0,0,0,5">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Button x:Name="BackToChats" Classes="icon" IsVisible="{Binding $parent[views:ChatsView].IsNarrow}"
@@ -213,7 +213,7 @@
     </Border>
 
     <!-- Composer -->
-    <Border DockPanel.Dock="Bottom" Classes="composerbar" Background="Transparent" Padding="10,8,10,10">
+    <Border DockPanel.Dock="Bottom" x:Name="ComposerBar" Classes="composerbar" Background="Transparent" Padding="10,8,10,10">
       <StackPanel Spacing="6">
         <!-- Reply preview -->
         <Border Classes="chip" CornerRadius="8" Padding="10,6" IsVisible="{Binding ReplyingTo, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -223,18 +223,18 @@
               <TextBlock Classes="chatName" Text="{Binding ReplyingTo.SenderDisplay, StringFormat={l:T 'Replying to {0}'}}" FontWeight="SemiBold" FontSize="12" />
               <TextBlock Text="{Binding ReplyingTo.Body}" Classes="caption" TextTrimming="CharacterEllipsis" MaxLines="1" />
             </StackPanel>
-            <Button Grid.Column="2" Classes="icon" Command="{Binding CancelReplyCommand}" ToolTip.Tip="{l:T 'Cancel reply'}">
+            <Button Grid.Column="2" Classes="icon" Command="{Binding CancelReplyCommand}" ToolTip.Tip="{l:T 'Cancel reply'}" AutomationProperties.Name="{l:T 'Cancel reply'}">
               <PathIcon Classes="small" Data="{StaticResource Icon.Close}" />
             </Button>
           </Grid>
         </Border>
         <!-- Mention suggestions -->
-        <Border Classes="card" Padding="4" IsVisible="{Binding ShowMentions}" MaxHeight="180">
-          <ScrollViewer>
+        <Border x:Name="MentionList" Classes="card" Padding="4" IsVisible="{Binding ShowMentions}" MaxHeight="180">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding MentionSuggestions}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <Button Classes="row" Command="{Binding $parent[UserControl].((vm:ConversationViewModel)DataContext).InsertMentionCommand}" CommandParameter="{Binding}">
+                  <Button Classes="row" AutomationProperties.Name="{Binding}" Command="{Binding $parent[UserControl].((vm:ConversationViewModel)DataContext).InsertMentionCommand}" CommandParameter="{Binding}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <PathIcon Classes="small" Data="{StaticResource Icon.At}" />
                       <TextBlock Text="{Binding}" />
@@ -622,7 +622,7 @@
         <TextBlock Classes="secondary" Text="{l:T 'No messages yet. Say hello!'}" HorizontalAlignment="Center" />
       </StackPanel>
       <Button x:Name="JumpButton" Classes="accent" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,12" CornerRadius="18" Height="36"
-              Padding="12,4" IsVisible="False" Click="JumpButton_OnClick" ToolTip.Tip="{l:T 'Jump to latest'}">
+              Padding="12,4" IsVisible="False" Click="JumpButton_OnClick" ToolTip.Tip="{l:T 'Jump to latest'}" AutomationProperties.Name="{l:T 'Jump to latest'}">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Classes="small" Data="{StaticResource Icon.ChevronDoubleDown}" Foreground="White" />
           <TextBlock x:Name="JumpText" Text="{l:T 'Jump to latest'}" FontSize="13" VerticalAlignment="Center" />

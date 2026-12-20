@@ -17,7 +17,7 @@ public sealed class RadioService : Service
     private static MeshApp? _core;
     private static RadioService? _running;
     private static bool _starting, _resumed, _startFailed;
-    private static int _generation;
+    private static int _generation, _refreshQueued;
     private string? _displayed;
     private bool _postedWithPermission;
 
@@ -46,11 +46,21 @@ public sealed class RadioService : Service
     private static void StatusChanged()
     {
         var generation = Interlocked.Increment(ref _generation);
-        var delay = _core?.Status is LinkStatus.Disconnected or LinkStatus.Failed ? 700 : 0;
-        Main.PostDelayed(() =>
+        if (_core?.Status is LinkStatus.Disconnected or LinkStatus.Failed)
         {
-            if (generation == Volatile.Read(ref _generation)) Refresh();
-        }, delay);
+            Main.PostDelayed(() =>
+            {
+                if (generation == Volatile.Read(ref _generation)) Refresh();
+            }, 700);
+            return;
+        }
+        // Hundreds of contact progress events can arrive before a single frame.
+        if (Interlocked.Exchange(ref _refreshQueued, 1) != 0) return;
+        Main.Post(() =>
+        {
+            Interlocked.Exchange(ref _refreshQueued, 0);
+            if (_core?.Status is not (LinkStatus.Disconnected or LinkStatus.Failed)) Refresh();
+        });
     }
 
     private static string? StatusText()
@@ -171,7 +181,7 @@ public sealed class RadioService : Service
     public override void OnTaskRemoved(Intent? rootIntent)
     {
         // Removing the app from Recents is an explicit end to this listening session.
-        if (_running == this) _ = EndLinkAsync();
+        if (_running == this && StatusText() != null) _ = EndLinkAsync();
         base.OnTaskRemoved(rootIntent);
     }
 

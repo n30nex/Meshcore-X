@@ -42,7 +42,10 @@ public sealed class CanadaverseHorizon : Control
     }
     private long _checkAfter;
     private float _animationTime;
-    private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / 24);
+    // The slow-moving background has its own clock. Keep scrolling, transitions
+    // and input at the native refresh rate even on high-density phone displays.
+    private static readonly bool Mobile = OperatingSystem.IsAndroid();
+    private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / (Mobile ? 12 : 24));
     private static readonly TimeSpan CheckMotion = TimeSpan.FromSeconds(2);
 
     public CanadaverseHorizon()
@@ -159,8 +162,10 @@ public sealed class CanadaverseHorizon : Control
     // Avalonia can replay the same draw operation several times between animation ticks.
     // Keep one bounded, render-thread-local layer. It holds no view or graphics context.
     [ThreadStatic] private static SkyLayer? _layer;
-    private const int Batch = 224;
-    private const int MaxPixels = 1600 * 1000;
+    // Bound both CPU particle blending and the texture upload per frame. Only
+    // the translucent particle texture is subsampled, never the text or glass.
+    private static readonly int Batch = Mobile ? 112 : 224;
+    private static readonly int MaxPixels = Mobile ? 540_000 : 1_600_000;
     private static readonly float[] Noise = MakeNoise();
     private static readonly (float Angle, float Sin, float Cos)[] Angles = MakeAngles();
 
@@ -190,7 +195,7 @@ public sealed class CanadaverseHorizon : Control
         if (w < 1 || h < 1) return false;
         var matrix = canvas.TotalMatrix;
         float dpi = Math.Max(Math.Abs(matrix.ScaleX), Math.Abs(matrix.ScaleY));
-        float scale = Math.Min(Math.Clamp(dpi, 1, 2), MathF.Sqrt(MaxPixels / (w * h)));
+        float scale = Math.Min(Math.Clamp(dpi, 1, Mobile ? 1.25f : 2), MathF.Sqrt(MaxPixels / (w * h)));
         int width = Math.Max(1, (int)MathF.Round(w * scale));
         int height = Math.Max(1, (int)MathF.Round(h * scale));
         if (_layer == null || !_layer.Matches(width, height, w, h, dark))
@@ -297,8 +302,9 @@ public sealed class CanadaverseHorizon : Control
         float x0 = w * (logicalWidth < 760 ? .70f : .67f);
         float y0 = h * .955f;
         float radius = Math.Min(w * .415f, h * .54f);
-        float scale = Math.Clamp(logicalWidth / 1160, .84f, 1.35f) * density;
-        float intensity = dark ? 1f : .78f;
+        // Slightly wider and brighter motes preserve contrast at half density.
+        float scale = Math.Clamp(logicalWidth / 1160, .84f, 1.35f) * density * (Mobile ? 1.12f : 1f);
+        float intensity = (dark ? 1f : .78f) * (Mobile ? 1.4f : 1f);
         var amber = new SKColor(255, 151, 57);
         var gold = new SKColor(255, 203, 112);
         var fire = new SKColor(255, 91, 43);

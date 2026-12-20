@@ -63,7 +63,7 @@ internal sealed class MobileDialogs : Grid, IDialogService
         var area = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(18,8,12,8) };
         header.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, FontSize = 20, FontWeight = FontWeight.Bold, LetterSpacing = -0.3, VerticalAlignment = VerticalAlignment.Center });
-        var close = new Button { Content = "×", FontSize = 24, MinHeight = 44, MinWidth = 44, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var close = new Button { Content = "×", FontSize = 24, MinHeight = 48, MinWidth = 48, HorizontalContentAlignment = HorizontalAlignment.Center };
         Avalonia.Automation.AutomationProperties.SetName(close, L.T("Close"));
         close.Classes.Add("phoneDismiss");
         SetColumn(close, 1);
@@ -127,7 +127,7 @@ internal sealed class MobileDialogs : Grid, IDialogService
             TextBox? field = null;
             if (input is not null)
             {
-                field = new TextBox { Text = input, Watermark = watermark, MinHeight = 46 };
+                field = new TextBox { Text = input, Watermark = watermark, MinHeight = 48 };
                 if (password) field.PasswordChar = '•';
                 content.Children.Add(field);
             }
@@ -135,11 +135,11 @@ internal sealed class MobileDialogs : Grid, IDialogService
             var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
             if (cancel)
             {
-                var back = new Button { Content = L.T("Cancel"), Margin = new Thickness(0,0,8,0), MinHeight = 44 };
+                var back = new Button { Content = L.T("Cancel"), Margin = new Thickness(0,0,8,0), MinHeight = 48 };
                 back.Click += (_, _) => DismissTop();
                 buttons.Children.Add(back);
             }
-            var ok = new Button { Content = accept ?? L.T("OK"), MinHeight = 44 };
+            var ok = new Button { Content = accept ?? L.T("OK"), MinHeight = 48 };
             ok.Classes.Add(destructive ? "danger" : "accent");
             ok.Click += (_, _) => { answer = field?.Text ?? "ok"; DismissTop(); };
             buttons.Children.Add(ok);
@@ -183,7 +183,7 @@ internal sealed class MobileDialogs : Grid, IDialogService
             });
             if (result is null) return null;
             // A document URI is not a path. Retain the grant only until its corresponding writer runs.
-            var key = Guid.NewGuid().ToString("N") + "." + extension;
+            var key = Path.Combine(Guid.NewGuid().ToString("N"), Path.GetFileName(result.Name));
             _exports.Add(key, result);
             return key;
         });
@@ -194,25 +194,58 @@ internal sealed class MobileDialogs : Grid, IDialogService
         "txt" => "text/plain", _ => "application/octet-stream",
     };
 
-    public async Task WriteBytes(string path, byte[] bytes)
+    public void ReleaseExport(string path)
+    {
+        if (_exports.Remove(path, out var file)) file.Dispose();
+    }
+
+    public Task WriteText(string path, string text) => WriteDocument(path, async output =>
+    {
+        await using var writer = new StreamWriter(output, new System.Text.UTF8Encoding(false), 32768, leaveOpen: true);
+        await writer.WriteAsync(text);
+    });
+
+    public Task WriteBytes(string path, byte[] bytes) => WriteDocument(path, output => output.WriteAsync(bytes, 0, bytes.Length));
+
+    private async Task WriteDocument(string path, Func<Stream, Task> write)
     {
         if (!_exports.Remove(path, out var file)) throw new IOException("Choose a document to save.");
         using (file)
         {
-            await using var output = await file.OpenWriteAsync();
-            if (output.CanSeek) output.SetLength(0);
-            await output.WriteAsync(bytes);
+            // Some providers perform synchronous binder and disk work even on OpenWriteAsync.
+            await Task.Run(async () =>
+            {
+                await using var output = await file.OpenWriteAsync();
+                if (output.CanSeek) output.SetLength(0);
+                await write(output);
+            });
         }
     }
 
     public void ReleaseImport(string path)
     {
         if (!_imports.Remove(path)) return;
-        try { File.Delete(path); }
-        catch (IOException) { /* App-private cache can be reclaimed by Android. */ }
+        DeleteTemporary(path);
     }
 
-    public Task<string?> PickOpenFile(string title, string[] extensions, string description) =>
+    private static void DeleteTemporary(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* Private cache. */ }
+    }
+
+    public async Task<string?> PickOpenFile(string title, string[] extensions, string description)
+    {
+        try { return await ChooseFile(title, extensions, description); }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception ex)
+        {
+            await ShowError(title, ex is InvalidDataException ? ex.Message : L.T("Couldn't read the file"));
+            return null;
+        }
+    }
+
+    private Task<string?> ChooseFile(string title, string[] extensions, string description) =>
         Ui<string?>(async () =>
         {
             if (Host is not { } host) return null;
@@ -228,18 +261,28 @@ internal sealed class MobileDialogs : Grid, IDialogService
             var path = Path.Combine(Path.GetTempPath(), "xcan-import-" + Guid.NewGuid().ToString("N") + "." + ext);
             try
             {
-                await using var input = await item.OpenReadAsync();
-                await using var output = File.Open(path, FileMode.CreateNew, FileAccess.Write);
-                var buffer = new byte[65536];
-                int n;
-                while ((n = await input.ReadAsync(buffer)) > 0)
+                await Task.Run(async () =>
                 {
-                    if (output.Position + n > 128L * 1024 * 1024) throw new IOException("File exceeds 128 MB.");
-                    await output.WriteAsync(buffer.AsMemory(0,n));
-                }
+                    await using var input = await item.OpenReadAsync();
+                    await using var output = File.Open(path, FileMode.CreateNew, FileAccess.Write);
+                    await CopyImport(input, output);
+                });
                 _imports.Add(path);
                 return path;
             }
-            catch { File.Delete(path); throw; }
+            catch { DeleteTemporary(path); throw; }
         });
+
+    internal static async Task CopyImport(Stream input, Stream output, long limit = 128L * 1024 * 1024)
+    {
+        var buffer = new byte[65536];
+        long total = 0;
+        int count;
+        while ((count = await input.ReadAsync(buffer).ConfigureAwait(false)) != 0)
+        {
+            total += count;
+            if (total > limit) throw new InvalidDataException("File exceeds 128 MB.");
+            await output.WriteAsync(buffer.AsMemory(0, count)).ConfigureAwait(false);
+        }
+    }
 }

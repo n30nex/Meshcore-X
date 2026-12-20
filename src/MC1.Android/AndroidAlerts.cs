@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Android.App;
 using Android.Content;
 using MC1.Core.Services;
@@ -18,7 +17,12 @@ internal sealed class AndroidAlerts : INotifier
     internal static bool Enabled => Manager.AreNotificationsEnabled();
     private readonly MeshApp _core;
     private readonly INotifier _inApp;
-    private readonly ConcurrentDictionary<(string Radio, string Key), string> _routes = new();
+    private readonly Lazy<AlertRoutes> _routes = new(() =>
+    {
+        var prefs = Context.GetSharedPreferences("alert-routes", FileCreationMode.Private)!;
+        return new AlertRoutes(prefs.GetString("routes", null),
+            json => prefs.Edit()!.PutString("routes", json)!.Apply());
+    });
 
     internal AndroidAlerts(MeshApp core)
     {
@@ -99,7 +103,7 @@ internal sealed class AndroidAlerts : INotifier
             string? token = null;
             if (key != null && _core.RadioId is { } radio)
             {
-                token = _routes.GetOrAdd((radio, key), _ => Guid.NewGuid().ToString("N"));
+                token = _routes.Value.For(radio, key);
             }
             var icon = Resource.Drawable.ic_xcan_chat;
             var hidden = Card(channel, icon, "MeshCore-XCAN", id == ChatId ? "New message" : "Radio update").Build();
@@ -110,6 +114,9 @@ internal sealed class AndroidAlerts : INotifier
             builder.SetAutoCancel(true);
             builder.SetStyle(new Notification.BigTextStyle().BigText(body));
             Manager.Notify(token, id, builder.Build());
+            // A chat can be opened on the UI thread while a worker is posting its alert.
+            if (token != null && _routes.Value.Resolve(_core.RadioId, token) == null)
+                Manager.Cancel(token, id);
         }
         catch (Java.Lang.RuntimeException ex)
         {
@@ -120,22 +127,27 @@ internal sealed class AndroidAlerts : INotifier
 
     private void Clear(string key)
     {
-        if (_core.RadioId is not { } radio || !_routes.TryRemove((radio, key), out var token)) return;
-        try { Manager.Cancel(token, ChatId); }
+        try
+        {
+            if (_core.RadioId is { } radio && _routes.Value.Remove(radio, key) is { } token)
+                Manager.Cancel(token, ChatId);
+        }
         catch (Java.Lang.RuntimeException) { /* Read state is already saved. */ }
+    }
+
+    internal string? Destination(string? token)
+    {
+        if (token is not { Length: 32 }) return null;
+        var key = _routes.Value.Resolve(_core.RadioId, token);
+        return key != null && _core.Messages.IsUnread(key) ? key : null;
     }
 
     internal void Open(string? token)
     {
-        if (token is not { Length: 32 } || AppHost.Main is not { } main) return;
-        foreach (var route in _routes)
-        {
-            if (route.Value != token || route.Key.Radio != _core.RadioId) continue;
-            main.CloseConnection();
-            main.Search.Close();
-            main.Chats.Active?.CloseInspectionCommand.Execute(null);
-            main.OpenConversation(route.Key.Key);
-            break;
-        }
+        if (AppHost.Main is not { } main || Destination(token) is not { } key) return;
+        main.CloseConnection();
+        main.Search.Close();
+        main.Chats.Active?.CloseInspectionCommand.Execute(null);
+        main.OpenConversation(key);
     }
 }

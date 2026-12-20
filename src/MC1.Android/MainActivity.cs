@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
+using System.Reflection;
 using Avalonia.Android;
 using MC1.Windows;
 using Xcan.Mobile.Bluetooth;
@@ -28,9 +29,16 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     protected override void OnCreate(Bundle? state)
     {
         _current = this;
+        // A notification can create a fresh process. Resolve it only after the
+        // saved radio is available, before restoring the previously open chat.
+        var token = state == null ? Intent?.Action : null;
+        App.MobileLaunchChat = token is { Length: 32 }
+            ? core => (core.Notifier as AndroidAlerts)?.Destination(token) : null;
         App.ConfigureMobile = core =>
         {
             var context = Android.App.Application.Context;
+            MC1.Windows.ViewModels.AppHost.MobileVersion = typeof(MainActivity).Assembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
             AndroidBluetooth.Initialize(core, context, AskForBluetoothAsync);
             core.Notifier = new AndroidAlerts(core);
             RadioService.Attach(core);
@@ -97,7 +105,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         var reply = new TaskCompletionSource<Task<bool>>(TaskCreationOptions.RunContinuationsAsynchronously);
         RunOnUiThread(() =>
         {
-            if (this != _current || IsFinishing || IsDestroyed) { reply.TrySetResult(Task.FromResult(false)); return; }
+            if (this != _current || !_resumed || IsFinishing || IsDestroyed) { reply.TrySetResult(Task.FromResult(false)); return; }
             var missing = RadioPermissions.Where(p => CheckSelfPermission(p) != Permission.Granted).ToArray();
             if (missing.Length == 0) { reply.TrySetResult(Task.FromResult(true)); return; }
             if (_permission is not null) { reply.TrySetResult(_permission.Task); return; }

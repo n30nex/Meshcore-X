@@ -9,6 +9,14 @@
              x:DataType="vm:ChatsViewModel">
   <UserControl.Styles>
     <Style Selector="TextBlock.personTitle"><Setter Property="FontSize" Value="15"/></Style>
+    <Style Selector="Button.chatAction, TextBox#ChatSearch">
+      <Setter Property="MinWidth" Value="42"/>
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="CornerRadius" Value="21"/>
+    </Style>
+    <Style Selector="Button.chatSection">
+      <Setter Property="MinHeight" Value="40"/>
+    </Style>
     <Style Selector="TextBlock.filterName"><Setter Property="FontSize" Value="12"/></Style>
     <Style Selector="Border.initialChats"><Setter Property="IsVisible" Value="False"/></Style>
     <Style Selector="views|MobileShell Border.initialChats"><Setter Property="IsVisible" Value="True"/></Style>
@@ -47,11 +55,23 @@
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}" />
     </Style>
     <StyleInclude Source="avares://MeshCoreOne/Views/PhoneDirectoryStyles.axaml"/>
+    <Style Selector="views|MobileShell Button.chatAction, views|MobileShell TextBox#ChatSearch, views|MobileShell Button.chatSection">
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="CornerRadius" Value="24"/>
+    </Style>
+    <Style Selector="Border.chatFilters">
+      <Setter Property="Margin" Value="10,0,10,6"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.chatFilters">
+      <Setter Property="Margin" Value="3,0,3,6"/>
+    </Style>
     <Style Selector="views|MobileShell ListBox#FilterStrip ListBoxItem">
-      <Setter Property="Padding" Value="6,3"/>
+      <Setter Property="Padding" Value="1,3"/>
+      <Setter Property="Margin" Value="0"/>
     </Style>
     <Style Selector="views|MobileShell ListBox#FilterStrip TextBlock.filterName">
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontSize" Value="12"/>
     </Style>
   </UserControl.Styles>
   <Grid x:Name="Split" ColumnDefinitions="310,8,*" Margin="12,6,12,12">
@@ -66,17 +86,17 @@
               <TextBlock Text="{Binding TotalUnread}" FontSize="12" />
             </Border>
           </StackPanel>
-          <Button Grid.Column="1" Classes="icon" MinHeight="42" MinWidth="42" CornerRadius="21"
+          <Button Grid.Column="1" Classes="icon chatAction"
                   ToolTip.Tip="{l:T 'Mark all as read'}" AutomationProperties.Name="{l:T 'Mark all as read'}" Command="{Binding MarkAllReadCommand}">
             <PathIcon Data="{StaticResource Icon.CheckAll}" Foreground="{DynamicResource Glass.Ink}" />
           </Button>
-          <Button Grid.Column="2" Classes="icon" MinWidth="42" MinHeight="42" CornerRadius="21"
+          <Button Grid.Column="2" Classes="icon chatAction"
                   Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1"
                   AutomationProperties.Name="{l:T 'New chat'}" ToolTip.Tip="{l:T 'New chat or channel (Ctrl+N)'}" Command="{Binding NewChatCommand}">
             <PathIcon Data="{StaticResource Icon.Plus}" Foreground="{DynamicResource Glass.Ink}" Width="20" Height="20"/>
           </Button>
         </Grid>
-        <TextBox x:Name="ChatSearch" DockPanel.Dock="Top" Margin="10,2,10,10" MinHeight="42" CornerRadius="21" Padding="10,6"
+        <TextBox x:Name="ChatSearch" DockPanel.Dock="Top" Margin="10,2,10,10" Padding="10,6"
                  VerticalContentAlignment="Center" Background="{DynamicResource Glass.Field}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Hairline}"
                  Watermark="Search chats" AutomationProperties.Name="Search chats" Text="{Binding Search}">
           <TextBox.InnerLeftContent>
@@ -90,8 +110,8 @@
             </Button>
           </TextBox.InnerRightContent>
         </TextBox>
-        <Border DockPanel.Dock="Top" Margin="10,0,10,6" CornerRadius="21" Background="{DynamicResource Glass.Field}" Padding="3">
-          <ListBox x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
+        <Border DockPanel.Dock="Top" Classes="chatFilters" CornerRadius="21" Background="{DynamicResource Glass.Field}" Padding="3">
+          <ListBox x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Filter chats"
                    Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate>
@@ -118,7 +138,7 @@
             </ListBox.Styles>
             <ListBox.DataTemplates>
               <DataTemplate DataType="vm:ChatSectionHeader">
-                <Button Classes="row" Padding="9,5" MinHeight="40" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding AccessibleName}"
+                <Button Classes="row chatSection" Padding="9,5" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding AccessibleName}"
                         Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ToggleSectionCommand}" CommandParameter="{Binding}">
                   <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                     <PathIcon Classes="small" IsVisible="{Binding Expanded}" Data="{StaticResource Icon.ChevronDown}" />

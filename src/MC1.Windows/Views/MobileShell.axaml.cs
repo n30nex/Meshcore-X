@@ -23,7 +23,13 @@ public partial class MobileShell : UserControl
     public bool IsForeground
     {
         get => _foreground;
-        set { _foreground = value; UpdateAnimation(); }
+        set
+        {
+            if (_foreground == value) return;
+            _foreground = value;
+            if (DataContext is MainWindowViewModel vm) vm.SetMobileForeground(value);
+            UpdateAnimation();
+        }
     }
 
     private void UpdateAnimation()
@@ -130,6 +136,7 @@ public partial class MobileShell : UserControl
     {
         Workspace.Child = null;
         DataContext = vm;
+        if (!IsForeground) vm.SetMobileForeground(false);
         Workspace.Child = new ShellView(mobile: true);
         foreach (var host in _cards)
         {

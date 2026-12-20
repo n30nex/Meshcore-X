@@ -20,7 +20,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _main = main;
         Load();
         SearchTargets = BuildSearchTargets();
-        Version = typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+        Version = AppHost.MobileVersion ?? typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion.Split('+')[0] ?? "MeshCore-XCAN";
         Action settingsChanged = () => Ui(() =>
         {
@@ -640,9 +640,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private async Task BackupAppData()
     {
         if (!await RequireDisconnected()) return;
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Back up"), Mc1Backup.DefaultFileName(DateTime.Now), Mc1Backup.Extension, L.T("MeshCore backup"));
-        if (path is null) return;
-        await Guard(async () =>
+        await SaveDocument(L.T("Back up"), Mc1Backup.DefaultFileName(DateTime.Now), Mc1Backup.Extension, L.T("MeshCore backup"), async path =>
         {
             var version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0.0";
             Mc1Backup.ExportSummary? summary = null;
@@ -654,7 +652,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 L.Plural(summary.Channels, "{0} channel", "{0} channels"),
                 L.Plural(summary.SavedPaths, "{0} saved path", "{0} saved paths"));
             Message = text;
-        }, L.T("Backup"));
+        });
     }
 
     [RelayCommand]
@@ -723,10 +721,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private async Task ExportSettings()
     {
         if (!await RequireDisconnected()) return;
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Export app settings"), "MeshCore-settings.json", "json", L.T("JSON file"));
-        if (path is null) return;
-        await AppHost.Dialogs.WriteText(path, Core.Settings.Export());
-        Message = L.T("Settings exported.");
+        await SaveDocument(L.T("Export app settings"), "MeshCore-settings.json", "json", L.T("JSON file"), async path =>
+        {
+            await AppHost.Dialogs.WriteText(path, Core.Settings.Export());
+            Message = L.T("Settings exported.");
+        });
     }
 
     [RelayCommand]
@@ -974,12 +973,8 @@ public sealed partial class LogViewerViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task Export()
-    {
-        var path = await AppHost.Dialogs.PickSaveFile(L.T("Export log"), $"meshcoreone-log-{DateTime.Now:yyyyMMdd-HHmm}.txt", "txt", L.T("Text file"));
-        if (path is null) return;
-        await AppHost.Dialogs.WriteText(path, Core.Log.Export());
-    }
+    private Task Export() => SaveDocument(L.T("Export log"), $"meshcoreone-log-{DateTime.Now:yyyyMMdd-HHmm}.txt",
+        "txt", L.T("Text file"), async path => await AppHost.Dialogs.WriteText(path, await Task.Run(Core.Log.Export)));
 
     [RelayCommand]
     private async Task Copy() => await AppHost.Dialogs.CopyToClipboard(string.Join(Environment.NewLine, Entries.Select(e => e.ToString())));

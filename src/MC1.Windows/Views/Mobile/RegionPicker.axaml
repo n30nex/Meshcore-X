@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:MC1.Windows.Localization"
+             xmlns:ime="using:Avalonia.Input.TextInput"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:core="clr-namespace:MC1.Core.Services;assembly=MC1.Core"
              x:Class="MC1.Windows.Views.Mobile.RegionPicker"
@@ -36,7 +37,7 @@
       </StackPanel>
       <TextBox x:Name="RegionSearch" Grid.Row="1" Text="{Binding Search, Mode=TwoWay}" MaxLength="80"
                Watermark="City, province or IATA code" AutomationProperties.Name="{l:T 'Find a Canadian region'}"
-               MinHeight="44" VerticalContentAlignment="Center"/>
+               ime:TextInputOptions.ContentType="Search" MinHeight="48" VerticalContentAlignment="Center"/>
       <Border Grid.Row="2" CornerRadius="14" ClipToBounds="True" Background="{DynamicResource App.SurfaceAlt}">
         <Panel>
           <ListBox x:Name="Regions" Background="Transparent" ItemsSource="{Binding Regions}" AutoScrollToSelectedItem="True"
@@ -60,19 +61,19 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
                      Text="Optional. Shares your IP with ipwho.is to suggest a nearby region."/>
-          <Button Grid.Column="1" Command="{Binding SuggestCommand}" MinHeight="44" VerticalAlignment="Center"
+          <Button Grid.Column="1" Command="{Binding SuggestCommand}" MinHeight="48" VerticalAlignment="Center"
                   Content="{l:T 'Suggest by IP'}"/>
         </Grid>
         <TextBlock Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                    Foreground="{DynamicResource Xcan.Cyan}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" FontSize="13"/>
         <Button Classes="link" Command="{Binding DisableCommand}" IsVisible="{Binding CanDisable}"
-                Content="{l:T 'Turn off Beacon'}" MinHeight="44"/>
+                Content="{l:T 'Turn off Beacon'}" MinHeight="48"/>
       </StackPanel>
       <Grid Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="8">
-        <Button Command="{Binding CancelCommand}" Content="{Binding CancelLabel}" MinHeight="44"
+        <Button Command="{Binding CancelCommand}" Content="{Binding CancelLabel}" MinHeight="48"
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
         <Button Grid.Column="1" x:Name="UseRegion" Classes="xcan" Command="{Binding SaveCommand}" Content="{Binding SaveLabel}"
-                MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                MinHeight="48" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
       </Grid>
     </Grid>
   </Grid>

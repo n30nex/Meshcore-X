@@ -27,7 +27,25 @@ internal static class AndroidShellChecks
             pump(200);
             Check(!dialogs.DataTemplates.Any(t => t.Match(null)),
                 "An empty radio preset does not open a nested region picker");
+            using (var input = new MemoryStream([1, 2, 3, 4]))
+            using (var output = new MemoryStream())
+            {
+                MobileDialogs.CopyImport(input, output, limit: 4).GetAwaiter().GetResult();
+                Check(output.ToArray().SequenceEqual(input.ToArray()), "A document exactly at the import limit is accepted");
+                input.Position = 0;
+                output.SetLength(0);
+                bool rejected = false;
+                try { MobileDialogs.CopyImport(input, output, limit: 3).GetAwaiter().GetResult(); }
+                catch (InvalidDataException) { rejected = true; }
+                Check(rejected && output.Length == 0, "Oversized imports fail before writing an oversized chunk");
+            }
             Capture("home");
+            shell.IsForeground = false;
+            Check(!AppHost.Core.Messages.AppIsForeground && !vm.Home.Regional.IsRunning && !vm.HealthClockRunning,
+                "A sleeping phone stops Home and connection refreshes and preserves unread arrivals");
+            shell.IsForeground = true;
+            Check(AppHost.Core.Messages.AppIsForeground && vm.Home.Regional.IsRunning && vm.HealthClockRunning,
+                "Resuming restarts Home and the connection clock");
             var connect = new ConnectViewModel { TabIndex = 0 };
             var prompt = dialogs.ShowDialog(connect, "Connect to a radio");
             pump(200);
@@ -37,6 +55,7 @@ internal static class AndroidShellChecks
             connect.BleDevices.Add(new BleDeviceRow { Address = "001122334455", Name = "Maple Base", Signal = "-54 dBm" });
             connect.SelectedBle = connect.BleDevices[0];
             Capture("scan");
+            Check(Named("ScanAction").Bounds.Height >= 48, "Bluetooth scan has a phone-sized tap target");
             dialogs.DismissTop();
             Until(() => prompt.IsCompleted, "Close the connection sheet");
             Tap(Named("More"));
@@ -59,10 +78,23 @@ internal static class AndroidShellChecks
             Until(() => chat.InspectionOpen && chat.Reception is { Busy: false, Timeline.Count: 2 },
                 "Tap a #ykf message to see two local receptions");
             Capture("inspector");
+            var reception = chat.Reception;
+            shell.IsForeground = false;
+            shell.IsForeground = true;
+            shell.IsForeground = true;
+            Check(chat.InspectionOpen && ReferenceEquals(chat.Reception, reception),
+                "Returning to an inspected message preserves the selected packet");
             Check(shell.HandleBack() && !chat.InspectionOpen, "Back closes reception details");
             window.Height = 255;
+            chat.Draft = "First line\nSecond line\nThird line\nFourth line";
             Capture("keyboard");
             Check(!Named("TabStrip").IsVisible, "Short viewport reserves room for the composer");
+            var send = Named("SendButton");
+            Check(send.Bounds.Width >= 48 && Named("PlusButton").Bounds.Height >= 48 &&
+                  ((TextBox)Named("Composer")).MaxHeight <= 80 &&
+                  send.TranslatePoint(new Point(0, send.Bounds.Height), window) is { Y: > 0 and <= 255 },
+                "The keyboard leaves room for the composer and Send");
+            chat.Draft = "";
             window.Height = 740;
             pump(100);
             Check(shell.HandleBack() && vm.Chats.Active == null, "Back closes the thread");
@@ -74,6 +106,12 @@ internal static class AndroidShellChecks
             Check(shell.HandleBack() && vm.Contacts.Detail == null, "Back closes a contact");
             Dock(Page.Map);
             Capture("map");
+            vm.Map.ShowRegional = true;
+            shell.IsForeground = false;
+            Check(!vm.Map.Regional.IsRunning, "No background regional map polling");
+            shell.IsForeground = true;
+            Check(vm.Map.Regional.IsRunning, "Map refresh resumes after returning");
+            vm.Map.ShowRegional = false;
             Tap(Named("ShowTools"));
             Capture("map-tools");
             Check(shell.HandleBack() && vm.SelectedNav.Page == Page.Map, "Back dismisses map tools");
@@ -113,6 +151,14 @@ internal static class AndroidShellChecks
                 Tap(Named("Packets").GetVisualDescendants().OfType<ListBoxItem>().First());
                 Capture("packet");
                 Check(log.Selected != null && shell.HandleBack() && log.Selected == null, "RX log packet details");
+                log.Paused = true;
+                shell.IsForeground = false;
+                shell.IsForeground = true;
+                Check(log.Paused && log.Rows.Count > 0, "Returning to the RX log respects a manual pause");
+                log.Paused = false;
+                log.Search = "never-matches-an-rx-packet";
+                Until(() => log.Rows.Count == 0 && Named("EmptyPackets").IsVisible, "An empty packet filter has a clear state");
+                log.Search = "";
             }
 
             Dock(Page.Home);
