@@ -43,18 +43,61 @@ public sealed partial class CartoViewModel : ViewModelBase
         Refresh();
     }
 
+    // A drag updates both cards immediately. Write only when the gesture finishes.
+    // The full map and wallpaper continue using the published region coordinates.
+    private CartoMiniViewport? _savedView;
+    internal CartoMiniViewport? MiniView { get; private set; }
+    internal event Action? MiniViewChanged;
+
+    internal void MoveMini(CartoMiniViewport? view)
+    {
+        if (MiniView == view) return;
+        MiniView = view;
+        MiniViewChanged?.Invoke();
+    }
+
+    internal void SaveMini()
+    {
+        var code = Region;
+        if (code.Length == 0 || code != BeaconViewModel.CurrentRegion || MiniView == _savedView) return;
+        // Other settings can flush on a worker. Replace the dictionary rather
+        // than mutating an object being serialized by a background save.
+        var previous = Core.Settings.Current.CartoMiniViews;
+        Dictionary<string, CartoMiniViewport> updated = previous is null ? [] : new(previous);
+        if (MiniView is { } view) updated[code] = view;
+        else updated.Remove(code);
+        try
+        {
+            Core.Settings.Update(s => s.CartoMiniViews = updated.Count == 0 ? null : updated);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Core.Settings.Current.CartoMiniViews = previous;
+            Main.ShowToast("CartoMini", L.T("Could not save the map position. Check the profile folder."));
+        }
+    }
+
     internal void Refresh()
     {
         if (!Available) return;
         var s = Core.Settings.Current;
         Hours = s.CartoRouteHours is 1 or 6 or 24 ? s.CartoRouteHours : 0;
         var code = BeaconViewModel.CurrentRegion;
-        if (code != Region)
+        bool newRegion = code != Region;
+        if (newRegion)
         {
             Region = code;
             Centre(BeaconRegion.Offline.FirstOrDefault(r => r.Code == code));
             if (code.Length > 0 && !double.IsFinite(Latitude) && !TileService.Instance.OfflineOnly)
                 _ = LookupAsync(code);
+        }
+        var saved = s.CartoMiniViews?.GetValueOrDefault(code);
+        // Ignore unrelated settings saves while the pointer is moving.
+        if (newRegion || saved != _savedView)
+        {
+            _savedView = saved;
+            MoveMini(saved is { Latitude: >= -MapMath.MaxLatitude and <= MapMath.MaxLatitude,
+                Longitude: >= -180 and <= 180, ZoomOffset: >= -18 and <= 18 } ? saved : null);
         }
         bool resolved = double.IsFinite(Latitude) && double.IsFinite(Longitude);
         ShowHome = resolved && s.CartoHome;

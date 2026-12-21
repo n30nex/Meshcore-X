@@ -44,6 +44,9 @@ public sealed class CartoSurface : Control
     public string LayerId { get => GetValue(LayerIdProperty); set => SetValue(LayerIdProperty, value); }
     public string Status => _status;
     public int LinkCount => _linkCount;
+    public double CenterLatitude => _map.CenterLatitude;
+    public double CenterLongitude => _map.CenterLongitude;
+    public double Zoom => _map.Zoom;
     public event Action<string>? StatusChanged;
 
     private sealed class Layer(Action<DrawingContext> draw) : Control
@@ -51,7 +54,7 @@ public sealed class CartoSurface : Control
         public override void Render(DrawingContext context) => draw(context);
     }
 
-    private readonly record struct Trail(Point From, Point To, long Start);
+    private readonly record struct Trail(Station From, Station To, long Start);
     private readonly MapControl _map = new() { IsInteractive = false, IsVisible = false };
     private readonly Layer _history, _motion;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
@@ -61,6 +64,9 @@ public sealed class CartoSurface : Control
     private readonly List<(Point From, Point To, int Age)> _links = [];
     private Visual[] _ancestors = [];
     private Window? _window;
+    private CartoViewModel? _owner;
+    private double _defaultLat, _defaultLon, _fitZoom;
+    private bool _projectionQueued;
     private string _status = "Connecting";
     private int _linkCount;
     private bool _running, _outside, _dirty, _hasCentre, _animate;
@@ -114,6 +120,9 @@ public sealed class CartoSurface : Control
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        // Navigation can remove Home before the wheel debounce timer fires.
+        SaveView();
+        BindCamera(null);
         foreach (var parent in _ancestors) parent.PropertyChanged -= WindowChanged;
         _ancestors = [];
         _window = null;
@@ -135,7 +144,7 @@ public sealed class CartoSurface : Control
         if (_window == null) return;
         var p = change.Property;
         if (p == RegionProperty || p == LatitudeProperty || p == LongitudeProperty ||
-            p == LayerIdProperty || p == WallpaperProperty) Configure();
+            p == LayerIdProperty || p == WallpaperProperty || p == DataContextProperty) Configure();
         else if (p == IsVisibleProperty || p == ActiveProperty || p == PausedProperty)
             UpdateActivity();
         else if (p == HoursProperty) RefreshHistory();
@@ -144,6 +153,7 @@ public sealed class CartoSurface : Control
     private void Configure()
     {
         if (_window == null) return;
+        BindCamera(Wallpaper ? null : DataContext as CartoViewModel);
         _code = BeaconRegion.NormalizeCode(Region);
         var lat = Latitude;
         var lon = Longitude;
@@ -157,15 +167,80 @@ public sealed class CartoSurface : Control
         ClearTrails();
         if (_hasCentre)
         {
-            _map.CenterLatitude = lat;
-            _map.CenterLongitude = lon;
+            // Frame the Kitchener–Waterloo area, including Cambridge, on small
+            // cards. This is a display default only, independent of Beacon.
+            (_defaultLat, _defaultLon) = !Wallpaper && _code == "YKF" ? (43.46, -80.48) : (lat, lon);
             _map.LayerId = LayerId;
             // Fixed ground footprint across Canadian latitudes, independent of the main map camera.
             double pixelsPerKm = Math.Min(Bounds.Width / 84, Bounds.Height / 58);
-            _map.Zoom = Math.Clamp(Math.Log2(Math.Max(1, pixelsPerKm * 40075 * Math.Cos(lat * Math.PI / 180) / MapMath.TileSize)), 1, 15);
+            _fitZoom = Math.Clamp(Math.Log2(Math.Max(1, pixelsPerKm * 40075 * Math.Cos(_defaultLat * Math.PI / 180) / MapMath.TileSize)), 1, 15);
+            ApplyCamera();
         }
         UpdateActivity();
         RefreshHistory();
+    }
+
+    private void BindCamera(CartoViewModel? owner)
+    {
+        if (_owner == owner) return;
+        if (_owner != null) _owner.MiniViewChanged -= CameraChanged;
+        _owner = owner;
+        if (_owner != null) _owner.MiniViewChanged += CameraChanged;
+    }
+
+    private void ApplyCamera()
+    {
+        var view = _owner != null && _owner.Region == _code ? _owner.MiniView : null;
+        _map.CenterLatitude = view?.Latitude ?? _defaultLat;
+        _map.CenterLongitude = view?.Longitude ?? _defaultLon;
+        _map.Zoom = Math.Clamp(_fitZoom + (view?.ZoomOffset ?? 0), 1, TileService.Layer(LayerId).MaxZoom);
+    }
+
+    private void CameraChanged()
+    {
+        if (!_hasCentre) return;
+        ApplyCamera();
+        if (!_running || _projectionQueued) return;
+        // High-rate pointer motion can deliver several updates per frame.
+        _projectionQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _projectionQueued = false;
+            RefreshHistory();
+            _motion.InvalidateVisual();
+        }, DispatcherPriority.Render);
+    }
+
+    private bool CanMove => _hasCentre && _owner?.Region == _code && Bounds.Width > 0 && Bounds.Height > 0;
+
+    public void PanBy(double dx, double dy)
+    {
+        if (!CanMove || !double.IsFinite(dx) || !double.IsFinite(dy) || (dx == 0 && dy == 0)) return;
+        var (lat, lon) = _map.FromScreen(new Point(Bounds.Width / 2 - dx, Bounds.Height / 2 - dy));
+        _owner!.MoveMini(new(Math.Clamp(lat, -MapMath.MaxLatitude, MapMath.MaxLatitude),
+            Math.Clamp(lon, -180, 180), Zoom - _fitZoom));
+    }
+
+    public void ZoomBy(double delta, double? x = null, double? y = null)
+    {
+        if (!CanMove || !double.IsFinite(delta) || delta == 0) return;
+        var anchor = new Point(Math.Clamp(x ?? Bounds.Width / 2, 0, Bounds.Width),
+            Math.Clamp(y ?? Bounds.Height / 2, 0, Bounds.Height));
+        if (!double.IsFinite(anchor.X) || !double.IsFinite(anchor.Y)) return;
+        var target = Math.Clamp(Zoom + delta, 1, TileService.Layer(LayerId).MaxZoom);
+        if (target == Zoom) return;
+        _map.ZoomBy(target - Zoom, anchor);
+        _owner!.MoveMini(new(CenterLatitude, CenterLongitude, Zoom - _fitZoom));
+    }
+
+    public void ResetView()
+    {
+        if (CanMove) _owner!.MoveMini(null);
+    }
+
+    public void SaveView()
+    {
+        if (_owner != null && _owner.Region == _code) _owner.SaveMini();
     }
 
     private void UpdateActivity()
@@ -242,7 +317,7 @@ public sealed class CartoSurface : Control
             // Off-screen traffic does not dirty the retained history layer.
             if (Hours != 0 && a != b) _dirty = true;
             if (!play) continue;
-            _trails.Add(new(a, b, start + count * 910));
+            _trails.Add(new(hop.From, hop.To, start + count * 910));
             if (++count == 12) break;
         }
         int capacity = Wallpaper ? 18 : 48;
@@ -381,10 +456,13 @@ public sealed class CartoSurface : Control
     {
         using var clip = context.PushClip(new Rect(0, 0, Bounds.Width, Math.Max(0, Bounds.Height - (Bounds.Width < 340 ? 29 : 16))));
         long now = Environment.TickCount64;
-        foreach (var (a, b, start) in _trails)
+        foreach (var (from, to, start) in _trails)
         {
             var t = (now - start) / 1020d;
             if (t < 0 || t >= 1.91) continue;
+            // Reproject active hops so trails stay attached to their stations during a drag.
+            var a = Project(from);
+            var b = Project(to);
             using var fade = context.PushOpacity(Math.Clamp((1.91 - t) * 2.3, 0, 1));
             double fraction = Math.Min(1, t), tail = Math.Max(0, t - .84);
             var tip = Arc(a, b, fraction);

@@ -8,6 +8,9 @@ namespace MC1.Core.Services;
 public enum ConnectionKind { Serial, Tcp, Bluetooth, Simulator }
 public enum WorkspaceBackdrop { Horizon, Still, Glass, Carto }
 
+/// <summary>Local map preference. Zoom is relative to the region's fit in each mini map.</summary>
+public sealed record CartoMiniViewport(double Latitude, double Longitude, double ZoomOffset);
+
 /// <summary>Where to find a radio. <see cref="Address"/> is a COM port, "host:port", a Bluetooth address or "demo".</summary>
 public sealed record ConnectionTarget(ConnectionKind Kind, string Address, string? DisplayName = null, int Port = 5000)
 {
@@ -49,6 +52,7 @@ public sealed class AppSettings
     public bool CartoHome { get; set; } = true;
     public bool CartoChats { get; set; } = true;
     public int CartoRouteHours { get; set; }
+    public Dictionary<string, CartoMiniViewport>? CartoMiniViews { get; set; }
 
     // Connection
     public ConnectionTarget? LastConnection { get; set; }

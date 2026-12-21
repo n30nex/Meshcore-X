@@ -233,7 +233,7 @@
             </MultiBinding>
           </StackPanel.IsVisible>
           <Border Classes="card" Padding="10" IsVisible="{Binding Main.Carto.ShowHome}">
-            <views:CartoMiniView x:Name="HomeMini" Height="232" DataContext="{Binding Main.Carto}"/>
+            <views:CartoMiniView x:Name="HomeMini" Height="258" DataContext="{Binding Main.Carto}"/>
           </Border>
           <Border Classes="card" IsVisible="{Binding !Main.Carto.ShowHome}">
             <Grid RowDefinitions="Auto,*" RowSpacing="4">

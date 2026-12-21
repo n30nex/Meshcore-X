@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
 using MC1.Windows.Controls;
@@ -17,6 +20,18 @@ internal static class CartoChecks
         }
         T Find<T>(string name) where T : Control =>
             window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+        static bool Near(double a, double b) => Math.Abs(a - b) < 0.00001;
+        static bool Centred(CartoSurface map, double lat, double lon) =>
+            Near(map.CenterLatitude, lat) && Near(map.CenterLongitude, lon);
+        void CheckTools(CartoSurface map, string card)
+        {
+            var view = map.FindAncestorOfType<CartoMiniView>()!;
+            var tools = view.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "MiniTools");
+            var bottom = map.TranslatePoint(new Point(0, map.Bounds.Height), tools);
+            Check(tools.IsEffectivelyVisible && tools.Bounds.Height > 0 && map.Bounds.Height > 0 &&
+                bottom is { Y: <= 0.5 }, $"{card} toolbar below map");
+        }
+        static AppSettings Reload() => new SettingsStore(AppPaths.Settings).Current;
         var shell = window.GetVisualDescendants().OfType<ShellView>().Single();
         var vm = main.Carto;
         var settings = AppHost.Core.Settings;
@@ -34,6 +49,8 @@ internal static class CartoChecks
         Check(!Find<MapControl>("RecentActivityMap").IsEffectivelyVisible && !vm.Wallpaper, "One foreground card");
         var mini = Find<CartoMiniView>("HomeMini").GetVisualDescendants().OfType<CartoSurface>().Single();
         Check(mini.Region == "YKF" && mini.LayerId == main.Map.LayerId, "Region and map style");
+        CheckTools(mini, "Home");
+        Check(Centred(mini, 43.46, -80.48), "YKF defaults to Kitchener and Waterloo");
         foreach (int i in new[] { 1, 2, 3, 0, 2 })
         {
             vm.RouteIndex = i;
@@ -45,7 +62,41 @@ internal static class CartoChecks
         pump(80);
         var wall = Find<CartoSurface>("CartoBackground");
         Check(wall.IsEffectivelyVisible && !wall.IsHitTestVisible && wall.Paused && mini.Paused, "Silent wallpaper");
+        var homeZoom = mini.Zoom;
+        var center = mini.TranslatePoint(new Point(mini.Bounds.Width / 2, mini.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(center);
+        window.MouseWheel(center, new Vector(0, 2.5));
+        pump(400);
+        Check(Reload().CartoMiniViews?["YKF"]?.ZoomOffset is > .99 and < 1.01, "Scroll wheel saves after settling");
+        pump(60);
+        Check(Near(mini.Zoom, homeZoom + 1) && Centred(mini, 43.46, -80.48), "Zoom around centre");
+        window.MouseDown(center, MouseButton.Left);
+        var end = center + new Point(36, 18);
+        window.MouseMove(end);
+        pump(40);
+        Check(mini.CenterLongitude < -80.48 && mini.CenterLatitude > 43.46, "Pan follows the pointer");
+        Check(Reload().CartoMiniViews?["YKF"] is { } before && Near(before.Longitude, -80.48),
+            "Do not persist intermediate drag positions");
+        window.MouseUp(end, MouseButton.Left);
+        pump(60);
+        var saved = Reload().CartoMiniViews?["YKF"] ?? throw new InvalidOperationException("Missing YKF view");
+        Check(Centred(mini, saved.Latitude, saved.Longitude) && Near(saved.ZoomOffset, 1), "Saved centre and relative zoom");
+        Check(Centred(wall, vm.Latitude, vm.Longitude) && !Centred(wall, saved.Latitude, saved.Longitude),
+            "Wallpaper stays on the published region centre");
         vm.Paused = false;
+        var history = mini.FindAncestorOfType<CartoMiniView>()!.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Name == "HistoryButton");
+        var flyout = (Flyout)history.Flyout!;
+        flyout.ShowAt(history);
+        pump(120);
+        Check(flyout.Content is ListBox { ItemCount: 4, SelectedIndex: 2 }, "History menu shows four intervals and current setting");
+        var choices = (ListBox)flyout.Content!;
+        choices.SelectedIndex = 3;
+        pump(50);
+        Check(mini.Hours == 24 && Reload().CartoRouteHours == 24, "Menu saves the selected history");
+        choices.SelectedIndex = 2;
+        pump(50);
+        flyout.Hide();
         shot("carto-home");
         main.Settings.CartoHome = false;
         pump(120);
@@ -55,8 +106,21 @@ internal static class CartoChecks
         main.Navigate(Page.Chats);
         pump(150);
         var chatMini = Find<Border>("ChatMini");
-        Check(chatMini.IsEffectivelyVisible && chatMini.GetVisualDescendants().OfType<CartoSurface>().Single().Hours == 6,
+        var chatMap = chatMini.GetVisualDescendants().OfType<CartoSurface>().Single();
+        Check(chatMini.IsEffectivelyVisible && chatMap.Hours == 6,
             "Shared route setting in spare space");
+        CheckTools(chatMap, "Chats");
+        Check(Centred(chatMap, saved.Latitude, saved.Longitude), "Chats inherits the Home view");
+        var chatZoom = chatMap.Zoom;
+        settings.Update(s => s.BeaconRegion = "YOW");
+        pump(80);
+        Check(chatMap.Region == "YOW" && Centred(chatMap, vm.Latitude, vm.Longitude), "New region starts independently");
+        chatMap.ZoomBy(1);
+        chatMap.SaveView();
+        settings.Update(s => s.BeaconRegion = "YKF");
+        pump(80);
+        Check(Centred(chatMap, saved.Latitude, saved.Longitude) && Near(chatMap.Zoom, chatZoom),
+            "Switching regions restores the saved view");
         shot("carto-chats");
         shell.OpenCarto();
         pump(100);
@@ -64,6 +128,12 @@ internal static class CartoChecks
         shell.CartoEscape();
         pump(90);
         Check(!shell.CartoOpen && vm.Active && main.IsChatsShown && chatMini.IsEffectivelyVisible, "Return to Chats");
+        Check(Centred(chatMap, saved.Latitude, saved.Longitude) && Near(chatMap.Zoom, chatZoom), "Full map preserves the mini view");
+        chatMap.ResetView();
+        chatMap.SaveView();
+        pump(60);
+        Check(Centred(chatMap, 43.46, -80.48) && chatMap.Zoom < chatZoom, "Reset the Chats view");
+        Check(Reload().CartoMiniViews is { Count: 1 } views && views.ContainsKey("YOW"), "Reset only the active region");
         main.Settings.CartoChats = false;
         pump(80);
         Check(!chatMini.IsVisible, "Chat card preference");
