@@ -105,11 +105,15 @@ Description: Canadian MeshCore desktop companion
     run("dpkg-deb", "--info", path)
 
 
-def build(rid):
+def build(rid, *, from_intel=False):
     os.chdir(ROOT)
     mac = sys.platform == "darwin"
     arch = platform.machine()
     expected = {"x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}[arch]
+    if from_intel:
+        if not (mac and arch == "x86_64" and rid == "osx-arm64"):
+            raise SystemExit("The secondary Apple silicon package requires an Intel Mac")
+        arch, expected = "arm64", "arm64"
     if rid != ("osx-" if mac else "linux-") + expected or not (mac or sys.platform == "linux"):
         raise SystemExit("Use a native builder for " + rid)
     revision = git("rev-parse", "HEAD")
@@ -148,10 +152,11 @@ def build(rid):
             (payload / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, payload / file)
     shutil.copyfile(HERE / "README.md", payload / "START-HERE.md")
+    build_note = "Built for Apple silicon on an Intel Mac. Requires an Apple silicon launch test.\n" if from_intel else ""
     (payload / "BUILD.txt").write_text(
         f"{NAME} {version} desktop ({rid})\nSource commit {revision}\n"
         f"https://github.com/n30nex/Meshcore-X/tree/{revision}\n"
-        "Community build without a publisher signature. See START-HERE.md.\n")
+        f"{build_note}Community build without a publisher signature. See START-HERE.md.\n")
     files = sorted(p for p in payload.rglob("*") if p.is_file())
     (payload / "SHA256SUMS.txt").write_text("".join(f"{sha(p)}  {p.relative_to(payload)}\n" for p in files))
     prefix = f"{NAME}-{rid}"
@@ -169,4 +174,4 @@ def build(rid):
 
 
 if __name__ == "__main__":
-    build(sys.argv[1])
+    build(sys.argv[1], from_intel=sys.argv[2:] == ["--from-intel"])

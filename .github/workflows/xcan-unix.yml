@@ -67,3 +67,18 @@ jobs:
           path: dist/MeshCore-XCAN-*
           if-no-files-found: error
           compression-level: 0
+      # Keep the native Arm job and its launch checks. Provide a second package
+      # when GitHub cannot allocate Apple silicon hosts for preview testing.
+      - name: Build and verify a second Apple silicon package on Intel
+        if: github.event_name == 'push' && matrix.rid == 'osx-x64'
+        run: |
+          python3 packaging/unix/package.py osx-arm64 --from-intel
+          python3 packaging/unix/smoke.py osx-arm64 --from-intel
+      - name: Upload cross-built Apple silicon ZIP and checksum
+        if: github.event_name == 'push' && matrix.rid == 'osx-x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-osx-arm64-cross
+          path: dist/MeshCore-XCAN-*-osx-arm64.zip*
+          if-no-files-found: error
+          compression-level: 0
