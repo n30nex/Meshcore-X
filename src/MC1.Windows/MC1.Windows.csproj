@@ -9,7 +9,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Title>MeshCore-XCAN 1.8 Preview 1</Title>
+    <Title>MeshCore-XCAN 1.8 Preview 2</Title>
     <Title Condition="'$(Preview16)' == 'true'">$(Product)</Title>
     <Title Condition="'$(MapLab)' == 'true'">MeshCore-XCAN Map Lab (test)</Title>
     <Title Condition="'$(WorkspacePreview)' == 'true'">MeshCore-XCAN 1.4 Preview</Title>

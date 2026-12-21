@@ -116,6 +116,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         _local = local;
         _summary = summary;
         _service = service;
+        _indexNotice = service.Region.Length == 0 ? "Choose a Beacon region" : summary == null ? "Checking Beacon…" : "";
         _radio = item.Record!.RadioId;
         Conversation = item.Conversation;
         _outgoing = item.IsOutgoing;
@@ -142,7 +143,16 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     [ObservableProperty] private string _beaconNames = "";
     [ObservableProperty] private string _localNames = "";
     [ObservableProperty] private bool _busy;
-    [ObservableProperty] private string _status = "";
+    // An absent summary may still be pending. Update this text without rebuilding
+    // the local map or clearing the selected route when the regional index arrives.
+    private string _indexNotice;
+    private string _details = "";
+    public string Status
+    {
+        get => _details.Length == 0 ? _indexNotice : _details;
+        private set => SetProperty(ref _details, value);
+    }
+    internal void UpdateIndexNotice(string message) => SetProperty(ref _indexNotice, message, nameof(Status));
     [ObservableProperty] private string _total = "";
     [ObservableProperty] private IReadOnlyList<ReceptionRow> _timeline = [];
     [ObservableProperty] private bool _radioDetails;
@@ -163,6 +173,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     public string RouteCaption => FocusedPath?.Summary ?? (Paths.Count == 1 ? "1 Beacon route" : $"{Paths.Count} Beacon routes");
     public bool HasFocus => Selected != null || LocalOnly || BeaconOnly || FocusedPath != null;
     public bool HasBeacon => BeaconCount > 0;
+    internal bool MissingPacket => !Busy && _summary != null && !HasBeacon;
     public bool ShowUncertainty => DisplayRows.Any(r => r.Uncertain);
 
     partial void OnSelectedChanged(ReceptionRow? oldValue, ReceptionRow? newValue)
@@ -268,16 +279,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
                     .Where(c => c.Type == ContactType.Repeater).ToArray(), ct);
             ct.ThrowIfCancellationRequested();
             if (_repeaters.Length > 0) Present([]);
-            if (_service.Region.Length == 0)
-            {
-                Status = "Choose a Beacon region";
-                return;
-            }
-            if (_summary is null || !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase))
-            {
-                Status = $"No match in {_service.Region}";
-                return;
-            }
+            if (_service.Region.Length == 0 || _summary is null ||
+                !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase)) return;
 
             Status = "Checking…";
             var packet = await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);

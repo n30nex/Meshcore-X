@@ -1,6 +1,13 @@
-# MeshCore-XCAN 1.8 Preview 1
+# MeshCore-XCAN 1.8 Preview 2
 
 This is a separate test build. It has its own profile, activation channel and installation name. Leave 1.7 installed. Only one app can hold a Bluetooth link at a time. Disconnect the other companion app before you choose Connect. A live connection can sync the radio clock and retrieve queued messages.
+
+## Changes in Preview 2
+
+- New Public and hashtag messages check for late Beacon reports automatically. The reception panel distinguishes a pending lookup from an unavailable service or a completed search with no match.
+- Open channels save the read state of incoming messages. Opening a channel also reconciles older read flags when the badge is already clear.
+- Chat rows build extra controls on demand. The desktop horizon slows down after a few seconds and yields to typing, scrolling and clicks.
+- Heard & Reach leaves room for the scrollbar beside the survey controls.
 
 ## Find the new controls
 

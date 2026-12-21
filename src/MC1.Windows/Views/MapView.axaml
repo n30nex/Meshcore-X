@@ -18,6 +18,17 @@
       <Setter Property="MinHeight" Value="38"/>
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
     </Style>
+    <!-- Fluent overlays its auto-hiding scroll bar. Keep its full hit area clear
+         even when opening History or changing the survey status adds rows. -->
+    <Style Selector="StackPanel.surveyTools">
+      <Setter Property="Margin" Value="0,0,16,0"/>
+    </Style>
+    <Style Selector="StackPanel.surveyTools Button.link">
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="Padding" Value="6,0"/>
+    </Style>
     <Style Selector="Button.mapPreset">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -153,7 +164,7 @@
     <Border Grid.Row="1" x:Name="ToolCard" Classes="glassChrome" Padding="11" Width="342" CornerRadius="30"
             Margin="0,6,0,0" IsVisible="{Binding #ShowTools.IsChecked}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="8" Classes.surveyTools="{Binding SurveyVisible}">
         <Button Classes="link" IsVisible="{Binding ShowReturnToChat}" Command="{Binding ReturnToChatCommand}" MinHeight="38">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}" />

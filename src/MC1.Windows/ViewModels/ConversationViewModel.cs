@@ -247,7 +247,11 @@ public sealed partial class ConversationViewModel : ViewModelBase
         Core.Messages.SetConversationOpen(Key, open && _active && !_unreadHeld);
         // Coming back to the chat (window restored, page shown): place the "New messages" line above what arrived
         // meanwhile, then count it as read.
-        var unread = open && _active && !_unreadHeld ? Core.Messages.UnreadCount(Key) : 0;
+        var unread = 0;
+        if (open && _active && !_unreadHeld)
+            unread = Channel is { } channel && channel.RadioId == Core.RadioId && Core.Messages.IsSeenOnArrival(Key)
+                ? Core.Db.OpenChannelForReading(channel.RadioId, channel.Idx)
+                : Core.Messages.UnreadCount(Key);
         if (unread > 0) LoadMessages(unread);
         if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {

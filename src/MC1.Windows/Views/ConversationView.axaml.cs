@@ -27,12 +27,7 @@ public partial class ConversationView : UserControl
     {
         InitializeComponent();
         InitializeChatInput();
-        _clock.Tick += (_, _) =>
-        {
-            if (_vm == null || !IsEffectivelyVisible) return;
-            foreach (var row in MessageList.GetRealizedContainers())
-                if (row.DataContext is MessageItemViewModel message) message.RefreshTime();
-        };
+        _clock.Tick += (_, _) => RefreshVisibleTimes();
         AttachedToVisualTree += (_, _) =>
         {
             if (OperatingSystem.IsAndroid() || this.FindAncestorOfType<MobileShell>() is not null)
@@ -109,6 +104,13 @@ public partial class ConversationView : UserControl
         Scroller.SizeChanged += (_, _) => { if (_stickToBottom && !_placingMessage) ScrollToEnd(); };
     }
 
+    internal void RefreshVisibleTimes()
+    {
+        if (_vm == null || MessageList == null) return;
+        foreach (var row in MessageList.GetRealizedContainers())
+            if (row.DataContext is MessageItemViewModel message) message.RefreshTime();
+    }
+
     private void StartUserScroll()
     {
         if (_readingAnchor != null || _placingMessage)
@@ -178,10 +180,13 @@ public partial class ConversationView : UserControl
         AdvancedStatus.Margin = new Thickness(6, 0, 6, 5);
     }
 
+    private int _previousRows;
+
     // Bindings can supply the next draft after the parent's DataContextChanged.
     // Suppress undo snapshots throughout the entire transition between chats.
     protected override void OnDataContextBeginUpdate()
     {
+        _previousRows = _vm?.Messages.Count ?? 0;
         base.OnDataContextBeginUpdate();
         if (Composer is { } editor) editor.IsUndoEnabled = false;
     }
@@ -190,6 +195,15 @@ public partial class ConversationView : UserControl
     {
         base.OnDataContextEndUpdate();
         if (Composer is { } editor) editor.IsUndoEnabled = true;
+        // When switching from a short thread to a much longer one, the old
+        // scroll offset lands in the middle. Start the virtual panel at the
+        // destination instead of laying out and then recycling a whole screen.
+        if (_stickToBottom && !_placingMessage && IsEffectivelyVisible &&
+            Scroller is { Viewport.Height: > 0 } && MessageList is { } list &&
+            list.ItemCount > _previousRows + 40 &&
+            _vm is { HasNewDivider: false, SearchMatch: null } && list.ItemsSource == _vm.Messages &&
+            _vm.ReadingPosition is not { Id: not null } && list.ContainerFromIndex(list.ItemCount - 1) == null)
+            list.ScrollIntoView(list.ItemCount - 1);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

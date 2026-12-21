@@ -7,10 +7,10 @@
     <ApplicationId>org.canadaverse.meshcore.xcan.preview18</ApplicationId>
     <!-- Development installs must never claim the public app's update identity. -->
     <ApplicationTitle>XCAN 1.8 Preview</ApplicationTitle>
-    <ApplicationDisplayVersion>1.8.0-preview.1</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>1.8.0-preview.2</ApplicationDisplayVersion>
     <ApplicationDisplayVersion Condition="'$(Preview16)' == 'true'">1.6.0-android-preview.3</ApplicationDisplayVersion>
     <Version>$(ApplicationDisplayVersion)</Version>
-    <ApplicationVersion>1080001</ApplicationVersion>
+    <ApplicationVersion>1080002</ApplicationVersion>
     <ApplicationVersion Condition="'$(Preview16)' == 'true'">1060003</ApplicationVersion>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>

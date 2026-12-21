@@ -45,7 +45,7 @@ internal static class ChatNavigationChecks
                 AppHost.Core.Db.SaveMessage(new() { RadioId = "demo", ChannelIndex = slot,
                     Id = $"bench{slot}-{i}", SenderName = i % 2 == 0 ? "Cedar Hill" : "Pine Ridge",
                     Text = i % 4 == 0 ? "How is the signal from the trailhead? Checking in from the bridge on the other side of the park." : $"Signal check {i}",
-                    Timestamp = stamp, SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = true });
+                    Timestamp = stamp, SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = i != 239 });
             }
         }
         main.Chats.Reload();
@@ -87,7 +87,12 @@ internal static class ChatNavigationChecks
 
         Select(0);
         Paint(window);
+        Check(AppHost.Core.Db.GetMessage("bench0-239")?.IsRead == false,
+            "Preparing Public while hidden leaves zero-badge message flags unchanged");
         Measure("First Chats", () => main.Navigate(Page.Chats), 0);
+        Check(AppHost.Core.Db.GetMessage("bench0-239") is { IsRead: true, MentionSeen: true } &&
+            AppHost.Core.Db.GetMessage("bench2-239")?.IsRead == false,
+            "Displaying Public repairs its stale read flags without reading #ykf");
         var initial = Named<ScrollViewer>("Scroller");
         bool reused = true;
         var switches = new List<double>();
@@ -115,6 +120,13 @@ internal static class ChatNavigationChecks
             var row = Named<ItemsControl>("MessageList").GetVisualDescendants().OfType<Grid>()
                 .Single(g => g.Name == "Row" && g.DataContext == target);
             Check(row.ContextMenu is null, $"Channel {slot} defers its message menu until requested");
+            Check(row.GetVisualDescendants().OfType<ContentControl>().Any(c =>
+                    c.Classes.Contains("hoverActions") && !c.IsVisible && !c.GetVisualDescendants().OfType<Button>().Any()),
+                $"Channel {slot} leaves actions unbuilt until hover");
+            var bubble = row.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("bubble"));
+            var point = bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(point);
+            Paint(window);
             var react = row.GetVisualDescendants().OfType<Button>().Single(b => b.Flyout is Flyout);
             var flyout = (Flyout)react.Flyout!;
             var picker = (ContentControl)flyout.Content!;
@@ -125,9 +137,6 @@ internal static class ChatNavigationChecks
                 $"Channel {slot} opens the emoji picker for the right message");
             flyout.Hide();
             Paint(window);
-            var bubble = row.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("bubble"));
-            var point = bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(point);
             window.MouseDown(point, MouseButton.Right);
             window.MouseUp(point, MouseButton.Right);
             Paint(window);

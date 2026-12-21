@@ -125,6 +125,28 @@ public sealed class DatabaseQueryTests
     }
 
     [Fact]
+    public async Task OpeningAChannelRepairsOnlyItsStaleReadFlagsAndPreservesGenuineUnreadCounts()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        db.UpsertChannel(new() { RadioId = "r", Idx = 0 });
+        db.UpsertChannel(new() { RadioId = "r", Idx = 2 });
+        db.SaveMessage(new() { RadioId = "r", ChannelIndex = 0, Id = "stale", ContainsSelfMention = true });
+        db.SaveMessage(new() { RadioId = "s", ChannelIndex = 0, Id = "other" });
+        db.SaveIncomingChannelMessage(new() { RadioId = "r", ChannelIndex = 2, Id = "waiting", ContainsSelfMention = true });
+        Assert.Equal(0, db.OpenChannelForReading("r", 0));
+        Assert.Equal(1, db.OpenChannelForReading("r", 2));
+        db = new AppDatabase(db.Path);
+        Assert.True(db.GetMessage("stale") is { IsRead: true, MentionSeen: true });
+        Assert.False(db.GetMessage("other")!.IsRead);
+        Assert.False(db.GetMessage("waiting")!.IsRead);
+        Assert.True(db.GetChannel("r", 2) is { UnreadCount: 1, UnreadMentions: 1 });
+        db.ClearChannelUnread("r", 2);
+        Assert.True(db.GetMessage("waiting") is { IsRead: true, MentionSeen: true });
+        Assert.True(db.GetChannel("r", 2) is { UnreadCount: 0, UnreadMentions: 0 });
+    }
+
+    [Fact]
     public async Task ReopeningAnExistingProfileIndexesUnreadMessagesWithoutChangingHistory()
     {
         await using var f = new AppFixture();

@@ -18,9 +18,19 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         DetachedFromVisualTree += (_, _) => _dismissCarto?.Invoke();
+        // Hidden threads skip clock ticks. Refresh only realized timestamps
+        // when the cached page returns, even if the viewport hasn't changed.
+        ChatsHost.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ChatsHost.IsVisible)
+                ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.RefreshVisibleTimes();
+        };
         if (mobile) ConfigurePhone();
         else
         {
+            AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+            AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+            AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
             Loaded += (_, _) => QueueChats();
             DataContextChanged += (_, _) => QueueChats();
         }

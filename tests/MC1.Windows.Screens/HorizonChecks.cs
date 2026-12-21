@@ -18,6 +18,11 @@ internal static class HorizonChecks
             if (!ok) throw new InvalidOperationException(message);
         }
 
+        Check(CanadaverseHorizon.FrameInterval(false, true).TotalMilliseconds >= 190 &&
+              CanadaverseHorizon.FrameInterval(false, false) < CanadaverseHorizon.FrameInterval(false, true),
+              "Desktop scenery must settle to its low-power cadence");
+        Check(CanadaverseHorizon.FrameInterval(true, false) == CanadaverseHorizon.FrameInterval(true, true),
+              "Desktop power saving should leave the phone clock alone");
         Check(!Draw(0, width: 0), "Empty bounds must skip rasterization");
         Check(Draw(2), "The first visible frame needs a particle layer");
         var first = bitmap.GetPixelSpan().ToArray();

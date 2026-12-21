@@ -152,6 +152,8 @@ public sealed class MessageService
         var mention = sender != selfName && MentionUtilities.ContainsSelfMention(text, selfName);
         var captures = _app.RxLog.LookupChannelCaptures(radioId, m.ChannelIndex, ts, dedup);
         var rx = captures.FirstOrDefault();
+        var key = ChannelKey(m.ChannelIndex);
+        var seen = !fromInitialSync && IsSeenOnArrival(key);
         var msg = new MessageRecord
         {
             RadioId = radioId,
@@ -172,16 +174,15 @@ public sealed class MessageService
             SenderName = sender,
             DedupKey = dedup,
             ContainsSelfMention = mention,
+            IsRead = seen,
+            MentionSeen = seen,
         };
-        _app.Db.SaveMessage(msg);
+        _app.Db.SaveIncomingChannelMessage(msg);
         // While the companion queue was waiting, several copies may have arrived before
         // ProcessForRepeats had a message to link them to. The first is already the primary.
         for (int i = 1; i < captures.Count; i++)
             _app.Db.TryRecordReception(msg, captures[i]);
-        ApplyPendingReactions(ChannelKey(m.ChannelIndex), msg, sender);
-        _app.Db.UpdateChannelLastMessage(radioId, m.ChannelIndex, Time.Now());
-        var key = ChannelKey(m.ChannelIndex);
-        if (!IsSeenOnArrival(key)) _app.Db.IncrementChannelUnread(radioId, m.ChannelIndex, mention);
+        ApplyPendingReactions(key, msg, sender);
         var s = _app.Settings.Current;
         if (channel is not null && s.AllowsChannelAlert(channel, mention) && !IsConversationOpen(key))
             _app.Notifier.ShowMessage(channel.DisplayName, sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}",
@@ -648,6 +649,8 @@ public sealed class MessageService
             Timestamp = Bytes.NowEpoch(),
             Direction = (int)MessageDirection.Outgoing,
             Status = (int)MessageStatus.Pending,
+            IsRead = true,
+            MentionSeen = true,
             SenderName = _app.SelfName,
         };
         _app.Db.SaveMessage(msg);

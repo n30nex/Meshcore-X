@@ -28,6 +28,21 @@ public sealed partial class AppDatabase
         c.Execute(MessageUpsertSql, m);
     }
 
+    // A concurrent chat open must see both the message and its badge, or neither.
+    internal void SaveIncomingChannelMessage(MessageRecord m)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        c.Execute(MessageUpsertSql, m, tx);
+        c.Execute("""
+            UPDATE Channels SET LastMessageAt=MAX(LastMessageAt,@CreatedAt),
+                UnreadCount=UnreadCount+@unread, UnreadMentions=UnreadMentions+@mention
+            WHERE RadioId=@RadioId AND Idx=@ChannelIndex
+            """, new { m.RadioId, m.ChannelIndex, m.CreatedAt, unread = m.IsRead ? 0 : 1,
+                mention = !m.IsRead && m.ContainsSelfMention ? 1 : 0 }, tx);
+        tx.Commit();
+    }
+
     public MessageRecord? GetMessage(string id)
     {
         using var c = Open();

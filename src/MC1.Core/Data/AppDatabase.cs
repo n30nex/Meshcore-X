@@ -436,8 +436,31 @@ public sealed partial class AppDatabase
     public void ClearChannelUnread(string radioId, int idx)
     {
         using var c = Open();
-        c.Execute("UPDATE Channels SET UnreadCount=0, UnreadMentions=0 WHERE RadioId=@radioId AND Idx=@idx", new { radioId, idx });
-        c.Execute("UPDATE Messages SET IsRead=1, MentionSeen=1 WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0", new { radioId, idx });
+        using var tx = c.BeginTransaction();
+        c.Execute("UPDATE Channels SET UnreadCount=0, UnreadMentions=0 WHERE RadioId=@radioId AND Idx=@idx", new { radioId, idx }, tx);
+        c.Execute("UPDATE Messages SET IsRead=1, MentionSeen=1 WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0", new { radioId, idx }, tx);
+        tx.Commit();
+    }
+
+    /// <summary>On actual display, reconcile older clients' zero badges with stale unread rows.
+    /// A real unread count still goes through normal divider placement. Never call for hidden preloads.</summary>
+    public int OpenChannelForReading(string radioId, int idx)
+    {
+        using var c = Open();
+        var slot = new { radioId, idx };
+        var (count, stale) = c.QuerySingleOrDefault<(int, bool)>("""
+            SELECT UnreadCount, UnreadCount=0 AND EXISTS (
+                SELECT 1 FROM Messages WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0)
+            FROM Channels WHERE RadioId=@radioId AND Idx=@idx
+            """, slot);
+        // Recheck the badge in case an unseen packet arrived between the read and the repair.
+        if (stale)
+            c.Execute("""
+                UPDATE Messages SET IsRead=1, MentionSeen=1
+                WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0
+                  AND EXISTS (SELECT 1 FROM Channels WHERE RadioId=@radioId AND Idx=@idx AND UnreadCount=0)
+                """, slot);
+        return count;
     }
 
     public void SetChannelDraft(string radioId, int idx, string? draft)

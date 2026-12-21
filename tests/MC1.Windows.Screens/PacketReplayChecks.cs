@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
@@ -9,6 +10,26 @@ using MC1.Windows.Views;
 
 internal static class PacketReplayChecks
 {
+    internal static void CheckSurveyLayout(Visual root, Action<bool, string> check)
+    {
+        var card = root.GetVisualDescendants().OfType<Border>().Single(c => c.Name == "ToolCard");
+        var scroll = (ScrollViewer)card.Child!;
+        var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b =>
+            b.IsEffectivelyVisible && b.Orientation == Avalonia.Layout.Orientation.Vertical);
+        double left = bar.TranslatePoint(default, scroll)!.Value.X;
+        void CheckEdge(Control control)
+        {
+            var right = control.TranslatePoint(new Point(control.Bounds.Width, 0), scroll)!.Value.X;
+            check(control.IsEffectivelyVisible && control.Bounds.Width > 0 && right <= left + .5,
+                $"{(control as Button)?.Content ?? "Survey coordinates"} clears the scroll bar at {root.Bounds.Width}");
+        }
+        var controls = scroll.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToArray();
+        CheckEdge(controls.OfType<TextBox>().Single());
+        CheckEdge(controls.OfType<Button>().Single(b => b.Content is "Clear"));
+        CheckEdge(controls.OfType<Button>().Single(b => b.Content is "Match GPX"));
+        if (AppHost.GetPcLocation != null) CheckEdge(controls.OfType<Button>().Single(b => b.Content is "Use PC"));
+    }
+
     public static void Run(ShellView shell, MainWindowViewModel main, Action<int> pump,
         Action<string> shot, Action<bool, string> check)
     {
@@ -67,6 +88,10 @@ internal static class PacketReplayChecks
             new(43.4 + .001 * i, -80.45 + .001 * i), hill, SurveyResult.Heard,
             time.ToUnixTimeMilliseconds() + i * 1000, i % 16 - 11)).ToArray();
         long id = AppHost.Core.Db.SaveCoverage(radio, readings, 0)!.Value;
+        var window = (Window)TopLevel.GetTopLevel(shell)!;
+        window.Width = 1280;
+        window.Height = 820;
+        AppHost.GetPcLocation = () => throw new InvalidOperationException("Unexpected request for location");
         main.Navigate(Page.Map);
         pump(80);
         var map = main.Map;
@@ -84,7 +109,9 @@ internal static class PacketReplayChecks
         pump(80);
         check(map.Markers.Count == 45 && map.Markers.Select(m => m.Color).Distinct().Count() == 3 &&
             map.Markers.All(m => m.Kind == MapMarkerKind.Sample), "Recorded coverage is coloured by signal");
+        CheckSurveyLayout(window, check);
         shot("coverage-history");
+        AppHost.GetPcLocation = null;
         map.ClearSurveyCommand.Execute(null);
         check(map.Markers.Count == 0 && AppHost.Core.Db.CoverageHistory(radio).Count == 1, "Clear does not delete history");
         map.SelectPresetCommand.Execute(MapPreset.Explore);

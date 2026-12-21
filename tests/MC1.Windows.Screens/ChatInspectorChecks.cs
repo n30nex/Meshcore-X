@@ -11,6 +11,7 @@ internal static class ChatInspectorChecks
         app.Messages.AppIsForeground = true;
         app.Settings.Update(s => { s.BeaconRegion = ""; s.RxLogEnabled = true; });
         var message = chat.Messages.Single();
+        CheckBeaconFeed(message, app.Db.GetBeaconChatLocal(message.Record!)!);
         chat.Activate(true);
         try
         {
@@ -69,5 +70,59 @@ internal static class ChatInspectorChecks
     private static void Check(bool value, string message)
     {
         if (!value) throw new InvalidOperationException(message);
+    }
+
+    private static void CheckBeaconFeed(MessageItemViewModel message, BeaconChatLocal local)
+    {
+        using var handler = new Reports(local.PacketHash);
+        using var client = new HttpClient(handler);
+        var feed = new BeaconChatFeed(new BeaconService("YKF", client));
+        var inspector = new MessageReceptionViewModel(message, local, null, feed.Service);
+        inspector.LoadAsync(default).GetAwaiter().GetResult();
+        Check(inspector.Status == "Checking Beacon…" && inspector.LocalCount == 2,
+            "A restored packet with no index must not claim no match");
+        feed.RefreshAsync(false, default).GetAwaiter().GetResult();
+        var now = DateTimeOffset.UtcNow;
+        inspector.UpdateIndexNotice(feed.Notice(local, false, now));
+        Check(inspector.Status == "No match in YKF", "An old capture with an empty index is a confirmed miss");
+        var fresh = local with { Receptions = [local.Receptions[0] with { ReceivedAt = now.AddSeconds(-2) }] };
+        Check(feed.Notice(fresh, false, now) == "Checking Beacon…" &&
+              feed.Delay([fresh], now) > TimeSpan.FromSeconds(5) &&
+              feed.Delay([fresh], DateTimeOffset.UtcNow.AddSeconds(7)) <= TimeSpan.Zero,
+            "New RX data coalesces into a prompt follow-up despite a warm index");
+        handler.Heard = now.AddSeconds(-18);
+        fresh = fresh with { Receptions = [fresh.Receptions[0] with { ReceivedAt = handler.Heard }] };
+        feed.RefreshAsync(false, default).GetAwaiter().GetResult();
+        Check(feed.FindSummary(fresh)?.ObserverCount == 7 && feed.FindSummary(local) == null,
+            "A delayed summary matches only with nearby authenticated evidence");
+        Check(feed.Delay([fresh], DateTimeOffset.UtcNow) > TimeSpan.FromSeconds(80),
+            "A settled match returns to ordinary cadence");
+        feed.RefreshAsync(false, default).GetAwaiter().GetResult();
+        Check(feed.FindSummary(fresh)?.ObserverCount == 7 && feed.Notice(fresh, true, now) == "Cached Beacon reports" &&
+              feed.Notice(local, false, now) == "Beacon unavailable" &&
+              feed.Delay([fresh], DateTimeOffset.UtcNow) > TimeSpan.FromSeconds(80),
+            "Rate limits keep prior matches, mark failures and stop rapid retries");
+    }
+
+    private sealed class Reports(string hash) : HttpMessageHandler
+    {
+        internal DateTimeOffset Heard;
+        private int _count;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Check(request.RequestUri!.Query.Contains("iata=YKF&payloadType=5") &&
+                  !request.RequestUri.Query.Contains(hash), "Refresh only the regional index");
+            var ms = Heard.ToUnixTimeMilliseconds();
+            return Task.FromResult(++_count switch
+            {
+                1 => new HttpResponseMessage { Content = new StringContent("""{"items":[]}""") },
+                2 => new HttpResponseMessage { Content = new StringContent($$"""
+                    {"items":[{"packetHash":"{{hash}}","payloadType":5,"observationCount":7,
+                               "firstHeardAt":{{ms}},"lastHeardAt":{{ms}}}]}
+                    """) },
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests)
+            });
+        }
     }
 }
