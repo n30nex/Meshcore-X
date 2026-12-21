@@ -99,6 +99,8 @@ public enum ResponseCode : byte
     DefaultFloodScope = 0x1C,
     /// <summary>UTF-8 reply to <see cref="CommandCode.RunCliCommand"/>. Firmware v14+.</summary>
     CliReply = 0x1D,
+    DeviceRuleValue = 0x64,
+    DeviceRuleSlots = 0x65,
 
     // Push notifications (0x80+)
     Advertisement = 0x80,

@@ -46,7 +46,7 @@ public sealed partial class ReceptionRow(string receiver, string? observerId, Da
     public string Receiver { get; } = receiver;
     public string? ObserverId { get; } = observerId;
     public DateTimeOffset At { get; } = at;
-    public string Signal { get; } = signal;
+    public string Signal { get; } = signal.Length == 0 ? "" : (hops.Count == 0 ? "Direct · " : "Last hop · ") + signal;
     public IReadOnlyList<ReceptionHop> Hops { get; } = hops;
     public string Delay { get; } = delay;
     public double? Rssi { get; init; }
@@ -85,6 +85,25 @@ public sealed partial class ReceptionRow(string receiver, string? observerId, Da
                     rows.First(r => level(r) == best).SignalTag = tag;
             }
         }
+    }
+}
+
+// Group only identical recorded paths. Never infer equality from display names,
+// or merge ambiguous prefixes into a chain of confirmed station identities.
+public sealed record ReceptionPath(string Key, string Label, IReadOnlyList<ReceptionRow> Arrivals)
+{
+    public int Stations { get; } = Arrivals.Select(r => r.ObserverId).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+    public string CountLabel => Stations == 1 ? "1 station" : $"{Stations} stations";
+    public string Summary => $"{Label} · {CountLabel}";
+
+    internal static ReceptionPath[] Group(IEnumerable<ReceptionRow> rows)
+    {
+        static string Signature(ReceptionRow row) =>
+            string.Join("/", row.Hops.Select(h => h.VerifiedKey ?? "?" + h.Point.Hash?.ToUpperInvariant()));
+        return rows.Where(r => !r.Local).GroupBy(Signature, StringComparer.Ordinal)
+            .Select(g => new ReceptionPath(g.Key, g.First().Route, g.ToArray()))
+            .OrderBy(g => g.Arrivals[0].Hops.Count).ThenByDescending(g => g.Stations)
+            .ThenBy(g => g.Key, StringComparer.Ordinal).ToArray();
     }
 }
 
@@ -141,7 +160,14 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private bool _localOnly;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFocus))]
     private bool _beaconOnly;
-    public bool HasFocus => Selected != null || LocalOnly || BeaconOnly;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRoutes)), NotifyPropertyChangedFor(nameof(RouteCaption))]
+    private IReadOnlyList<ReceptionPath> _paths = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RouteCaption)), NotifyPropertyChangedFor(nameof(HasFocus))]
+    private ReceptionPath? _focusedPath;
+    [ObservableProperty] private bool _choosingRoute;
+    public bool HasRoutes => Paths.Count != 0;
+    public string RouteCaption => FocusedPath?.Summary ?? (Paths.Count == 1 ? "1 Beacon route" : $"{Paths.Count} Beacon routes");
+    public bool HasFocus => Selected != null || LocalOnly || BeaconOnly || FocusedPath != null;
     public bool HasBeacon => BeaconCount > 0;
     public bool ShowUncertainty => DisplayRows.Any(r => r.Uncertain);
 
@@ -151,8 +177,21 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         if (newValue != null) newValue.Highlighted = true;
     }
 
+    [RelayCommand]
+    private void PickRoute(ReceptionPath? path)
+    {
+        if (path == null || !Paths.Any(p => ReferenceEquals(p, path))) return;
+        if (path == FocusedPath) { Filter(false, false); return; }
+        Selected = null;
+        LocalOnly = BeaconOnly = ChoosingRoute = false;
+        FocusedPath = path;
+        DisplayRows = path.Arrivals;
+    }
+
     private void Filter(bool local, bool beacon)
     {
+        ChoosingRoute = false;
+        FocusedPath = null;
         Selected = null;
         LocalOnly = local;
         BeaconOnly = beacon;
@@ -217,6 +256,9 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
 
         RadioDetails = previous.RadioDetails;
         Filter(previous.LocalOnly, previous.BeaconOnly && HasBeacon);
+        if (previous.FocusedPath is { } path)
+            PickRoute(Paths.FirstOrDefault(p => p.Key == path.Key));
+        ChoosingRoute = previous.ChoosingRoute && HasRoutes;
         if (previous.Selected is { } old)
             Selected = DisplayRows.FirstOrDefault(r => SameArrival(r, old));
         ScrollOffset = previous.ScrollOffset;
@@ -290,8 +332,11 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         var receivers = BeaconCount = stations.Length;
         OnPropertyChanged(nameof(HasBeacon));
         var selected = Selected;
-        if (!HasBeacon) BeaconOnly = false;
-        DisplayRows = LocalOnly || BeaconOnly ? Timeline.Where(r => r.Local == LocalOnly).ToArray() : Timeline;
+        if (!HasBeacon) BeaconOnly = ChoosingRoute = false;
+        Paths = ReceptionPath.Group(Timeline);
+        if (FocusedPath is { } focused) FocusedPath = Paths.FirstOrDefault(p => p.Key == focused.Key);
+        DisplayRows = FocusedPath?.Arrivals ??
+            (LocalOnly || BeaconOnly ? Timeline.Where(r => r.Local == LocalOnly).ToArray() : Timeline);
         Selected = selected == null ? null : DisplayRows.FirstOrDefault(r => SameArrival(r, selected));
         BeaconLabel = receivers switch { 0 => "", 1 => "1 station", _ => $"{receivers} stations" };
         BeaconNames = string.Join(", ", stations.Select(r => r.Receiver));

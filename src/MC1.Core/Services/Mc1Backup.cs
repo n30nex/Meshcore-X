@@ -78,7 +78,7 @@ public sealed class Mc1Backup
             Version = version,
             ExportDate = Date(o["exportDate"]),
             AppVersion = Str(o["appVersion"]) ?? "",
-            Devices = Objects(o["devices"]).Select(ParseDevice).ToList(),
+            Devices = Objects(o["devices"]).Select(ParseDevice).DistinctBy(d => d.RadioId, StringComparer.OrdinalIgnoreCase).ToList(),
             Contacts = Objects(o["contacts"]),
             Channels = Objects(o["channels"]),
             Messages = Objects(o["messages"]),
@@ -198,12 +198,17 @@ public sealed class Mc1Backup
             cfg.RadioSettings = new() { Frequency = d.FrequencyKhz, Bandwidth = d.BandwidthHz, SpreadingFactor = d.SpreadingFactor, CodingRate = d.CodingRate, TxPower = d.TxPower };
         cfg.Channels = ChannelsOf(d)
             .OrderBy(c => Num(c["index"]))
-            .Select(c => (Name: Str(c["name"]) ?? "", Secret: Bytes(c["secret"]) ?? []))
+            .Select(c => (Name: Str(c["name"]) ?? "", Secret: Bytes(c["secret"]) ?? [], Slot: (int)Num(c["index"], -1)))
             .Where(c => c.Secret.Length == 16 && (c.Name.Length > 0 || c.Secret.Any(b => b != 0)))
-            .Select(c => new NodeConfigFile.ChannelConfig { Name = c.Name, Secret = c.Secret.ToHex() })
+            .Select(c => new NodeConfigFile.ChannelConfig { Index = c.Slot, Name = c.Name, Secret = c.Secret.ToHex() })
             .ToList();
         cfg.Contacts = [];
-        foreach (var c in ContactsOf(d))
+        // If a radio is nearly full, restore the most valuable contacts first.
+        var chatted = MessagesOf(d).Select(m => Str(m["contactID"])).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in ContactsOf(d)
+            .OrderByDescending(c => Pinned(c, true) || ((int)Num(c["flags"]) & (int)ContactFlags.Favorite) != 0 ||
+                (Str(c["id"]) is { } id && chatted.Contains(id)))
+            .ThenByDescending(c => Num(c["lastAdvertTimestamp"])))
         {
             var key = Bytes(c["publicKey"]);
             if (key is not { Length: 32 }) continue;
@@ -217,6 +222,10 @@ public sealed class Mc1Backup
                 outPath = path.AsSpan(0, len).ToArray().ToHex();
                 mode = (byte)(pathLen >> 6);
             }
+            var latitude = Num(c["latitude"], double.NaN);
+            var longitude = Num(c["longitude"], double.NaN);
+            if (!(latitude is >= -90 and <= 90 && longitude is >= -180 and <= 180))
+                latitude = longitude = 0;
             cfg.Contacts.Add(new NodeConfigFile.ContactConfig
             {
                 Type = (byte)Num(c["typeRawValue"], 1),
@@ -224,8 +233,8 @@ public sealed class Mc1Backup
                 CustomName = Str(c["nickname"]),
                 PublicKey = key.ToHex(),
                 Flags = (byte)((byte)Num(c["flags"]) & ~(byte)ContactFlags.RemoteCliAllowed), // never a remote-CLI grant from a backup
-                Latitude = Num(c["latitude"]).ToString(Inv),
-                Longitude = Num(c["longitude"]).ToString(Inv),
+                Latitude = latitude.ToString(Inv),
+                Longitude = longitude.ToString(Inv),
                 LastAdvert = (uint)Num(c["lastAdvertTimestamp"]),
                 LastModified = (uint)Num(c["lastModified"]),
                 OutPath = outPath,
@@ -245,8 +254,9 @@ public sealed class Mc1Backup
         radioId ??= app.RequireRadioId();
         var db = app.Db;
         var contactKeys = ContactsOf(d).Where(c => Str(c["id"]) is not null)
+            .DistinctBy(c => Str(c["id"]), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(c => Str(c["id"])!, c => Bytes(c["publicKey"]), StringComparer.OrdinalIgnoreCase);
-        var channelSecrets = ChannelsOf(d).ToDictionary(c => (int)Num(c["index"]), c => (Name: Str(c["name"]) ?? "", Secret: Bytes(c["secret"]) ?? []));
+        var channelSecrets = ChannelsOf(d).DistinctBy(c => (int)Num(c["index"])).ToDictionary(c => (int)Num(c["index"]), c => (Name: Str(c["name"]) ?? "", Secret: Bytes(c["secret"]) ?? []));
         var localChannels = db.GetChannels(radioId);
         var localContacts = new Dictionary<string, ContactRecord?>(StringComparer.OrdinalIgnoreCase);
         int imported = 0, posts = 0, skipped = 0;
@@ -325,6 +335,7 @@ public sealed class Mc1Backup
 
         // Room server posts: matched to this app's room sessions by the room's public key.
         var sessionKeys = SessionsOf(d).Where(s => Str(s["id"]) is not null)
+            .DistinctBy(s => Str(s["id"]), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(s => Str(s["id"])!, s => Bytes(s["publicKey"]), StringComparer.OrdinalIgnoreCase);
         var localSessions = new Dictionary<string, RemoteSessionRecord?>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in RoomMessagesOf(d))
@@ -684,11 +695,12 @@ public sealed class Mc1Backup
             var local = db.GetChannels(radioId);
             var used = local.Select(c => c.Idx).ToHashSet();
             var max = target.MaxChannels > 0 ? target.MaxChannels : d.MaxChannels > 0 ? d.MaxChannels : 8;
-            foreach (var c in cfg.Channels ?? [])
+            foreach (var c in (cfg.Channels ?? []).DistinctBy(c => c.Secret, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(c => c.Index is int i && i >= 0 && i < max && !used.Contains(i) ? 0 : 1))
             {
                 var secret = MeshCore.Bytes.FromHex(c.Secret);
                 if (secret is not { Length: 16 } || local.Any(l => l.Secret.AsSpan().SequenceEqual(secret))) continue;
-                var slot = Enumerable.Range(0, max).FirstOrDefault(i => !used.Contains(i), -1);
+                var slot = RestoreSlots.Choose(c.Index, used, max);
                 if (slot < 0) break;
                 used.Add(slot);
                 db.UpsertChannel(new ChannelRecord { RadioId = radioId, Idx = slot, Name = c.Name, Secret = secret });

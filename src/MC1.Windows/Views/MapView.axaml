@@ -113,6 +113,7 @@
                     SelectedMarker="{Binding SelectedMarker}" ShowLabels="{Binding ShowLabels}" Metric="{Binding Metric}"
                     ShowSelection="{Binding ShowSelection}" SelectionInset="40,40,424,40" HighlightArea="{Binding DownloadArea}" />
 
+    <Panel x:Name="MapChrome">
     <!-- Keep every tool accessible even with a short window or enlarged text. -->
     <!-- Keep the basemap available when the mobile tools are collapsed. The whole overlay
          steps aside during offline area selection, preserving the map's selection frame. -->
@@ -178,7 +179,7 @@
             </Button>
             <Button Grid.Column="2" Classes="mapPreset" Classes.selected="{Binding IsCoverage}" AutomationProperties.Name="Coverage"
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Coverage}"
-                    ToolTip.Tip="Where your radio heard activity in the last 24 hours">
+                    ToolTip.Tip="Last hop, relay traffic or a private field survey">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
                 <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanCoverage}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
                 <TextBlock Text="Coverage" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
@@ -194,7 +195,7 @@
             </Button>
           </Grid>
         </Border>
-        <Grid x:Name="SearchRow" ColumnDefinitions="*,Auto,Auto">
+        <Grid x:Name="SearchRow" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding !SurveyVisible}">
           <TextBox x:Name="SearchBox" MinHeight="42" CornerRadius="22" Background="{DynamicResource Glass.Field}"
                    BorderBrush="{DynamicResource Glass.Hairline}" VerticalContentAlignment="Center" Watermark="{l:T 'Find a node'}" AutomationProperties.Name="{l:T 'Find a node'}" Text="{Binding Search}">
             <TextBox.InnerLeftContent>
@@ -222,13 +223,51 @@
           <TextBlock Classes="caption" Text="{Binding PathSummary}" VerticalAlignment="Center" TextWrapping="Wrap"
                      IsVisible="{Binding HasPath}" />
           <Button Grid.Column="1" Classes="link" Content="Fit" MinWidth="40" IsVisible="{Binding CanFitLayers}"
-                  ToolTip.Tip="Fit visible layers on the map" Command="{Binding FitLayersCommand}"/>
+                  ToolTip.Tip="Fit visible layers on the map" Click="FitVisibleLayers"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasPath}">
           <Button Classes="mapTool" Content="Terrain" Command="{Binding InspectPathCommand}" ToolTip.Tip="View hops and terrain for this path" />
           <Button Grid.Column="1" Classes="link" Content="Clear path" Command="{Binding ClearPathCommand}"/>
         </Grid>
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding ShowHeat}">
+        <ComboBox ItemsSource="{Binding CoverageModes}" IsVisible="{Binding ShowHeat}" HorizontalAlignment="Stretch"
+                  SelectedIndex="{Binding CoverageMode, Mode=TwoWay}" AutomationProperties.Name="Coverage mode"/>
+        <StackPanel Spacing="5" IsVisible="{Binding RelayVisible}">
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+            <ComboBox ItemsSource="{Binding RelayWindows}" SelectedIndex="{Binding RelayInterval, Mode=TwoWay}"
+                      AutomationProperties.Name="Relay time window" HorizontalAlignment="Stretch"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding RelayWeights}" SelectedIndex="{Binding RelayMetric, Mode=TwoWay}"
+                      AutomationProperties.Name="Heatmap measure" HorizontalAlignment="Stretch"/>
+          </Grid>
+          <TextBlock Classes="caption" Text="Local RX · all known hops. Select a relay for counts." TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding SurveyVisible}">
+          <TextBlock Classes="caption" Text="{Binding SurveySummary}" TextWrapping="Wrap"/>
+          <ComboBox ItemsSource="{Binding SurveyFilters}" SelectedIndex="{Binding SurveyFilter, Mode=TwoWay}"
+                    AutomationProperties.Name="Survey results" HorizontalAlignment="Stretch"/>
+          <TextBlock Classes="caption" Text="{Binding SurveyLegend}" TextWrapping="Wrap"/>
+          <StackPanel Spacing="5" IsVisible="{Binding !SurveyRecording}">
+            <CheckBox Content="Use phone GPS" IsChecked="{Binding UseSurveyGps}" IsVisible="{Binding HasSurveyGps}"/>
+            <StackPanel Spacing="5" IsVisible="{Binding !UseSurveyGps}">
+              <TextBlock Classes="caption" Text="Stationary position" />
+              <TextBox Text="{Binding SurveyCoordinates, Mode=TwoWay}" Watermark="Latitude, longitude" MinHeight="44"
+                       AutomationProperties.Name="Stationary latitude and longitude"/>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <Button Classes="mapTool" Content="Choose on map" Click="ChooseSurveyPosition" />
+                <Button Grid.Column="1" Classes="link" Content="Use PC" Command="{Binding UsePcPositionCommand}" IsVisible="{Binding CanUsePcLocation}" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+          <TextBlock Classes="caption" Text="{Binding SurveyStatus}" TextWrapping="Wrap"
+                     IsVisible="{Binding SurveyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Button Classes="mapTool" Content="Start recording" Command="{Binding StartSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
+            <Button Classes="mapTool selected" Content="Stop recording" Command="{Binding StopSurveyCommand}" IsVisible="{Binding SurveyRecording}"/>
+            <Button Grid.Column="1" Classes="link" Content="Clear" Command="{Binding ClearSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
+          </Grid>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="Listening only. For Reach, run a two-way test in Home → Repeater watch."/>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="Last 2,000 readings in memory only. Recording stops on disconnect."/>
+        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding HeatVisible}">
           <TextBlock Classes="caption" Text="Less active"/>
           <Border Grid.Column="1" Height="6" CornerRadius="3">
             <Border.Background>
@@ -299,7 +338,7 @@
         <StackPanel Spacing="7" IsVisible="{Binding LayersOpen}">
         <Separator />
         <Grid ColumnDefinitions="*,*" ColumnSpacing="4" IsVisible="{Binding !IsPaths}">
-          <CheckBox Content="Heatmap" IsChecked="{Binding ShowHeat}" ToolTip.Tip="Receptions in the last 24 hours" />
+          <CheckBox Content="Heatmap" IsChecked="{Binding ShowHeat}" ToolTip.Tip="Local receptions, relay traffic and field surveys" />
           <CheckBox Grid.Column="1" Content="Live paths" IsChecked="{Binding ShowLive}" ToolTip.Tip="Stations and paths heard in the last 15 minutes" />
         </Grid>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
@@ -367,6 +406,10 @@
                       ToolTip.Tip="Show or hide map tools" AutomationProperties.Name="Map tools">
           <PathIcon Data="{StaticResource Icon.Tune}" Width="20" Height="20"/>
         </ToggleButton>
+        <Button Classes="icon" Command="{Binding StopSurveyCommand}" IsVisible="{Binding SurveyRecording}"
+                AutomationProperties.Name="Stop survey recording" ToolTip.Tip="Stop survey recording">
+          <Border Width="14" Height="14" CornerRadius="3" Background="#FF6D78"/>
+        </Button>
         <Button Classes="icon" Command="{Binding ZoomInCommand}" ToolTip.Tip="{l:T 'Zoom in'}" AutomationProperties.Name="{l:T 'Zoom in'}"><PathIcon Data="{StaticResource Icon.Plus}" /></Button>
         <Button Classes="icon" Command="{Binding ZoomOutCommand}" ToolTip.Tip="{l:T 'Zoom out'}" AutomationProperties.Name="{l:T 'Zoom out'}"><PathIcon Data="{StaticResource Icon.Minus}" /></Button>
         <Border Height="1" Background="{DynamicResource Glass.Hairline}" Margin="6,2"/>
@@ -460,7 +503,7 @@
         <WrapPanel IsVisible="{Binding SelectionToolsOpen}">
           <Button Content="{l:T 'Manage'}" Margin="0,4,6,0" Command="{Binding ManageSelectedCommand}" IsVisible="{Binding SelCanManage}" />
           <Button Content="{l:T 'Trace'}" Margin="0,4,6,0" Command="{Binding TraceToSelectedCommand}" IsVisible="{Binding SelCanManage}" />
-          <Button Content="{l:T 'Line of sight'}" Margin="0,4,6,0" Command="{Binding LineOfSightToSelectedCommand}" />
+          <Button Content="{l:T 'Line of sight'}" Margin="0,4,6,0" Command="{Binding LineOfSightToSelectedCommand}" IsVisible="{Binding !SelectionIsSurvey}" />
           <Button Content="{l:T 'Copy'}" Margin="0,4,6,0" Command="{Binding CopySelectedCoordinatesCommand}" />
         </WrapPanel>
       </StackPanel>
@@ -471,5 +514,28 @@
     <Border Background="{DynamicResource Glass.Chrome}" CornerRadius="12" Padding="10,4" Margin="0,0,10,22" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding PointerText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <TextBlock Text="{Binding PointerText}" FontSize="12" Classes="mono" />
     </Border>
+    </Panel>
+
+    <!-- Keep the target transparent to pan and pinch. No point is used until confirmation. -->
+    <Panel x:Name="SurveyPicker" IsVisible="False">
+      <Grid Width="36" Height="36" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+        <Ellipse Stroke="#E6101A29" StrokeThickness="6" Margin="3"/>
+        <Ellipse Stroke="#69EEFF" StrokeThickness="2" Margin="5"/>
+        <Ellipse Width="10" Height="10" Fill="White" Stroke="#102841" StrokeThickness="2"/>
+      </Grid>
+      <Border Classes="glassChrome" CornerRadius="24" Padding="12,6" Margin="8,10"
+              HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
+        <TextBlock Text="Move the map under the target" FontSize="13" FontWeight="SemiBold"
+                   Foreground="{DynamicResource Glass.Ink}" TextAlignment="Center" TextWrapping="Wrap"/>
+      </Border>
+      <Border Classes="glassChrome" CornerRadius="28" Padding="5" Margin="6,0,6,48"
+              HorizontalAlignment="Center" VerticalAlignment="Bottom">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="mapTool" MinHeight="48" Content="{l:T 'Cancel'}" Click="CancelSurveyPosition"/>
+          <Button x:Name="ConfirmSpot" Classes="accent" MinHeight="48" CornerRadius="24" Padding="18,6"
+                  Content="Use this spot" Click="ConfirmSurveyPosition"/>
+        </StackPanel>
+      </Border>
+    </Panel>
   </Panel>
 </UserControl>

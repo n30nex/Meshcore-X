@@ -42,9 +42,13 @@ public sealed partial class MapViewModel
     public bool MixedLayers => ShowHeat && ShowLive;
     public bool HasRecentRoute => ShowRecentPaths && SelectedRoute != null && _snapshot is { } snapshot &&
         snapshot.Radio == Core.RadioId && _choicesRadio == snapshot.Radio;
-    private bool NeedsActivity => ShowHeat || ShowLive || ShowRecentPaths;
+    private bool NeedsActivity => !SurveyVisible && (ShowHeat || ShowLive || ShowRecentPaths);
     private bool _switchingPreset;
-    partial void OnShowHeatChanged(bool value) => LayersChanged();
+    partial void OnShowHeatChanged(bool value)
+    {
+        UpdateCoverageMode();
+        LayersChanged();
+    }
     partial void OnShowLiveChanged(bool value) => LayersChanged();
     partial void OnShowRecentPathsChanged(bool value) => LayersChanged();
     partial void OnLayersOpenChanged(bool value) => PointerText = "";
@@ -79,6 +83,9 @@ public sealed partial class MapViewModel
             ShowLive = preset == MapPreset.Live;
             ShowHeat = preset == MapPreset.Coverage;
             ShowRecentPaths = preset == MapPreset.Paths && !HasPath;
+            // A hidden selector can lose its value when the phone layout is rebound.
+            if (ShowRecentPaths && SelectedRoute == null && _choicesRadio == Core.RadioId)
+                SelectedRoute = RouteChoices.FirstOrDefault();
         }
         finally { _switchingPreset = false; }
         LayersChanged();
@@ -126,11 +133,12 @@ public sealed partial class MapViewModel
         // The activity feed stops while hidden. Only retain selections for the same radio.
         if (_choicesRadio is not null && _choicesRadio != Core.RadioId)
             UpdateActivity(null, "");
-        if (ShowRegional) Regional.Start(ComposeLayers);
+        if (ShowRegional && !SurveyVisible) Regional.Start(ComposeLayers);
         else Regional.Stop();
         if (NeedsActivity)
         {
             if (_snapshot == null) ActivitySummary = "Loading local history…";
+            _activity.SetRelayWindow(RelayVisible ? RelayDuration : null);
             _activity.Start();
         }
         else
@@ -171,6 +179,11 @@ public sealed partial class MapViewModel
     // Recompose from the local marker snapshot without querying contacts on each activity refresh.
     private void ComposeLayers()
     {
+        if (SurveyVisible)
+        {
+            ComposeSurvey();
+            return;
+        }
         var selected = SelectedMarker?.Id;
         var markers = _baseMarkers.ToList();
         var lines = new List<MapPolyline>();
@@ -194,7 +207,9 @@ public sealed partial class MapViewModel
         if (_snapshot is { } data && data.Radio == Core.RadioId)
         {
             var summary = new List<string>();
-            if (ShowHeat) summary.Add($"{data.Activity.A.Mapped:N0} mapped receptions · 24 h");
+            if (RelayVisible)
+                summary.Add(ComposeRelays(data, markers, heat, points));
+            else if (ShowHeat) summary.Add($"{data.Activity.A.Mapped:N0} mapped receptions · 24 h");
             if (ShowLive) summary.Add($"{data.LiveStations.Count():N0} stations · {data.LiveRoutes.Take(12).Count()} paths · 15 min");
             if (ShowRecentPaths)
             {
@@ -208,7 +223,7 @@ public sealed partial class MapViewModel
                     summary.Add("No known relay locations");
             }
             ActivitySummary = string.Join("   ·   ", summary);
-            if (ShowHeat)
+            if (ShowHeat && !RelayVisible)
                 foreach (var row in data.Activity.Rows.Where(r => r.Station.Located))
                 {
                     heat.Add((row.Station.Lat, row.Station.Lon, row.A!.Total));
@@ -224,7 +239,7 @@ public sealed partial class MapViewModel
                 visibleNodes.Add(p);
                 bool found = byPosition.TryGetValue(p, out var i);
                 var existing = found ? markers[i] : null;
-                if (existing?.Kind == MapMarkerKind.Self) return;
+                if (existing?.Kind == MapMarkerKind.Self || existing?.Tag is CoverageNote) return;
                 var marker = new MapMarker
                 {
                     Id = existing?.Id ?? $"activity:{p.Lat},{p.Lon}", Label = existing?.Label ?? label,

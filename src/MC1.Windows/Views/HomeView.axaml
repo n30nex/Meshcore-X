@@ -254,6 +254,9 @@
               </Border>
             </Grid>
           </Border>
+          <Border Classes="card" IsVisible="{Binding HasRadio}">
+            <views:RepeaterWatchView DataContext="{Binding Watch}"/>
+          </Border>
           <Border Classes="card" IsVisible="{Binding Stations.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
             <StackPanel Spacing="5">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">

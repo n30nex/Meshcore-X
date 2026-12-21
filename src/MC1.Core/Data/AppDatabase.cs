@@ -257,16 +257,20 @@ public sealed partial class AppDatabase
                 LastHeard=MAX(LastHeard, excluded.LastHeard), InboundHops=excluded.InboundHops
             """, r, tx);
 
-    /// <summary>Deletes local contacts that are no longer on the radio (full sync pruning). Keeps contacts with message history
-    /// unless <paramref name="includeWithHistory"/> is set.</summary>
+    /// <summary>Prune unused entries only. Local chats, favourites, blocks and drafts survive a radio swap.</summary>
     public IReadOnlyList<string> PruneContacts(string radioId, IReadOnlyCollection<byte[]> keepKeys)
     {
         using var c = Open();
         var keep = new HashSet<string>(keepKeys.Select(k => Convert.ToHexString(k)));
-        var all = c.Query<ContactRecord>("SELECT Id, PublicKey FROM Contacts WHERE RadioId=@radioId", new { radioId });
+        using var tx = c.BeginTransaction();
+        var all = c.Query<ContactRecord>("""
+            SELECT Id, PublicKey FROM Contacts
+            WHERE RadioId=@radioId AND (Flags & @fav)=0 AND IsPinned=0 AND IsBlocked=0
+              AND LastMessageAt=0 AND UnreadCount=0 AND COALESCE(DraftText,'')=''
+              AND NOT EXISTS (SELECT 1 FROM Messages WHERE ContactId=Contacts.Id)
+            """, new { radioId, fav = (int)MeshCore.ContactFlags.Favorite }, tx);
         var remove = all.Where(x => !keep.Contains(Convert.ToHexString(x.PublicKey))).Select(x => x.Id).ToList();
         if (remove.Count == 0) return remove;
-        using var tx = c.BeginTransaction();
         foreach (var id in remove) c.Execute("DELETE FROM Contacts WHERE Id=@id", new { id }, tx);
         tx.Commit();
         return remove;

@@ -817,6 +817,7 @@ public sealed partial class ConfigTransferViewModel : ViewModelBase
     [ObservableProperty] private string _positionLabel = L.T("Position");
     [ObservableProperty] private string _channelsLabel = L.T("Channels");
     [ObservableProperty] private string _contactsLabel = L.T("Contacts");
+    [ObservableProperty] private string _contactPreview = "";
     [ObservableProperty] private string _messagesLabel = L.T("Messages");
     [ObservableProperty] private string _pathsLabel = L.T("Saved paths");
     [ObservableProperty] private bool _hasName;
@@ -885,6 +886,25 @@ public sealed partial class ConfigTransferViewModel : ViewModelBase
     /// <summary>Same radio: restore its name and position too. Another radio: keep that radio's own.</summary>
     private void ApplyTargetDefaults()
     {
+        if (SelectedDevice is { } item)
+        {
+            var id = SelectedTarget?.Id;
+            var stored = id == null ? null : Core.Db.GetRadio(id);
+            var capacity = stored?.MaxContacts ?? item.Device.MaxContacts;
+            var existing = id == null ? [] : Core.Db.GetContacts(id).Select(c => Convert.ToHexString(c.PublicKey))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var additions = (_backup.ToNodeConfig(item.Device).Contacts ?? [])
+                .DistinctBy(c => c.PublicKey, StringComparer.OrdinalIgnoreCase).Where(c => !existing.Contains(c.PublicKey)).ToArray();
+            var room = Math.Max(0, capacity - existing.Count);
+            var summary = $"{additions.Length} new · {existing.Count} saved locally";
+            if (capacity > 0 && additions.Length > room)
+                summary += $". About {room} radio slots left. Favourites and chats go first. " +
+                    "May not fit — " + string.Join(", ", additions.Skip(room).Take(3).Select(c => c.Name)) +
+                    (additions.Length - room > 3 ? "…" : "");
+            var unlocated = additions.Where(c => c.Latitude == "0" && c.Longitude == "0").ToList();
+            if (unlocated.Count != 0) summary += $" · {unlocated.Count} without a position";
+            ContactPreview = summary;
+        }
         var same = SelectedTarget?.SameRadio ?? false;
         Name = HasName && same;
         Position = HasPosition && same;

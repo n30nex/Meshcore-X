@@ -316,6 +316,26 @@
       <!-- Advanced -->
       <Expander Header="{l:T 'Advanced'}" Margin="0,16,0,0" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRadio}">
         <StackPanel Spacing="4">
+          <Border Classes="group">
+            <StackPanel Spacing="6">
+              <CheckBox IsChecked="{Binding StepOnRetry}" IsEnabled="{Binding CanEditRadio}">
+                <TextBlock Text="Offer more power on a manual channel retry" TextWrapping="Wrap"/>
+              </CheckBox>
+              <StackPanel Spacing="4" IsVisible="{Binding StepOnRetry}">
+                <TextBlock Text="Retry limit for this connection (dBm)" TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <Slider Minimum="{Binding MinTxPower}" Maximum="{Binding MaxTxPower}" Value="{Binding RetryCeiling, Mode=TwoWay}"
+                          TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Retry limit in dBm" MinHeight="44"/>
+                  <TextBlock Grid.Column="1" Text="{Binding RetryCeiling}" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="After a missing echo, Resend can raise power by up to 3 dB. Each change needs confirmation and stays on the radio."/>
+              </StackPanel>
+              <StackPanel IsVisible="{Binding ShowDeviceAlerts}" Spacing="4">
+                <Button Content="Check Wio L1 alerts" Command="{Binding SyncAlertRulesCommand}" MinHeight="44"/>
+                <TextBlock Text="{Binding AlertSummary}" Classes="hint" TextWrapping="Wrap"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
           <Button Content="{l:T 'Load advanced settings from radio'}" Command="{Binding LoadAdvancedCommand}" HorizontalAlignment="Left" />
           <Border Classes="group">
             <StackPanel>

@@ -132,6 +132,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         var spacing = Math.Clamp(settings.BubbleSpacing, 0, 24);
         BubbleMargin = new Avalonia.Thickness(0, 0, 0, settings.CompactLayout ? spacing * 0.5 : spacing);
         ReceptionPanelWidth = Math.Clamp(settings.ReceptionPanelWidth, 330, 620);
+        if (_active && IsChannel) UpdateRepeatPrompt();
         if (_logging == settings.RxLogEnabled) return;
         _logging = settings.RxLogEnabled;
         if (_active && IsBeaconChannel) ScheduleBeacon();
@@ -140,6 +141,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     internal void RevealMessage(string id)
     {
         if (!_active || _retired) return;
+        CloseFind();
         CloseInspection();
         if (!Messages.Any(m => m.Id == id) && CanLoadOlder)
         {
@@ -160,6 +162,11 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 LoadHistoryPage();
             }
         }
+        HighlightMessage(id);
+    }
+
+    private void HighlightMessage(string id)
+    {
         ClearSearchMatch();
         SearchMatch = Messages.FirstOrDefault(m => m.Id == id);
         if (SearchMatch is { } match)
@@ -219,6 +226,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private void Unhook()
     {
         _active = false;
+        CloseFind();
+        UpdateRepeatPrompt();
         StopBeacon();
         if (_handler is not null) Core.DataChanged -= _handler;
         ChatThemes.Changed -= OnThemesChanged;
@@ -230,6 +239,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
         bool returning = open && !_open;
         if (_open && !open) LeavingChat?.Invoke();
         _open = open;
+        if (!open) CloseFind();
+        UpdateRepeatPrompt();
         if (open) ScheduleBeacon();
         else StopBeacon();
         // A chat marked unread while on screen doesn't count as seen until it is opened again.
@@ -304,7 +315,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 _reload.Trigger();
                 break;
             case DataKind.Contacts or DataKind.Channels or DataKind.Sessions or DataKind.Radio:
-                Ui(() => { RefreshHeader(); ScheduleBeacon(); });
+                Ui(() => { RefreshHeader(); UpdateRepeatPrompt(); ScheduleBeacon(); });
                 break;
             case DataKind.Conversations:
                 // E.g. the radio's message backlog finished syncing: unread messages here get their "New messages" line.
@@ -458,6 +469,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (SearchMatch is { } match && !Messages.Contains(match)) ClearSearchMatch();
         ScheduleBeacon();
         IsEmpty = Messages.Count == 0;
+        UpdateRepeatPrompt();
+        if (Finding && !_loadingHistory && (appended || items.Count != shown.Count)) QueueFind();
         // The backlog the radio kept while the app was closed stays unread until it has all arrived.
         var arriving = appended && !_loadingHistory ? items.Count(m => !m.IsOutgoing && !shown.ContainsKey(m.Id)) : 0;
         if (unread > 0 && IsViewing && !Core.IsInitialSyncRunning)
@@ -611,6 +624,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         var text = (Draft ?? "").Trim();
         if (text.Length == 0 || !CanPost) return;
+        CloseFind();
         if (ReplyingTo is { } r) text = MentionUtilities.BuildReplyText(r.SenderDisplay, r.Text) + text;
         if (text.Utf8Length() > MaxBytes)
         {
@@ -698,6 +712,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     [RelayCommand]
     private void Reply(MessageItemViewModel m)
     {
+        CloseFind();
         ReplyingTo = m;
         UpdateCounter();
         FocusComposerRequested?.Invoke();
@@ -723,7 +738,12 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (m.RoomRecord is { } rr) { Core.Rooms.Retry(rr); return; }
         if (m.Record is not { } rec) return;
-        if (rec.ChannelIndex is not null) Core.Messages.ResendChannel(rec.Id);
+        if (rec.ChannelIndex is not null)
+        {
+            _dismissedSend = rec.Id;
+            UpdateRepeatPrompt();
+            Core.Messages.ResendChannel(rec.Id);
+        }
         else Core.Messages.ResendDirect(rec.Id);
     }
 

@@ -152,6 +152,33 @@
           </UniformGrid>
         </StackPanel>
       </Border>
+      <StackPanel Spacing="3" IsVisible="{Binding HasRoutes}">
+        <ToggleButton Classes="chip" IsChecked="{Binding ChoosingRoute, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      AutomationProperties.Name="{Binding RouteCaption}" MinHeight="44" Padding="10,4">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">
+            <TextBlock Text="{Binding RouteCaption}" FontSize="13" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RouteCaption}"/>
+            <PathIcon Grid.Column="1" Width="15" Height="15" Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !ChoosingRoute}"/>
+            <PathIcon Grid.Column="1" Width="15" Height="15" Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding ChoosingRoute}"/>
+          </Grid>
+        </ToggleButton>
+        <ItemsControl IsVisible="{Binding ChoosingRoute}" ItemsSource="{Binding Paths}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReceptionPath">
+              <Button Classes="row" AutomationProperties.Name="{Binding Summary}"
+                      Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).PickRouteCommand}"
+                      CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">
+                  <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding CountLabel}" VerticalAlignment="Center"
+                             Foreground="{DynamicResource App.Beacon}" FontSize="12"/>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
       <Grid ColumnDefinitions="*,Auto" Margin="3,0,0,0" MinHeight="30">
         <StackPanel Orientation="Horizontal" Spacing="7" ToolTip.Tip="Reported arrival times. Receiver clocks may differ.">
           <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanClock}" Foreground="{DynamicResource Glass.Ink}"/>

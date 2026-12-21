@@ -98,6 +98,21 @@ public sealed class PendingConfigService(MeshApp app)
         if (p.RadioId != radioId) throw new InvalidOperationException(L.F("The restored configuration is for {0}, not the connected radio.", p.RadioName));
         var session = app.RequireSession();
 
+        // Recheck the actual table. The local database may contain historical contacts
+        // retained for chat or new contacts waiting to be restored.
+        var free = int.MaxValue;
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (p.Contacts.Count != 0)
+        {
+            progress?.Report("Checking available contact slots…");
+            var table = await session.GetContactsAsync(null, ct).ConfigureAwait(false);
+            if (!table.HasCompleteSnapshot || app.Session != session || radioId != app.RadioId)
+                throw new InvalidOperationException("Incomplete contact list. Reconnect before restoring.");
+            foreach (var c in table.Contacts) known.Add(Convert.ToHexString(c.PublicKey));
+            if (app.Capabilities?.MaxContacts is > 0 and var maxContacts)
+                free = Math.Max(0, maxContacts - table.Contacts.Count);
+        }
+
         var settings = p.Sections & (ConfigSections.Identity | ConfigSections.Radio | ConfigSections.Position | ConfigSections.Other);
         if (settings != ConfigSections.None)
         {
@@ -129,7 +144,7 @@ public sealed class PendingConfigService(MeshApp app)
                     continue;
                 }
                 var slot = ch.Idx;
-                if (own is { IsConfigured: true })
+                if (own is { IsConfigured: true } || slot < 0 || slot >= max)
                 {
                     slot = Enumerable.Range(0, max).FirstOrDefault(i => !(slots.GetValueOrDefault(i)?.IsConfigured ?? false) && !claimed.Contains(i), -1);
                     if (slot < 0) { app.Log.Warn("Restore", $"No free channel slot for \"{ch.Name}\""); continue; }
@@ -143,14 +158,18 @@ public sealed class PendingConfigService(MeshApp app)
 
         var contactsWritten = 0;
         var contactsFailed = 0;
+        var beyondCapacity = new List<string>();
         foreach (var c in p.Contacts)
         {
             ct.ThrowIfCancellationRequested();
+            if (known.Contains(c.PublicKey)) continue;
+            if (contactsWritten >= free) { beyondCapacity.Add(c.Name); continue; }
             progress?.Report(L.F("Contact {0}", c.Name));
             try
             {
                 await session.AddContactAsync(NodeConfigService.ToMeshContact(c)).ConfigureAwait(false);
                 contactsWritten++;
+                known.Add(c.PublicKey);
             }
             catch (Exception ex) when (ex is MeshCoreException or InvalidDataException)
             {
@@ -172,6 +191,11 @@ public sealed class PendingConfigService(MeshApp app)
             // The English keeps its "contact(s)" wording; a plural so other languages can use their own forms.
             text += " " + L.Plural(contactsFailed, "{0} contact(s) didn't fit — the radio's contact list may be full.",
                 "{0} contact(s) didn't fit — the radio's contact list may be full.");
+        if (beyondCapacity.Count > 0)
+        {
+            var names = string.Join(", ", beyondCapacity.Take(3));
+            text += $" No free slots for {beyondCapacity.Count} contact(s) including {names}.";
+        }
         return text;
     }
 

@@ -37,6 +37,7 @@ public sealed record ActivityCounts(int Total, int Distinct, int Repeats, long L
     double? MedianSnr, double? MedianRssi, int DirectAdverts,
     double? MinSnr, double? MaxSnr, double? MinRssi, double? MaxRssi)
 {
+    public double? LastSnr { get; init; }
     public int Unhashed => Total - Distinct - Repeats;
 }
 
@@ -55,9 +56,12 @@ public sealed record ActivitySample(ActivityWindow Window, ActivityCounts Counts
 
 public sealed record ActivityLink(ActivityStation From, ActivityStation To, int Total, int Distinct, int Repeats, long LastMs);
 
+public sealed record RelayTraffic(ActivityWindow Window, ActivityCounts Packets, IReadOnlyList<ActivityRow> Stations);
+
 public sealed record MapActivityReport(ActivitySample A, ActivitySample? B, IReadOnlyList<ActivityRow> Rows,
     IReadOnlyList<ActivityLink> Links)
 {
+    public RelayTraffic? Relays { get; init; }
     public double? PairedSnrDelta => MapActivity.Median(Rows.Select(r => r.SnrDelta).OfType<double>().ToList());
     public double? PairedRssiDelta => MapActivity.Median(Rows.Select(r => r.RssiDelta).OfType<double>().ToList());
 }
@@ -70,11 +74,16 @@ public static class MapActivity
         private readonly List<double> _snr = [], _rssi = [];
         private int _total, _repeats, _direct;
         private long _last;
+        private double? _lastSnr;
 
         public void Add(ActivityReception rx, bool link = false)
         {
             _total++;
-            _last = Math.Max(_last, rx.ReceivedAt);
+            if (rx.ReceivedAt >= _last)
+            {
+                _last = rx.ReceivedAt;
+                _lastSnr = !link && rx.Snr is double value && double.IsFinite(value) ? value : null;
+            }
             if (!string.IsNullOrWhiteSpace(rx.PacketHash) &&
                 !_hashes.Add((rx.PayloadType, rx.PacketHash.ToUpperInvariant()))) _repeats++;
             // The radio measured the final hop, never an intermediate link.
@@ -87,7 +96,7 @@ public static class MapActivity
         // Median sorts the samples before we read the bounds.
         public ActivityCounts Finish() => new(_total, _hashes.Count, _repeats, _last, Median(_snr), Median(_rssi), _direct,
             _snr.Count == 0 ? null : _snr[0], _snr.Count == 0 ? null : _snr[^1],
-            _rssi.Count == 0 ? null : _rssi[0], _rssi.Count == 0 ? null : _rssi[^1]);
+            _rssi.Count == 0 ? null : _rssi[0], _rssi.Count == 0 ? null : _rssi[^1]) { LastSnr = _lastSnr };
     }
 
     internal static double? Median(List<double> values)
@@ -98,56 +107,48 @@ public static class MapActivity
     }
 
     public static MapActivityReport Read(AppDatabase db, string radioId, ActivityWindow a,
-        ActivityWindow? b = null, CancellationToken cancellation = default, bool includeLinks = true)
+        ActivityWindow? b = null, CancellationToken cancellation = default, bool includeLinks = true,
+        ActivityWindow? relayWindow = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(radioId);
         if (a.EndMs <= a.StartMs || b is { } other && (other.EndMs <= other.StartMs || a.Overlaps(other)))
             throw new ArgumentException("Choose two non-overlapping time windows with a positive duration.");
 
-        var stations = new Dictionary<string, ActivityStation>();
-        var repeaters = new HashSet<string>();
-        var blocked = new HashSet<string>();
-        foreach (var d in db.GetDiscoveredNodes(radioId).Where(d => d.PublicKey.Length == 32))
-        {
-            var key = Convert.ToHexString(d.PublicKey);
-            stations[key] = new(key, d.Name, d.Latitude, d.Longitude) { IsRepeater = d.ContactType == ContactType.Repeater };
-            if (d.ContactType == ContactType.Repeater) repeaters.Add(key);
-        }
-        foreach (var c in db.GetContacts(radioId).Where(c => c.PublicKey.Length == 32))
-        {
-            var key = Convert.ToHexString(c.PublicKey);
-            var station = new ActivityStation(key, c.DisplayName, c.Latitude, c.Longitude);
-            if (c.ContactType == ContactType.Repeater) repeaters.Add(key);
-            if (!station.Located && stations.TryGetValue(key, out var d))
-                station = d with { Name = c.DisplayName };
-            stations[key] = station with { IsRepeater = repeaters.Contains(key) };
-            if (c.IsBlocked) blocked.Add(key);
-        }
+        if (relayWindow is { } range && (b != null || range.StartMs < a.StartMs ||
+            range.EndMs > a.EndMs || range.StartMs >= range.EndMs))
+            throw new ArgumentException("Relay window must be within one activity window.", nameof(relayWindow));
 
-        // Retain collisions even when one candidate lacks coordinates or is blocked.
-        var prefixes = new Dictionary<string, string?>();
-        foreach (var key in repeaters)
-            for (int n = 2; n <= 6; n += 2)
-                if (!prefixes.TryAdd(key[..n], key)) prefixes[key[..n]] = null;
-
+        var index = RepeaterIndex.Load(db, radioId);
+        var stations = index.Stations;
+        var blocked = index.Blocked;
+        var transit = new Dictionary<string, Counter>();
+        var packetTotals = new Counter();
+        var visited = new HashSet<string>();
         var links = new Dictionary<(string From, string To), Counter>();
         var observed = new HashSet<(string, string)>();
         string? LastHop(ActivityReception rx)
         {
-            // Source-routed packets can contain a remaining route instead of the traversed path.
-            if (rx.RouteType != (int)RouteType.Flood && rx.RouteType != (int)RouteType.TcFlood ||
-                rx.PathLength is < 0 or > 255 || PathEncoding.Decode((byte)rx.PathLength) is not { } p ||
-                (rx.PathNodes?.Length ?? 0) != p.ByteLength || p.ByteLength > PathEncoding.MaxPathBytes)
-                return null;
-            if (p.HopCount == 0) return rx.AdvertKey;
+            if (!RepeaterIndex.TryPath(rx.RouteType, rx.PathLength, rx.PathNodes, out var width)) return null;
+            if (rx.PathNodes is not { Length: > 0 } path) return rx.AdvertKey;
             string? previous = null, key = null;
-            observed.Clear();
-            for (var i = b == null && includeLinks ? 0 : p.ByteLength - p.HashSize; i < p.ByteLength; i += p.HashSize)
+            var relays = relayWindow is { } w && rx.ReceivedAt >= w.StartMs && rx.ReceivedAt < w.EndMs;
+            var collectEdges = b == null && includeLinks;
+            if (collectEdges) observed.Clear();
+            if (relays) visited.Clear();
+            for (var i = collectEdges || relays ? 0 : path.Length - width; i < path.Length; i += width)
             {
-                key = prefixes.GetValueOrDefault(Convert.ToHexString(rx.PathNodes!, i, p.HashSize));
+                key = index.Resolve(path, i, width);
                 // Reset at every gap. Loops can contain a directed pair twice in one RX.
                 var current = key != null && !blocked.Contains(key) && stations[key].Located ? key : null;
-                if (previous != null && current != null && previous != current && observed.Add((previous, current)))
+                // A loop counts once for each relay per reception. Region totals count each
+                // mapped reception once, even if its route contains many resolved hops.
+                if (relays && current != null && visited.Add(current))
+                {
+                    if (visited.Count == 1) packetTotals.Add(rx, link: true);
+                    if (!transit.TryGetValue(current, out var relay)) transit[current] = relay = new();
+                    relay.Add(rx, link: true);
+                }
+                if (collectEdges && previous != null && current != null && previous != current && observed.Add((previous, current)))
                 {
                     var edge = (previous, current);
                     if (!links.TryGetValue(edge, out var count)) links[edge] = count = new();
@@ -196,6 +197,11 @@ public static class MapActivity
             var c = pair.Value.Finish();
             return new ActivityLink(stations[pair.Key.From], stations[pair.Key.To], c.Total, c.Distinct, c.Repeats, c.LastMs);
         }).OrderByDescending(l => l.Distinct).ThenByDescending(l => l.LastMs).ToList();
-        return new(sampleA, sampleB, rows, edges);
+        return new(sampleA, sampleB, rows, edges)
+        {
+            Relays = relayWindow is { } window ? new(window, packetTotals.Finish(),
+                transit.Select(p => new ActivityRow(stations[p.Key], p.Value.Finish(), null))
+                    .OrderByDescending(row => row.A!.Distinct).ThenByDescending(row => row.A!.Total).ToArray()) : null
+        };
     }
 }

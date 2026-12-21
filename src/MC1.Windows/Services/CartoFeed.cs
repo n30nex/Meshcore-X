@@ -24,7 +24,7 @@ internal static class CartoFeed
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    static CartoFeed() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("MeshCore-XCAN/1.6.5");
+    static CartoFeed() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("MeshCore-XCAN/1.7");
 
     internal readonly record struct Station(double Lat, double Lon, bool Observer);
     internal readonly record struct Link(string From, string To, long Heard);

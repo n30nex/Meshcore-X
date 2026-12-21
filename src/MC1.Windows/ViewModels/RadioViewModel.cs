@@ -192,6 +192,7 @@ public sealed partial class RadioViewModel : ViewModelBase
             var caps = core.Capabilities;
             var radio = core.Radio;
             DeviceName = s?.Name ?? radio?.Name ?? L.T("No radio");
+            RefreshRadioOptions();
             Model = caps?.Model ?? radio?.Model ?? "";
             Firmware = caps is not null ? L.F("{0} · build {1} · protocol v{2}", caps.Version, caps.FirmwareBuild, caps.FirmwareVersion) : radio is not null ? radio.FirmwareVersion : "";
             PublicKey = s is not null ? Convert.ToHexString(s.PublicKey) : radio is not null ? Convert.ToHexString(radio.PublicKey) : "";

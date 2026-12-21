@@ -45,6 +45,7 @@ public partial class MapView : UserControl
 
     private void Bind(MapViewModel? vm)
     {
+        if (SurveyPicker.IsVisible) FinishPositionChoice(false);
         if (_bound != null)
         {
             _bound.VisibleBounds = null;
@@ -58,7 +59,7 @@ public partial class MapView : UserControl
             vm.VisibleBounds = () => Map.VisibleBounds();
             vm.SelectionArea = () => Map.SelectionBounds();
             vm.ViewportSize = () => (Map.Bounds.Width, Map.Bounds.Height);
-            vm.ToolbarSize = () => (MapTools.Bounds.Width, MapTools.Bounds.Height);
+            vm.ToolbarSize = () => ShowTools.IsChecked == true ? (MapTools.Bounds.Width, MapTools.Bounds.Height) : (0, 0);
         }
     }
 
@@ -103,8 +104,51 @@ public partial class MapView : UserControl
             : new Thickness(24, 24, 424, 24);
     }
 
+    private void FitVisibleLayers(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_bound is not { } vm) return;
+        if (Bounds.Width < 650 && (vm.RelayVisible || vm.SurveyVisible)) ShowTools.IsChecked = false;
+        vm.FitLayersCommand.Execute(null);
+    }
+
+    private void ChooseSurveyPosition(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_bound is not { SurveyVisible: true, SurveyRecording: false, UseSurveyGps: false } vm) return;
+        vm.SelectedMarker = null;
+        MapChrome.IsVisible = false;
+        SurveyPicker.IsVisible = true;
+        ConfirmSpot.Focus();
+    }
+
+    private void CancelSurveyPosition(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => FinishPositionChoice(false);
+    private void ConfirmSurveyPosition(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => FinishPositionChoice(true);
+
+    private void FinishPositionChoice(bool confirm)
+    {
+        if (_bound is { } vm)
+        {
+            vm.SelectedMarker = null;
+            if (confirm && vm.SurveyVisible && !vm.SurveyRecording && !vm.UseSurveyGps)
+                vm.UseMapCentreCommand.Execute(null);
+        }
+        SurveyPicker.IsVisible = false;
+        MapChrome.IsVisible = true;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && SurveyPicker.IsVisible)
+        {
+            FinishPositionChoice(false);
+            e.Handled = true;
+            return;
+        }
+        base.OnKeyDown(e);
+    }
+
     internal bool CloseMobileTools()
     {
+        if (SurveyPicker.IsVisible) { FinishPositionChoice(false); return true; }
         if (ShowTools.IsChecked != true) return false;
         ShowTools.IsChecked = false;
         return true;
@@ -112,7 +156,7 @@ public partial class MapView : UserControl
 
     private void ShowContextMenu(double lat, double lon)
     {
-        if (DataContext is not MapViewModel vm) return;
+        if (SurveyPicker.IsVisible || DataContext is not MapViewModel vm) return;
         var coords = string.Create(CultureInfo.InvariantCulture, $"{lat:0.000000}, {lon:0.000000}");
         var menu = new ContextMenu
         {

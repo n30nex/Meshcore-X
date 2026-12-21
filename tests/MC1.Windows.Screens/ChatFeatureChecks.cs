@@ -1,0 +1,115 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using MC1.Core.Models;
+using MC1.Windows;
+using MC1.Windows.ViewModels;
+using MC1.Windows.Views;
+
+internal static class ChatFeatureChecks
+{
+    public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump)
+    {
+        static void Check(bool ok, string label)
+        {
+            if (!ok) throw new InvalidOperationException(label);
+            Console.WriteLine($"PASS {label}");
+        }
+
+        void Wait(Func<bool> ready, string label)
+        {
+            var end = DateTime.UtcNow.AddSeconds(7);
+            while (!ready() && DateTime.UtcNow < end) pump(40);
+            Check(ready(), label);
+        }
+
+        void KeyStroke(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPress(key, modifiers, PhysicalKey.None, null);
+            window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+            pump(100);
+        }
+
+        var stamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 1000;
+        for (int i = 0; i < 245; i++)
+        {
+            AppHost.Core.Db.SaveMessage(new() { RadioId = "demo", ChannelIndex = 0, Id = $"find-{i}",
+                Text = i is 7 or 226 ? $"LITERAL %_ {i}" : $"Message number {i}", SenderName = "Blue Sky",
+                Timestamp = stamp + i, SortDate = (stamp + i) * 1000L, CreatedAt = (stamp + i) * 1000L, IsRead = true });
+        }
+        main.Chats.Reload();
+        main.OpenConversation("ch:0");
+        ChatNavigationChecks.Paint(window);
+        var vm = main.Chats.Active!;
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "Scroller" && v.DataContext == vm);
+        var list = scroller.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+        (string Id, double Y) FirstVisible() => list.GetRealizedContainers()
+            .Select(c => (Id: ((MessageItemViewModel)c.DataContext!).Id, Y: c.TranslatePoint(default, scroller)!.Value.Y, c.Bounds.Height))
+            .Where(c => c.Y < scroller.Viewport.Height && c.Y + c.Height > 0)
+            .OrderBy(c => c.Y).Select(c => (c.Id, c.Y)).First();
+        vm.Draft = "unsent draft";
+        scroller.Offset = new Vector(0, 755);
+        pump(160);
+        var before = FirstVisible();
+        KeyStroke(Key.F, RawInputModifiers.Control);
+        Check(vm.Finding && window.GetVisualDescendants().OfType<TextBox>().Any(t => t.Name == "FindBox" && t.IsFocused),
+            "Ctrl+F focuses Find in chat");
+        vm.FindText = "discard this stale query";
+        vm.FindText = "literal %_";
+        Wait(() => vm.FindCounter == "2/2" && vm.SearchMatch is { Id: "find-226", IsHighlighted: true },
+            "Search is case insensitive and literal, newest match first");
+        KeyStroke(Key.Enter);
+        Wait(() => vm.SearchMatch is { Id: "find-7", IsHighlighted: true } && vm.FindCounter == "1/2",
+            "Older result loads a previous page");
+        Check(vm.Messages.Count(m => m.IsHighlighted) == 1, "Only one bubble is highlighted");
+        vm.FindNewerCommand.Execute(null);
+        Check(vm.SearchMatch?.Id == "find-226", "Step forward");
+        vm.FindText = "Morning from the trail.";
+        Wait(() => vm.FindCounter == "0/0" && vm.SearchMatch == null && !vm.CanStep, "Other channels are excluded");
+        KeyStroke(Key.Escape);
+        ChatNavigationChecks.Paint(window);
+        var after = FirstVisible();
+        Check(!vm.Finding && before.Id == after.Id && Math.Abs(before.Y - after.Y) <= 2 && vm.Draft == "unsent draft",
+            $"Escape restores draft and position {before} to {after}");
+        vm.OpenFind();
+        vm.FindText = "literal";
+        main.Chats.OpenByKeyForce("ch:2");
+        pump(400);
+        Check(!vm.Finding && vm.SearchMatch == null && main.Chats.Active is { Finding: false, SearchMatch: null },
+            "Changing channels cancels pending search");
+
+        var db = AppHost.Core.Db;
+        db.UpsertContact(new() { RadioId = "demo", Id = "find-contact", Name = "Wind", PublicKey = [0x65, ..new byte[31]] });
+        db.SaveMessage(new() { RadioId = "demo", ContactId = "find-contact", Id = "find-dm", Text = "private sample" });
+        db.UpsertRemoteSession(new() { Id = "find-room", RadioId = "demo", IsRoom = true, Name = "Lake", PublicKey = [0x71, ..new byte[31]] });
+        db.SaveRoomMessage(new() { Id = "find-post", SessionId = "find-room", AuthorName = "Cloud", Text = "private sample" });
+        Check(db.FindInConversation("demo", "dm:find-contact", "PRIVATE").Single().Id == "find-dm" &&
+            db.FindInConversation("demo", "room:find-room", "cloud").Single().Id == "find-post" &&
+            db.FindInConversation("other", "room:find-room", "cloud").Count == 0 &&
+            db.FindInConversation("other", "dm:find-contact", "private").Count == 0, "DM and room search respect the active identity");
+
+        var sent = new MessageRecord { Timestamp = stamp, ChannelIndex = 0, Direction = (int)MessageDirection.Outgoing,
+            Status = (int)MessageStatus.Sent };
+        bool Eligible(int seconds) => ConversationViewModel.EligibleForRepeatPrompt(sent, stamp + seconds);
+        Check(!Eligible(11) && Eligible(12) && !Eligible(120), "Limited, delayed channel repeat prompt");
+        sent.HeardRepeats = 1;
+        Check(!Eligible(20), "A late echo clears the prompt");
+        sent.HeardRepeats = 0;
+        sent.SendCount = 2;
+        Check(!Eligible(20), "No second prompt after manual resend");
+        sent.SendCount = 1;
+        sent.ChannelIndex = null;
+        Check(!Eligible(20), "No prompt for DMs");
+        sent.ChannelIndex = 0;
+        sent.Direction = (int)MessageDirection.Incoming;
+        Check(!Eligible(20), "No prompt on received messages");
+        sent.Direction = (int)MessageDirection.Outgoing;
+        sent.Status = (int)MessageStatus.Failed;
+        Check(!Eligible(20), "Failed sends keep their separate retry action");
+        Check(ConversationView.CompletedSwipe(new(72, 5)) && ConversationView.CompletedSwipe(new(-80, 4)) &&
+            !ConversationView.CompletedSwipe(new(25, 3)) && !ConversationView.CompletedSwipe(new(75, 67)) &&
+            !ConversationView.HorizontalTouch(new(8, 40)), "Horizontal swipes reject vertical scroll and accidental drags");
+    }
+}

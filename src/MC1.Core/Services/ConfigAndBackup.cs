@@ -48,6 +48,7 @@ public sealed class NodeConfigFile
 
     public sealed class ChannelConfig
     {
+        [JsonPropertyName("index")] public int? Index { get; set; }
         [JsonPropertyName("name")] public string Name { get; set; } = "";
         [JsonPropertyName("secret")] public string Secret { get; set; } = "";
     }
@@ -98,7 +99,7 @@ public sealed class NodeConfigService(MeshApp app)
         {
             var caps = await s.QueryDeviceAsync().ConfigureAwait(false);
             var (received, _) = await s.GetChannelsAsync(Enumerable.Range(0, caps.MaxChannels).Select(i => (byte)i).ToList()).ConfigureAwait(false);
-            cfg.Channels = received.Where(c => c.IsConfigured).Select(c => new NodeConfigFile.ChannelConfig { Name = c.Name, Secret = c.Secret.ToHex() }).ToList();
+            cfg.Channels = received.Where(c => c.IsConfigured).Select(c => new NodeConfigFile.ChannelConfig { Index = c.Index, Name = c.Name, Secret = c.Secret.ToHex() }).ToList();
         }
         if (sections.HasFlag(ConfigSections.Contacts))
         {
@@ -143,10 +144,10 @@ public sealed class NodeConfigService(MeshApp app)
             privateKey = Bytes.FromHex(pk);
             if (privateKey is not { Length: 64 }) throw new InvalidDataException(L.F("Invalid private key ({0} hex chars, expected 128)", pk.Length));
         }
-        var channels = new List<(string Name, byte[] Secret)>();
+        var channels = new List<(string Name, byte[] Secret, int? Index)>();
         if (sections.HasFlag(ConfigSections.Channels) && cfg.Channels is not null)
             foreach (var (c, i) in cfg.Channels.Select((c, i) => (c, i)))
-                channels.Add((c.Name, Bytes.FromHex(c.Secret) is { Length: 16 } sec ? sec : throw new InvalidDataException(L.F("Channel {0} has an invalid secret", i))));
+                channels.Add((c.Name, Bytes.FromHex(c.Secret) is { Length: 16 } sec ? sec : throw new InvalidDataException(L.F("Channel {0} has an invalid secret", i)), c.Index));
         var contacts = new List<MeshContact>();
         if (sections.HasFlag(ConfigSections.Contacts) && cfg.Contacts is not null)
         {
@@ -201,10 +202,10 @@ public sealed class NodeConfigService(MeshApp app)
             var existing = app.Channels.GetAll();
             var used = existing.Select(c => c.Idx).ToHashSet();
             var max = app.Capabilities?.MaxChannels ?? 8;
-            foreach (var (n, secret) in channels)
+            foreach (var (n, secret, preferred) in channels.DistinctBy(c => Convert.ToHexString(c.Secret)).OrderBy(c => c.Index is int i && i >= 0 && i < max && !used.Contains(i) ? 0 : 1))
             {
                 if (existing.Any(c => c.Secret.SequenceEquals(secret))) continue;
-                var slot = Enumerable.Range(0, max).FirstOrDefault(i => !used.Contains(i), -1);
+                var slot = RestoreSlots.Choose(preferred, used, max);
                 if (slot < 0) throw new InvalidOperationException(L.F("No empty channel slot available for \"{0}\"", n));
                 progress?.Report(L.F("Channel {0}", n));
                 await app.Channels.SetAsync(slot, n, secret).ConfigureAwait(false);
@@ -240,8 +241,12 @@ public sealed class NodeConfigService(MeshApp app)
         var type = Enum.IsDefined(typeof(ContactType), c.Type) ? (ContactType)c.Type : ContactType.Chat;
         // A shared backup or config file must never grant remote CLI on this radio (like the iPhone app).
         var flags = (ContactFlags)c.Flags & ~ContactFlags.RemoteCliAllowed;
+        var latitude = double.TryParse(c.Latitude, NumberStyles.Float, Inv, out var lat) ? lat : double.NaN;
+        var longitude = double.TryParse(c.Longitude, NumberStyles.Float, Inv, out var lon) ? lon : double.NaN;
+        if (!(latitude is >= -90 and <= 90 && longitude is >= -180 and <= 180))
+            latitude = longitude = 0;
         return new MeshContact(key, type, c.Type, flags, pathLen, path, c.Name,
-            DateTimeOffset.FromUnixTimeSeconds(c.LastAdvert), ParseDouble(c.Latitude), ParseDouble(c.Longitude), DateTimeOffset.FromUnixTimeSeconds(c.LastModified));
+            DateTimeOffset.FromUnixTimeSeconds(c.LastAdvert), latitude, longitude, DateTimeOffset.FromUnixTimeSeconds(c.LastModified));
     }
 }
 
@@ -313,4 +318,11 @@ public sealed class BackupService(MeshApp app)
         }
         finally { try { Directory.Delete(tmp, true); } catch { /* ignore */ } }
     }
+}
+
+internal static class RestoreSlots
+{
+    public static int Choose(int? preferred, ISet<int> used, int capacity) =>
+        preferred is int slot && slot >= 0 && slot < capacity && !used.Contains(slot)
+            ? slot : Enumerable.Range(0, Math.Clamp(capacity, 0, 256)).FirstOrDefault(i => !used.Contains(i), -1);
 }

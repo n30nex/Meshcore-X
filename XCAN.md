@@ -1,8 +1,33 @@
-# MeshCore-XCAN 1.6.5
+# MeshCore-XCAN 1.7
 
 **Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64 · Android**
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.7
+
+- **Repeater watch** on Home shows the latest signal heard by your radio. Pick a repeater and optionally receive an alert when it returns after 30 quiet minutes. A quiet repeater may still be working.
+- **Find in chat** highlights matches in the current conversation. Use the search icon, Ctrl+F or ⌘F. On touchscreens swipe right to reply or left for details.
+- **Channel messages** can show **No repeat heard** after 12 seconds. A late echo clears the hint. Only you can choose to resend. A missing echo does not prove a message failed.
+- **Reception** groups Beacon stations by the recorded route. Pick a route to filter the map and timeline together. Show all clears the filter. Radio details distinguish direct signal from the last hop.
+- **Map → Coverage** adds relay traffic and a private Heard & Reach survey. Compare unique packets and repeats over 15 minutes, one hour, six hours or a day.
+- **Radio changes** preserve favourites, pinned chats, message history and drafts in your local profile. Restoring a backup previews available room and prefers original channel slots when available.
+
+### Measure a link
+
+Choose **Home → Repeater watch**. Passive monitoring uses the RX log. To check both directions, choose a two-way test and confirm one or three direct traces. This sends test traffic. Leave at least 15 seconds between probes. Stop cancels remaining tests. An unanswered trace may reflect interference or a busy repeater.
+
+Choose **Map → Coverage → Heard & Reach**. Enter a fixed position or choose the map centre while stationary. Start recording to mark your reception locations. On Android, you can choose precise foreground GPS instead. For a return measurement, run the two-way test on Home during a survey. A confirmed reply marks Reach. A timeout is recorded separately from an interruption. Restart recording after a disconnect.
+
+Survey samples stay in memory on this device and are excluded from backups. Clear them when finished. XCAN uses the survey position locally. A map provider can still see which tiles you view. Phone GPS stops when you leave the app. The stationary option works without phone location access.
+
+### Optional radio features
+
+**Radio → Advanced** offers a power limit for a manual channel retry. Set a limit appropriate to your equipment and location. An explicit retry can raise the power by up to 3 dB after confirmation. The option resets on disconnect. The new power remains on the radio until you change it. The app does not estimate external amplifier or antenna gain.
+
+On a **Wio L1 with compatible Digitaino firmware**, select **Check Wio L1 alerts** to inspect the radio before copying rules. Sync is manual. The device uses all alerts by default with up to 16 channel and 16 contact exceptions. The app checks the rules after writing. App-wide settings and quiet hours stay local. Stock firmware does not need an update to use the rest of XCAN.
+
+These additions were inspired by [DigitainoMesh](https://github.com/digitaino/DigitainoMesh) and built for XCAN’s shared interface.
 
 ## What's new in 1.6.5
 
@@ -34,7 +59,7 @@ On **Android**, follow the [Android setup guide](src/MC1.Android/README.md) for 
 
 On **Mac and Linux**, follow the [installation guide](packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.5-xcan.1). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/1.7). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.

@@ -29,6 +29,8 @@
         <TextBlock Text="{l:T 'Added to this PC now'}" FontWeight="SemiBold" Margin="0,8,0,0" />
         <CheckBox Content="{Binding MessagesLabel}" IsChecked="{Binding Messages}" IsEnabled="{Binding HasMessages}" />
         <CheckBox Content="{Binding ContactsLabel}" IsChecked="{Binding Contacts}" IsEnabled="{Binding HasContacts}" />
+        <TextBlock Text="{Binding ContactPreview}" Classes="hint" IsVisible="{Binding Contacts}"
+                   TextWrapping="Wrap" Margin="28,0,4,6"/>
         <CheckBox Content="{Binding ChannelsLabel}" IsChecked="{Binding Channels}" IsEnabled="{Binding HasChannels}" />
         <CheckBox Content="{Binding PathsLabel}" IsChecked="{Binding Paths}" IsEnabled="{Binding HasPaths}" />
         <CheckBox Content="{l:T 'App settings'}" IsChecked="{Binding AppSettings}" IsEnabled="{Binding HasAppSettings}" />

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7
+
+- **Repeater watch** on Home shows the latest signal heard by your radio. Pick a repeater and optionally receive an alert when it returns after 30 quiet minutes. A quiet repeater may still be working.
+- **Find in chat** highlights matches in the current conversation. Use the search icon, Ctrl+F or ⌘F. On touchscreens swipe right to reply or left for details.
+- **Channel messages** can show **No repeat heard** after 12 seconds. A late echo clears the hint. Only you can choose to resend. A missing echo does not prove a message failed.
+- **Reception** groups Beacon stations by the recorded route. Pick a route to filter the map and timeline together. Show all clears the filter. Radio details distinguish direct signal from the last hop.
+- **Map → Coverage** adds relay traffic and a private Heard & Reach survey. Compare unique packets and repeats over 15 minutes, one hour, six hours or a day.
+- **Radio changes** preserve favourites, pinned chats, message history and drafts in your local profile. Restoring a backup previews available room and prefers original channel slots when available.
+- **Advanced radio tools** include a confirmed, bounded power step on a manual retry and opt-in device alert sync on compatible Wio L1 firmware.
+
 ## 1.6.5-xcan.1
 
 - CartoMini brings public packet trails, route history, saved regional views and an optional animated background to desktop and Android.

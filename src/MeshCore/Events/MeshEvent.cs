@@ -66,6 +66,8 @@ public abstract record MeshEvent
     public sealed record Signature(byte[] Data) : MeshEvent;
     public sealed record Disabled(string Reason) : MeshEvent;
     public sealed record RawData(RawDataInfo Info) : MeshEvent;
+    public sealed record DeviceRuleValue(byte Id, byte[] Data) : MeshEvent;
+    public sealed record DeviceRuleSlots(byte[] Ids) : MeshEvent;
     public sealed record LogData(LogDataInfo Info) : MeshEvent;
     public sealed record RxLogData(ParsedRxLogData Info) : MeshEvent;
     public sealed record ControlData(ControlDataInfo Info) : MeshEvent;

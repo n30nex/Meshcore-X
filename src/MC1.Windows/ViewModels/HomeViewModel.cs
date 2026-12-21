@@ -13,6 +13,7 @@ public sealed record HomeHour(int Count, double Height, string Description);
 public sealed partial class HomeViewModel : ViewModelBase
 {
     public MainWindowViewModel Main { get; }
+    public RepeaterWatchViewModel Watch { get; } = new();
     public MapRegionFeed Regional => Main.Map.Regional;
     private readonly MapActivityFeed _feed;
     private string? _displayedRadio;
@@ -46,6 +47,7 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     public void Activate(bool resuming = false)
     {
+        Watch.Activate();
         OnPropertyChanged(nameof(Metric));
         Main.Chats.ItemsUpdated -= RefreshChats;
         Main.Chats.ItemsUpdated += RefreshChats;
@@ -61,6 +63,7 @@ public sealed partial class HomeViewModel : ViewModelBase
     public void Deactivate()
     {
         Main.Chats.ItemsUpdated -= RefreshChats;
+        Watch.Deactivate();
         _feed.Stop();
         Regional.Stop();
     }
@@ -97,6 +100,7 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     private void Update(MapSnapshot? data, string notice)
     {
+        Watch.Update(data);
         _displayedRadio = data?.Radio;
         if (data is null)
         {

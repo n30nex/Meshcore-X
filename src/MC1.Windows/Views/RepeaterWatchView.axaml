@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.RepeaterWatchView" x:DataType="vm:RepeaterWatchViewModel">
+  <StackPanel Spacing="5">
+    <Button Classes="homeRow" Command="{Binding ToggleCommand}" IsEnabled="{Binding !Testing}"
+            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="44">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
+        <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center" Height="23"
+                    AutomationProperties.Name="{Binding SignalText}">
+          <Border VerticalAlignment="Bottom" Width="5" Height="6" CornerRadius="2" Background="{DynamicResource App.Local}" Opacity="{Binding Bar1}"/>
+          <Border VerticalAlignment="Bottom" Width="5" Height="11" CornerRadius="2" Background="{DynamicResource App.Local}" Opacity="{Binding Bar2}"/>
+          <Border VerticalAlignment="Bottom" Width="5" Height="17" CornerRadius="2" Background="{DynamicResource App.Local}" Opacity="{Binding Bar3}"/>
+          <Border VerticalAlignment="Bottom" Width="5" Height="23" CornerRadius="2" Background="{DynamicResource App.Local}" Opacity="{Binding Bar4}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="h3" Text="Repeater watch"/>
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Classes="caption" Text="{Binding LastHeard}" IsVisible="{Binding Watching}" TextWrapping="Wrap"/>
+          <TextBlock Classes="caption" Text="{Binding SignalText}" IsVisible="{Binding Watching}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <PathIcon Grid.Column="2" Classes="small" Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !Expanded}"/>
+        <PathIcon Grid.Column="2" Classes="small" Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding Expanded}"/>
+      </Grid>
+    </Button>
+    <StackPanel IsVisible="{Binding Expanded}" Spacing="6">
+      <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Watching}" IsEnabled="{Binding !Testing}">
+        <Button Classes="link" MinHeight="44" VerticalContentAlignment="Center" Content="Change" Command="{Binding ChangeCommand}"/>
+        <Button Grid.Column="1" Classes="link" MinHeight="44" VerticalContentAlignment="Center" Content="Stop watching" Command="{Binding ClearCommand}"/>
+      </Grid>
+      <StackPanel IsVisible="{Binding Choosing}" Spacing="3">
+        <TextBox Text="{Binding Filter, Mode=TwoWay}" Watermark="Search by name or key" AutomationProperties.Name="Find a local repeater"/>
+        <TextBlock Classes="caption" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
+        <ItemsControl ItemsSource="{Binding Choices}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WatchChoice">
+              <Button Classes="homeRow" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Command="{Binding $parent[UserControl].((vm:RepeaterWatchViewModel)DataContext).SelectCommand}" CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Station.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding ShortKey}" Classes="caption"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Heard}" VerticalAlignment="Center"/>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <StackPanel IsVisible="{Binding !Choosing}" Spacing="5">
+        <CheckBox IsChecked="{Binding AlertOnReturn, Mode=OneWay}" Command="{Binding ToggleAlertsCommand}" MinHeight="42">
+          <TextBlock Text="Alert when heard again" TextWrapping="Wrap"/>
+        </CheckBox>
+        <TextBlock Classes="caption" Text="Bars fade after 30 minutes of quiet. The repeater may still be online." TextWrapping="Wrap"/>
+        <Border Background="{DynamicResource Glass.Field}" Padding="12,9" CornerRadius="14" Margin="0,4,0,2">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h3" Text="Two-way test"/>
+            <TextBlock Classes="caption" Text="Send one direct trace to measure signal both ways." TextWrapping="Wrap" IsVisible="{Binding !ThreeProbes}"/>
+            <TextBlock Classes="caption" Text="Send three direct traces at least 15 seconds apart." TextWrapping="Wrap" IsVisible="{Binding ThreeProbes}"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding !Testing}">
+              <CheckBox IsChecked="{Binding ThreeProbes, Mode=TwoWay}" MinHeight="44">
+                <TextBlock Text="3 traces" TextWrapping="Wrap"/>
+              </CheckBox>
+              <Button Grid.Column="1" Content="Start" Command="{Binding StartCommand}" IsEnabled="{Binding Ready}" MinHeight="44" MinWidth="78" HorizontalContentAlignment="Center"/>
+            </Grid>
+            <Button Content="Stop" IsVisible="{Binding Testing}" Command="{Binding StopCommand}" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+            <TextBlock Classes="caption" Text="Connect your radio to start." TextWrapping="Wrap" IsVisible="{Binding !Ready}"/>
+            <TextBlock Text="{Binding TestStatus}" IsVisible="{Binding TestStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Result}" IsVisible="{Binding Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Classes="caption" Text="{Binding Previous}" IsVisible="{Binding Previous, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

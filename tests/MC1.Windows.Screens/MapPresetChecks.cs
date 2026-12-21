@@ -13,6 +13,8 @@ internal static class MapPresetChecks
         check(map.IsLive && !map.MixedLayers && map.ShowLive && map.HeatPoints.Count == 0,
             "Live clears the heatmap");
         map.SelectPresetCommand.Execute(MapPreset.Paths);
+        if (!map.HasRecentRoute)
+            Console.WriteLine($"Paths state: preset={map.Preset} selected={map.SelectedRoute != null} choices={map.RouteChoices.Count} live={map.ShowLive} heat={map.ShowHeat} loading={map.ActivitySummary.StartsWith("Loading")}");
         check(map.IsPaths && !map.MixedLayers && map.ShowRecentPaths && map.HasRecentRoute &&
             map.SelectedRoute != null && !map.ShowLive && !map.ShowHeat, "Paths selects one recent route");
         foreach (var route in map.RouteChoices.Take(2))

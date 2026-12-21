@@ -69,7 +69,7 @@ AppBuilder.Configure<App>()
 
 void Pump(int ms)
 {
-    if (only is ["workspace"] or ["android-shell"] or ["chat-navigation"] or ["carto"])
+    if (only is ["workspace"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["carto"])
     {
         // Run the dispatcher including timers used by the live feed and local RX matcher.
         using var timeout = new CancellationTokenSource(ms);
@@ -103,7 +103,7 @@ AppHost.ApplyTheme(theme);
 AppHost.Widget = new PreviewWidget();
 core.Settings.Update(s => { s.ShowLinkPreviews = false; s.ShowInlineImages = false; });
 WorkspaceAccent.Attach(core.Settings);
-var workspaceCheck = only is ["workspace"] or ["android-shell"] or ["chat-navigation"] or ["repeater"] or ["carto"];
+var workspaceCheck = only is ["workspace"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["repeater"] or ["carto"];
 if (workspaceCheck)
 {
     TileService.Instance.OfflineOnly = true;
@@ -176,6 +176,7 @@ if (workspaceCheck)
     try
     {
         if (only is ["carto"]) CartoChecks.Run(win, vm, Pump, Shot);
+        else if (only is ["chat-features"]) ChatFeatureChecks.Run(win, vm, Pump);
         else if (only is ["chat-navigation"]) ChatNavigationChecks.Run(win, vm, Pump);
         else WorkspaceChecks.Run(win, vm, Pump, Shot);
     }

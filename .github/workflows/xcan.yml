@@ -37,6 +37,8 @@ jobs:
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark workspace
       - name: Check CartoMini and expanded route controls
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/carto" Dark carto
+      - name: Verify in-chat search, swipe behaviour and late echo handling
+        run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/xcan-features" Dark chat-features
       - name: Check long chat navigation and responsive repeater management
         run: |
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/chats" Dark chat-navigation
