@@ -74,6 +74,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     /// <summary>How many times a received channel message was heard (chip with the ear, like iOS).</summary>
     [ObservableProperty] private int _heardCount;
     [ObservableProperty] private bool _isHighlighted;
+    [ObservableProperty] private bool _noRepeat;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ReceiverLabel)), NotifyPropertyChangedFor(nameof(ShowReceptionBadge))]
     private ReceptionBadge _receptionBadge = ReceptionBadge.Checking;
     public bool ShowReceptionBadge => Conversation.IsBeaconChannel && ReceiverLabel != null;

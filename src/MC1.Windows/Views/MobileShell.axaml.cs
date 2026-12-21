@@ -63,6 +63,7 @@ public partial class MobileShell : UserControl
         else if (vm.SelectedNav.Page == Page.Chats && vm.Chats.Active is { } chat)
         {
             if (chat.InspectionOpen) chat.CloseInspectionCommand.Execute(null);
+            else if (chat.Finding) chat.CloseFind();
             else vm.Chats.CloseActive();
         }
         else if (vm.SelectedNav.Page == Page.Contacts && vm.Contacts.Detail != null)

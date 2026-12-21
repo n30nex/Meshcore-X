@@ -143,7 +143,7 @@
       <Setter Property="Margin" Value="0,3,0,0"/>
       <Setter Property="Grid.Row" Value="2"/>
     </Style>
-    <Style Selector="Border.delivery:not(.outgoing), Border.delivery:not(.failed):not(.pending):not(.advanced)">
+    <Style Selector="Border.delivery:not(.outgoing), Border.delivery:not(.failed):not(.pending):not(.advanced):not(.unheard)">
       <Setter Property="IsVisible" Value="False"/>
     </Style>
     <Style Selector="TextBlock.sender, TextBlock.chatName">
@@ -200,7 +200,7 @@
     </Panel>
 
   <DockPanel x:Name="ThreadDock">
-    <Border DockPanel.Dock="Top" x:Name="ThreadHeader" Classes="glassChrome chathead" Padding="8,5" Margin="0,0,0,3">
+    <Border DockPanel.Dock="Top" x:Name="ThreadHeader" IsVisible="{Binding !Finding}" Classes="glassChrome chathead" Padding="8,5" Margin="0,0,0,3">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Button x:Name="BackToChats" Classes="icon" IsVisible="{Binding $parent[views:ChatsView].IsNarrow}"
                 Click="BackToChats_OnClick" ToolTip.Tip="Back to chats (Esc)" AutomationProperties.Name="Back to chats">
@@ -227,6 +227,9 @@
           <Button Classes="icon" IsVisible="{Binding IsBeaconChannel}" IsEnabled="{Binding !BeaconBusy}"
                   ToolTip.Tip="{Binding BeaconStatus}" AutomationProperties.Name="Refresh Beacon" Command="{Binding RefreshBeaconCommand}">
             <PathIcon Data="{StaticResource Icon.XcanRefresh}" Foreground="{DynamicResource App.Beacon}" />
+          </Button>
+          <Button Classes="icon" Command="{Binding OpenFindCommand}" ToolTip.Tip="{l:T 'Find in chat'}" AutomationProperties.Name="{l:T 'Find in chat'}">
+            <PathIcon Data="{StaticResource Icon.Magnify}" Foreground="{DynamicResource Glass.Ink}" />
           </Button>
           <Button x:Name="MoreButton" Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}" Background="{DynamicResource Glass.Field}">
             <PathIcon Data="{StaticResource Icon.DotsHorizontal}" Foreground="{DynamicResource Glass.Ink}" />
@@ -256,6 +259,28 @@
             </Button.Flyout>
           </Button>
         </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Classes="glassChrome chathead" IsVisible="{Binding Finding}" Margin="0,0,0,3" Padding="4,2">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+        <TextBox x:Name="FindBox" Text="{Binding FindText, Mode=TwoWay}" Watermark="{l:T 'Find in chat'}"
+                 MinWidth="0" MaxLength="256" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Find in chat'}"
+                 ToolTip.Tip="Search message text and sender names in the latest 5,000 messages" />
+        <TextBlock Grid.Column="1" Text="{Binding FindCounter}" FontSize="12" VerticalAlignment="Center" Margin="5,0,2,0"
+                   ToolTip.Tip="Position among matching messages, oldest to newest" />
+        <Button Grid.Column="2" Classes="icon" Command="{Binding FindOlderCommand}" IsEnabled="{Binding CanStep}"
+                ToolTip.Tip="{l:T 'Older match'}" AutomationProperties.Name="{l:T 'Older match'}">
+          <PathIcon Data="{StaticResource Icon.ChevronUp}" />
+        </Button>
+        <Button Grid.Column="3" Classes="icon" Command="{Binding FindNewerCommand}" IsEnabled="{Binding CanStep}"
+                ToolTip.Tip="{l:T 'Newer match'}" AutomationProperties.Name="{l:T 'Newer match'}">
+          <PathIcon Data="{StaticResource Icon.ChevronDown}" />
+        </Button>
+        <Button Grid.Column="4" Classes="icon" Command="{Binding CloseFindCommand}"
+                ToolTip.Tip="{l:T 'Close search'}" AutomationProperties.Name="{l:T 'Close search'}">
+          <PathIcon Data="{StaticResource Icon.Close}" />
+        </Button>
       </Grid>
     </Border>
 
@@ -613,10 +638,14 @@
                       </ItemsControl>
                       <!-- Delivery status -->
                       <Border Grid.Row="4" Grid.ColumnSpan="2" Classes="underpill delivery" Classes.failed="{Binding IsFailed}" Classes.pending="{Binding IsPending}"
-                              Classes.outgoing="{Binding IsOutgoing}" Classes.advanced="{Binding Conversation.AdvancedMode}"
+                              Classes.outgoing="{Binding IsOutgoing}" Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.unheard="{Binding NoRepeat}"
                               HorizontalAlignment="Right" Margin="0,4,6,2" CornerRadius="8">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock Text="{Binding StatusText}" Classes="tertiary" Classes.error="{Binding IsFailed}" />
+                          <TextBlock Text="{Binding StatusText}" Classes="tertiary" Classes.error="{Binding IsFailed}" IsVisible="{Binding !NoRepeat}" />
+                          <TextBlock Text="{l:T 'No repeat heard'}" Classes="tertiary" VerticalAlignment="Center" IsVisible="{Binding NoRepeat}"
+                                     ToolTip.Tip="Your radio heard no repeat. Others may still have received the message." />
+                          <Button Classes="link" Content="{l:T 'Send again'}" FontSize="12" IsVisible="{Binding NoRepeat}"
+                                  Command="{Binding Conversation.ResendUnheardCommand}" CommandParameter="{Binding}" />
                           <Button Classes="link" Content="{l:T 'Retry'}" FontSize="12" IsVisible="{Binding IsFailed}"
                                   Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" />
                         </StackPanel>

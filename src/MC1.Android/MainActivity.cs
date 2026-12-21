@@ -6,6 +6,7 @@ using Android.Views;
 using System.Reflection;
 using Avalonia.Android;
 using MC1.Windows;
+using MC1.Windows.Services;
 using Xcan.Mobile.Bluetooth;
 using Permission = Android.Content.PM.Permission;
 using Permissions = Android.Manifest.Permission;
@@ -27,12 +28,14 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     private const int AlertsRequest = 703;
     private const string Asked = "askedForMessageAlerts";
     private bool _resumed;
+    private SurveyGps? _surveyGps;
     private TaskCompletionSource<bool>? _permission;
     private static MainActivity? _current;
 
     protected override void OnCreate(Bundle? state)
     {
         _current = this;
+        SurveyLocation.Phone = _surveyGps = new SurveyGps(this);
         // A notification can create a fresh process. Resolve it only after the
         // saved radio is available, before restoring the previously open chat.
         var token = state == null ? Intent?.Action : null;
@@ -124,6 +127,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grants)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grants);
+        if (requestCode == SurveyGps.Request) { _surveyGps?.PermissionResult(); return; }
         if (requestCode == AlertsRequest)
         {
             if (grants.Length == 0 || grants[0] != Permission.Granted)
@@ -141,6 +145,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     {
         base.OnResume();
         _resumed = true;
+        _surveyGps?.Visibility(true);
         RadioService.OnVisibilityChanged(true);
         if (Avalonia.Application.Current is App app) app.SetMobileForeground(true);
     }
@@ -155,6 +160,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     protected override void OnPause()
     {
         _resumed = false;
+        _surveyGps?.Visibility(false);
         RadioService.OnVisibilityChanged(false);
         if (Avalonia.Application.Current is App app) app.SetMobileForeground(false);
         base.OnPause();
@@ -162,6 +168,8 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
 
     protected override void OnDestroy()
     {
+        _surveyGps?.Stop();
+        if (SurveyLocation.Phone == _surveyGps) SurveyLocation.Phone = null;
         _permission?.TrySetResult(false);
         _permission = null;
         if (_current == this)

@@ -26,6 +26,7 @@ public partial class ConversationView : UserControl
     public ConversationView()
     {
         InitializeComponent();
+        InitializeChatInput();
         _clock.Tick += (_, _) =>
         {
             if (_vm == null || !IsEffectivelyVisible) return;
@@ -41,6 +42,7 @@ public partial class ConversationView : UserControl
         DetachedFromVisualTree += (_, _) =>
         {
             _clock.Stop();
+            ResetTouch();
             if (_vm != null)
             {
                 _vm.LeavingChat -= RememberPosition;
@@ -208,6 +210,7 @@ public partial class ConversationView : UserControl
             _vm.RevealRequested -= Reveal;
             _vm.PropertyChanged -= OnVmPropertyChanged;
         }
+        ResetTouch();
         _vm = DataContext as ConversationViewModel;
         _newMessages = 0;
         _anchor = null;
@@ -258,6 +261,7 @@ public partial class ConversationView : UserControl
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs pe)
     {
+        if (pe.PropertyName == nameof(ConversationViewModel.Finding)) ToggleFindBar();
         if (pe.PropertyName == nameof(ConversationViewModel.Appearance)) ApplyAppearance();
         if (pe.PropertyName is nameof(ConversationViewModel.InspectedMessage) or nameof(ConversationViewModel.ReceptionPanelWidth))
             ArrangeInspector();
@@ -355,7 +359,7 @@ public partial class ConversationView : UserControl
 
     private void RememberPosition()
     {
-        if (_vm == null || _placingMessage || Scroller.Viewport.Height <= 0) return;
+        if (_vm == null || _placingMessage || Scroller.Viewport.Height <= 0 || _vm.Finding && !_savingFindOrigin) return;
         var selected = _vm.InspectedMessage;
         var depth = selected == null ? 0 : _vm.Messages.Count - _vm.Messages.IndexOf(selected);
         if (_stickToBottom)
@@ -573,6 +577,13 @@ public partial class ConversationView : UserControl
 
     private void OnMessagesAppended(bool outgoing, int arriving)
     {
+        if (_vm is { Finding: true, SearchMatch: not null } && !outgoing)
+        {
+            _stickToBottom = false;
+            _newMessages += arriving;
+            UpdateJump(Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y);
+            return;
+        }
         if (outgoing || _stickToBottom) ScrollToEnd();
         else
         {
@@ -593,7 +604,7 @@ public partial class ConversationView : UserControl
 
     internal void FocusComposer()
     {
-        if (Composer.IsEnabled && Composer.IsEffectivelyVisible)
+        if (_vm?.Finding != true && Composer.IsEnabled && Composer.IsEffectivelyVisible)
         {
             Composer.Focus();
             Composer.CaretIndex = Composer.Text?.Length ?? 0;
@@ -643,6 +654,7 @@ public partial class ConversationView : UserControl
 
     private void JumpButton_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        _vm?.CloseFind();
         _vm?.ClearSearchMatch();
         ScrollToEnd();
     }

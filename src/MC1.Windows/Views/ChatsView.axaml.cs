@@ -191,6 +191,7 @@ public partial class ChatsView : UserControl
     internal void BackToList()
     {
         if (!IsNarrow || _vm?.Active == null) return;
+        if (_vm.Active.Finding) { _vm.Active.CloseFind(); return; }
         if (_vm.Active.InspectionOpen)
         {
             _vm.Active.CloseInspectionCommand.Execute(null);
@@ -214,7 +215,22 @@ public partial class ChatsView : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || e.Key != Key.Escape) return;
+        if (e.Handled) return;
+        if (e.Key == Key.F && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta &&
+            _vm?.Active is { } active)
+        {
+            active.OpenFind();
+            this.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.FocusFind();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key != Key.Escape) return;
+        if (_vm?.Active is { Finding: true } searching)
+        {
+            searching.CloseFind();
+            e.Handled = true;
+            return;
+        }
         if (ChatSearch.IsKeyboardFocusWithin && !string.IsNullOrEmpty(_vm?.Search))
             ClearChatSearch(this, e);
         else if (_vm?.Active is { InspectionOpen: true } chat)

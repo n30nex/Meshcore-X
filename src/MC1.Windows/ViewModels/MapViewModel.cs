@@ -40,6 +40,7 @@ public sealed partial class MapViewModel : ViewModelBase
     {
         _main = main;
         _activity = new MapActivityFeed(messages: false, UpdateActivity);
+        InitializeSurvey();
         var s = Core.Settings.Current;
         _centerLatitude = s.MapLatitude;
         _centerLongitude = s.MapLongitude;
@@ -191,10 +192,13 @@ public sealed partial class MapViewModel : ViewModelBase
 
     private void Persist() => Core.Settings.Update(s =>
     {
-        s.MapLatitude = CenterLatitude;
-        s.MapLongitude = CenterLongitude;
-        s.MapZoom = Zoom;
-        s.MapViewportSaved = _viewportSaved;
+        if (!SurveyVisible)
+        {
+            s.MapLatitude = CenterLatitude;
+            s.MapLongitude = CenterLongitude;
+            s.MapZoom = Zoom;
+            s.MapViewportSaved = _viewportSaved;
+        }
         s.MapLayer = LayerId;
         s.MapShowChat = ShowChat;
         s.MapShowRepeaters = ShowRepeaters;
@@ -307,6 +311,7 @@ public sealed partial class MapViewModel : ViewModelBase
     partial void OnSelectedMarkerChanged(MapMarker? value)
     {
         HasSelection = value is not null;
+        SelectionIsSurvey = value?.Tag is CoverageNote { Private: true };
         SelIsContact = value?.Tag is ContactRecord;
         SelIsRepeater = value?.Tag is ContactRecord { ContactType: ContactType.Repeater } or RegionalRepeater;
         SelIsDiscovered = value?.Tag is DiscoveredNodeRecord;
@@ -320,6 +325,10 @@ public sealed partial class MapViewModel : ViewModelBase
         var distance = DistanceFromSelf(value.Latitude, value.Longitude);
         switch (value.Tag)
         {
+            case CoverageNote note:
+                SelType = note.Title;
+                SelDetail = note.Detail;
+                break;
             case RegionalRepeater regional:
                 SelType = $"Beacon · {Regional.Region}";
                 SelDetail = regional.Activity;

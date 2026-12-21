@@ -42,6 +42,13 @@ internal static class Reception15Checks
         refresh.ShowAllCommand.Execute(null);
         if (refresh.HasFocus || refresh.DisplayRows.Count != 5 || refresh.Timeline.Any(r => r.Highlighted))
             throw new InvalidOperationException("Show all should restore every local and Beacon path");
+        var path = refresh.Paths.First();
+        refresh.PickRouteCommand.Execute(path);
+        if (refresh.VisibleRoutes().Count != path.Arrivals.Count || refresh.DisplayRows.Any(r => r.Local))
+            throw new InvalidOperationException("Selecting a route must filter the map and timeline together");
+        original.RestoreState(refresh);
+        if (original.FocusedPath?.Key != path.Key || original.DisplayRows.Count != path.Arrivals.Count)
+            throw new InvalidOperationException("Reload lost the grouped path");
         original.ShowAllCommand.Execute(null);
         original.RadioDetails = false;
         original.ScrollOffset = 0;
@@ -64,6 +71,15 @@ internal static class Reception15Checks
         var first = new ReceptionRow("My radio", null, at.AddMilliseconds(70), "", [hill], "+70 ms") { Rssi = -99 };
         var best = new ReceptionRow("My radio", null, at.AddMilliseconds(170), "", [hill, park], "+170 ms") { Rssi = -72 };
         ReceptionRow[] rows = [remote, first, best];
+        var other = new ReceptionRow("Park", "park", at, "+5 dB", [hill], "");
+        var direct = new ReceptionRow("Lake", "lake", at, "+2 dB", [], "");
+        var paths = ReceptionPath.Group([remote, first, best, other, direct, remote]);
+        Check(paths.Length == 2 && paths[0].Stations == 1 && paths[1].Stations == 2 &&
+            paths[1].Arrivals.Count == 3, "Keep repeat arrivals, count each Beacon station once and exclude the local radio");
+        Check(direct.Signal.StartsWith("Direct") && other.Signal.StartsWith("Last hop"), "Mark the measured leg");
+        var ambiguous = new ReceptionHop("test", new BeaconHop("BB", "Hill", "ambiguous"));
+        var uncertain = new ReceptionRow("Park", "park", at, "", [ambiguous], "");
+        Check(ReceptionPath.Group([remote, uncertain]).Length == 2, "Never merge a hash collision into a confirmed route");
         ReceptionRow.RankSignals(rows);
         Check(best.SignalTag == "Strongest" && !remote.HasTag && !first.HasTag, "Signal levels belong to one receiver");
         var routes = rows.Select(r => new PropagationRoute(r.Receiver, r.At,

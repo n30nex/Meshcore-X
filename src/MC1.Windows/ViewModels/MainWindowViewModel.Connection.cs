@@ -16,7 +16,7 @@ public sealed partial class MainWindowViewModel
 #elif XCAN_PERFORMANCE_PREVIEW
     public string ProductCaption => "Performance Preview 5";
 #else
-    public string ProductCaption => "1.6.5";
+    public string ProductCaption => "1.7";
 #endif
 
     [ObservableProperty] private bool _connectionOpen;

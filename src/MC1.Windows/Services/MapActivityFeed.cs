@@ -51,6 +51,18 @@ internal sealed class MapActivityFeed(bool messages, Action<MapSnapshot?, string
     private int _ticks;
     private MeshApp Core => AppHost.Core;
 
+    private TimeSpan? _relayWindow;
+
+    public void SetRelayWindow(TimeSpan? interval)
+    {
+        if (_relayWindow == interval) return;
+        _relayWindow = interval;
+        if (!_clock.IsEnabled) return;
+        _reading?.Cancel();
+        _reading = null;
+        Refresh();
+    }
+
     public void Start()
     {
         if (_clock.IsEnabled) return;
@@ -119,11 +131,13 @@ internal sealed class MapActivityFeed(bool messages, Action<MapSnapshot?, string
         {
             var core = Core;
             var window = ActivityWindow.EndingAt(Time.Now(), TimeSpan.FromDays(1));
+            ActivityWindow? relayWindow = _relayWindow is { } interval
+                ? ActivityWindow.EndingAt(window.EndMs - 1, interval) : null;
             var lookup = core.Contacts.LookupPath();
             (double Lat, double Lon)? self = core.SelfInfo is { } s ? (s.Latitude, s.Longitude) : null;
             var data = await Task.Run(() =>
             {
-                var report = MapActivity.Read(core.Db, radio, window, cancellation: source.Token, includeLinks: false);
+                var report = MapActivity.Read(core.Db, radio, window, cancellation: source.Token, includeLinks: false, relayWindow: relayWindow);
                 source.Token.ThrowIfCancellationRequested();
                 var routes = MapLabTools.FromLog(core.Db.GetRecentFloodPaths(radio, window), lookup, self)
                     .Select(r => new MapRoute(r)).ToArray();

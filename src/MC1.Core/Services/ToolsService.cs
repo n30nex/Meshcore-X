@@ -9,7 +9,10 @@ namespace MC1.Core.Services;
 
 public sealed record TraceHopResult(byte[]? Hash, string Label, double Snr);
 
-public sealed record TraceRunResult(bool Success, IReadOnlyList<TraceHopResult> Hops, int RoundTripMs, string? Error, byte[] Path, int HashSize);
+public sealed record TraceRunResult(bool Success, IReadOnlyList<TraceHopResult> Hops, int RoundTripMs, string? Error, byte[] Path, int HashSize)
+{
+    public bool TimedOut { get; init; }
+}
 
 public sealed record DiscoveredNeighbour(byte[] PublicKey, ContactType Type, double SnrIn, double Snr, int Rssi, string? Name, DateTimeOffset HeardAt);
 
@@ -45,14 +48,19 @@ public sealed class ToolsService
     /// Sends one trace and waits for its reply. Cancelling <paramref name="ct"/>, or the radio disconnecting, throws
     /// <see cref="OperationCanceledException"/> — a stopped run is never reported as a radio timeout.
     /// </summary>
-    public async Task<TraceRunResult> RunTraceAsync(byte[] path, byte hashMode, CancellationToken ct = default)
+    public async Task<TraceRunResult> RunTraceAsync(byte[] path, byte hashMode, CancellationToken ct = default) =>
+        await RunTraceOnSessionAsync(_app.RequireSession(), path, hashMode, ct).ConfigureAwait(false);
+
+    // A confirmed operation must never migrate to a replacement radio during a reconnect.
+    internal async Task<TraceRunResult> RunTraceOnSessionAsync(MeshCoreSession session, byte[] path, byte hashMode, CancellationToken ct)
     {
-        var session = _app.RequireSession();
+        ct.ThrowIfCancellationRequested();
+        if (_app.Session != session) throw new OperationCanceledException();
         var hashSize = 1 << hashMode;
         var tag = (uint)Random.Shared.NextInt64(1, uint.MaxValue);
         var tcs = new TaskCompletionSource<TraceInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnEvent(MeshEvent e) { if (e is MeshEvent.TraceData t && t.Info.Tag == tag) tcs.TrySetResult(t.Info); }
-        void OnStatus() { if (!_app.IsConnected) tcs.TrySetCanceled(); }
+        void OnStatus() { if (!_app.IsConnected || _app.Session != session) tcs.TrySetCanceled(); }
         _app.RadioEvent += OnEvent;
         _app.StatusChanged += OnStatus;
         var started = DateTime.UtcNow;
@@ -65,7 +73,7 @@ public sealed class ToolsService
             var timeout = sent.SuggestedTimeoutMs == 0 ? 30 : Math.Clamp(sent.SuggestedTimeoutMs / 1000.0 * 1.2 + 8, 5, 60);
             var done = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(timeout), ct)).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            if (done != tcs.Task) return new TraceRunResult(false, [], 0, L.T("No response (timed out)"), path, hashSize);
+            if (done != tcs.Task) return new TraceRunResult(false, [], 0, L.T("No response (timed out)"), path, hashSize) { TimedOut = true };
             var info = await tcs.Task.ConfigureAwait(false);
             var rtt = (int)(DateTime.UtcNow - started).TotalMilliseconds;
             var lookup = _app.Contacts.LookupPath();

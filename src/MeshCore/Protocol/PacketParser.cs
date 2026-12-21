@@ -64,6 +64,11 @@ public static class PacketParser
                 ResponseCode.Disabled => new MeshEvent.Disabled("private_key_export_disabled"),
                 ResponseCode.SelfInfo => Parsers.ParseSelfInfo(p),
                 ResponseCode.DeviceInfo => Parsers.ParseDeviceInfo(p),
+                ResponseCode.DeviceRuleSlots => p.Length >= 1 && p.Length == 1 + 3 * p[0]
+                    ? new MeshEvent.DeviceRuleSlots(Enumerable.Range(0, p[0]).Select(i => p[1 + 3 * i]).ToArray())
+                    : Fail(p, "Invalid slot list"),
+                ResponseCode.DeviceRuleValue => p.Length >= 3 && p.Length == 3 + p[1] + 256 * p[2]
+                    ? new MeshEvent.DeviceRuleValue(p[0], p.From(3)) : Fail(p, "Invalid device rule frame"),
                 ResponseCode.PrivateKey => p.Length >= PacketSize.PrivateKeyMinimum
                     ? new MeshEvent.PrivateKey(p.Prefix(PacketSize.PrivateKeyMinimum))
                     : Fail(p, $"PrivateKey response too short: {p.Length} < {PacketSize.PrivateKeyMinimum}"),
