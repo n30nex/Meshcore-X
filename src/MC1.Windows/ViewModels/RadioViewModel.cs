@@ -176,7 +176,8 @@ public sealed partial class RadioViewModel : ViewModelBase
         }
         CanReviewClock = core.CanRepairClock;
         ClockNotice = !core.IsReady ? null : core.ClockRepairStatus ??
-            (core.IsRadioClockAhead ? core.ClockReading?.Message : null);
+            (CanReviewClock ? L.F("Clock {0} ahead. Review the fix in Radio.", core.ClockReading!.AheadBy) :
+                core.IsRadioClockAhead ? core.ClockReading?.Message : null);
         if (core.IsReady && core.ClockRepairStatus is not null) ClockProgress = null;
     }
 
@@ -638,21 +639,19 @@ public sealed partial class RadioViewModel : ViewModelBase
             var plan = await Core.ReviewClockRepairAsync();
             ClockProgress = null;
             var detail = plan.Affected == 0
-                ? L.T("No contact dates need changing. Restart the radio and check its clock again?")
+                ? L.F("Restart once, reconnect and verify the clock and {0} contacts? Reception will pause briefly. No contact dates will be edited.", plan.Total)
                 : !OperatingSystem.IsWindows()
                     ? L.F("Check your computer’s clock. Save a local copy of {0} contacts, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected)
                     : L.F("Check that Windows shows the right time. Save a copy of {0} contacts on this PC, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected);
             if (!await AppHost.Dialogs.Confirm(L.F("Fix the clock on {0}?", plan.Name), detail,
-                plan.Affected == 0 ? L.T("Restart") : L.T("Fix and restart"))) return;
+                plan.Affected == 0 ? L.T("Restart and sync") : L.T("Fix and restart"))) return;
             ClockProgress = L.T("Verifying radio and contacts…");
             var progress = new Progress<int>(n =>
             {
                 if (ClockWork) ClockProgress = L.F("Verified {0} of {1} corrections", n, plan.Affected);
             });
             await Core.RepairClockAsync(plan, progress);
-            ClockProgress = Core.Settings.Current.AutoReconnect
-                ? L.T("Restart requested. Waiting for the radio…")
-                : L.T("Restart requested. Reconnect to verify the clock.");
+            ClockProgress = L.T("Restart requested. Waiting to reconnect and verify…");
         }
         catch (Exception ex)
         {
@@ -665,6 +664,11 @@ public sealed partial class RadioViewModel : ViewModelBase
     [RelayCommand]
     private async Task SyncClock()
     {
+        if (Core.CanRepairClock)
+        {
+            await ReviewClock();
+            return;
+        }
         RadioClockResult? result = null;
         await Run(async () => { result = await Core.Device.SyncClockAsync(); }, L.T("Clock"));
         if (result is null) return;

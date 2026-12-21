@@ -33,14 +33,38 @@ public sealed partial class MeshApp
     public RadioClockResult? ClockReading { get; private set; }
     public bool IsRadioClockAhead => ClockReading?.OffsetSeconds > RadioClock.ToleranceSeconds;
     public string? ClockRepairStatus { get; private set; }
+    // Only the session carrying the confirmed restart may initiate recovery.
+    // Keep the verification data until we have read the same companion again.
     private sealed record ClockCheckpoint(string RadioId, HashSet<string> Keys, ConnectionTarget? Target);
+    private MeshCoreSession? _restartingForClock;
+    private long _restartRequestedAt;
+
+    private bool AwaitingClockRestart(MeshCoreSession session) =>
+        ReferenceEquals(Volatile.Read(ref _restartingForClock), session) &&
+        Stopwatch.GetElapsedTime(_restartRequestedAt) < TimeSpan.FromSeconds(30) &&
+        ClockRepairPending && _clockCheckpoint?.Target == CurrentTarget;
     private ClockCheckpoint? _clockCheckpoint;
     private bool ClockRepairPending => _clockCheckpoint is { } check && check.RadioId == RadioId;
 
-    // Only this firmware's optional last_mod field, startup clock source and reboot flush have
-    // been verified. Other companions retain regular forward-only sync.
+    // Both verified builds boot from the newest contact time + 1 second.
+    // The buzzer build is eligible only for restart without contact edits.
+    private const string BuzzerFirmware = "v1.19.0-a292187-bz";
     private static bool SupportsClockRepair(DeviceCapabilities? caps) =>
-        caps is { Model: "Seeed Tracker T1000-E", FirmwareVersion: 14, Version: "v1.19.0-a292187" };
+        caps is { Model: "Seeed Tracker T1000-E", FirmwareVersion: 14,
+            Version: "v1.19.0-a292187" or BuzzerFirmware };
+
+    private const int SmallLeadSeconds = 60;
+    private bool RestartOnly => Capabilities?.Version == BuzzerFirmware || ClockReading?.OffsetSeconds <= SmallLeadSeconds;
+
+    private static void RequirePastBootTime(ContactFetchResult data)
+    {
+        // Even a contact inside the usual ±5s tolerance can leave the rebooted
+        // clock ahead. Wait for a quiet interval instead of rewriting its date.
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (data.Contacts.Any(c => c.LastModified.ToUnixTimeSeconds() >= now))
+            throw new InvalidOperationException(L.T("A recent contact would move the clock ahead again. Wait for its timestamp to pass and review again."));
+    }
+
     public bool CanRepairClock => IsReady && IsRadioClockAhead && SupportsClockRepair(Capabilities)
         && SyncFailedAt == null && !IsInitialSyncRunning && RadioId is { } id && !PendingConfig.ProtectsContacts(id);
 
@@ -91,6 +115,7 @@ public sealed partial class MeshApp
             var data = await session.GetContactsAsync(ct: ct).ConfigureAwait(false);
             CheckRepairTarget(session, id, ct);
             var future = FutureKeys(data, DateTimeOffset.UtcNow);
+            if (RestartOnly) RequirePastBootTime(data);
             return new ClockRepairPlan(session, id, session.SelfInfo!.Name, data.Contacts, future);
         }, ct);
     }
@@ -118,7 +143,12 @@ public sealed partial class MeshApp
                 pcSeconds > uint.MaxValue)
                 throw new InvalidOperationException(L.T("The clock changed. Use normal sync first."));
             CheckRepairTarget(session, id, ct);
-            if (plan.Affected > 0) SaveClockContacts(data.Contacts);
+            if (plan.Affected > 0)
+            {
+                if (RestartOnly || offset <= SmallLeadSeconds)
+                    throw new InvalidOperationException(L.T("Clock changed. Review again without editing contacts."));
+                SaveClockContacts(data.Contacts);
+            }
             // Invalidate before the first command so a lost link or interrupted batch cannot
             // leave an old future cursor in charge of the next sync.
             Db.SetContactWatermark(id, 0);
@@ -153,10 +183,25 @@ public sealed partial class MeshApp
                 after.Contacts.Any(c => stamps.TryGetValue(c.Id, out var expected) && c.LastModified != expected))
                 throw new InvalidOperationException(L.T("Contacts changed during repair. Check the clock again. No restart was requested."));
             await VerifyIdentityAsync(session, id, ct).ConfigureAwait(false);
+            if (plan.Affected == 0)
+            {
+                RequirePastBootTime(after);
+                var live = await session.GetTimeAsync(ct).ConfigureAwait(false);
+                CheckRepairTarget(session, id, ct);
+                if (live.ToUnixTimeSeconds() - DateTimeOffset.UtcNow.ToUnixTimeSeconds() <= RadioClock.ToleranceSeconds)
+                    throw new InvalidOperationException(L.T("The clock changed. Check again before restarting."));
+            }
             // The official reboot command flushes pending contact writes first. No identity
             // operation, deletion, reset or automatic retry belongs in this flow.
             _clockCheckpoint = new(id, plan.Keys, CurrentTarget);
-            await session.RebootAsync(ct).ConfigureAwait(false);
+            _restartRequestedAt = Stopwatch.GetTimestamp();
+            Volatile.Write(ref _restartingForClock, session);
+            try { await session.RebootAsync(ct).ConfigureAwait(false); }
+            catch
+            {
+                Interlocked.CompareExchange(ref _restartingForClock, null, session);
+                throw;
+            }
             return true;
         }, ct).ConfigureAwait(false);
     }

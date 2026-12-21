@@ -26,7 +26,7 @@ public partial class App : Application
         else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 #if XCAN_CARTO_PREVIEW
-            Name = "MeshCore-XCAN 1.6.5 Preview 1";
+            Name = "MeshCore-XCAN 1.6.5 Preview 2";
 #elif XCAN_16_PREVIEW
             Name = "MeshCore-XCAN 1.6 Preview 3";
 #elif XCAN_15_PREVIEW

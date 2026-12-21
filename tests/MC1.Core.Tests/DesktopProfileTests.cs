@@ -9,7 +9,7 @@ public sealed class DesktopProfileTests
     [Fact]
     public void CartoPreviewUsesAnIsolatedProfileAndWebViewStore()
     {
-        const string expected = "MeshCore-XCAN-165Preview1";
+        const string expected = "MeshCore-XCAN-165Preview2";
         Assert.Equal(expected, AppPaths.ProfileName);
         Assert.Equal(expected, Path.GetFileName(AppPaths.LocalRoot));
     }

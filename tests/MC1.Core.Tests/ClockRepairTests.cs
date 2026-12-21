@@ -9,6 +9,50 @@ public sealed class ClockRepairTests
 {
     private const uint Offset = 300380;
 
+    [Fact]
+    public async Task BuzzerBuildRestartsOnceForSmallLeadAndVerifiesWithAutoReconnectOff()
+    {
+        await using var f = new AppFixture();
+        var app = f.App;
+        app.Settings.Update(s => s.AutoReconnect = false);
+        f.Radio.ClockFirmware = "v1.19.0-a292187-bz";
+        f.Radio.SeedClockForTest(350, 0, 7);
+        await f.ConnectAsync();
+        var id = app.RadioId;
+        var original = app.Session;
+        Assert.True(app.IsRadioClockAhead);
+        var plan = await app.ReviewClockRepairAsync();
+        Assert.Equal(0, plan.Affected);
+        Assert.Equal(0, f.Radio.ClockRestarts);
+        await app.RepairClockAsync(plan);
+        Assert.True(await AppFixture.Eventually(() => app.IsReady && app.Session != original, 15000));
+        Assert.True(app.ClockReading!.WithinTolerance);
+        Assert.Contains("350 contacts verified", app.ClockRepairStatus);
+        Assert.Equal(id, app.RadioId);
+        Assert.Equal(1, f.Radio.ClockRestarts);
+        Assert.Equal(0, f.Radio.ClockUpdates);
+        Assert.False(app.Settings.Current.AutoReconnect);
+        f.Radio.SimulateDisconnect();
+        Assert.True(await AppFixture.Eventually(() => app.Session == null));
+        await Task.Delay(2500);
+        Assert.Equal(LinkStatus.Disconnected, app.Status);
+    }
+
+    [Theory]
+    [InlineData("v1.19.0-a292187-bz", 300380, true)]
+    [InlineData("v1.19.0-a292187", 15, true)]
+    [InlineData("v1.19.0-a292187-x", 7, false)]
+    public async Task ClockReviewNeverEditsDatesForSmallLeadOrCustomBuild(string version, int skew, bool supported)
+    {
+        await using var f = new AppFixture();
+        f.Radio.ClockFirmware = version;
+        f.Radio.SeedClockForTest(6, 1, (uint)skew);
+        await f.ConnectAsync();
+        Assert.Equal(supported, f.App.CanRepairClock);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.App.ReviewClockRepairAsync());
+        Assert.Equal(0, f.Radio.ClockUpdates + f.Radio.ClockRestarts);
+    }
+
     [Theory]
     [InlineData(350, 59)]
     [InlineData(6, 0)]
