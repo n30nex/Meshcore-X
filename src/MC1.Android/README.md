@@ -1,10 +1,14 @@
+# Android 1.8 Preview 1
+
+The Android development build uses `org.canadaverse.meshcore.xcan.preview18` and the label **XCAN 1.8 Preview**. The public 1.7 install keeps its own data. See [the preview guide](../../XCAN.md). The instructions below for the previous public release do not apply to this preview.
+
 # MeshCore-XCAN 1.7 for Android
 
 XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
 ## Field surveys in 1.7
 
-Choose **Map → Coverage → Heard & Reach**. Use a fixed point while stationary or choose phone GPS for fresh positions. Precise location is optional and used only for foreground surveys. GPS stops when the app leaves the foreground. Survey readings are held in memory and never included in backup files. A two-way test on Home sends direct traces after confirmation.
+Choose **Map → Coverage → Heard & Reach**. Use a fixed point while stationary or choose phone GPS for fresh positions. Precise location is optional and used only for foreground surveys. GPS stops when the app leaves the foreground. The last 2,000 readings stay in memory unless you choose **Save survey locally**. That stores their locations, signal levels, timestamps and repeater details on this device. **History** lets you view or delete up to 20 saved surveys per radio. XCAN radio backups exclude surveys. To plot past receptions, choose **Match GPX** and select a timestamped track recorded during the same period as your RX log. A two-way test on Home sends direct traces after confirmation.
 
 ## Install or update
 
@@ -58,7 +62,7 @@ dotnet workload install android
 dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage
 ```
 
-The local test package is `src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview-Signed.apk`. The SDK's development key signs local builds. Updating an existing install in place requires the same signing key. Keep keys outside the repository. Validate the signature with `apksigner verify --verbose` before installing.
+The local test package is `src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview18-Signed.apk`. The SDK's development key signs local builds. Updating an existing install in place requires the same signing key. Keep keys outside the repository. Validate the signature with `apksigner verify --verbose` before installing.
 
 The Android entry point hosts the shared Avalonia workspace. The desktop solution still builds without an Android workload. Run the phone layout checks with synthetic data from the repository root.
 

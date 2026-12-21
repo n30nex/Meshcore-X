@@ -22,7 +22,7 @@ public sealed class ChatPreview
 public sealed partial class AppDatabase
 {
     /// <summary>The newest schema this build knows (PRAGMA user_version).</summary>
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
 
     /// <summary>Reactions counted in a message's summary (the most recent ones), like the iPhone app.</summary>
     public const int ReactionSummaryRowLimit = 100;
@@ -78,6 +78,12 @@ public sealed partial class AppDatabase
                 CREATE INDEX IF NOT EXISTS IX_RoomMessages_Dedup ON RoomMessages(SessionId, DedupKey) WHERE DedupKey IS NOT NULL;
                 """, transaction: tx);
         });
+        if (version < 5) Step(c, 5, tx => c.Execute("""
+            CREATE TABLE IF NOT EXISTS CoverageSessions(
+                Id INTEGER PRIMARY KEY AUTOINCREMENT, RadioId TEXT NOT NULL REFERENCES Radios(Id) ON DELETE CASCADE,
+                Started INTEGER NOT NULL, Samples INTEGER NOT NULL, Gaps INTEGER NOT NULL, Readings TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS IX_CoverageSessions_Radio ON CoverageSessions(RadioId, Id);
+            """, transaction: tx));
     }
 
     private static void Step(SqliteConnection c, int toVersion, Action<SqliteTransaction> apply)

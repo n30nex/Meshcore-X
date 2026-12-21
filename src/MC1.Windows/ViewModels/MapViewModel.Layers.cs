@@ -106,16 +106,14 @@ public sealed partial class MapViewModel
     [RelayCommand] private void ReturnToChat() => _main.Navigate(Page.Chats);
     [RelayCommand] private void ToggleLayers() => LayersOpen = !LayersOpen;
     [RelayCommand] private void FitLayers() => FitPoints(_overlayPoints);
-    [RelayCommand]
-    private Task ReplayRoute() => Guard(async () =>
+    internal PropagationViewModel? CreateReplay()
     {
-        if (!HasRecentRoute || SelectedRoute?.Route is not { } route) return;
+        if (!HasRecentRoute || SelectedRoute?.Route is not { } route) return null;
         // A log path starts at the first relay. The sender cannot be inferred from that relay.
         var reception = new PropagationRoute("My radio", route.HeardAt,
             [new("Unknown sender", null, null), .. route.Points]);
-        var replay = new PropagationViewModel("Recent path", [reception]);
-        await AppHost.Dialogs.ShowDialog(replay, "Replay path", 980, 690);
-    });
+        return new PropagationViewModel("Recent path", [reception]);
+    }
 
     public void OnHidden()
     {

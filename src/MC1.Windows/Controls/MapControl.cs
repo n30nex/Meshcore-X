@@ -12,7 +12,7 @@ using MC1.Windows.Services;
 
 namespace MC1.Windows.Controls;
 
-public enum MapMarkerKind { Chat, Repeater, Room, Sensor, Discovered, Self, Pin, Hop }
+public enum MapMarkerKind { Chat, Repeater, Room, Sensor, Discovered, Self, Pin, Hop, Sample }
 
 public sealed class MapMarker
 {
@@ -28,6 +28,11 @@ public sealed class MapMarker
     public object? Tag { get; init; }
 
     // Marker coordinates are immutable. Projection at zoom zero can be reused on every pan and zoom.
+    private IBrush? _fill;
+    internal IBrush Fill => _fill ??= new SolidColorBrush(Avalonia.Media.Color.Parse(Color), Kind == MapMarkerKind.Discovered ? .55 : 1);
+    // Keep one layout per visible marker, including its theme and selection state.
+    // Expiring a marker also drops its label, rather than retaining contact names globally.
+    internal (bool Dark, bool Selected, FormattedText Text)? LabelCache { get; set; }
     private (double X, double Y)? _world;
     internal (double X, double Y) World => _world ??= MapMath.ToPixel(Latitude, Longitude, 0);
 }
@@ -401,7 +406,7 @@ public sealed class MapControl : Control
         MapMarkerKind.Sensor => "Icon.Thermometer",
         MapMarkerKind.Self => "Icon.CrosshairsGps",
         MapMarkerKind.Pin => "Icon.MapMarker",
-        MapMarkerKind.Hop => "Icon.RouterWireless",
+        MapMarkerKind.Hop or MapMarkerKind.Sample => "Icon.RouterWireless",
         _ => "Icon.Account",
     };
 
@@ -422,12 +427,20 @@ public sealed class MapControl : Control
         }
     }
 
+    private static readonly IPen SampleOutline = new Pen(Brushes.White, 1.2);
+    private static readonly IPen StandardOutline = new Pen(Brushes.White, 2);
+    private static readonly IPen SelectedOutline = new Pen(Brushes.White, 3);
+    private static readonly IBrush MarkerShadow = new SolidColorBrush(Colors.Black, .25);
+
     private void DrawMarkers(DrawingContext ctx, bool dark)
     {
+        if (Markers is null or IReadOnlyCollection<MapMarker> { Count: 0 }) return;
         var visible = VisibleMarkers().ToList();
+        if (visible.Count == 0) return;
+        var dense = visible.Count > 40 && visible[0].Marker.Kind == MapMarkerKind.Sample;
         var small = !IsInteractive || Bounds.Width < 320;
         var radius = small ? 9.0 : 12.0;
-        var labelled = ShowLabels && !small && (visible.Count < 60 || Zoom >= 11);
+        var labelled = !dense && ShowLabels && !small && (visible.Count < 60 || Zoom >= 11);
         // A small occupancy grid keeps label placement linear in the number of visible markers.
         var occupied = labelled ? new HashSet<(int, int)>() : null;
         if (occupied != null)
@@ -450,8 +463,13 @@ public sealed class MapControl : Control
         }
         foreach (var (m, p) in visible)
         {
-            var color = Color.Parse(m.Color);
             var isSel = selected is not null && selected.Id == m.Id;
+            if (dense && !isSel)
+            {
+                // Keep a long trip readable without drawing thousands of overlapping badges.
+                ctx.DrawEllipse(m.Fill, SampleOutline, p, 4.5, 4.5);
+                continue;
+            }
             var r = isSel ? radius + 3 : radius;
             if (m.Kind == MapMarkerKind.Pin)
             {
@@ -464,20 +482,21 @@ public sealed class MapControl : Control
                     using (ctx.PushTransform(Matrix.CreateTranslation(-b.X - b.Width / 2, -b.Y - b.Height) * Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(p.X, p.Y)))
                         ctx.DrawGeometry(new SolidColorBrush(Color.Parse("#E5484D")), new Pen(Brushes.White, 1.2 / scale), pin);
                 }
-                if (!small && !string.IsNullOrEmpty(m.Label)) DrawLabel(ctx, m.Label, new Point(p.X, p.Y + 4), dark, true);
+                if (!small && !string.IsNullOrEmpty(m.Label)) DrawLabel(ctx, m, new Point(p.X, p.Y + 4), dark, true);
                 continue;
             }
-            var fill = m.Kind == MapMarkerKind.Discovered ? new SolidColorBrush(color, 0.55) : new SolidColorBrush(color);
-            ctx.DrawEllipse(new SolidColorBrush(Colors.Black, 0.25), null, new Point(p.X, p.Y + 1.5), r + 2, r + 2);
+            ctx.DrawEllipse(MarkerShadow, null, new Point(p.X, p.Y + 1.5), r + 2, r + 2);
             if (!string.IsNullOrEmpty(m.Emoji))
             {
                 // Emoji avatar: white disc with a ring in the node-type colour.
                 var er = r + 2;
-                ctx.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(color), isSel ? 3.5 : 2.5, m.Kind == MapMarkerKind.Discovered ? new DashStyle([2, 1.5], 0) : null), p, er, er);
+                ctx.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(Color.Parse(m.Color)), isSel ? 3.5 : 2.5, m.Kind == MapMarkerKind.Discovered ? new DashStyle([2, 1.5], 0) : null), p, er, er);
                 var et = new FormattedText(m.Emoji, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, EmojiFace, er * 1.1, Brushes.Black);
                 ctx.DrawText(et, new Point(p.X - et.Width / 2, p.Y - et.Height / 2));
             }
-            else ctx.DrawEllipse(fill, new Pen(Brushes.White, isSel ? 3 : 2, m.Kind == MapMarkerKind.Discovered ? new DashStyle([2, 1.5], 0) : null), p, r, r);
+            else ctx.DrawEllipse(m.Fill, m.Kind == MapMarkerKind.Discovered
+                ? new Pen(Brushes.White, isSel ? 3 : 2, new DashStyle([2, 1.5], 0))
+                : isSel ? SelectedOutline : StandardOutline, p, r, r);
             var icon = string.IsNullOrEmpty(m.Emoji) ? Icon(IconFor(m.Kind)) : null;
             if (icon is not null)
             {
@@ -495,7 +514,7 @@ public sealed class MapControl : Control
                 ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#111827")), new Pen(Brushes.White, 1.5), br, 8, 8);
                 ctx.DrawText(ft, new Point(br.X + (bw - ft.Width) / 2, br.Y + (16 - ft.Height) / 2));
             }
-            if (labelled || isSel) DrawLabel(ctx, m.Label, new Point(p.X, p.Y + r + 3), dark, isSel, occupied);
+            if (labelled || isSel) DrawLabel(ctx, m, new Point(p.X, p.Y + r + 3), dark, isSel, occupied);
         }
     }
 
@@ -514,15 +533,22 @@ public sealed class MapControl : Control
         return true;
     }
 
-    private static void DrawLabel(DrawingContext ctx, string text, Point topCenter, bool dark, bool emphasize,
+    private static void DrawLabel(DrawingContext ctx, MapMarker marker, Point topCenter, bool dark, bool emphasize,
         HashSet<(int, int)>? occupied = null)
     {
-        if (string.IsNullOrEmpty(text)) return;
-        var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, LabelFace, emphasize ? 12.5 : 11.5,
-            new SolidColorBrush(dark ? Colors.White : Color.Parse("#111827")));
-        ft.MaxTextWidth = 180;
-        ft.MaxLineCount = 1;
-        ft.Trimming = TextTrimming.CharacterEllipsis;
+        if (string.IsNullOrEmpty(marker.Label)) return;
+        FormattedText ft;
+        if (marker.LabelCache is { } entry && entry.Dark == dark && entry.Selected == emphasize)
+            ft = entry.Text;
+        else
+        {
+            ft = new FormattedText(marker.Label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, LabelFace, emphasize ? 12.5 : 11.5,
+                new SolidColorBrush(dark ? Colors.White : Color.Parse("#111827")));
+            ft.MaxTextWidth = 180;
+            ft.MaxLineCount = 1;
+            ft.Trimming = TextTrimming.CharacterEllipsis;
+            marker.LabelCache = (dark, emphasize, ft);
+        }
         var rect = new Rect(topCenter.X - ft.Width / 2 - 5, topCenter.Y, ft.Width + 10, ft.Height + 3);
         if (occupied != null && !emphasize && !Reserve(occupied, rect.Translate(new Vector(0, 5)), true))
         {

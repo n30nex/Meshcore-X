@@ -508,6 +508,18 @@ public sealed partial class AppDatabase
             new { radioId, publicKey, sinceMs }).AsList();
     }
 
+    public NodeSnapshotRecord? GetLatestTelemetry(string radioId, byte[] publicKey, long nowMs)
+    {
+        using var c = Open();
+        return c.QueryFirstOrDefault<NodeSnapshotRecord>("""
+            SELECT CapturedAt, BatteryMv, NoiseFloor, PacketsReceived, TelemetryJson
+            FROM NodeSnapshots WHERE RadioId=@radioId AND PublicKey=@publicKey
+            AND CapturedAt BETWEEN 1 AND @nowMs AND
+                (TelemetryJson IS NOT NULL OR BatteryMv > 0 OR NoiseFloor IS NOT NULL OR PacketsReceived IS NOT NULL)
+            ORDER BY CapturedAt DESC LIMIT 1
+            """, new { radioId, publicKey, nowMs });
+    }
+
     public void DeleteSnapshots(string radioId, byte[] publicKey)
     {
         using var c = Open();

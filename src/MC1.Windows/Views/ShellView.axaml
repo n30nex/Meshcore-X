@@ -4,7 +4,7 @@
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:ctl="using:MC1.Windows.Controls"
              xmlns:conv="using:MC1.Windows.Converters"
-             x:Class="MC1.Windows.Views.ShellView"
+             x:Class="MC1.Windows.Views.ShellView" Classes.dense="{Binding Settings.CompactLayout}"
              x:DataType="vm:MainWindowViewModel">
   <UserControl.Resources>
     <DataTemplate x:Key="WorkspaceTab" x:DataType="vm:NavItem">
@@ -112,6 +112,17 @@
           <Border x:Name="VersionTag" Background="{DynamicResource Glass.Field}" CornerRadius="12" Padding="9,3" VerticalAlignment="Center">
             <TextBlock Text="{Binding ProductCaption}" Classes="caption" FontSize="11" FontWeight="SemiBold"/>
           </Border>
+          <ItemsControl x:Name="HeaderPins" ItemsSource="{Binding Settings.Pins}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ToolShortcut">
+                <Button Width="38" Height="38" CornerRadius="19" Classes="topControl" Padding="0"
+                        Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
+                  <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Width="18" Height="18"/>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
         <Button x:Name="SearchButton" Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="topControl" Margin="0,0,8,0"
                 VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Search'}"
@@ -212,6 +223,19 @@
               <PathIcon Data="{StaticResource Icon.Close}" Classes="small"/>
             </Button>
           </Grid>
+          <ItemsControl IsVisible="{Binding Settings.HasPins}" ItemsSource="{Binding Settings.Pins}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ToolShortcut">
+                <Button Classes="topControl" MinHeight="48" Margin="2" Command="{Binding OpenCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Width="17" Height="17" Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}"/>
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <UniformGrid x:Name="MobileActions" IsVisible="False" Columns="3">
             <Button Tag="Radio" Click="NavigateFromMenu" MinHeight="58" HorizontalAlignment="Stretch" Margin="2" Padding="4">
               <StackPanel Spacing="4" HorizontalAlignment="Center">

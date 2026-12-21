@@ -60,6 +60,8 @@ public partial class MobileShell : UserControl
         if (DataContext is not MainWindowViewModel vm) return false;
         if (vm.Search.IsOpen) vm.Search.Close();
         else if (vm.ConnectionOpen) vm.CloseConnection();
+        else if (vm.CurrentPage == vm.Home && Workspace.GetVisualDescendants()
+                 .OfType<HomeView>().FirstOrDefault()?.CloseEditor() == true) return true;
         else if (vm.SelectedNav.Page == Page.Chats && vm.Chats.Active is { } chat)
         {
             if (chat.InspectionOpen) chat.CloseInspectionCommand.Execute(null);
@@ -95,7 +97,7 @@ public partial class MobileShell : UserControl
         var card = new Border
         {
             Classes = { "overlaycard" }, MaxWidth = width, Margin = new Thickness(8),
-            VerticalAlignment = viewModel is RegionPickerViewModel ? VerticalAlignment.Stretch : VerticalAlignment.Center,
+            VerticalAlignment = viewModel is RegionPickerViewModel ? VerticalAlignment.Stretch : VerticalAlignment.Bottom,
             Child = viewModel is RegionPickerViewModel ? host : new ScrollViewer { Content = host }
         };
         var backdrop = new Border { Background = new SolidColorBrush(Color.FromArgb(220, 5, 14, 19)), Child = card };

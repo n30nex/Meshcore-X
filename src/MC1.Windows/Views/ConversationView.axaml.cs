@@ -30,7 +30,8 @@ public partial class ConversationView : UserControl
         _clock.Tick += (_, _) =>
         {
             if (_vm == null || !IsEffectivelyVisible) return;
-            foreach (var message in _vm.Messages) message.RefreshTime();
+            foreach (var row in MessageList.GetRealizedContainers())
+                if (row.DataContext is MessageItemViewModel message) message.RefreshTime();
         };
         AttachedToVisualTree += (_, _) =>
         {
@@ -159,8 +160,14 @@ public partial class ConversationView : UserControl
             MentionList.MaxHeight = Math.Clamp(height * .26, 58, 180);
             ComposerBar.Padding = height < 320 ? new Thickness(4, 1) : new Thickness(5, 3);
         }
-        SizeComposer(Workspace.Bounds.Height);
-        Workspace.SizeChanged += (_, e) => SizeComposer(e.NewSize.Height);
+        void SizePhone(Size size)
+        {
+            SizeComposer(size.Height);
+            // Don't truncate "Hashtag channel" into an unreadable sliver beside the controls.
+            ChatSubtitle.IsVisible = size.Width >= 378 && size.Height >= 350;
+        }
+        SizePhone(Workspace.Bounds.Size);
+        Workspace.SizeChanged += (_, e) => SizePhone(e.NewSize);
 
         // Advanced mode gets its own status line instead of squeezing it between actions.
         AdvancedBar.Padding = new Thickness(7, 2);
@@ -360,6 +367,7 @@ public partial class ConversationView : UserControl
     private void RememberPosition()
     {
         if (_vm == null || _placingMessage || Scroller.Viewport.Height <= 0 || _vm.Finding && !_savingFindOrigin) return;
+        if (_vm.Messages.Count == 0) { _vm.RememberPosition(null); return; }
         var selected = _vm.InspectedMessage;
         var depth = selected == null ? 0 : _vm.Messages.Count - _vm.Messages.IndexOf(selected);
         if (_stickToBottom)
@@ -375,7 +383,7 @@ public partial class ConversationView : UserControl
 
     private (MessageItemViewModel Message, double Top)? VisibleAnchor()
     {
-        if (_vm is null) return null;
+        if (_vm is null || _vm.Messages.Count == 0) return null;
         if (_readingAnchor is { } saved && _vm.Messages.Contains(saved.Message)) return saved;
         // Off-screen rows have no container. Save the first visible message, including
         // the clipped part of the bubble, independent of estimated off-screen heights.
@@ -404,7 +412,7 @@ public partial class ConversationView : UserControl
         _placingMessage = true;
         void Place()
         {
-            if (request != _scrollRequest) return;
+            if (request != _scrollRequest || (restoring && AtReadingPosition(message, y))) return;
             if (MessageContainer(message, realize: true) is not { } row) return;
             if (!restoring && row.Bounds.Height > Scroller.Viewport.Height)
                 row = row.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("bubble")) ?? row;
@@ -592,14 +600,25 @@ public partial class ConversationView : UserControl
         }
     }
 
+    private int _pendingEnd = -1;
     private void ScrollToEnd()
     {
+        if (_pendingEnd == _scrollRequest && _stickToBottom && !_placingMessage)
+        {
+            SetReadingDistance(0);
+            return;
+        }
         int request = ++_scrollRequest;
+        _pendingEnd = request;
         _placingMessage = false;
         SetReadingDistance(0);
         void End() { if (request == _scrollRequest && _stickToBottom) Scroller.ScrollToEnd(); }
         Dispatcher.UIThread.Post(End, DispatcherPriority.Background);
-        Dispatcher.UIThread.Post(End, DispatcherPriority.ContextIdle);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_pendingEnd == request) _pendingEnd = -1;
+            End();
+        }, DispatcherPriority.ContextIdle);
     }
 
     internal void FocusComposer()
@@ -657,6 +676,15 @@ public partial class ConversationView : UserControl
         _vm?.CloseFind();
         _vm?.ClearSearchMatch();
         ScrollToEnd();
+    }
+
+    private void ToggleStamp(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: MessageItemViewModel message }) return;
+        e.Handled = true;
+        if (!_stickToBottom) PreserveReading();
+        message.ToggleDetails();
+        if (_stickToBottom) ScrollToEnd();
     }
 
     private void MessageBody_OnTapped(object? sender, TappedEventArgs e)
@@ -875,6 +903,8 @@ public partial class ConversationView : UserControl
     // Recycling can replace a message without detaching its controls.
     private void MessageOwner_OnChanged(object? sender, EventArgs e)
     {
+        if (e is not VisualTreeAttachmentEventArgs && sender is Grid { DataContext: MessageItemViewModel row })
+            row.RefreshTime();
         if (sender is Grid { ContextMenu: { IsOpen: true } menu }) menu.Close();
         if (sender is Button { Flyout: { IsOpen: true } flyout }) flyout.Hide();
     }

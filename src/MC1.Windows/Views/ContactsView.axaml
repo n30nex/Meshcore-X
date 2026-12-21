@@ -255,10 +255,15 @@
               <DataTemplate x:DataType="vm:DiscoveredRow">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <ctl:Avatar Classes="directoryAvatar" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" Opacity="0.85" />
-                  <StackPanel Grid.Column="1" Classes="directoryInfo" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" Classes="personTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                    <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
-                  </StackPanel>
+                  <Button Grid.Column="1" Classes="link" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="0" MinHeight="44" ToolTip.Tip="Open node profile"
+                          Command="{Binding $parent[UserControl].((vm:ContactsViewModel)DataContext).InspectDiscoveryCommand}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Classes="directoryInfo" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" Classes="personTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                    </StackPanel>
+                  </Button>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Classes="icon" ToolTip.Tip="{l:T 'Show on map'}" AutomationProperties.Name="{l:T 'Show on map'}" IsVisible="{Binding Node.HasLocation}"
                             Command="{Binding $parent[UserControl].((vm:ContactsViewModel)DataContext).ShowDiscoveredOnMapCommand}" CommandParameter="{Binding}">

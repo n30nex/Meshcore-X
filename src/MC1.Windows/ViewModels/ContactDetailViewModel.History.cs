@@ -7,7 +7,6 @@ using MeshCore;
 
 namespace MC1.Windows.ViewModels;
 
-public sealed record AdvertSignal(double Height, string Hint);
 public sealed record InboundRoute(string When, string Path, string Signal, string Hint);
 
 /// <summary>Each reception contributes one observation. Group by the encoded route before
@@ -52,7 +51,6 @@ public sealed partial class ContactDetailViewModel
     [ObservableProperty] private string _locationText = "";
     [ObservableProperty] private string _lastHeard = "";
     [ObservableProperty] private string _sampleNote = "Reading local RX log…";
-    [ObservableProperty] private IReadOnlyList<AdvertSignal> _samples = [];
     [ObservableProperty] private IReadOnlyList<InboundRoute> _recentPaths = [];
 
     internal void Pause()
@@ -125,16 +123,26 @@ public sealed partial class ContactDetailViewModel
         {
             // Delay rapid arrow-key selections. Only the local radio's RX log is read automatically.
             await Task.Delay(100, ct);
-            var (rows, stations) = await Task.Run(() =>
+            var (rows, stations, snapshot, nearby) = await Task.Run(() =>
             {
-                var adverts = db.GetBeaconLocalAdverts(contact.RadioId, contact.PublicKey, DateTimeOffset.UtcNow.AddDays(-7), 50);
+                var now = DateTimeOffset.UtcNow;
+                var adverts = db.GetBeaconLocalAdverts(contact.RadioId, contact.PublicKey, now.AddDays(-7), 512)
+                    .Where(a => a.ReceivedAt <= now).ToList();
                 ct.ThrowIfCancellationRequested();
-                var known = !adverts.Any(a => a.Hops.Count > 0) ? [] :
-                    LocalRelay.Snapshot(db.GetContacts(contact.RadioId), db.GetDiscoveredNodes(contact.RadioId))
+                var contacts = db.GetContacts(contact.RadioId);
+                var discovered = db.GetDiscoveredNodes(contact.RadioId);
+                var known = LocalRelay.Snapshot(contacts, discovered)
                         .Where(c => c.Type == ContactType.Repeater).ToArray();
-                return (adverts, known);
+                var latest = db.GetLatestTelemetry(contact.RadioId, contact.PublicKey, now.ToUnixTimeMilliseconds());
+                ct.ThrowIfCancellationRequested();
+                return (adverts, known, latest, Nearest(contact, contacts, discovered, now.ToUnixTimeMilliseconds()));
             }, ct);
             if (ct.IsCancellationRequested || Core.RadioId != contact.RadioId) return;
+            CanWatchNode = Contact.ContactType == ContactType.Repeater && !Contact.IsBlocked &&
+                stations.Any(s => s.Key == PublicKey && !s.Blocked);
+            UpdateWatch();
+            LoadSnapshot(snapshot);
+            Nearby = nearby;
             string Label(string hash)
             {
                 var candidates = stations.Where(s => s.Key.StartsWith(hash, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
@@ -149,8 +157,7 @@ public sealed partial class ContactDetailViewModel
             _lastAdvertReception = rows.FirstOrDefault()?.ReceivedAt.ToUnixTimeMilliseconds() ?? 0;
             UpdateTimes();
             Reception = ContactReceptionSummary.From(rows, Label);
-            Samples = rows.Where(r => r.Snr is { } snr && double.IsFinite(snr)).Take(24).Reverse()
-                .Select(r => new AdvertSignal(4 + Math.Clamp(r.Snr!.Value + 24, 0, 44), Tip(r))).ToArray();
+            ReadSignal(rows);
             RecentPaths = rows.Take(3).Select(row => new InboundRoute(
                 $"{row.ReceivedAt.LocalDateTime:MMM d} · {Formatters.Clock(row.ReceivedAt)}",
                 ContactReceptionSummary.DescribePath(row, Label),
@@ -159,7 +166,7 @@ public sealed partial class ContactDetailViewModel
                 ? "No local adverts in the last 7 days." : "RX logging is off. Enable it in Settings to record adverts.")
                 : L.Plural(rows.Count, "{0} reception", "{0} receptions") + " · " +
                     L.Plural(rows.Select(r => string.Join("/", r.Hops)).Distinct().Count(), "{0} path", "{0} paths") +
-                    (rows.Count == 50 ? " · latest 50 only" : "") +
+                    (rows.Count == 512 ? " · latest 512 only" : "") +
                     (Reception.TypicalSignal == "—" ? " · no signal readings" : "");
         }
         catch (OperationCanceledException) { }

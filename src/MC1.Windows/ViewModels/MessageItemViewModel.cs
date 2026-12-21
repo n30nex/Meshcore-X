@@ -106,8 +106,28 @@ public sealed partial class MessageItemViewModel : ObservableObject
     // A null preview leaves the optional media template uninstantiated, including
     // the map's tile subscriptions, for ordinary messages.
     public MessageItemViewModel? PreviewContent => HasMap || FirstUrl != null ? this : null;
-    public MessageItemViewModel? AdvancedContent => Conversation.AdvancedMode ? this : null;
-    internal void RefreshAdvancedContent() => OnPropertyChanged(nameof(AdvancedContent));
+    private bool? _expanded;
+    public bool DetailsExpanded => _expanded ?? Conversation.AdvancedMode;
+    public MessageItemViewModel? AdvancedContent => DetailsExpanded ? this : null;
+    public string DetailAction => DetailsExpanded ? "Hide signal and hops" : "Show signal and hops";
+    public void ToggleDetails()
+    {
+        _expanded = !DetailsExpanded;
+        NotifyDetails();
+    }
+
+    internal void RefreshAdvancedContent()
+    {
+        _expanded = null;
+        NotifyDetails();
+    }
+
+    private void NotifyDetails()
+    {
+        OnPropertyChanged(nameof(AdvancedContent));
+        OnPropertyChanged(nameof(DetailsExpanded));
+        OnPropertyChanged(nameof(DetailAction));
+    }
     public double MapLat { get; private set; }
     public double MapLon { get; private set; }
     public IReadOnlyList<MC1.Windows.Controls.MapMarker> MapMarkers { get; private set; } = [];

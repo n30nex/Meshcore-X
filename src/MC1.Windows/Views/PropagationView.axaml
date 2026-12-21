@@ -21,11 +21,21 @@
       <Setter Property="Margin" Value="0,1" />
     </Style>
   </UserControl.Styles>
-  <Panel Margin="16">
+  <Panel Margin="8">
     <TextBlock Text="No receptions were recorded for this message." IsVisible="{Binding !HasRoutes}"
                HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" />
-    <Grid RowDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding HasRoutes}">
-      <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" IsVisible="{Binding HasRoutes}">
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6" x:Name="HostBar" IsVisible="False">
+        <Button x:Name="Return" Classes="icon" Width="44" Height="44" AutomationProperties.Name="Back" ToolTip.Tip="Back">
+          <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}"/>
+        </Button>
+        <TextBlock Grid.Column="1" Classes="h3" VerticalAlignment="Center" Margin="6,0" Text="Packet replay"/>
+        <Button Grid.Column="2" x:Name="Expand" Classes="icon" Width="44" Height="44"
+                AutomationProperties.Name="Full screen" ToolTip.Tip="Full screen">
+          <PathIcon Classes="small" Data="M3,3H10V5H5V10H3Z M21,3V10H19V5H14V3Z M3,21V14H5V19H10V21Z M21,21H14V19H19V14H21Z"/>
+        </Button>
+      </Grid>
+      <Grid Grid.Row="1" x:Name="Heading" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
         <TextBlock Classes="h2" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center"
                    ToolTip.Tip="{Binding Title}" Margin="0,0,12,0" />
         <Button Grid.Column="1" Content="Hops &amp; terrain" Margin="0,0,8,0" Command="{Binding InspectCommand}" />
@@ -37,18 +47,13 @@
         </ToggleButton>
       </Grid>
 
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
         <Border CornerRadius="12" ClipToBounds="True" Background="{DynamicResource App.SurfaceAlt}"
                 BorderBrush="{DynamicResource App.Border}" BorderThickness="1">
           <Panel>
             <Panel IsVisible="{Binding ShowMap}">
               <ctl:MapControl x:Name="Map" Markers="{Binding Markers}" Lines="{Binding Lines}" />
-              <Canvas ClipToBounds="True" IsHitTestVisible="False">
-                <Panel x:Name="Packet" Width="30" Height="30" IsVisible="False">
-                  <Ellipse Fill="#557DD3FC" />
-                  <Ellipse Fill="#00B5DB" Stroke="White" StrokeThickness="2" Width="14" Height="14" />
-                </Panel>
-              </Canvas>
+              <ctl:CartoReplayTrail x:Name="Packet" IsHitTestVisible="False" />
               <Border Classes="card" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="10,2">
                 <CheckBox Content="Earlier paths" IsChecked="{Binding Trail}" ToolTip.Tip="Show earlier receptions as dashed lines" />
               </Border>
@@ -112,18 +117,18 @@
         </Border>
       </Grid>
 
-      <StackPanel Grid.Row="2" Margin="2,10,2,6" Spacing="3">
+      <StackPanel Grid.Row="3" x:Name="Detail" Margin="2,10,2,6" Spacing="3">
         <TextBlock Text="{Binding Receiver}" Classes="h3" MaxLines="1" TextTrimming="CharacterEllipsis" />
         <TextBlock Text="{Binding Arrival}" Classes="caption" TextTrimming="CharacterEllipsis" />
         <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" MaxLines="1" TextTrimming="CharacterEllipsis" />
       </StackPanel>
-      <StackPanel Grid.Row="3" Spacing="4">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
-          <Button Classes="accent" Command="{Binding TogglePlaybackCommand}" Width="98" HorizontalContentAlignment="Center">
+      <StackPanel Grid.Row="4" Spacing="4">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+          <Button x:Name="Play" Classes="accent" Command="{Binding TogglePlaybackCommand}" Width="98" Padding="6,4" MinHeight="42" AutomationProperties.Name="{Binding PlayText}" HorizontalContentAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Classes="small" Data="{StaticResource Icon.Pause}" IsVisible="{Binding Playing}" Foreground="White" />
               <PathIcon Classes="small" Data="{StaticResource Icon.Play}" IsVisible="{Binding !Playing}" Foreground="White" />
-              <TextBlock Text="{Binding PlayText}" VerticalAlignment="Center" />
+              <TextBlock x:Name="PlaybackLabel" Text="{Binding PlayText}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Grid.Column="1" Classes="icon" Command="{Binding PreviousCommand}" ToolTip.Tip="Previous reception">
@@ -134,9 +139,12 @@
           <Button Grid.Column="3" Classes="icon" Command="{Binding NextCommand}" ToolTip.Tip="Next reception">
             <PathIcon Data="{StaticResource Icon.ChevronRight}" />
           </Button>
-          <TextBlock Grid.Column="4" Classes="caption mono" Text="{Binding Counter}" VerticalAlignment="Center" />
+          <Button Grid.Column="4" Content="{Binding SpeedText}" Command="{Binding CycleSpeedCommand}"
+                  HorizontalContentAlignment="Center" Padding="6,4" MinWidth="52" MinHeight="42"
+                  AutomationProperties.Name="Playback speed" ToolTip.Tip="Change speed"/>
+          <TextBlock x:Name="CountLabel" Grid.Column="5" Margin="8,0,0,0" Classes="caption mono" Text="{Binding Counter}" VerticalAlignment="Center" />
         </Grid>
-        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Local receive times  ·  Replay timing is illustrative  ·  (?) marks a missing position" />
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Recorded arrivals · Estimated hop timing" />
       </StackPanel>
     </Grid>
   </Panel>

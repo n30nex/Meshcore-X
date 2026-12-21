@@ -289,13 +289,27 @@
               <ctl:SettingRow x:Name="Setting_AdvancedMode" Title="Advanced mode" Hint="Extra radio and reception details" ToolTip.Tip="Includes battery voltage and packet hashes.">
                 <ToggleSwitch IsChecked="{Binding AdvancedMode}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Compact layout" Hint="Less space between messages">
-                <ToggleSwitch IsChecked="{Binding CompactLayout}" />
+              <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Display density" Hint="Lists and messages">
+                <ComboBox ItemsSource="{Binding DensityOptions}" SelectedIndex="{Binding DensityIndex, Mode=TwoWay}" MinWidth="145" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_CompactSidebar" IsVisible="{Binding IsDesktop}" Title="Compact tab bar" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ResetPaneWidths" IsVisible="{Binding IsDesktop}" Title="Reset panel widths" Hint="Chats, reception and contacts">
                 <Button Content="{l:T 'Reset'}" Command="{Binding ResetPaneWidthsCommand}" />
               </ctl:SettingRow>
+            </StackPanel>
+          </Border>
+          <TextBlock x:Name="Setting_PinnedTools" Classes="groupname" Text="Pin tools" />
+          <Border Classes="group" Padding="14,8">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="hint" Text="Open from the top bar or the More menu." TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding ToolShortcuts}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ToolShortcut">
+                    <CheckBox Content="{Binding Title}" IsChecked="{Binding IsPinned, Mode=TwoWay}" Margin="0,0,16,0" MinHeight="44"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
           </Border>
           <TextBlock Classes="groupname" Text="Appearance" />
@@ -493,6 +507,15 @@
           <TextBlock Classes="groupname" Text="{l:T 'Notify me about'}" />
           <Border Classes="group" IsEnabled="{Binding NotificationsEnabled}">
             <StackPanel>
+              <ctl:SettingRow x:Name="Setting_MarkPriorityAlerts" Title="Highlight important messages" Hint="In the app, mark mentions with @ and direct messages from favourites with a star.">
+                <ToggleSwitch IsChecked="{Binding MarkPriorityAlerts}"/>
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_NotifyWatchReturns" Title="Repeater watch alerts" Hint="For repeaters with return alerts enabled on Home.">
+                <ToggleSwitch IsChecked="{Binding NotifyWatchReturns}"/>
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_NotifyCoverageChanges" Title="Coverage changes" Hint="Alert when median signal changes by 6 dB between groups of five packets. At most once every 15 minutes.">
+                <ToggleSwitch IsChecked="{Binding NotifyCoverageChanges}"/>
+              </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_NotifyDirectMessages" Title="{l:T 'Direct messages'}"><ToggleSwitch IsChecked="{Binding NotifyDirectMessages}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_NotifyFavoritesOnly" Title="Direct messages from favourites only" Hint="Uses the favourite flag on your radio. Muted and blocked contacts stay silent." IsEnabled="{Binding NotifyDirectMessages}">
                 <ToggleSwitch IsChecked="{Binding NotifyFavoritesOnly}" />
@@ -605,6 +628,21 @@
 
         <!-- About -->
         <StackPanel Classes="page" IsVisible="{Binding IsAbout}">
+          <TextBlock x:Name="Setting_Updates" Classes="h2" Text="Updates" />
+          <Border Classes="group">
+            <StackPanel>
+              <ctl:SettingRow Title="Check automatically" Hint="Once a day on launch via GitHub">
+                <ToggleSwitch IsChecked="{Binding CheckForUpdates}" />
+              </ctl:SettingRow>
+              <StackPanel Margin="14,4,14,12" Spacing="6">
+                <TextBlock Text="{Binding ReleaseStatus}" TextWrapping="Wrap"/>
+                <WrapPanel>
+                  <Button IsEnabled="{Binding !CheckingRelease}" Command="{Binding CheckReleaseCommand}" Content="Check now" Margin="0,0,8,2"/>
+                  <Button Command="{Binding ReleaseNotesCommand}" Content="Release notes ↗" Classes="link"/>
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
           <TextBlock x:Name="Setting_About" Classes="h2" Text="{l:T 'About'}" />
           <Border Classes="group" Padding="16,14">
             <Grid ColumnDefinitions="Auto,*">
@@ -614,6 +652,7 @@
                 <TextBlock Text="{Binding Version, StringFormat={l:T 'Version {0}'}}" Classes="caption" />
                 <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding PlatformDescription}" />
                 <WrapPanel Margin="0,4,0,0">
+                  <Button Classes="link" Content="Quick tour" Command="{Binding ShowTourCommand}" Margin="0,0,16,0"/>
                   <Button Classes="link" Content="meshcore.io" ToolTip.Tip="{l:T 'The official MeshCore website'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://meshcore.io" Margin="0,0,16,0" />
                   <Button Classes="link" Content="XCAN source" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/n30nex/Meshcore-X" Margin="0,0,16,0" />
                   <Button Classes="link" Content="{l:T 'MeshCore on GitHub'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/meshcore-dev/MeshCore" />

@@ -1,3 +1,7 @@
+# XCAN 1.8 Preview 1
+
+This preview runs under the name MeshCore-XCAN-18Preview1. Keep its application folder separate from 1.7. The optional Debian package has the name meshcore-xcan-18preview1. The public release instructions below are for reference.
+
 # MeshCore-XCAN 1.7 for Mac and Linux
 
 These community builds include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, reception map and route timeline as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.

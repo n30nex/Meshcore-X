@@ -224,6 +224,27 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
         if (_key != null && Save(new(_key, !AlertOnReturn))) AlertOnReturn = !AlertOnReturn;
     }
 
+    internal async Task<bool> SetFromProfileAsync(string radio, string key, bool enable)
+    {
+        if (_disposed || Testing || radio != Core.RadioId) return false;
+        if (_radio != radio) Reload();
+        var index = await Task.Run(() => RepeaterIndex.Load(Core.Db, radio));
+        if (_disposed || Testing || radio != _radio || radio != Core.RadioId || Core.Messages.ScreenLocked ||
+            index.Find(key) is not { } station) return false;
+        var previous = Core.Settings.Current.RepeaterWatches?.GetValueOrDefault(radio)?.PublicKeyHex;
+        if (enable && previous != null && previous != key &&
+            !await AppHost.Dialogs.Confirm("Change repeater watch?", $"Watch {station.Name} instead of the current repeater? Its return alert will be off.", "Change")) return false;
+        if (_disposed || Testing || radio != _radio || radio != Core.RadioId || Core.Messages.ScreenLocked ||
+            previous != Core.Settings.Current.RepeaterWatches?.GetValueOrDefault(radio)?.PublicKeyHex ||
+            (enable ? previous == key : previous != key)) return false;
+        if (!Save(enable ? new(key, false) : null)) return false;
+        _generation++;
+        _index = index;
+        Choosing = false;
+        Apply(enable ? station : null);
+        return true;
+    }
+
     private bool Save(RepeaterWatchPreference? preference)
     {
         if (_radio is not { } radio || radio != Core.RadioId) return false;
@@ -258,7 +279,7 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
             if (_signal.ReturnedAt(reading.LastMs))
             {
                 _returnedMs = reading.LastMs;
-                if (AlertOnReturn && Core.Settings.Current.NotificationsEnabled)
+                if (AlertOnReturn && Core.Settings.Current.NotifyWatchReturns && Core.Settings.Current.AllowsAlerts())
                     Core.Notifier.ShowInfo("Repeater heard again", Name);
             }
             _signal = reading;

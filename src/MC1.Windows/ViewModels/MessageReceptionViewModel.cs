@@ -29,14 +29,8 @@ public sealed partial class ReceptionHop(string radioId, BeaconHop hop) : ViewMo
     private Task Open() => Guard(async () =>
     {
         if (!CanOpen || Core.Messages.ScreenLocked || Core.RadioId != radioId) return;
-        var key = Convert.FromHexString(hop.PublicKey!);
         // An external repeater can be inspected without adding it to the radio or database.
-        var contact = Core.Db.GetContactByKey(radioId, key) ?? new ContactRecord
-        {
-            RadioId = radioId, PublicKey = key, Name = hop.Label, Type = (int)ContactType.Repeater,
-            Latitude = hop.Latitude ?? 0, Longitude = hop.Longitude ?? 0
-        };
-        if (!contact.IsBlocked) await ContactProfile.OpenAsync(contact);
+        await ContactProfile.OpenHopAsync(radioId, hop);
     }, "Could not open repeater");
 }
 
@@ -385,7 +379,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             var location = row.ObserverId is null ? null : _locations.GetValueOrDefault(row.ObserverId);
             var end = new PropagationPoint(row.Receiver, row.Local ? self?.Latitude : location?.Latitude,
                 row.Local ? self?.Longitude : location?.Longitude);
-            return new PropagationRoute(row.Receiver, row.At, [origin, .. row.Hops.Select(h => h.Point), end]);
+            return new PropagationRoute(row.Receiver, row.At, [origin, .. row.Hops.Select(h => h.Point with { Profile = h.CanOpen ? h : null }), end]);
         }).ToArray();
     }
 
@@ -415,13 +409,12 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             }
     });
 
-    [RelayCommand]
-    private Task Replay() => Guard(async () =>
+    internal PropagationViewModel CreateReplay()
     {
-        var map = new PropagationViewModel($"{Origin}   ·   {Caption}", VisibleRoutes());
+        var routes = VisibleRoutes();
         if (Selected != null)
-            for (var i = 0; i < DisplayRows.Count; i++)
-                if (DisplayRows[i] == Selected) { map.SelectedIndex = i; break; }
-        await AppHost.Dialogs.ShowDialog(map, "Message propagation", 980, 690);
-    }, "Could not replay paths");
+            for (int i = 0; i < DisplayRows.Count; i++)
+                if (DisplayRows[i] == Selected) { routes = [routes[i]]; break; }
+        return new($"{Origin}   ·   {Caption}", routes);
+    }
 }

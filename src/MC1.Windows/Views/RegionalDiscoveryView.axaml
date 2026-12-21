@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.RegionalDiscoveryView"
+             x:DataType="vm:RegionalDiscoveryViewModel">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="14,10,14,14" RowSpacing="8">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+      <ComboBox x:Name="SectionList" ItemsSource="{Binding Sections}" SelectedIndex="{Binding Section}"
+                HorizontalAlignment="Stretch" AutomationProperties.Name="Discover in this region" />
+      <Button Grid.Column="1" Classes="link" MinHeight="44" Content="Refresh"
+              IsEnabled="{Binding !Busy}" Command="{Binding RefreshCommand}"/>
+    </Grid>
+    <TextBox Grid.Row="1" x:Name="SearchInput" Watermark="Filter by name" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+             AutomationProperties.Name="Filter discovery results"/>
+    <TextBlock Grid.Row="2" Classes="caption" Text="{Binding Status}" TextWrapping="Wrap"/>
+    <TextBlock Grid.Row="3" Text="{Binding Notice}" Classes="caption" Foreground="{DynamicResource App.Warning}"
+               IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
+    <ProgressBar Grid.Row="4" Height="3" IsVisible="{Binding Busy}" IsIndeterminate="{Binding Busy}"/>
+    <ScrollViewer Grid.Row="5" HorizontalScrollBarVisibility="Disabled" x:Name="Results">
+      <StackPanel Spacing="5">
+        <TextBlock Text="No matching activity" TextWrapping="Wrap" IsVisible="{Binding Empty}" Margin="3,8"/>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DiscoveryEntry">
+              <Button Command="{Binding $parent[UserControl].((vm:RegionalDiscoveryViewModel)DataContext).ChooseCommand}"
+                      CommandParameter="{Binding}" Margin="0,0,0,6" Padding="12,9" CornerRadius="16"
+                      Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1"
+                      MinHeight="58" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Classes="caption" Text="{Binding Description}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding Action}" VerticalAlignment="Center"
+                             Foreground="{DynamicResource App.Local}" FontWeight="SemiBold"/>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="link" MinHeight="44" IsVisible="{Binding ShowMore}" Command="{Binding MoreCommand}"
+                Content="Show more" HorizontalAlignment="Center"/>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

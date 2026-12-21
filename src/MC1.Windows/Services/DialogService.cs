@@ -230,12 +230,23 @@ public sealed class InAppNotifier : INotifier
     private static bool WindowActive =>
         (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow is { IsActive: true, IsVisible: true };
 
-    public void ShowMessage(string title, string body, string conversationKey, bool allowReply)
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply) =>
+        ShowMessage(title, body, conversationKey, allowReply, MessageAlertKind.Normal);
+
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind)
     {
         Dispatcher.UIThread.Post(() =>
         {
             if (WindowActive || System is null)
-                AppHost.Main?.ShowToast(title, body, () => AppHost.Main?.OpenConversation(conversationKey));
+            {
+                var label = kind switch
+                {
+                    MessageAlertKind.Favourite => $"★ {title}",
+                    MessageAlertKind.Mention => $"@ {title}",
+                    _ => title
+                };
+                AppHost.Main?.ShowToast(label, body, () => AppHost.Main?.OpenConversation(conversationKey));
+            }
             else System.ShowMessage(title, body, conversationKey, allowReply);
         });
     }

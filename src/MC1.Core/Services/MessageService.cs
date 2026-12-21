@@ -124,7 +124,8 @@ public sealed class MessageService
             else _app.Db.ClearContactUnread(contact.Id);
             var s = _app.Settings.Current;
             if (s.AllowsDirectAlert(contact) && !IsConversationOpen(DmKey(contact.Id)))
-                _app.Notifier.ShowMessage(contact.DisplayName, Mecp.MecpCatalog.DisplayText(text), DmKey(contact.Id), allowReply: true);
+                _app.Notifier.ShowMessage(contact.DisplayName, Mecp.MecpCatalog.DisplayText(text), DmKey(contact.Id),
+                    allowReply: true, kind: s.AlertKind(favourite: contact.IsFavorite));
         }
         _app.Notify(DataKind.Messages, DmKey(contact.Id), msg.Id);
         _app.Notify(DataKind.Conversations);
@@ -183,7 +184,8 @@ public sealed class MessageService
         if (!IsSeenOnArrival(key)) _app.Db.IncrementChannelUnread(radioId, m.ChannelIndex, mention);
         var s = _app.Settings.Current;
         if (channel is not null && s.AllowsChannelAlert(channel, mention) && !IsConversationOpen(key))
-            _app.Notifier.ShowMessage($"{channel.DisplayName}", sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}", key, allowReply: true);
+            _app.Notifier.ShowMessage(channel.DisplayName, sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}",
+                key, allowReply: true, kind: s.AlertKind(mention));
         _app.Notify(DataKind.Messages, key, msg.Id);
         _app.Notify(DataKind.Conversations);
         UpdateBadge();

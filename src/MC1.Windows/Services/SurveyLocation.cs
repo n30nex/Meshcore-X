@@ -12,4 +12,19 @@ public interface ISurveyGps
 public static class SurveyLocation
 {
     public static ISurveyGps? Phone { get; set; }
+
+    internal static ISurveyGps? Provider
+    {
+        get
+        {
+#if WINDOWS
+            return Desktop;
+#else
+            return Phone;
+#endif
+        }
+    }
+#if WINDOWS
+    private static readonly ISurveyGps Desktop = new Platform.Windows.SurveyGps();
+#endif
 }

@@ -137,7 +137,7 @@
         <StackPanel>
           <ctl:ReceptionMiniMap Cursor="Hand" AutomationProperties.Name="Message paths. Select a marker or open the full map."/>
           <UniformGrid Rows="1" IsEnabled="{Binding !Busy}">
-            <Button Classes="action" Command="{Binding ReplayCommand}" AutomationProperties.Name="Replay" ToolTip.Tip="Replay on the full map">
+            <Button Classes="action" Click="OpenReplay" AutomationProperties.Name="Replay" ToolTip.Tip="Replay on the full map">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanReplay}" Foreground="{DynamicResource Glass.Ink}"/>
                 <TextBlock Text="Replay" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>

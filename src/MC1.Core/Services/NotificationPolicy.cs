@@ -2,6 +2,8 @@ using MC1.Core.Models;
 
 namespace MC1.Core.Services;
 
+public enum MessageAlertKind { Normal, Mention, Favourite }
+
 /// <summary>Filters alerts only. Message delivery, read state and the unread badge are independent.</summary>
 public static class NotificationPolicy
 {
@@ -18,6 +20,10 @@ public static class NotificationPolicy
 
     public static bool AllowsAlerts(this AppSettings settings) =>
         settings.NotificationsEnabled && !settings.IsQuiet(DateTime.Now.TimeOfDay);
+
+    public static MessageAlertKind AlertKind(this AppSettings settings, bool mention = false, bool favourite = false) =>
+        !settings.MarkPriorityAlerts ? MessageAlertKind.Normal :
+        mention ? MessageAlertKind.Mention : favourite ? MessageAlertKind.Favourite : MessageAlertKind.Normal;
 
     public static bool AllowsDirectAlert(this AppSettings settings, ContactRecord contact) =>
         settings.AllowsAlerts() && settings.NotifyDirectMessages && !contact.IsMuted && !contact.IsBlocked &&

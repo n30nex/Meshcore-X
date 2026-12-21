@@ -33,6 +33,12 @@ public partial class MessageReceptionView : UserControl
         SizeChanged += (_, e) => Excerpt.IsVisible = e.NewSize.Height >= 340;
     }
 
+    private async void OpenReplay(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MessageReceptionViewModel vm)
+            await ShellView.ShowReplayAsync(this, vm.CreateReplay());
+    }
+
     private void OnArrivalClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: ReceptionRow row, Parent: StackPanel entry }) return;

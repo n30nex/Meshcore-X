@@ -577,7 +577,7 @@
                         </StackPanel>
                       </Border>
                       <Border Classes="underpill messageMeta" Classes.channel="{Binding Conversation.IsBeaconChannel}"
-                              Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.withSender="{Binding ShowSender}"
+                              Classes.advanced="{Binding DetailsExpanded}" Classes.withSender="{Binding ShowSender}"
                               CornerRadius="9" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                           <WrapPanel>
                             <Button Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
@@ -590,7 +590,7 @@
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                               </StackPanel>
                             </Button>
-                            <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding Conversation.AdvancedMode}" VerticalAlignment="Center">
+                            <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding DetailsExpanded}" VerticalAlignment="Center">
                               <ContentControl.DataTemplates>
                                 <DataTemplate DataType="vm:MessageItemViewModel">
                                   <StackPanel Orientation="Horizontal" Spacing="4" Opacity="0.86">
@@ -618,7 +618,11 @@
                                 </DataTemplate>
                               </ContentControl.DataTemplates>
                             </ContentControl>
-                            <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" Classes="messageStamp" Margin="4,0" Foreground="{DynamicResource App.TextSecondary}" VerticalAlignment="Center"/>
+                            <Button Classes="detailStamp" Click="ToggleStamp" Background="Transparent" Padding="4,0" BorderThickness="0"
+                                    MinHeight="0" MinWidth="0" VerticalAlignment="Center"
+                                    ToolTip.Tip="{Binding DetailAction}" AutomationProperties.Name="{Binding DetailAction}">
+                              <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" Classes="messageStamp" Foreground="{DynamicResource App.TextSecondary}"/>
+                            </Button>
                             <PathIcon Classes="tiny" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" IsVisible="{Binding IsOutgoing}"
                                       ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding StatusText}" />
                           </WrapPanel>

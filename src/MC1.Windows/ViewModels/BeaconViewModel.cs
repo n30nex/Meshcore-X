@@ -58,7 +58,7 @@ public sealed partial class BeaconViewModel : ViewModelBase
 
     public string RegionLabel => $"{_service.Region} region";
     public bool Standalone { get; init; }
-    public string Title => Standalone && (_contact is null || _contact.Type == 2) ? "Repeater intelligence" : "Beacon";
+    public string Title => Standalone ? "Beacon activity" : "Beacon";
     public Avalonia.Thickness Inset => new(Standalone ? 20 : 0);
     public static Task BrowseAsync() => RegionalMapTools.ShowAsync();
 

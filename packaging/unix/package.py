@@ -12,7 +12,7 @@ import tarfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "MeshCore-XCAN"
+NAME = "MeshCore-XCAN-18Preview1"
 ICON = ROOT / "src/MC1.Windows/Assets/Xcan.png"
 HERE = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
@@ -40,7 +40,7 @@ def mac_bundle(payload, program, version, arch):
     resources.mkdir(parents=True)
     with (app / "Contents/Info.plist").open("wb") as plist:
         plistlib.dump(dict(
-            CFBundleIdentifier="org.canadaverse.meshcore-xcan",
+            CFBundleIdentifier="org.canadaverse.meshcore-xcan-18preview1",
             CFBundleDisplayName=NAME, CFBundleName=NAME, CFBundleExecutable=NAME,
             CFBundlePackageType="APPL", CFBundleVersion=version,
             CFBundleShortVersionString=version, CFBundleIconFile="Xcan.icns",
@@ -68,28 +68,28 @@ def mac_bundle(payload, program, version, arch):
 
 def linux_deb(payload, version, arch, path):
     root = payload.parent / "debian"
-    install = root / "opt/meshcore-xcan"
+    install = root / "opt/meshcore-xcan-18preview1"
     shutil.copytree(payload, install)
-    target = root / "usr/bin/meshcore-xcan"
+    target = root / "usr/bin/meshcore-xcan-18preview1"
     target.parent.mkdir(parents=True)
-    target.symlink_to(f"/opt/meshcore-xcan/{NAME}")
-    desktop = root / "usr/share/applications/org.canadaverse.meshcore-xcan.desktop"
+    target.symlink_to(f"/opt/meshcore-xcan-18preview1/{NAME}")
+    desktop = root / "usr/share/applications/org.canadaverse.meshcore-xcan-18preview1.desktop"
     desktop.parent.mkdir(parents=True)
     desktop.write_text(f"""[Desktop Entry]
 Type=Application
 Name={NAME}
 Comment=MeshCore radio companion with MeshCore Canada Beacon
-Exec=/opt/meshcore-xcan/{NAME}
-Icon=meshcore-xcan
+Exec=/opt/meshcore-xcan-18preview1/{NAME}
+Icon=meshcore-xcan-18preview1
 Terminal=false
 Categories=Network;HamRadio;
 """)
-    icon = root / "usr/share/icons/hicolor/256x256/apps/meshcore-xcan.png"
+    icon = root / "usr/share/icons/hicolor/256x256/apps/meshcore-xcan-18preview1.png"
     icon.parent.mkdir(parents=True)
     shutil.copyfile(ICON, icon)
     control = root / "DEBIAN/control"
     control.parent.mkdir()
-    control.write_text(f"""Package: meshcore-xcan
+    control.write_text(f"""Package: meshcore-xcan-18preview1
 Version: {version}
 Architecture: {arch}
 Maintainer: Canadaverse <noreply@github.com>

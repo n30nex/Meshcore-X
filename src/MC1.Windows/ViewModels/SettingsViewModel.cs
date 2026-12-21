@@ -184,7 +184,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private double _chatFontSize;
     [ObservableProperty] private double _bubbleSpacing;
     public double PreviewSpacing => CompactLayout ? BubbleSpacing / 2 : BubbleSpacing;
-    partial void OnCompactLayoutChanged(bool value) => OnPropertyChanged(nameof(PreviewSpacing));
+    partial void OnCompactLayoutChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PreviewSpacing));
+        OnPropertyChanged(nameof(DensityIndex));
+    }
     partial void OnBubbleSpacingChanged(double value) => OnPropertyChanged(nameof(PreviewSpacing));
     [ObservableProperty] private AccentChoice _accent = WorkspaceAccent.Choices[0];
     public IReadOnlyList<AccentChoice> Accents => WorkspaceAccent.Choices;
@@ -235,6 +239,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private bool _notifyChannelMessages;
     [ObservableProperty] private bool _notifyMentionsOnly;
     [ObservableProperty] private bool _notifyFavoritesOnly;
+    [ObservableProperty] private bool _markPriorityAlerts;
+    [ObservableProperty] private bool _notifyCoverageChanges;
+    [ObservableProperty] private bool _notifyWatchReturns;
     [ObservableProperty] private bool _quietHoursEnabled;
     [ObservableProperty] private TimeSpan _quietHoursStart;
     [ObservableProperty] private TimeSpan _quietHoursEnd;
@@ -448,6 +455,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
         NotifyChannelMessages = s.NotifyChannelMessages;
         NotifyMentionsOnly = s.NotifyMentionsOnly;
         NotifyFavoritesOnly = s.NotifyFavoritesOnly;
+        MarkPriorityAlerts = s.MarkPriorityAlerts;
+        NotifyCoverageChanges = s.NotifyCoverageChanges;
+        NotifyWatchReturns = s.NotifyWatchReturns;
         QuietHoursEnabled = s.QuietHoursEnabled;
         QuietHoursStart = s.QuietHoursStart;
         QuietHoursEnd = s.QuietHoursEnd;
@@ -469,6 +479,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         StartupAnimation = s.StartupAnimation;
         StartupSound = s.StartupSound;
         LockScreenStatus = s.LockScreenStatus;
+        LoadWorkspace();
         _startWithWindows = AppHost.GetAutoStart?.Invoke() ?? false;
         OnPropertyChanged(nameof(StartWithWindows));
         _loading = false;
@@ -496,6 +507,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             case nameof(AndroidHorizonMotion): s.AndroidHorizonMotion = AndroidHorizonMotion; break;
             case nameof(Accent): s.AccentColor = Accent.Hex; break;
             case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;
+            case nameof(CheckForUpdates): s.CheckForUpdates = CheckForUpdates; break;
             case nameof(CompactLayout): s.CompactLayout = CompactLayout; break;
             case nameof(StartOnHome): s.StartOnHome = StartOnHome; break;
             case nameof(InterfaceScale) when InterfaceScale != null: s.FontScale = InterfaceScale.Factor; break;
@@ -516,6 +528,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
             case nameof(NotifyDirectMessages): s.NotifyDirectMessages = NotifyDirectMessages; break;
             case nameof(NotifyChannelMessages): s.NotifyChannelMessages = NotifyChannelMessages; break;
             case nameof(NotifyMentionsOnly): s.NotifyMentionsOnly = NotifyMentionsOnly; break;
+            case nameof(MarkPriorityAlerts): s.MarkPriorityAlerts = MarkPriorityAlerts; break;
+            case nameof(NotifyCoverageChanges): s.NotifyCoverageChanges = NotifyCoverageChanges; break;
+            case nameof(NotifyWatchReturns): s.NotifyWatchReturns = NotifyWatchReturns; break;
             case nameof(NotifyFavoritesOnly): s.NotifyFavoritesOnly = NotifyFavoritesOnly; break;
             case nameof(QuietHoursEnabled): s.QuietHoursEnabled = QuietHoursEnabled; break;
             case nameof(QuietHoursStart): s.QuietHoursStart = QuietHoursStart; break;

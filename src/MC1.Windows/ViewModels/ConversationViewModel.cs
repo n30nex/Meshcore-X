@@ -521,8 +521,22 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (Messages.Count > items.Count || !Messages.SequenceEqual(items.Take(Messages.Count)))
         {
             HistoryReplacing?.Invoke();
-            Messages.Clear();
-            foreach (var i in items) Messages.Add(i);
+            // A radio drain may deliver an older packet after a newer one. Preserve
+            // realized rows outside the change instead of tearing down the entire thread.
+            int prefix = 0, suffix = 0;
+            int shared = Math.Min(Messages.Count, items.Count);
+            while (prefix < shared && Messages[prefix] == items[prefix]) prefix++;
+            while (suffix < shared - prefix && Messages[^(suffix + 1)] == items[^(suffix + 1)]) suffix++;
+            if (prefix + suffix > 0 && Math.Max(Messages.Count, items.Count) - prefix - suffix <= 24)
+            {
+                for (int k = Messages.Count - suffix - 1; k >= prefix; k--) Messages.RemoveAt(k);
+                for (int k = prefix; k < items.Count - suffix; k++) Messages.Insert(k, items[k]);
+            }
+            else
+            {
+                Messages.Clear();
+                foreach (var i in items) Messages.Add(i);
+            }
             return true;
         }
         var appended = false;

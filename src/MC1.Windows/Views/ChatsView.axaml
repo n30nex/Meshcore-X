@@ -21,9 +21,13 @@
     </Style>
     <Style Selector="TextBlock.filterName, ListBox.chatlist TextBlock.caption"><Setter Property="FontSize" Value="12"/></Style>
     <Style Selector="ListBox.chatlist ListBoxItem">
-      <Setter Property="Padding" Value="8,5"/>
+      <Setter Property="Padding" Value="8,6"/>
       <Setter Property="Margin" Value="4,1"/>
-      <Setter Property="MinHeight" Value="52"/>
+      <Setter Property="MinHeight" Value="56"/>
+    </Style>
+    <Style Selector="views|ShellView.dense ListBox.chatlist ListBoxItem:not(.sectionheader)">
+      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="MinHeight" Value="48"/>
     </Style>
     <Style Selector="Border.badge.unread">
       <Setter Property="BoxShadow" Value="0 0 9 1 #554A9EFF"/>

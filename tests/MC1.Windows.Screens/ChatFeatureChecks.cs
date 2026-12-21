@@ -32,6 +32,21 @@ internal static class ChatFeatureChecks
             pump(100);
         }
 
+        Check(SettingsViewModel.ParseTag("v1.6.5-xcan.1") == new Version(1, 6, 5) &&
+              SettingsViewModel.ParseTag("1.7") == new Version(1, 7, 0) &&
+              SettingsViewModel.ParseTag("1.8-preview") == null &&
+              SettingsViewModel.ParseTag("https://invalid.example") == null &&
+              !SettingsViewModel.NewerThanBuild("1.7") && SettingsViewModel.NewerThanBuild("1.8") &&
+              SettingsViewModel.NewerThanBuild("1.10"), "Public update tags compare numerically and exclude drafts");
+        var pin = main.Settings.ToolShortcuts.Single(t => t.Title == main.Tools.Items.Single(i => i.Id == "rxlog").Title);
+        pin.IsPinned = true;
+        Check(main.Settings.HasPins && main.Settings.Pins.Contains(pin) &&
+              AppHost.Core.Settings.Current.PinnedTools?.Contains("rxlog") == true, "Tool pin persists");
+        pin.OpenCommand.Execute(null);
+        Check(main.CurrentPage == main.Tools && main.Tools.Current == main.Tools.RxLog, "Pinned RX log opens directly");
+        pin.IsPinned = false;
+        Check(!main.Settings.HasPins, "Unpin removes shortcuts");
+        main.Navigate(Page.Home);
         var stamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 1000;
         for (int i = 0; i < 245; i++)
         {
@@ -42,6 +57,19 @@ internal static class ChatFeatureChecks
         main.Chats.Reload();
         main.OpenConversation("ch:0");
         ChatNavigationChecks.Paint(window);
+        var convo = main.Chats.Active!;
+        var stampRow = convo.Messages[^1];
+        bool previous = stampRow.DetailsExpanded;
+        stampRow.ToggleDetails();
+        Check(previous != stampRow.DetailsExpanded && convo.Messages[^2].DetailsExpanded == previous,
+              "Timestamp expands only the chosen message");
+        stampRow.ToggleDetails();
+        var oldDensity = main.Settings.DensityIndex;
+        main.Settings.DensityIndex = 1;
+        var compact = convo.BubbleMargin.Bottom;
+        main.Settings.DensityIndex = 0;
+        Check(compact < convo.BubbleMargin.Bottom, "Comfortable spacing expands the conversation");
+        main.Settings.DensityIndex = oldDensity;
         var vm = main.Chats.Active!;
         var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "Scroller" && v.DataContext == vm);
         var list = scroller.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");

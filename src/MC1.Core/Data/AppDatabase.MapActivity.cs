@@ -19,7 +19,7 @@ public sealed partial class AppDatabase
 
     // Stream only metadata, plus the full sender key for valid-length adverts.
     // Text, messages and channel secrets never enter this analysis.
-    internal IEnumerable<ActivityReception> ActivityReceptions(string radioId, ActivityWindow window)
+    internal IEnumerable<ActivityReception> ActivityReceptions(string radioId, ActivityWindow window, bool chronological = false)
     {
         using var c = Open();
         foreach (var row in c.Query<ActivityReception>("""
@@ -29,7 +29,7 @@ public sealed partial class AppDatabase
                         THEN hex(substr(PacketPayload, 1, 32)) END AdvertKey
             FROM RxLog
             WHERE RadioId = @radioId AND ReceivedAt >= @start AND ReceivedAt < @end
-            """, new { radioId, start = window.StartMs, end = window.EndMs, advert = (int)PayloadType.Advert },
+            """ + (chronological ? " ORDER BY ReceivedAt" : ""), new { radioId, start = window.StartMs, end = window.EndMs, advert = (int)PayloadType.Advert },
             buffered: false))
             yield return row;
     }

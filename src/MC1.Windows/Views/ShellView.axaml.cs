@@ -59,7 +59,8 @@ public partial class ShellView : UserControl
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {
-            VersionTag.IsVisible = e.NewSize.Width >= 900;
+            HeaderPins.IsVisible = !mobile && e.NewSize.Width >= 1220;
+            VersionTag.IsVisible = e.NewSize.Width >= 960;
             SearchHint.IsVisible = e.NewSize.Width >= 800;
             HeaderBattery.IsVisible = e.NewSize.Width >= 840;
             FullName.IsVisible = e.NewSize.Width >= 640;

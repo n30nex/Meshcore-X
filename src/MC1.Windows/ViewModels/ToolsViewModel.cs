@@ -42,6 +42,14 @@ public sealed partial class ToolsViewModel : ViewModelBase
     [ObservableProperty] private ToolItem _selected;
     [ObservableProperty] private ViewModelBase _current;
 
+    private bool _opening;
+    internal void SelectOnOpen(ToolItem tool)
+    {
+        _opening = true;
+        try { Selected = tool; }
+        finally { _opening = false; }
+    }
+
     partial void OnSelectedChanged(ToolItem value)
     {
         Current = value.Id switch
@@ -53,7 +61,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
             "discover" => Discovery,
             _ => Cli,
         };
-        if (Current is ToolPage page) page.OnShown();
+        if (!_opening && Current is ToolPage page) page.OnShown();
     }
 
     private void Show(string id) => Selected = Items.First(i => i.Id == id);
