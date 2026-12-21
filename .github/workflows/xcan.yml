@@ -35,6 +35,8 @@ jobs:
         run: dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-performance
       - name: Exercise the workspace with simulated traffic and no network requests
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark workspace
+      - name: Check CartoMini and expanded route controls
+        run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/carto" Dark carto
       - name: Check long chat navigation and responsive repeater management
         run: |
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/chats" Dark chat-navigation

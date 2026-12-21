@@ -52,6 +52,11 @@ public partial class MobileShell : UserControl
             }
             return true;
         }
+        if (Workspace.Child is ShellView { CartoOpen: true } shell)
+        {
+            shell.CartoEscape();
+            return true;
+        }
         if (DataContext is not MainWindowViewModel vm) return false;
         if (vm.Search.IsOpen) vm.Search.Close();
         else if (vm.ConnectionOpen) vm.CloseConnection();

@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>1.6.1-xcan.1</Version>
+    <Version>1.6.5-xcan.1</Version>
     <Authors>MeshCore contributors</Authors>
     <Product>MeshCore-XCAN</Product>
   </PropertyGroup>
@@ -30,5 +30,10 @@
     <DefineConstants>$(DefineConstants);XCAN_16_PREVIEW</DefineConstants>
     <Version>1.6.0-xcan.preview.3</Version>
     <Product>MeshCore-XCAN 1.6 Preview 3</Product>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CartoPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_CARTO_PREVIEW</DefineConstants>
+    <Version>1.6.5-xcan.preview.2</Version>
+    <Product>MeshCore-XCAN 1.6.5 Preview 2</Product>
   </PropertyGroup>
 </Project>

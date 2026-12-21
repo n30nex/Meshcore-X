@@ -4,6 +4,7 @@
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:svc="using:MC1.Windows.Services"
              xmlns:ctl="using:MC1.Windows.Controls"
+             xmlns:views="using:MC1.Windows.Views"
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.HomeView" x:DataType="vm:HomeViewModel">
   <UserControl.Styles>
@@ -225,8 +226,16 @@
             </Grid>
           </Border>
         </StackPanel>
-        <StackPanel x:Name="Nearby" Grid.Column="1" Spacing="12" IsVisible="{Binding HasRadio}">
-          <Border Classes="card">
+        <StackPanel x:Name="Nearby" Grid.Column="1" Spacing="12">
+          <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="HasRadio"/><Binding Path="Main.Carto.ShowHome"/>
+            </MultiBinding>
+          </StackPanel.IsVisible>
+          <Border Classes="card" Padding="10" IsVisible="{Binding Main.Carto.ShowHome}">
+            <views:CartoMiniView x:Name="HomeMini" Height="258" DataContext="{Binding Main.Carto}"/>
+          </Border>
+          <Border Classes="card" IsVisible="{Binding !Main.Carto.ShowHome}">
             <Grid RowDefinitions="Auto,*" RowSpacing="4">
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Spacing="1">

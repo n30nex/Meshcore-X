@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using MeshCore;
 
 namespace MC1.Windows.Services;
@@ -15,6 +16,13 @@ internal static class BluetoothFailure
     internal static bool NeedsMessage(Exception error) =>
         error is not OperationCanceledException && string.IsNullOrWhiteSpace(error.Message);
 
+    // A closed handle can be reported by a write before ConnectionStatusChanged
+    // arrives. A timeout alone does not establish that a working link was lost.
+    internal static bool HandleLost(Exception error) =>
+        error is ObjectDisposedException ||
+        error.HResult is unchecked((int)0x80000013)  // RO_E_CLOSED
+            or unchecked((int)0x8007048F);          // ERROR_DEVICE_NOT_CONNECTED
+
     // A stale, saved Windows link can abort CCCD setup with an empty E_ABORT.
     // Only this setup operation can retry it. No pairing or radio writes are replayed.
     internal static bool RetrySubscription(Exception error, bool paired, CancellationToken ct) =>
@@ -30,6 +38,30 @@ internal static class BluetoothFailure
             : new TransportException(Fallback, error);
         if (error.Data.Contains(BluetoothErrors.PairingKey)) result.Data[BluetoothErrors.PairingKey] = true;
         return result;
+    }
+}
+
+/// <summary>One notification stream per GATT attempt. A dropped subscription cannot be reactivated
+/// by Windows reconnecting the underlying device before discovery finishes.</summary>
+internal sealed class BluetoothNotificationLink
+{
+    private const int Discovering = 0, Subscribing = 1, Active = 2, Closed = 3;
+    private int _state;
+    internal Channel<byte[]> Frames { get; } = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    internal bool IsActive => Volatile.Read(ref _state) == Active;
+
+    internal void BeginSubscription() => Interlocked.CompareExchange(ref _state, Subscribing, Discovering);
+    internal bool TryActivate() => Interlocked.CompareExchange(ref _state, Active, Subscribing) == Subscribing;
+
+    // Discovery can start while offline. Once subscription begins, a disconnect
+    // invalidates this attempt even if the next status immediately says connected.
+    internal bool Drop() => Volatile.Read(ref _state) != Discovering && Close();
+
+    internal bool Close()
+    {
+        var previous = Interlocked.Exchange(ref _state, Closed);
+        if (previous != Closed) Frames.Writer.TryComplete();
+        return previous == Active;
     }
 }
 
@@ -77,10 +109,8 @@ internal static class BluetoothConnectRetry
         };
 
     private static bool IsTransient(Exception error) =>
-        error is BluetoothUnavailableException or ObjectDisposedException ||
-        error.HResult is unchecked((int)0x80000013)  // RO_E_CLOSED
-            or unchecked((int)0x8007048F)           // ERROR_DEVICE_NOT_CONNECTED
-            or unchecked((int)0x800705B4);          // ERROR_TIMEOUT
+        error is BluetoothUnavailableException || BluetoothFailure.HandleLost(error) ||
+        error.HResult == unchecked((int)0x800705B4); // ERROR_TIMEOUT
 
     internal static async Task RunAsync(Func<int, CancellationToken, Task> open, Func<Task> cleanup,
         Action<int, Exception> retrying, CancellationToken ct,

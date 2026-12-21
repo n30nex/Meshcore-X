@@ -35,7 +35,8 @@ public sealed partial class MeshApp : IAsyncDisposable
     private CancellationTokenSource? _reconnectCts;
     private Task? _eventLoop;
     private Timer? _batteryTimer;
-    private bool _userDisconnect;
+    private volatile bool _userDisconnect;
+    internal bool RetryBluetoothStartup { get; set; } = OperatingSystem.IsWindows();
 
     public MeshApp(string? dataRoot = null, INotifier? notifier = null)
     {
@@ -155,7 +156,7 @@ public sealed partial class MeshApp : IAsyncDisposable
         await _connectLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            _reconnectCts?.Cancel();
+            CancelRecovery();
             _userDisconnect = false;
             await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true).ConfigureAwait(false);
             await ConnectCoreAsync(target, null, ct).ConfigureAwait(false);
@@ -163,8 +164,41 @@ public sealed partial class MeshApp : IAsyncDisposable
         finally { _connectLock.Release(); }
     }
 
-    private async Task ConnectCoreAsync(ConnectionTarget target, int? reconnectAttempt, CancellationToken ct)
+    private async Task ConnectCoreAsync(ConnectionTarget target, int? reconnectAttempt, CancellationToken ct,
+        string? expectedRadio = null)
     {
+        // Transport discovery has its own retry. Once connected, a Windows link can still
+        // drop during the first contact download. Only retry a confirmed loss, once,
+        // before draining messages or starting the ready tasks. Never replay a command.
+        bool CanRetry(Exception ex) => RetryBluetoothStartup && target.Kind == ConnectionKind.Bluetooth &&
+            reconnectAttempt is null && !_userDisconnect && !ct.IsCancellationRequested &&
+            ex is MeshCoreException { Kind: MeshCoreErrorKind.ConnectionLost or MeshCoreErrorKind.NotConnected };
+
+        async Task RetryStartupAsync(string? id)
+        {
+            var retry = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _reconnectCts = retry;
+            try
+            {
+                if (_userDisconnect) retry.Cancel();
+                retry.Token.ThrowIfCancellationRequested();
+                Log.Info("Connection", "Bluetooth dropped during setup. Reopening the saved link once.");
+                SetStatus(LinkStatus.Reconnecting, L.T("Bluetooth interrupted. Trying again…"));
+                await Task.Delay(TimeSpan.FromSeconds(1.5), retry.Token).ConfigureAwait(false);
+                await ConnectCoreAsync(target, 1, retry.Token, id).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (retry.IsCancellationRequested)
+            {
+                SetStatus(LinkStatus.Disconnected);
+                throw;
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _reconnectCts, null, retry);
+                retry.Dispose();
+            }
+        }
+
         SetStatus(reconnectAttempt is null ? LinkStatus.Connecting : LinkStatus.Reconnecting, target.Describe());
         Log.Info("Connection", $"Connecting to {target.Describe()}");
         IMeshTransport transport;
@@ -190,12 +224,24 @@ public sealed partial class MeshApp : IAsyncDisposable
         try
         {
             await session.StartAsync(reconnectAttempt, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (expectedRadio != null && session.SelfInfo?.PublicKey.ToHex() != expectedRadio)
+                throw new RadioChangedException();
         }
         catch (Exception ex)
         {
             Log.Warn("Connection", $"Connect failed: {ex.Message}");
+            if (session.IsRunning)
+            {
+                try { await session.StopAsync().ConfigureAwait(false); } catch { /* ignore */ }
+            }
             try { await transport.DisposeAsync().ConfigureAwait(false); } catch { /* ignore */ }
-            SetStatus(LinkStatus.Failed, ex.Message);
+            if (CanRetry(ex))
+            {
+                await RetryStartupAsync(null).ConfigureAwait(false);
+                return;
+            }
+            SetStatus(ct.IsCancellationRequested ? LinkStatus.Disconnected : LinkStatus.Failed, ex.Message);
             throw;
         }
 
@@ -229,7 +275,10 @@ public sealed partial class MeshApp : IAsyncDisposable
             // Event loop first so nothing pushed during sync is lost.
             _eventLoop = Task.Run(() => EventLoopAsync(session, sessionToken));
             await RunInitialSyncAsync(session, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             await RunRadio118ReadyTasksAsync(session, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (!session.IsRunning || !transport.IsConnected) throw new MeshCoreException(MeshCoreErrorKind.ConnectionLost);
             session.StartAutoMessageFetching();
             session.RequestMessageDrain();
             LastSyncRadioId = RadioId;
@@ -242,9 +291,23 @@ public sealed partial class MeshApp : IAsyncDisposable
         }
         catch (Exception ex)
         {
+            var lost = !session.IsRunning || !transport.IsConnected;
+            var early = Sync?.Phase is null or "Contacts" or "Channels";
+            if (lost && early && CanRetry(ex))
+            {
+                var id = session.SelfInfo!.PublicKey.ToHex();
+                await TeardownSessionAsync(LinkStatus.Connecting, true).ConfigureAwait(false);
+                await RetryStartupAsync(id).ConfigureAwait(false);
+                return;
+            }
+            if (ct.IsCancellationRequested || _userDisconnect)
+            {
+                await TeardownSessionAsync(LinkStatus.Disconnected, true).ConfigureAwait(false);
+                throw new OperationCanceledException(ct);
+            }
             Log.Error("Connection", $"Initial sync failed: {ex.Message}");
             SetSync(null);
-            if (session.IsRunning)
+            if (!lost)
             {
                 // The link is up; keep it usable even if part of the sync failed.
                 MarkSyncFailed(ex.Message);
@@ -259,6 +322,9 @@ public sealed partial class MeshApp : IAsyncDisposable
             }
         }
     }
+
+    private sealed class RadioChangedException() : InvalidOperationException(
+        L.T("The radio identity changed. Reconnect stopped before sync."));
 
     private RadioRecord RegisterRadio(SelfInfo self, DeviceCapabilities caps, ConnectionTarget target)
     {
@@ -283,7 +349,8 @@ public sealed partial class MeshApp : IAsyncDisposable
     {
         try
         {
-            var result = await CheckClockAsync(session, automatic: true, ct).ConfigureAwait(false);
+            // After a confirmed restart, correct even a small lag and read it back.
+            var result = await CheckClockAsync(session, automatic: !ClockRepairPending, ct).ConfigureAwait(false);
             var report = $"Radio clock (initial offset {result.InitialOffsetSeconds}s): {result.Message}";
             if (result.WriteAccepted && !result.WithinTolerance) Log.Warn("Connection", report);
             else Log.Info("Connection", report);
@@ -336,52 +403,71 @@ public sealed partial class MeshApp : IAsyncDisposable
             {
                 if (!ReferenceEquals(session, Session)) return;
                 var target = CurrentTarget;
-                await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true, L.T("Connection lost")).ConfigureAwait(false);
-                if (target is not null && Settings.Current.AutoReconnect && !_userDisconnect) StartReconnectLoop(target);
+                var restart = AwaitingClockRestart(session);
+                var expected = restart ? RadioId : null;
+                await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true,
+                    restart ? L.T("Radio restarting…") : L.T("Connection lost")).ConfigureAwait(false);
+                if (target is not null && !_userDisconnect && (Settings.Current.AutoReconnect || restart))
+                    StartReconnectLoop(target, expected);
             }
             finally { _connectLock.Release(); }
         });
     }
 
-    private void StartReconnectLoop(ConnectionTarget target)
+    private void StartReconnectLoop(ConnectionTarget target, string? verifyRadio)
     {
-        _reconnectCts?.Cancel();
+        // A confirmed repair includes reconnecting to verify it, even when the
+        // general auto-reconnect preference is off. Never change that preference.
+        var bounded = verifyRadio != null && !Settings.Current.AutoReconnect;
+        CancelRecovery();
         var cts = new CancellationTokenSource();
         _reconnectCts = cts;
         _ = Task.Run(async () =>
         {
             var attempt = 0;
-            while (!cts.IsCancellationRequested)
+            while (!cts.IsCancellationRequested && !_userDisconnect && (!bounded || attempt < 3))
             {
                 attempt++;
                 var delay = TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, Math.Min(attempt, 5))));
                 SetStatus(LinkStatus.Reconnecting, L.F("Reconnecting (attempt {0}) in {1:0}s…", attempt, delay.TotalSeconds));
-                try { await Task.Delay(delay, cts.Token).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
-                await _connectLock.WaitAsync(cts.Token).ConfigureAwait(false);
                 try
                 {
-                    if (cts.IsCancellationRequested || Session is { IsRunning: true }) return;
-                    await ConnectCoreAsync(target, attempt, cts.Token).ConfigureAwait(false);
+                    await Task.Delay(delay, cts.Token).ConfigureAwait(false);
+                    await _connectLock.WaitAsync(cts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) { return; }
+                try
+                {
+                    if (cts.IsCancellationRequested || _userDisconnect || Session is { IsRunning: true }) return;
+                    await ConnectCoreAsync(target, attempt, cts.Token, verifyRadio).ConfigureAwait(false);
                     Log.Info("Connection", "Reconnected");
                     return;
                 }
-                catch (OperationCanceledException) { return; }
+                catch (OperationCanceledException) when (cts.IsCancellationRequested) { return; }
+                catch (RadioChangedException) { return; }
                 catch (Exception ex) { Log.Warn("Connection", $"Reconnect attempt {attempt} failed: {ex.Message}"); }
                 finally { _connectLock.Release(); }
             }
         });
     }
 
+    private void CancelRecovery()
+    {
+        // The startup retry may finish while another thread asks to disconnect.
+        try { Volatile.Read(ref _reconnectCts)?.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     public void CancelReconnect()
     {
-        _reconnectCts?.Cancel();
+        CancelRecovery();
         if (Status == LinkStatus.Reconnecting) SetStatus(LinkStatus.Disconnected);
     }
 
     public async Task DisconnectAsync()
     {
         _userDisconnect = true;
-        _reconnectCts?.Cancel();
+        CancelRecovery();
         await _connectLock.WaitAsync().ConfigureAwait(false);
         try { await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true).ConfigureAwait(false); }
         finally { _connectLock.Release(); }
@@ -389,12 +475,14 @@ public sealed partial class MeshApp : IAsyncDisposable
 
     private async Task TeardownSessionAsync(LinkStatus finalStatus, bool disconnectTransport, string? detail = null)
     {
+        _restartingForClock = null;
         ClockReading = null;
         ClockRepairStatus = null;
         var session = Session;
         _batteryTimer?.Dispose();
         _batteryTimer = null;
         _sessionCts?.Cancel();
+        _deltaSyncCts?.Cancel();
         Remote.OnDisconnected();
         Messages.OnDisconnected();
         Tools.OnDisconnected();

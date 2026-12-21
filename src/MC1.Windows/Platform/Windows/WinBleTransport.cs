@@ -18,21 +18,20 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
     public static readonly Guid NotifyUuid = Guid.Parse("6E400003-B5A3-F393-E0A9-E50E24DCCA9E");
 
     private readonly SemaphoreSlim _writeLock = new(1, 1);
-    private Channel<byte[]> _channel = Channel.CreateUnbounded<byte[]>();
+    private volatile BluetoothNotificationLink _link = new();
     private BluetoothLEDevice? _device;
     private GattSession? _session;
     private GattDeviceService? _service;
     private GattCharacteristic? _write;
     private GattCharacteristic? _notify;
     private bool _writeWithoutResponse;
-    private Channel<byte[]>? _active;
     private TypedEventHandler<GattCharacteristic, GattValueChangedEventArgs>? _onValue;
     private TypedEventHandler<BluetoothLEDevice, object>? _onStatus;
 
     public string Description => name ?? address.ToString("X12");
-    public bool IsConnected => Volatile.Read(ref _active) is not null;
+    public bool IsConnected => _link.IsActive;
     public bool SupportsPipelinedReads => _writeWithoutResponse;
-    public ChannelReader<byte[]> Received => _channel.Reader;
+    public ChannelReader<byte[]> Received => _link.Frames.Reader;
 
     public static ulong ParseAddress(string text)
     {
@@ -87,19 +86,22 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
 
         // A link can come up and drop again between two status polls, even before discovery.
         stage("Link setup");
-        var channel = _channel = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+        var link = _link = new BluetoothNotificationLink();
         int linked = _device.ConnectionStatus == BluetoothConnectionStatus.Connected ? 1 : 0;
         _onStatus = (sender, _) =>
         {
             try
             {
                 if (sender.ConnectionStatus == BluetoothConnectionStatus.Connected)
+                {
                     Interlocked.Exchange(ref linked, 1);
-                else if (paired && Interlocked.Exchange(ref linked, 0) == 1)
+                    return;
+                }
+                if (paired && Interlocked.Exchange(ref linked, 0) == 1)
                     noteDrop();
             }
-            catch (Exception ex) when (ex is ObjectDisposedException || ex.HResult == unchecked((int)0x80000013)) { }
-            OnConnectionStatusChanged(sender, channel);
+            catch (Exception ex) when (BluetoothFailure.HandleLost(ex)) { }
+            DropLink(link);
         };
         _device.ConnectionStatusChanged += _onStatus;
         if (sessionFirst) await StartSessionAsync(ct, waitForEncryption: paired).ConfigureAwait(false);
@@ -115,9 +117,10 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         _onValue = (_, args) =>
         {
             var data = args.CharacteristicValue.ToArray();
-            if (data.Length > 0) channel.Writer.TryWrite(data);
+            if (data.Length > 0) link.Frames.Writer.TryWrite(data);
         };
         stage("Notification subscription");
+        link.BeginSubscription();
         _notify.ValueChanged += _onValue;
         try
         {
@@ -132,8 +135,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         stage("Link verification");
         ct.ThrowIfCancellationRequested();
         if (_session is null) await StartSessionAsync(ct).ConfigureAwait(false);
-        Volatile.Write(ref _active, channel);
-        if (_device.ConnectionStatus == BluetoothConnectionStatus.Disconnected || !IsConnected)
+        if (_device.ConnectionStatus == BluetoothConnectionStatus.Disconnected || !link.TryActivate())
             throw new BluetoothUnavailableException(L.T("Bluetooth connection lost"));
         log.Info("BLE", $"Connected (write {(_writeWithoutResponse ? "without" : "with")} response, max PDU {_session?.MaxPduSize})");
     }
@@ -257,37 +259,34 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         throw new TransportException(L.F("The radio's Bluetooth characteristic {0} is missing.", uuid));
     }
 
-    private void OnConnectionStatusChanged(BluetoothLEDevice sender, Channel<byte[]> channel)
+    private void DropLink(BluetoothNotificationLink link)
     {
-        if (Volatile.Read(ref _active) != channel) return;
-        try
-        {
-            if (sender.ConnectionStatus != BluetoothConnectionStatus.Disconnected) return;
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException || ex.HResult == unchecked((int)0x80000013))
-        {
-            // A handle that closed during the callback is also unusable.
-        }
-        if (Interlocked.CompareExchange(ref _active, null, channel) == channel)
-        {
-            log.Warn("BLE", "Link lost");
-            channel.Writer.TryComplete(new TransportException(L.T("Bluetooth connection lost")));
-        }
+        if (link.Drop()) log.Warn("BLE", "Link lost");
     }
 
     public async Task SendAsync(byte[] payload, CancellationToken ct = default)
     {
+        var link = _link;
         var ch = _write ?? throw new TransportException(L.T("Not connected"));
         await _writeLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            // A queued command belongs only to the link on which it was started.
+            if (!link.IsActive || !ReferenceEquals(link, _link)) throw new TransportException(L.T("Not connected"));
             var maxUnack = (_session?.MaxPduSize ?? 23) - 3;
             var option = _writeWithoutResponse && payload.Length <= maxUnack ? GattWriteOption.WriteWithoutResponse : GattWriteOption.WriteWithResponse;
             var result = await ch.WriteValueWithResultAsync(payload.AsBuffer(), option).AsTask(ct).ConfigureAwait(false);
+            if (result.Status == GattCommunicationStatus.Unreachable) DropLink(link);
             if (result.Status != GattCommunicationStatus.Success)
                 throw new TransportException(result.ProtocolError is { } pe
                     ? L.F("Bluetooth write failed ({0}, error {1})", result.Status, pe)
                     : L.F("Bluetooth write failed ({0})", result.Status));
+        }
+        catch (Exception ex) when (BluetoothFailure.HandleLost(ex))
+        {
+            DropLink(link);
+            ct.ThrowIfCancellationRequested();
+            throw new TransportException(L.T("Bluetooth connection lost"), ex);
         }
         catch (Exception ex) when (BluetoothFailure.NeedsMessage(ex))
         {
@@ -302,8 +301,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
 
     private Task CleanupAsync()
     {
-        Interlocked.Exchange(ref _active, null);
-        _channel.Writer.TryComplete();
+        _link.Close();
         if (_device is not null && _onStatus is not null)
             try { _device.ConnectionStatusChanged -= _onStatus; } catch { /* handle already closed */ }
         try

@@ -17,6 +17,7 @@ public partial class ShellView : UserControl
     internal ShellView(bool mobile)
     {
         InitializeComponent();
+        DetachedFromVisualTree += (_, _) => _dismissCarto?.Invoke();
         if (mobile) ConfigurePhone();
         else
         {
@@ -139,7 +140,89 @@ public partial class ShellView : UserControl
         }
     }
 
-    internal bool InForeground { set => Horizon.InForeground = value; }
+    internal bool InForeground
+    {
+        set
+        {
+            Horizon.InForeground = value;
+            if (DataContext is MainWindowViewModel main) main.Carto.Foreground = value;
+        }
+    }
+
+    private Action? _dismissCarto;
+    private WindowState? _restoreState;
+    private bool _openingCarto;
+    internal bool CartoOpen => _dismissCarto != null;
+
+    internal void CartoEscape()
+    {
+        if (_restoreState is { } state && TopLevel.GetTopLevel(this) is Window window)
+        {
+            window.WindowState = state;
+            _restoreState = null;
+        }
+        else _dismissCarto?.Invoke();
+    }
+
+    internal async void OpenCarto()
+    {
+        if (!CartoViewModel.Available || CartoOpen || _openingCarto ||
+            DataContext is not MainWindowViewModel main || TopLevel.GetTopLevel(this) is not { } top) return;
+        _openingCarto = true;
+        try
+        {
+            if (!await BeaconViewModel.EnsureRegionAsync() || !IsLoaded || DataContext != main) return;
+            var state = main.Carto;
+            state.Refresh();
+#if WINDOWS
+            var live = new CartoLiveView();
+#else
+            var live = new CartoExpandedView { DataContext = state };
+#endif
+            var focus = top.FocusManager?.GetFocusedElement() as Control;
+            void Fullscreen()
+            {
+                if (top is not Window window) return;
+                if (_restoreState != null) CartoEscape();
+                else
+                {
+                    _restoreState = window.WindowState;
+                    window.WindowState = WindowState.FullScreen;
+                }
+            }
+            void Dismiss()
+            {
+                if (_dismissCarto == null) return;
+                _dismissCarto = null;
+                state.CloseRequested -= Dismiss;
+                live.BackRequested -= Dismiss;
+                live.FullscreenRequested -= Fullscreen;
+#if WINDOWS
+                live.Close();
+#endif
+                CartoHost.Content = null;
+                if (_restoreState != null) CartoEscape();
+                state.Expanded = false;
+                if (IsLoaded && main.SelectedNav.Page == Page.Chats) main.Chats.SetVisible(true);
+                if (focus?.IsEffectivelyVisible == true) focus.Focus();
+            }
+            _dismissCarto = Dismiss;
+            state.CloseRequested += Dismiss;
+            live.BackRequested += Dismiss;
+            live.FullscreenRequested += Fullscreen;
+            if (main.IsChatsShown) main.Chats.SetVisible(false);
+            state.Expanded = true;
+            CartoHost.Content = live;
+            CartoHost.ApplyTemplate();
+            CartoHost.Presenter?.UpdateChild();
+#if WINDOWS
+            live.Open(state.Region, state.Latitude, state.Longitude, state.Hours);
+#else
+            live.Open(state, top is Window);
+#endif
+        }
+        finally { _openingCarto = false; }
+    }
 
     private static void RevealMobile(Control target)
     {

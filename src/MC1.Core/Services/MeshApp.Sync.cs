@@ -92,6 +92,9 @@ public sealed partial class MeshApp
             try { await Channels.SyncAsync(ct).ConfigureAwait(false); }
             catch (Exception ex) when (ex is not OperationCanceledException) { Log.Warn("Sync", "Channel sync incomplete: " + ex.Message); }
 
+            ct.ThrowIfCancellationRequested();
+            if (!session.IsRunning || !session.Transport.IsConnected)
+                throw new MeshCoreException(MeshCoreErrorKind.ConnectionLost);
             MessageSyncStartedAt = DateTimeOffset.UtcNow;
             SetSync(new SyncProgress("Messages", 0, 0));
             var count = 0;

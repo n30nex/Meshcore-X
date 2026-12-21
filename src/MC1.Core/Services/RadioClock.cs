@@ -15,7 +15,8 @@ public sealed record RadioClockResult(long InitialOffsetSeconds, long OffsetSeco
         _ => L.F("Radio clock already within tolerance. Offset from this PC is {0} s.", OffsetSeconds)
     };
 
-    public string AheadBy => TimeSpan.FromSeconds(Math.Max(0, OffsetSeconds)).ToString(
+    public string AheadBy => OffsetSeconds < 60 ? L.F("{0} s", Math.Max(0, OffsetSeconds)) :
+        TimeSpan.FromSeconds(OffsetSeconds).ToString(
         OffsetSeconds >= 86400 ? @"d\d\ hh\h\ mm\m" : OffsetSeconds >= 3600 ? @"h\h\ mm\m\ ss\s" : @"m\m\ ss\s");
 }
 

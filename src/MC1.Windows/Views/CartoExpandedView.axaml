@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:MC1.Windows.Views"
+             xmlns:l="using:MC1.Windows.Localization"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.CartoExpandedView"
+             x:DataType="vm:CartoViewModel"
+             Background="{DynamicResource App.Surface}">
+  <UserControl.Styles>
+    <Style Selector="Button.route">
+      <Setter Property="MinWidth" Value="44"/>
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="Padding" Value="5,3"/>
+      <Setter Property="CornerRadius" Value="18"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.route.selected">
+      <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*" Margin="6,4,6,6" RowSpacing="4">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="2">
+      <Button x:Name="BackButton" Classes="icon" Width="44" Height="44"
+              AutomationProperties.Name="{l:T 'Back to XCAN'}" ToolTip.Tip="{l:T 'Back to XCAN'}">
+        <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}"/>
+      </Button>
+      <TextBlock x:Name="RoutesLabel" Grid.Column="1" VerticalAlignment="Center"
+                 HorizontalAlignment="Right" Margin="2,0,10,0" Text="{l:T 'Routes'}" FontWeight="SemiBold"/>
+      <Border Grid.Column="2" CornerRadius="21" BorderThickness="1" VerticalAlignment="Center"
+              BorderBrush="{DynamicResource Glass.Hairline}" ToolTip.Tip="{l:T 'Links heard within'}">
+        <StackPanel Orientation="Horizontal" x:Name="Ranges">
+          <Button Classes="route" Content="{l:T 'Off'}" AutomationProperties.Name="{l:T 'Routes off'}"/>
+          <Button Classes="route" Content="1 h" AutomationProperties.Name="{l:T 'Routes · 1 h'}"/>
+          <Button Classes="route" Content="6 h" AutomationProperties.Name="{l:T 'Routes · 6 h'}"/>
+          <Button Classes="route" Content="24 h" AutomationProperties.Name="{l:T 'Routes · 24 h'}"/>
+        </StackPanel>
+      </Border>
+      <Button x:Name="WebButton" Grid.Column="3" Classes="icon" MinWidth="44" Height="44"
+              ToolTip.Tip="Open CartoLite in browser for sound and effects"
+              AutomationProperties.Name="Open CartoLite in browser for sound and effects">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock x:Name="WebLabel" Text="CartoLite" VerticalAlignment="Center"/>
+          <PathIcon Classes="small" Data="{StaticResource Icon.OpenInNew}"/>
+        </StackPanel>
+      </Button>
+      <Button x:Name="FullscreenButton" Grid.Column="4" Classes="icon" Width="44" Height="44"
+              AutomationProperties.Name="{l:T 'Toggle full screen'}" ToolTip.Tip="{l:T 'Toggle full screen'}">
+        <PathIcon Classes="small" Data="M3,3H10V5H5V10H3Z M21,3V10H19V5H14V3Z M3,21V14H5V19H10V21Z M21,21H14V19H19V14H21Z"/>
+      </Button>
+    </Grid>
+    <v:CartoMiniView x:Name="Map" Grid.Row="1"/>
+  </Grid>
+</UserControl>

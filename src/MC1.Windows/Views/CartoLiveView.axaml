@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MC1.Windows.Localization"
+             x:Class="MC1.Windows.Views.CartoLiveView"
+             Background="{DynamicResource App.Surface}">
+  <UserControl.Styles>
+    <Style Selector="Button.routeChoice">
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="MinHeight" Value="30"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.routeChoice.selected">
+      <Setter Property="Background" Value="#007580"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <Border BorderBrush="{DynamicResource Glass.Hairline}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="6,4" ColumnSpacing="4">
+        <Button x:Name="BackButton" Classes="icon" ToolTip.Tip="{l:T 'Back to XCAN'}"
+                AutomationProperties.Name="{l:T 'Back to XCAN'}">
+          <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}"/>
+        </Button>
+        <TextBlock Grid.Column="1" Margin="4,0" VerticalAlignment="Center" Text="CartoLite"
+                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <Button x:Name="RegionButton" Grid.Column="2" CornerRadius="16" Padding="10,5" IsEnabled="False"
+                Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Hairline}"
+                ToolTip.Tip="{l:T 'Centre on Beacon region'}" AutomationProperties.Name="{l:T 'Centre on Beacon region'}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <PathIcon Width="16" Height="16" Data="{StaticResource Icon.CrosshairsGps}"/>
+            <TextBlock x:Name="RegionLabel" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
+          </StackPanel>
+        </Button>
+        <!-- The native WebView2 child covers overlay popups. Keep every option in layout. -->
+        <Border Grid.Column="3" Background="{DynamicResource Glass.Field}" CornerRadius="17"
+                BorderBrush="{DynamicResource Glass.Hairline}" BorderThickness="1" Padding="2" VerticalAlignment="Center">
+          <StackPanel x:Name="Routes" Orientation="Horizontal" IsEnabled="False" Spacing="1">
+            <TextBlock x:Name="RouteLabel" Text="{l:T 'Routes'}" FontSize="12" Margin="9,0,5,0" VerticalAlignment="Center"/>
+            <Button Classes="routeChoice" Content="{l:T 'Off'}" AutomationProperties.Name="{l:T 'Routes off'}" ToolTip.Tip="{l:T 'Routes off'}"/>
+            <Button Classes="routeChoice" Content="{l:T 'Auto'}" AutomationProperties.Name="{l:T 'Routes · Auto'}" ToolTip.Tip="{l:T 'Routes · Auto'}"/>
+            <Button Classes="routeChoice" Content="{l:T '15 m'}" AutomationProperties.Name="{l:T 'Routes · 15 m'}" ToolTip.Tip="{l:T 'Routes · 15 m'}"/>
+            <Button Classes="routeChoice" Content="{l:T '1 h'}" AutomationProperties.Name="{l:T 'Routes · 1 h'}" ToolTip.Tip="{l:T 'Routes · 1 h'}"/>
+            <Button Classes="routeChoice" Content="{l:T '6 h'}" AutomationProperties.Name="{l:T 'Routes · 6 h'}" ToolTip.Tip="{l:T 'Routes · 6 h'}"/>
+            <Button Classes="routeChoice" Content="{l:T '24 h'}" AutomationProperties.Name="{l:T 'Routes · 24 h'}" ToolTip.Tip="{l:T 'Routes · 24 h'}"/>
+          </StackPanel>
+        </Border>
+        <Button x:Name="RefreshButton" Grid.Column="4" Classes="icon" ToolTip.Tip="{l:T 'Reload'}"
+                AutomationProperties.Name="{l:T 'Reload'}">
+          <PathIcon Classes="small" Data="{StaticResource Icon.Refresh}"/>
+        </Button>
+        <Button x:Name="FullscreenButton" Grid.Column="5" Classes="icon" ToolTip.Tip="{l:T 'Toggle full screen'}"
+                AutomationProperties.Name="{l:T 'Toggle full screen'}">
+          <PathIcon Classes="small" Data="M3,3H10V5H5V10H3Z M21,3V10H19V5H14V3Z M3,21V14H5V19H10V21Z M21,21H14V19H19V14H21Z"/>
+        </Button>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" RowDefinitions="2,*">
+      <ProgressBar x:Name="Loading" MinHeight="2" Height="2" CornerRadius="0" IsVisible="False"/>
+      <Panel x:Name="BrowserArea" Grid.Row="1"/>
+      <StackPanel x:Name="Fallback" Grid.Row="1" Margin="18" MaxWidth="370" VerticalAlignment="Center"
+                  HorizontalAlignment="Center" Spacing="8" IsVisible="False">
+        <PathIcon Data="{StaticResource Icon.MapOutline}" HorizontalAlignment="Left"
+                  Width="32" Height="32" Foreground="{DynamicResource App.Accent}"/>
+        <TextBlock Text="{l:T 'CartoLite unavailable'}" FontSize="17" FontWeight="SemiBold"/>
+        <TextBlock x:Name="FailureReason" Classes="hint" TextWrapping="Wrap"/>
+        <WrapPanel>
+          <Button x:Name="RetryButton" Classes="accent" Content="{l:T 'Retry'}" Margin="0,0,8,4"/>
+          <Button x:Name="BrowserButton" Content="{l:T 'Open in browser'}"/>
+        </WrapPanel>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

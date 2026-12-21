@@ -7,14 +7,16 @@ namespace MC1.Windows.ViewModels;
 
 public sealed partial class MainWindowViewModel
 {
-#if XCAN_16_PREVIEW
+#if XCAN_CARTO_PREVIEW
+    public string ProductCaption => "1.6.5 Preview 2";
+#elif XCAN_16_PREVIEW
     public string ProductCaption => "1.6 Preview 3";
 #elif XCAN_15_PREVIEW
     public string ProductCaption => "1.5 Preview 3";
 #elif XCAN_PERFORMANCE_PREVIEW
     public string ProductCaption => "Performance Preview 5";
 #else
-    public string ProductCaption => "1.6.1";
+    public string ProductCaption => "1.6.5";
 #endif
 
     [ObservableProperty] private bool _connectionOpen;
@@ -58,6 +60,7 @@ public sealed partial class MainWindowViewModel
         {
             null => L.T("Not checked"),
             { WithinTolerance: true } => L.T("In sync"),
+            _ when Core.CanRepairClock => L.F("{0} ahead", clock.AheadBy),
             _ => clock.Message
         };
         NeedsAttention = BeaconError || Core.Status == LinkStatus.Failed || clock?.WithinTolerance == false ||
@@ -123,6 +126,13 @@ public sealed partial class MainWindowViewModel
     private async Task SyncPanelClock()
     {
         if (!Core.IsReady) return;
+        if (Core.CanRepairClock)
+        {
+            CloseConnection();
+            Navigate(Page.Radio);
+            await Radio.ReviewClockCommand.ExecuteAsync(null);
+            return;
+        }
         var session = Core.Session;
         await Guard(async () =>
         {

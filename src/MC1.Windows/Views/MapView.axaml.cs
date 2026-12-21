@@ -16,6 +16,8 @@ public partial class MapView : UserControl
     public MapView()
     {
         InitializeComponent();
+        LiveCarto.IsVisible = CartoViewModel.Available;
+        LiveCarto.Click += (_, _) => this.FindAncestorOfType<ShellView>()?.OpenCarto();
         AttachedToVisualTree += (_, _) => { _attached = true; Bind(DataContext as MapViewModel); };
         DetachedFromVisualTree += (_, _) => { _attached = false; Bind(null); };
         Map.PointerLocationChanged += (lat, lon) =>
@@ -65,6 +67,11 @@ public partial class MapView : UserControl
         if (size.Width <= 0 || size.Height <= 0) return;
         if (previousWidth <= 0) ShowTools.IsChecked = false;
         MapPage.Classes.Set("phone", true);
+        // Leave the map rail and style picker reachable on compact phones.
+        LiveCartoLabel.IsVisible = size.Width >= 400;
+        LiveCarto.Padding = new Thickness(9, 6);
+        LiveCarto.MinHeight = LiveCarto.MinWidth = 48;
+        MapStylePicker.MinWidth = Math.Clamp(size.Width - 126, 120, 186);
         MapRail.Margin = new Thickness(4);
         MapRail.Padding = new Thickness(2);
         MapTools.Margin = new Thickness(4, 4, 62, 6);

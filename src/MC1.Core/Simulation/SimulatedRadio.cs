@@ -89,6 +89,7 @@ public sealed class SimulatedRadio : IMeshTransport
     internal int ClockUpdates { get; private set; }
     internal int ClockRestarts { get; private set; }
     internal bool IgnoreClockUpdate { get; set; }
+    internal string ClockFirmware { get; set; } = "v1.19.0-a292187";
 
     // Reproduce the 1.19 startup clock on a quiet device, independent of saved PC history.
     public void SeedClockForTest(int total, int future, uint offset)
@@ -275,7 +276,7 @@ public sealed class SimulatedRadio : IMeshTransport
                 Push(new ByteWriter(0x0D, FirmwareCode).U8((byte)(SimulateClockBootstrap ? 175 : 100)).U8(40).U32(_blePin)
                     .Raw("29 Sep 2026"u8.ToArray().PaddedOrTruncated(12))
                     .Raw(Encoding.UTF8.GetBytes(SimulateClockBootstrap ? "Seeed Tracker T1000-E" : "Demo Radio (simulated)").PaddedOrTruncated(40))
-                    .Raw(Encoding.UTF8.GetBytes(SimulateClockBootstrap ? "v1.19.0-a292187" : "v1.18.0-sim").PaddedOrTruncated(20)).U8(0).U8(_pathHashMode).ToArray());
+                    .Raw(Encoding.UTF8.GetBytes(SimulateClockBootstrap ? ClockFirmware : "v1.18.0-sim").PaddedOrTruncated(20)).U8(0).U8(_pathHashMode).ToArray());
                 break;
             case CommandCode.GetBattery: Push(new ByteWriter(0x0C).U16((ushort)(3950 + _rng.Next(-20, 20))).U32(128).U32(1024).ToArray()); break;
             case CommandCode.GetTime: Push(new ByteWriter(0x09).U32(Now()).ToArray()); break;

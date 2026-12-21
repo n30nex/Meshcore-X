@@ -1,0 +1,178 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using MC1.Core.Services;
+using MC1.Windows.Controls;
+using MC1.Windows.ViewModels;
+using MC1.Windows.Views;
+
+internal static class CartoChecks
+{
+    public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<string> shot)
+    {
+        int count = 0;
+        void Check(bool ok, string label)
+        {
+            if (!ok) throw new InvalidOperationException(label);
+            count++;
+        }
+        T Find<T>(string name) where T : Control =>
+            window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+        static bool Near(double a, double b) => Math.Abs(a - b) < 0.00001;
+        static bool Centred(CartoSurface map, double lat, double lon) =>
+            Near(map.CenterLatitude, lat) && Near(map.CenterLongitude, lon);
+        void CheckTools(CartoSurface map, string card)
+        {
+            var view = map.FindAncestorOfType<CartoMiniView>()!;
+            var tools = view.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "MiniTools");
+            var bottom = map.TranslatePoint(new Point(0, map.Bounds.Height), tools);
+            Check(tools.IsEffectivelyVisible && tools.Bounds.Height > 0 && map.Bounds.Height > 0 &&
+                bottom is { Y: <= 0.5 }, $"{card} toolbar below map");
+        }
+        static AppSettings Reload() => new SettingsStore(AppPaths.Settings).Current;
+        var shell = window.GetVisualDescendants().OfType<ShellView>().Single();
+        var vm = main.Carto;
+        var settings = AppHost.Core.Settings;
+        Check(!vm.ShowHome && !vm.ShowChats && !vm.Wallpaper, "No map without a region");
+        settings.Update(s => s.BeaconRegion = "ykf");
+        pump(120);
+        Check(CartoViewModel.Available && main.Settings.HasCarto, "Carto available on public builds");
+        // A native WebView2 window covers overlay-based drop-downs. Test all six
+        // inline controls without opening a browser or fetching network data.
+        var bar = new CartoLiveView();
+        var options = bar.FindControl<StackPanel>("Routes")!;
+        var buttons = options.Children.OfType<Button>().ToArray();
+        Check(buttons.Length == 6 && !options.IsEnabled, "Route controls wait for the map");
+        options.IsEnabled = true;
+        foreach (int i in new[] { 1, 2, 3, 4, 5, 0 })
+        {
+            buttons[i].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Check(bar.RouteIndex == i && buttons[i].Classes.Contains("selected") &&
+                buttons.Count(b => b.Classes.Contains("selected")) == 1, "Inline CartoLite route window");
+        }
+        Check(vm.Region == "YKF" && vm.Latitude is > 43 and < 44 && vm.Longitude is > -81 and < -80, "Public centre");
+        Check(vm.ShowHome && Find<CartoMiniView>("HomeMini").IsEffectivelyVisible, "Home card");
+        Check(!Find<MapControl>("RecentActivityMap").IsEffectivelyVisible && !vm.Wallpaper, "One foreground card");
+        var mini = Find<CartoMiniView>("HomeMini").GetVisualDescendants().OfType<CartoSurface>().Single();
+        Check(mini.Region == "YKF" && mini.LayerId == main.Map.LayerId, "Region and map style");
+        CheckTools(mini, "Home");
+        Check(Centred(mini, 43.46, -80.48), "YKF defaults to Kitchener and Waterloo");
+        foreach (int i in new[] { 1, 2, 3, 0, 2 })
+        {
+            vm.RouteIndex = i;
+            pump(45);
+            Check(mini.Hours == new[] { 0, 1, 6, 24 }[i] && settings.Current.CartoRouteHours == mini.Hours, "Routes");
+        }
+        vm.Paused = true;
+        main.Settings.BackgroundIndex = (int)WorkspaceBackdrop.Carto;
+        pump(80);
+        var wall = Find<CartoSurface>("CartoBackground");
+        Check(wall.IsEffectivelyVisible && !wall.IsHitTestVisible && wall.Paused && mini.Paused, "Silent wallpaper");
+        var homeZoom = mini.Zoom;
+        var center = mini.TranslatePoint(new Point(mini.Bounds.Width / 2, mini.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(center);
+        window.MouseWheel(center, new Vector(0, 2.5));
+        pump(400);
+        Check(Reload().CartoMiniViews?["YKF"]?.ZoomOffset is > .99 and < 1.01, "Scroll wheel saves after settling");
+        pump(60);
+        Check(Near(mini.Zoom, homeZoom + 1) && Centred(mini, 43.46, -80.48), "Zoom around centre");
+        window.MouseDown(center, MouseButton.Left);
+        var end = center + new Point(36, 18);
+        window.MouseMove(end);
+        pump(40);
+        Check(mini.CenterLongitude < -80.48 && mini.CenterLatitude > 43.46, "Pan follows the pointer");
+        Check(Reload().CartoMiniViews?["YKF"] is { } before && Near(before.Longitude, -80.48),
+            "Do not persist intermediate drag positions");
+        window.MouseUp(end, MouseButton.Left);
+        pump(60);
+        var saved = Reload().CartoMiniViews?["YKF"] ?? throw new InvalidOperationException("Missing YKF view");
+        Check(Centred(mini, saved.Latitude, saved.Longitude) && Near(saved.ZoomOffset, 1), "Saved centre and relative zoom");
+        Check(Centred(wall, vm.Latitude, vm.Longitude) && !Centred(wall, saved.Latitude, saved.Longitude),
+            "Wallpaper stays on the published region centre");
+        vm.Paused = false;
+        var history = mini.FindAncestorOfType<CartoMiniView>()!.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Name == "HistoryButton");
+        var flyout = (Flyout)history.Flyout!;
+        flyout.ShowAt(history);
+        pump(120);
+        Check(flyout.Content is ListBox { ItemCount: 4, SelectedIndex: 2 }, "History menu shows four intervals and current setting");
+        var choices = (ListBox)flyout.Content!;
+        choices.SelectedIndex = 3;
+        pump(50);
+        Check(mini.Hours == 24 && Reload().CartoRouteHours == 24, "Menu saves the selected history");
+        choices.SelectedIndex = 2;
+        pump(50);
+        flyout.Hide();
+        shot("carto-home");
+        main.Settings.CartoHome = false;
+        pump(120);
+        Check(!vm.ShowHome && !mini.IsEffectivelyVisible, "Return to Local activity");
+        window.Width = 1280;
+        window.Height = 900;
+        main.Navigate(Page.Chats);
+        pump(150);
+        var chatMini = Find<Border>("ChatMini");
+        var chatMap = chatMini.GetVisualDescendants().OfType<CartoSurface>().Single();
+        Check(chatMini.IsEffectivelyVisible && chatMap.Hours == 6,
+            "Shared route setting in spare space");
+        CheckTools(chatMap, "Chats");
+        Check(Centred(chatMap, saved.Latitude, saved.Longitude), "Chats inherits the Home view");
+        var chatZoom = chatMap.Zoom;
+        settings.Update(s => s.BeaconRegion = "YOW");
+        pump(80);
+        Check(chatMap.Region == "YOW" && Centred(chatMap, vm.Latitude, vm.Longitude), "New region starts independently");
+        chatMap.ZoomBy(1);
+        chatMap.SaveView();
+        settings.Update(s => s.BeaconRegion = "YKF");
+        pump(80);
+        Check(Centred(chatMap, saved.Latitude, saved.Longitude) && Near(chatMap.Zoom, chatZoom),
+            "Switching regions restores the saved view");
+        shot("carto-chats");
+        shell.OpenCarto();
+        pump(100);
+        Check(shell.CartoOpen && !vm.Active && !chatMini.IsEffectivelyVisible && !wall.IsEffectivelyVisible, "Only full view");
+        var full = shell.GetVisualDescendants().OfType<CartoExpandedView>().Single();
+        var surface = full.GetVisualDescendants().OfType<CartoSurface>().Single();
+        var ranges = full.FindControl<StackPanel>("Ranges")!.Children.OfType<Button>().ToArray();
+        Check(surface.Active && ranges.Length == 4, "Active native full map");
+        foreach (var i in new[] { 0, 3, 1, 2 })
+        {
+            ranges[i].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            pump(60);
+            Check(surface.Hours == new[] { 0, 1, 6, 24 }[i] && vm.RouteIndex == i, "Native route window");
+        }
+        shell.CartoEscape();
+        pump(90);
+        Check(!shell.CartoOpen && vm.Active && main.IsChatsShown && chatMini.IsEffectivelyVisible, "Return to Chats");
+        Check(Centred(chatMap, saved.Latitude, saved.Longitude) && Near(chatMap.Zoom, chatZoom), "Full map preserves the mini view");
+        chatMap.ResetView();
+        chatMap.SaveView();
+        pump(60);
+        Check(Centred(chatMap, 43.46, -80.48) && chatMap.Zoom < chatZoom, "Reset the Chats view");
+        Check(Reload().CartoMiniViews is { Count: 1 } views && views.ContainsKey("YOW"), "Reset only the active region");
+        main.Settings.CartoChats = false;
+        pump(80);
+        Check(!chatMini.IsVisible, "Chat card preference");
+        main.Settings.CartoChats = true;
+        window.Width = 680;
+        pump(120);
+        Check(!chatMini.IsVisible, "No card in compact mode");
+        window.Width = 1250;
+        main.Navigate(Page.Map);
+        pump(120);
+        Check(Find<Button>("LiveCarto").IsEffectivelyVisible, "Map option");
+        var layer = main.Map.LayerId;
+        shell.OpenCarto();
+        pump(90);
+        Check(shell.CartoOpen, "Full view from Map");
+        main.Navigate(Page.Home);
+        pump(90);
+        Check(!shell.CartoOpen && main.Map.LayerId == layer, "Navigation closes full view and preserves layer");
+        settings.Update(s => s.BeaconRegion = null);
+        pump(80);
+        Check(!vm.ShowChats && !wall.IsEffectivelyVisible, "Region removal");
+        Console.WriteLine($"CartoMini passed {count} checks");
+    }
+}

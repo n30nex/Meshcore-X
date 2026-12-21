@@ -1,4 +1,4 @@
-# MeshCore-XCAN 1.6.1 for Mac and Linux
+# MeshCore-XCAN 1.6.5 for Mac and Linux
 
 These community builds include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, reception map and route timeline as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.
 

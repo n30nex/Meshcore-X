@@ -28,12 +28,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
             // A command or settings import can change these while Settings is closed.
             var current = Core.Settings.Current;
             if (current.AdvancedMode != AdvancedMode || current.CompactLayout != CompactLayout ||
-                current.BackgroundStyle != BackgroundStyle)
+                current.BackgroundStyle != BackgroundStyle || current.CartoHome != CartoHome ||
+                current.CartoChats != CartoChats)
             {
                 _loading = true;
                 AdvancedMode = current.AdvancedMode;
                 CompactLayout = current.CompactLayout;
                 BackgroundStyle = current.BackgroundStyle;
+                CartoHome = current.CartoHome;
+                CartoChats = current.CartoChats;
                 _loading = false;
             }
         });
@@ -134,14 +137,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     /// <summary>The theme picker's options (shown text, same order as <see cref="ThemeValues"/>).</summary>
     public IReadOnlyList<string> Themes => _themeLabels;
-    public IReadOnlyList<string> BackgroundChoices { get; } =
-        ["Canadaverse", L.T("Still horizon"), L.T("Glass waves")];
+    public bool HasCarto => CartoViewModel.Available;
+    [ObservableProperty] private bool _cartoHome;
+    [ObservableProperty] private bool _cartoChats;
+    public IReadOnlyList<string> BackgroundChoices { get; } = CartoViewModel.Available
+        ? ["Canadaverse", L.T("Still horizon"), L.T("Glass waves"), "CartoMini"]
+        : ["Canadaverse", L.T("Still horizon"), L.T("Glass waves")];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(BackgroundIndex))]
     private WorkspaceBackdrop _backgroundStyle;
     [ObservableProperty] private bool _androidHorizonMotion;
     public int BackgroundIndex
     {
-        get => Enum.IsDefined(BackgroundStyle) ? (int)BackgroundStyle : 0;
+        get => (uint)BackgroundStyle < BackgroundChoices.Count ? (int)BackgroundStyle : 0;
         set
         {
             if (value >= 0 && value < BackgroundChoices.Count) BackgroundStyle = (WorkspaceBackdrop)value;
@@ -415,6 +422,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
         var s = Core.Settings.Current;
         Theme = ThemeLabel(s.Theme);
         BackgroundStyle = s.BackgroundStyle;
+        CartoHome = s.CartoHome;
+        CartoChats = s.CartoChats;
         AndroidHorizonMotion = s.AndroidHorizonMotion;
         Accent = WorkspaceAccent.Resolve(s.AccentColor);
         AdvancedMode = s.AdvancedMode;
@@ -482,6 +491,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 break;
             case nameof(Theme): s.Theme = ThemeValue; break;
             case nameof(BackgroundStyle): s.BackgroundStyle = BackgroundStyle; break;
+            case nameof(CartoHome): s.CartoHome = CartoHome; break;
+            case nameof(CartoChats): s.CartoChats = CartoChats; break;
             case nameof(AndroidHorizonMotion): s.AndroidHorizonMotion = AndroidHorizonMotion; break;
             case nameof(Accent): s.AccentColor = Accent.Hex; break;
             case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;

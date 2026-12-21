@@ -1,12 +1,12 @@
-# MeshCore-XCAN 1.6.1 for Android
+# MeshCore-XCAN 1.6.5 for Android
 
 XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
 ## Install or update
 
-If you have 1.6 or the 1.5 public preview, install 1.6.1 over your existing copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
+If you have 1.6.1, 1.6 or the 1.5 public preview, install 1.6.5 over your existing copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
 
-1. Download **MeshCore-XCAN-1.6.1-Android.apk** from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.1-xcan.1). The release includes a SHA-256 checksum for verification.
+1. Download **MeshCore-XCAN-1.6.5-Android.apk** from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.5-xcan.1). The release includes a SHA-256 checksum for verification.
 2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
 3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
 

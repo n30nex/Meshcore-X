@@ -55,8 +55,41 @@ internal static class BluetoothChecks
         check(interrupted.Error is OperationCanceledException && interrupted.Trace == "open cleanup retry delay",
             "Cancelling Bluetooth backoff prevents another connection attempt");
 
+        CheckSubscriptionLifetime(check);
         CheckBlankErrors(check);
         CheckRepair(check);
+    }
+
+    private static void CheckSubscriptionLifetime(Action<bool, string> check)
+    {
+        var interrupted = new BluetoothNotificationLink();
+        interrupted.BeginSubscription();
+        interrupted.Drop();
+        check(!interrupted.TryActivate() && !interrupted.IsActive && interrupted.Frames.Reader.Completion.IsCompleted,
+            "A disconnect during subscription retires the stream even if Windows immediately reconnects");
+
+        var current = new BluetoothNotificationLink();
+        current.Drop(); // Initial discovery can start before Windows has connected.
+        current.BeginSubscription();
+        check(current.TryActivate() && current.IsActive, "An initially offline radio may activate after successful subscription");
+        interrupted.Drop();
+        check(!interrupted.Frames.Writer.TryWrite([1]) && current.Frames.Writer.TryWrite([2]) &&
+            current.Frames.Reader.TryRead(out var message) && message is [2] && current.IsActive,
+            "Late notifications and disconnects from a retired handle cannot affect the replacement link");
+        check(current.Drop() && !current.IsActive && current.Frames.Reader.Completion.IsCompleted && !current.Drop(),
+            "A write-side link loss wakes the receive loop once, including when a later status callback arrives");
+        var stopped = new BluetoothNotificationLink();
+        stopped.Close();
+        stopped.BeginSubscription();
+        check(!stopped.TryActivate(), "Local teardown prevents an in-flight subscription from reopening the link");
+
+        check(BluetoothFailure.HandleLost(new ObjectDisposedException("GATT")) &&
+            BluetoothFailure.HandleLost(new COMException("Closed", unchecked((int)0x80000013))) &&
+            BluetoothFailure.HandleLost(new COMException("Disconnected", unchecked((int)0x8007048F))) &&
+            !BluetoothFailure.HandleLost(new COMException("Timeout", unchecked((int)0x800705B4))) &&
+            !BluetoothFailure.HandleLost(new UnauthorizedAccessException()) &&
+            !BluetoothFailure.HandleLost(new OperationCanceledException()),
+            "Only known dead handles close the receive stream on a failed write");
     }
 
     private static void CheckBlankErrors(Action<bool, string> check)
