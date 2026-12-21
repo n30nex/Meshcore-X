@@ -167,17 +167,22 @@ public partial class ShellView : UserControl
     internal async void OpenCarto()
     {
         if (!CartoViewModel.Available || CartoOpen || _openingCarto ||
-            DataContext is not MainWindowViewModel main || TopLevel.GetTopLevel(this) is not Window window) return;
+            DataContext is not MainWindowViewModel main || TopLevel.GetTopLevel(this) is not { } top) return;
         _openingCarto = true;
         try
         {
             if (!await BeaconViewModel.EnsureRegionAsync() || !IsLoaded || DataContext != main) return;
             var state = main.Carto;
             state.Refresh();
+#if WINDOWS
             var live = new CartoLiveView();
-            var focus = window.FocusManager?.GetFocusedElement() as Control;
+#else
+            var live = new CartoExpandedView { DataContext = state };
+#endif
+            var focus = top.FocusManager?.GetFocusedElement() as Control;
             void Fullscreen()
             {
+                if (top is not Window window) return;
                 if (_restoreState != null) CartoEscape();
                 else
                 {
@@ -192,7 +197,9 @@ public partial class ShellView : UserControl
                 state.CloseRequested -= Dismiss;
                 live.BackRequested -= Dismiss;
                 live.FullscreenRequested -= Fullscreen;
+#if WINDOWS
                 live.Close();
+#endif
                 CartoHost.Content = null;
                 if (_restoreState != null) CartoEscape();
                 state.Expanded = false;
@@ -208,7 +215,11 @@ public partial class ShellView : UserControl
             CartoHost.Content = live;
             CartoHost.ApplyTemplate();
             CartoHost.Presenter?.UpdateChild();
+#if WINDOWS
             live.Open(state.Region, state.Latitude, state.Longitude, state.Hours);
+#else
+            live.Open(state, top is Window);
+#endif
         }
         finally { _openingCarto = false; }
     }

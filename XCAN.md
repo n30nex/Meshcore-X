@@ -1,8 +1,17 @@
-# MeshCore-XCAN 1.6.1
+# MeshCore-XCAN 1.6.5
 
 **Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64 · Android**
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.6.5
+
+- **CartoMini** shows live packet trails on Home and below the Chats list when there is room. Choose your Beacon region first. The feed works without a radio.
+- **Move the map** by dragging. Pinch, scroll or use the zoom buttons. Home and Chats share a saved view for each region. The target restores the default view.
+- **Route history** shows links heard over the past hour, six hours or 24 hours. Turn history off to see fresh traffic alone. Pause freezes the animation.
+- **Live Carto** opens from Map or the expand button. On Windows, the integrated CartoLite view uses Microsoft Edge WebView2. Choose Off, Auto, 15 m, 1 h, 6 h or 24 h above the map. Enable Sound inside CartoLite. On macOS, Linux and Android, the full map uses XCAN’s renderer. Select the external link for CartoLite’s original effects and sound in your browser.
+- **Settings → Workspace** controls each card and the optional CartoMini background. Turn off the Home card to restore Local activity. Both mini maps and the background are silent.
+- **Bluetooth** on Windows retries an interrupted startup once before message retrieval. Cancel stops the retry. If the identity changes after the contact download starts, XCAN stops before syncing the replacement radio.
 
 ## What's new in 1.6.1
 
@@ -100,9 +109,11 @@ The companion clock can only move forward. When the radio is more than five seco
 
 XCAN checks the radio clock each time you connect. It works with a fresh installation and requires no chat history. A radio running behind gets the usual forward time update. Future contact dates cannot move the PC's sync cursor ahead.
 
-On a Seeed Tracker T1000-E running the verified Bluetooth build **v1.19.0-a292187**, open **Radio → Review clock fix** if the clock is ahead. Check the time in Windows first. Reviewing reads the current radio without changing it. **Fix and restart** saves a contacts-only JSON copy under `%APPDATA%\MeshCore-XCAN\ClockBackups`, corrects future modification times, checks the result and requests a normal reboot. With no future dates, the only action offered is **Restart**.
+On the Seeed Tracker T1000-E with **v1.19.0-a292187** or **v1.19.0-a292187-bz**, check your computer’s time, then open **Radio → Review clock fix**. A review only reads the radio. For a small lead, **Restart and sync** leaves contact dates alone. If a recent contact would put the clock ahead again, wait for a quiet interval and review again. The buzzer build only supports this restart-only repair.
 
-Keep XCAN open and the radio powered until it reconnects. If automatic reconnect is off, choose **Reconnect**. Look for confirmation of the clock, radio identity and contact count. A lost connection may leave a partially corrected list. Review again before retrying. The radio may miss traffic during restart. This feature does not change the identity key, clear the radio or install firmware. The contact file contains names and positions, so keep it private.
+On the stock build, a larger lead with future dates may offer **Fix and restart**. This saves a contacts-only backup under `ClockBackups` in the app profile, corrects the affected dates and verifies them before restart. Keep the backup private. If an interruption leaves the list partially corrected, review again.
+
+A confirmed restart briefly pauses reception. Leave XCAN open. It attempts to reconnect to the same radio and verify the clock, identity and contacts even if automatic reconnection is off. If it cannot reconnect, use the saved connection. This does not install firmware, change the identity key or clear the radio.
 
 After a power cycle the T1000-E may start behind. Let XCAN reconnect and verify the time before relying on packet timestamps.
 
@@ -118,6 +129,8 @@ After a power cycle the T1000-E may start behind. Let XCAN reconnect and verify 
 | Check terrain | Pick two adjacent positions and set antenna heights and frequency. The elevation profile estimates Fresnel clearance and excludes buildings and vegetation. Unplaced points interrupt a route. |
 
 ## Privacy and network access
+
+- Visible CartoMini maps and the optional wallpaper connect to [CartoLite](https://carto.canadaverse.org/) for public reception reports. The service sees your network address. XCAN uses the public region centre and keeps your adjusted view on this device. It sends no local messages, contact records or private radio credentials to CartoLite. Full CartoLite loads the live website, which can store its own display preferences.
 
 - Opening the picker requests [the Canadian directory](https://live.meshcore.ca/api/v1/iatas). The public Beacon API is `https://live.meshcore.ca/api/v1/`. An open Public or standard hashtag chat checks the regional packet index periodically when relevant local receptions exist. Manual refresh fetches a fresh sample.
 - A hashtag channel must use the standard key derived from its name. XCAN excludes channels with custom keys even when their names start with `#`. Beacon matching does not send the channel name.

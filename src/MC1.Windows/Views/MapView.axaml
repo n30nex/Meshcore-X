@@ -139,12 +139,12 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Button x:Name="LiveCarto" CornerRadius="22" Padding="13,7" IsVisible="False"
+      <Button x:Name="LiveCarto" AutomationProperties.Name="Live Carto" CornerRadius="22" Padding="13,7" IsVisible="False"
               Background="{DynamicResource Glass.Chrome}" Foreground="{DynamicResource Glass.Ink}"
               BorderBrush="{DynamicResource Glass.Rim}" ToolTip.Tip="Watch live packets on CartoLite">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Classes="small" Data="{StaticResource Icon.RadioTower}"/>
-          <TextBlock Text="Live Carto" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock x:Name="LiveCartoLabel" Text="Live Carto" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </StackPanel>
       </Button>
       </StackPanel>

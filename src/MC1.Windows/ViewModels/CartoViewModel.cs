@@ -7,12 +7,8 @@ namespace MC1.Windows.ViewModels;
 /// <summary>Shared display preferences and the public Beacon centre. No radio or PC location.</summary>
 public sealed partial class CartoViewModel : ViewModelBase
 {
-    public static bool Available =>
-#if XCAN_CARTO_PREVIEW
-        OperatingSystem.IsWindows();
-#else
-        false;
-#endif
+    public static bool Available => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+        || OperatingSystem.IsLinux() || OperatingSystem.IsAndroid();
     public MainWindowViewModel Main { get; }
     public IReadOnlyList<string> Intervals { get; } = ["Routes off", "Routes · 1 h", "Routes · 6 h", "Routes · 24 h"];
     private static readonly int[] Windows = [0, 1, 6, 24];

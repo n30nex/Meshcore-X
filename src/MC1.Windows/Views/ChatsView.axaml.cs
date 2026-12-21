@@ -22,6 +22,7 @@ public partial class ChatsView : UserControl
     }
 
     private ChatsViewModel? _vm;
+    private bool _phone;
 
     public ChatsView()
     {
@@ -29,7 +30,8 @@ public partial class ChatsView : UserControl
         void UpdateWidth() => Dispatcher.UIThread.Post(ApplyLayout);
         AttachedToVisualTree += (_, _) =>
         {
-            if (this.FindAncestorOfType<MobileShell>() != null)
+            _phone = this.FindAncestorOfType<MobileShell>() != null;
+            if (_phone)
             {
                 Split.Margin = new Thickness(6, 3, 6, 4);
                 ListHeading.Margin = new Thickness(10, 3, 5, 2);
@@ -155,7 +157,9 @@ public partial class ChatsView : UserControl
         // Calculate from the unsplit space, including the card if already docked.
         // Never reduce the history pane, cover a row or add a scrollbar just for a map.
         var space = ConversationList.Bounds.Height + (ChatMini.IsVisible ? ChatMini.Bounds.Height : 0);
-        ChatMini.IsVisible = !IsNarrow && _vm.Carto.ShowChats &&
+        // On a phone the narrow list is its own screen. Never dock into a thread.
+        var canDock = !IsNarrow || (_phone && _vm.Active == null);
+        ChatMini.IsVisible = canDock && _vm.Carto.ShowChats &&
             space >= ChatMini.Height + 12 + Math.Max(2, _vm.ListRows.Count) * 57;
     }
 

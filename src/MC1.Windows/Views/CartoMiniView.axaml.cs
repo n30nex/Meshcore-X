@@ -11,8 +11,12 @@ namespace MC1.Windows.Views;
 
 public partial class CartoMiniView : UserControl
 {
-    private IPointer? _drag;
-    private Point _last;
+    private IPointer? _drag, _second;
+    private Point _last, _other;
+    private double _startZoom, _startSpan;
+
+    private Point Midpoint => new((_last.X + _other.X) / 2, (_last.Y + _other.Y) / 2);
+    private double Span => Math.Max(8, Point.Distance(_last, _other));
     private IDisposable? _save;
 
     public CartoMiniView()
@@ -20,29 +24,46 @@ public partial class CartoMiniView : UserControl
         InitializeComponent();
         Gestures.PointerPressed += (_, e) =>
         {
-            if (_drag != null || !e.GetCurrentPoint(Gestures).Properties.IsLeftButtonPressed) return;
-            _last = e.GetPosition(Surface);
-            _drag = e.Pointer;
+            var touch = e.Pointer.Type == PointerType.Touch;
+            if (!touch && !e.GetCurrentPoint(Gestures).Properties.IsLeftButtonPressed) return;
+            if (touch) e.PreventGestureRecognition();
+            if (_drag == null)
+            {
+                _last = e.GetPosition(Surface);
+                _drag = e.Pointer;
+                if (!touch) Gestures.Focus();
+            }
+            else if (touch && _drag.Type == PointerType.Touch && e.Pointer != _drag && _second == null)
+            {
+                _second = e.Pointer;
+                _other = e.GetPosition(Surface);
+                _startSpan = Span;
+                _startZoom = Surface.Zoom;
+            }
+            else return;
             e.Pointer.Capture(Gestures);
-            Gestures.Focus();
             e.Handled = true;
         };
         Gestures.PointerMoved += (_, e) =>
         {
-            if (e.Pointer != _drag) return;
-            var point = e.GetPosition(Surface);
-            Surface.PanBy(point.X - _last.X, point.Y - _last.Y);
-            _last = point;
+            if (e.Pointer != _drag && e.Pointer != _second) return;
+            var before = _second == null ? _last : Midpoint;
+            if (e.Pointer == _drag) _last = e.GetPosition(Surface);
+            else _other = e.GetPosition(Surface);
+            var after = _second == null ? _last : Midpoint;
+            Surface.PanBy(after.X - before.X, after.Y - before.Y);
+            if (_second != null)
+                Surface.ZoomBy(_startZoom + Math.Log2(Span / _startSpan) - Surface.Zoom, after.X, after.Y);
             e.Handled = true;
         };
         Gestures.PointerReleased += (_, e) =>
         {
-            if (e.Pointer != _drag) return;
-            e.Pointer.Capture(null);
-            EndDrag();
+            if (e.Pointer != _drag && e.Pointer != _second) return;
+            EndPointer(e.Pointer);
+            if (e.Pointer.Captured == Gestures) e.Pointer.Capture(null);
             e.Handled = true;
         };
-        Gestures.PointerCaptureLost += (_, _) => EndDrag();
+        Gestures.PointerCaptureLost += (_, e) => EndPointer(e.Pointer);
         Gestures.PointerWheelChanged += (_, e) =>
         {
             if (e.Delta.Y == 0) return;
@@ -77,16 +98,26 @@ public partial class CartoMiniView : UserControl
         };
         DetachedFromVisualTree += (_, _) =>
         {
-            EndDrag();
-            if (_save != null) Commit();
+            var first = _drag;
+            var second = _second;
+            _drag = _second = null;
+            if (first?.Captured == Gestures) first.Capture(null);
+            if (second?.Captured == Gestures) second.Capture(null);
+            if (first != null || _save != null) Commit();
         };
     }
 
-    private void EndDrag()
+    private void EndPointer(IPointer pointer)
     {
-        if (_drag == null) return;
-        _drag = null;
-        Commit();
+        if (pointer != _drag && pointer != _second) return;
+        // Continue panning from the remaining finger. Persist once, on final release.
+        if (pointer == _drag)
+        {
+            _drag = _second;
+            _last = _other;
+        }
+        _second = null;
+        if (_drag == null) Commit();
     }
 
     private void SaveWhenIdle()

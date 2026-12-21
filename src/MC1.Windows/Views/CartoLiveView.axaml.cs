@@ -13,8 +13,10 @@ namespace MC1.Windows.Views;
 public partial class CartoLiveView : UserControl
 {
     private const string Site = "https://carto.canadaverse.org/";
+    private readonly Button[] _choices;
     private int _routeIndex;
 #if WINDOWS
+    private bool _routeReady;
     private WebView2Host? _host;
     private Window? _owner;
     private double _latitude;
@@ -35,12 +37,28 @@ public partial class CartoLiveView : UserControl
         DetachedFromVisualTree += (_, _) => Close();
 #if WINDOWS
         RegionButton.Click += (_, _) => _ = RunAsync("window.dispatchEvent(new Event('xcan-region'))");
-        Routes.SelectionChanged += (_, _) =>
-        {
-            if (!Routes.IsEnabled || Routes.SelectedIndex < 0 || _routeIndex == Routes.SelectedIndex) return;
-            _routeIndex = Routes.SelectedIndex;
-            _ = RunAsync($"window.dispatchEvent(new CustomEvent('xcan-routes', {{detail: {_routeIndex}}}))");
-        };
+#endif
+        _choices = Routes.Children.OfType<Button>().ToArray();
+        foreach (var button in _choices)
+            button.Click += (_, _) => ChooseRoute(Array.IndexOf(_choices, button));
+        SizeChanged += (_, _) => RouteLabel.IsVisible = Bounds.Width >= 660;
+    }
+
+    internal int RouteIndex => _routeIndex;
+
+    private void SelectRoute(int index)
+    {
+        _routeIndex = index;
+        for (int i = 0; i < _choices.Length; i++)
+            _choices[i].Classes.Set("selected", i == index);
+    }
+
+    private void ChooseRoute(int index)
+    {
+        if (!Routes.IsEnabled || index < 0 || index >= _choices.Length || index == _routeIndex) return;
+        SelectRoute(index);
+#if WINDOWS
+        _ = RunAsync($"window.dispatchEvent(new CustomEvent('xcan-routes', {{detail: {index}}}))");
 #endif
     }
 
@@ -87,7 +105,7 @@ public partial class CartoLiveView : UserControl
     private void Start()
     {
         Close();
-        Routes.SelectedIndex = _routeIndex;
+        SelectRoute(_routeIndex);
 #if WINDOWS
         SetLoading(true);
         _owner = TopLevel.GetTopLevel(this) as Window;
@@ -144,8 +162,9 @@ public partial class CartoLiveView : UserControl
             {
                 if (_host != host || !IsMap(e.Source) || !IsMap(web.Source)) return;
                 if (!int.TryParse(e.WebMessageAsJson, out var index) || index is < 0 or > 5) return;
-                _routeIndex = index;
-                Routes.SelectedIndex = index;
+                _routeReady = true;
+                SelectRoute(index);
+                SyncToolbar(web.Source);
             };
             web.Settings.IsBuiltInErrorPageEnabled = false;
             web.Settings.AreDefaultContextMenusEnabled = false;
@@ -164,6 +183,7 @@ public partial class CartoLiveView : UserControl
                     if (_host == host && e.IsUserInitiated && !e.IsRedirected) OpenExternal(e.Uri);
                     return;
                 }
+                _routeReady = false;
                 RegionButton.IsEnabled = Routes.IsEnabled = false;
                 SetLoading(true);
             };
@@ -223,6 +243,7 @@ public partial class CartoLiveView : UserControl
                   const visible = () => toggle.getAttribute('aria-pressed') === 'true';
                   const send = () => window.chrome?.webview?.postMessage(visible() ? values.indexOf(age.value) : 0);
                   const apply = index => {
+                    if (!Number.isInteger(index) || index < 0 || index >= values.length) return;
                     if (index && age.value !== values[index]) {
                       age.value = values[index];
                       age.dispatchEvent(new Event('change', {bubbles: true}));
@@ -246,7 +267,11 @@ public partial class CartoLiveView : UserControl
     private static bool IsMap(string source) => Uri.TryCreate(source, UriKind.Absolute, out var uri) &&
         IsCarto(uri) && uri.AbsolutePath == "/";
 
-    private void SyncToolbar(string source) => RegionButton.IsEnabled = Routes.IsEnabled = IsMap(source);
+    private void SyncToolbar(string source)
+    {
+        RegionButton.IsEnabled = IsMap(source);
+        Routes.IsEnabled = _routeReady && RegionButton.IsEnabled;
+    }
 
     private async Task RunAsync(string script)
     {

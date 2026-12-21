@@ -63,7 +63,7 @@ public sealed class CartoSurface : Control
     private readonly List<(Point Point, bool Observer)> _points = [];
     private readonly List<(Point From, Point To, int Age)> _links = [];
     private Visual[] _ancestors = [];
-    private Window? _window;
+    private TopLevel? _host;
     private CartoViewModel? _owner;
     private double _defaultLat, _defaultLon, _fitZoom;
     private bool _projectionQueued;
@@ -111,7 +111,7 @@ public sealed class CartoSurface : Control
     {
         base.OnAttachedToVisualTree(e);
         if (!CartoViewModel.Available) return;
-        _window = TopLevel.GetTopLevel(this) as Window;
+        _host = TopLevel.GetTopLevel(this);
         // The Chats host can stay mounted while another page is selected.
         _ancestors = this.GetVisualAncestors().ToArray();
         foreach (var parent in _ancestors) parent.PropertyChanged += WindowChanged;
@@ -125,7 +125,7 @@ public sealed class CartoSurface : Control
         BindCamera(null);
         foreach (var parent in _ancestors) parent.PropertyChanged -= WindowChanged;
         _ancestors = [];
-        _window = null;
+        _host = null;
         _outside = false;
         Stop();
         base.OnDetachedFromVisualTree(e);
@@ -135,13 +135,13 @@ public sealed class CartoSurface : Control
     {
         if (e.Property == Window.IsActiveProperty || e.Property == Window.WindowStateProperty) UpdateActivity();
         else if (e.Property == IsVisibleProperty)
-            Dispatcher.UIThread.Post(() => { if (_window != null) UpdateActivity(); }, DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => { if (_host != null) UpdateActivity(); }, DispatcherPriority.Loaded);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (_window == null) return;
+        if (_host == null) return;
         var p = change.Property;
         if (p == RegionProperty || p == LatitudeProperty || p == LongitudeProperty ||
             p == LayerIdProperty || p == WallpaperProperty || p == DataContextProperty) Configure();
@@ -152,7 +152,7 @@ public sealed class CartoSurface : Control
 
     private void Configure()
     {
-        if (_window == null) return;
+        if (_host == null) return;
         BindCamera(Wallpaper ? null : DataContext as CartoViewModel);
         _code = BeaconRegion.NormalizeCode(Region);
         var lat = Latitude;
@@ -245,14 +245,16 @@ public sealed class CartoSurface : Control
 
     private void UpdateActivity()
     {
-        bool visible = _window is { IsVisible: true, WindowState: not WindowState.Minimized } &&
+        // The Android host has no Window. MobileShell supplies foreground state via Active.
+        var window = _host as Window;
+        bool visible = _host is { IsVisible: true } && window?.WindowState != WindowState.Minimized &&
             Active && IsEffectivelyVisible && !_outside && Bounds.Width > 0 && Bounds.Height > 0;
         _map.IsVisible = visible && _hasCentre;
-        if (!visible || !_hasCentre || _window?.IsActive != true || TileService.Instance.OfflineOnly)
+        if (!visible || !_hasCentre || window?.IsActive == false || TileService.Instance.OfflineOnly)
         {
             Stop();
             if (visible) SetStatus(!_hasCentre ? (_code.Length == 0 ? "Choose region" : "Centre unavailable") :
-                _window?.IsActive != true ? "Paused" : "Offline");
+                window?.IsActive == false ? "Paused" : "Offline");
             return;
         }
         _animate = !Paused && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true);

@@ -38,11 +38,19 @@ internal static class CartoChecks
         Check(!vm.ShowHome && !vm.ShowChats && !vm.Wallpaper, "No map without a region");
         settings.Update(s => s.BeaconRegion = "ykf");
         pump(120);
-        if (!CartoViewModel.Available)
+        Check(CartoViewModel.Available && main.Settings.HasCarto, "Carto available on public builds");
+        // A native WebView2 window covers overlay-based drop-downs. Test all six
+        // inline controls without opening a browser or fetching network data.
+        var bar = new CartoLiveView();
+        var options = bar.FindControl<StackPanel>("Routes")!;
+        var buttons = options.Children.OfType<Button>().ToArray();
+        Check(buttons.Length == 6 && !options.IsEnabled, "Route controls wait for the map");
+        options.IsEnabled = true;
+        foreach (int i in new[] { 1, 2, 3, 4, 5, 0 })
         {
-            Check(!vm.Active && !vm.ShowHome && !vm.ShowChats && !main.Settings.HasCarto, "Preview only");
-            Console.WriteLine("Carto disabled outside Windows preview");
-            return;
+            buttons[i].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Check(bar.RouteIndex == i && buttons[i].Classes.Contains("selected") &&
+                buttons.Count(b => b.Classes.Contains("selected")) == 1, "Inline CartoLite route window");
         }
         Check(vm.Region == "YKF" && vm.Latitude is > 43 and < 44 && vm.Longitude is > -81 and < -80, "Public centre");
         Check(vm.ShowHome && Find<CartoMiniView>("HomeMini").IsEffectivelyVisible, "Home card");
@@ -125,6 +133,16 @@ internal static class CartoChecks
         shell.OpenCarto();
         pump(100);
         Check(shell.CartoOpen && !vm.Active && !chatMini.IsEffectivelyVisible && !wall.IsEffectivelyVisible, "Only full view");
+        var full = shell.GetVisualDescendants().OfType<CartoExpandedView>().Single();
+        var surface = full.GetVisualDescendants().OfType<CartoSurface>().Single();
+        var ranges = full.FindControl<StackPanel>("Ranges")!.Children.OfType<Button>().ToArray();
+        Check(surface.Active && ranges.Length == 4, "Active native full map");
+        foreach (var i in new[] { 0, 3, 1, 2 })
+        {
+            ranges[i].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            pump(60);
+            Check(surface.Hours == new[] { 0, 1, 6, 24 }[i] && vm.RouteIndex == i, "Native route window");
+        }
         shell.CartoEscape();
         pump(90);
         Check(!shell.CartoOpen && vm.Active && main.IsChatsShown && chatMini.IsEffectivelyVisible, "Return to Chats");

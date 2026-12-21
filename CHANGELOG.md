@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.5-xcan.1
+
+- CartoMini brings public packet trails, route history, saved regional views and an optional animated background to desktop and Android.
+- The Windows Live Carto map keeps the route controls above WebView2 so they stay visible in fullscreen. Mac, Linux and Android use an expanded native map with a link to CartoLite for sound.
+- Windows can recover once when Bluetooth drops during startup. The T1000-E clock review supports the buzzer build and verifies reconnection after a confirmed restart.
+
 ## 1.6.1-xcan.1
 
 - Chats keep the same message in view when you load earlier history, switch channels or return after new traffic arrives.

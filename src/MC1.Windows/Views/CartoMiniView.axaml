@@ -1,13 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:views="using:MC1.Windows.Views"
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.CartoMiniView" x:DataType="vm:CartoViewModel">
   <UserControl.Styles>
     <Style Selector="Button.miniTool">
-      <Setter Property="Width" Value="30"/>
+      <Setter Property="MaxWidth" Value="30"/>
       <Setter Property="Height" Value="28"/>
-      <Setter Property="MinWidth" Value="28"/>
+      <Setter Property="MinWidth" Value="30"/>
       <Setter Property="MinHeight" Value="28"/>
       <Setter Property="Padding" Value="6"/>
       <Setter Property="CornerRadius" Value="12"/>
@@ -18,6 +19,18 @@
     <Style Selector="Button.miniTool PathIcon">
       <Setter Property="Width" Value="15"/>
       <Setter Property="Height" Value="15"/>
+    </Style>
+    <!-- A small glyph with a finger-sized hit area on the phone. -->
+    <Style Selector="views|MobileShell Button.miniTool">
+      <Setter Property="MaxWidth" Value="52"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Height" Value="48"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="22"/>
+    </Style>
+    <Style Selector="views|MobileShell Button.miniTool PathIcon">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
     </Style>
     <Style Selector="Button.miniTool.selected">
       <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
@@ -30,7 +43,7 @@
   <Grid RowDefinitions="Auto,*,Auto" RowSpacing="3">
     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="4,0" MinHeight="20">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
-        <TextBlock Text="CartoMini" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock x:Name="MiniTitle" Text="CartoMini" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <TextBlock Text="{Binding Region}" Foreground="{DynamicResource Glass.Ink}" FontSize="12"
                    VerticalAlignment="Center" FontWeight="SemiBold"/>
       </StackPanel>
@@ -47,7 +60,7 @@
                           Hours="{Binding Hours}" Paused="{Binding Paused}"/>
         <Border x:Name="Gestures" Background="Transparent" Cursor="Hand" Focusable="True"
                 BorderThickness="1" CornerRadius="12" AutomationProperties.Name="CartoMini map"
-                AutomationProperties.HelpText="Drag or use arrow keys to move. Scroll or use plus and minus to zoom. Changes save automatically."/>
+                AutomationProperties.HelpText="Drag or use arrow keys to move. Pinch, scroll or use plus and minus to zoom. Changes save automatically."/>
       </Grid>
     </Border>
     <Grid Grid.Row="2" x:Name="MiniTools" ColumnDefinitions="*,*,*,*,*,*" MaxWidth="304" HorizontalAlignment="Stretch">
@@ -69,13 +82,13 @@
           </Flyout>
         </Button.Flyout>
       </Button>
-      <Button Grid.Column="4" Classes="icon miniTool" Click="ToggleMotion" ToolTip.Tip="Pause or resume trails" AutomationProperties.Name="Pause or resume trails">
+      <Button Grid.Column="4" Classes="icon miniTool" x:Name="MotionButton" Click="ToggleMotion" ToolTip.Tip="Pause or resume trails" AutomationProperties.Name="Pause or resume trails">
         <Panel>
           <PathIcon IsVisible="{Binding !Paused}" Data="M5 4H10V20H5Z M14 4H19V20H14Z"/>
           <PathIcon IsVisible="{Binding Paused}" Data="M6 3L21 12L6 21Z"/>
         </Panel>
       </Button>
-      <Button Grid.Column="5" Classes="icon miniTool" Click="Expand" ToolTip.Tip="Open Live Carto" AutomationProperties.Name="Open Live Carto">
+      <Button Grid.Column="5" Classes="icon miniTool" x:Name="ExpandButton" Click="Expand" ToolTip.Tip="Open Live Carto" AutomationProperties.Name="Open Live Carto">
         <PathIcon Data="M3 3H10V5H5V10H3Z M21 3V10H19V5H14V3Z M3 21V14H5V19H10V21Z M21 21H14V19H19V14H21Z"/>
       </Button>
     </Grid>
