@@ -10,11 +10,11 @@ A Canadian community edition of MeshCore-X for Windows, macOS, Linux and Android
 
 [Android 1.6.5](https://github.com/n30nex/Meshcore-X/releases/tag/v1.6.5-xcan.1) · [Setup and background listening](src/MC1.Android/README.md) · Android 8 or later, ARM64 and x86-64
 
-**New in 1.6.5** — Switch channels without losing your place as messages arrive. Scroll to the bottom or select **Jump to latest** to clear the count and follow new traffic. **Manage Repeater** now follows your theme and adapts to narrow screens.
+**New in 1.6.5** · Follow live packet trails on Home and Chats, save the view for each region and turn on route history. Open Live Carto from Map to explore a larger view. [See the maps and platform downloads](https://canadaverse.org/meshcore-xcan/).
 
 In **Public** or a standard hashtag channel like **#ykf**, select a message or its count. The handheld radio counts local paths and the antenna counts Beacon stations. Select an arrival in the timeline to see each hop on that route. Keep RX logging on for local receptions.
 
-**New in 1.6.5** · Follow live packet trails on Home and Chats, save the view for each region and turn on route history. Open Live Carto from Map to explore a larger view. [See the maps and platform downloads](https://canadaverse.org/meshcore-xcan/).
+**Chats in 1.6.1** — Switch channels without losing your place as messages arrive. Scroll to the bottom or select **Jump to latest** to clear the count and follow new traffic. **Manage Repeater** now follows your theme and adapts to narrow screens.
 
 Press **Ctrl+K** to jump to messages, stations and settings. Open the radio status panel for battery, clock, reconnect and Beacon controls. [Explore the changes in 1.6.5](XCAN.md#whats-new-in-165).
 
