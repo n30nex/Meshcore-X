@@ -29,6 +29,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public MainWindowViewModel()
     {
+        Carto = new CartoViewModel(this);
         Chats = new ChatsViewModel(this);
         Contacts = new ContactsViewModel(this);
         Map = new MapViewModel(this);
@@ -59,6 +60,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         OnData(c => { if (c.Kind is DataKind.Radio or DataKind.Conversations) QueueStatus(); });
         Action settingsChanged = () => Ui(() =>
         {
+            Carto.Refresh();
             SyncCoreScope();
             OnPropertyChanged(nameof(RegionLabel));
             RefreshHealth();
@@ -74,6 +76,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     public WorkspaceSearchViewModel Search { get; }
+    public CartoViewModel Carto { get; }
     public HomeViewModel Home { get; }
     public ChatsViewModel Chats { get; }
     public ContactsViewModel Contacts { get; }
@@ -179,6 +182,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedNavChanged(NavItem value)
     {
+        Carto.Dismiss();
         ConnectionOpen = false;
         var fromChat = CurrentPage == Chats;
         if (CurrentPage == Home) Home.Deactivate();
@@ -210,8 +214,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (value.Page == Page.Tools && Tools.Current is ToolPage tp) tp.OnShown();
     }
 
-    public void Navigate(Page page) =>
+    public void Navigate(Page page)
+    {
+        // A notification can open a different thread while Chats is under Live Carto.
+        if (SelectedNav.Page == page) Carto.Dismiss();
         SelectedNav = NavItems.FirstOrDefault(n => n.Page == page) ?? NavItems.First(n => n.Page == Page.Settings);
+    }
 
     partial void OnUnreadTotalChanged(int value) => AppHost.UnreadChanged?.Invoke(value);
 
@@ -243,7 +251,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary>Called when the window comes back to the foreground: the chat on screen counts as read.</summary>
     public void OnWindowActivated()
     {
-        if (SelectedNav.Page == Page.Chats) Chats.SetVisible(true);
+        if (SelectedNav.Page == Page.Chats && !Carto.Expanded) Chats.SetVisible(true);
     }
 
     /// <summary>After the PC is unlocked: if MeshCore's window is the active one, its open chat is read now.</summary>

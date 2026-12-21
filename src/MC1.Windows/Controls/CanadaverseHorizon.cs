@@ -150,7 +150,7 @@ public sealed class CanadaverseHorizon : Control
 
     public override void Render(DrawingContext context)
     {
-        if (Mode == WorkspaceBackdrop.Glass || Bounds.Width < 1 || Bounds.Height < 1) return;
+        if (Mode is WorkspaceBackdrop.Glass or WorkspaceBackdrop.Carto || Bounds.Width < 1 || Bounds.Height < 1) return;
         var seconds = SampleSeconds ?? _animationTime;
         context.Custom(new SkyFrame(new Rect(Bounds.Size), (float)(seconds % 86400), ActualThemeVariant == ThemeVariant.Dark));
     }

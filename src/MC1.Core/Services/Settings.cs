@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace MC1.Core.Services;
 
 public enum ConnectionKind { Serial, Tcp, Bluetooth, Simulator }
-public enum WorkspaceBackdrop { Horizon, Still, Glass }
+public enum WorkspaceBackdrop { Horizon, Still, Glass, Carto }
 
 /// <summary>Where to find a radio. <see cref="Address"/> is a COM port, "host:port", a Bluetooth address or "demo".</summary>
 public sealed record ConnectionTarget(ConnectionKind Kind, string Address, string? DisplayName = null, int Port = 5000)
@@ -46,6 +46,9 @@ public sealed class AppSettings
     // Beacon filters only. The companion's radio preset and flood scope are independent.
     public string? BeaconRegion { get; set; }
     public bool BeaconRegionPrompted { get; set; }
+    public bool CartoHome { get; set; } = true;
+    public bool CartoChats { get; set; } = true;
+    public int CartoRouteHours { get; set; }
 
     // Connection
     public ConnectionTarget? LastConnection { get; set; }
@@ -388,7 +391,9 @@ public sealed class SecretStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_16_PREVIEW
+#if XCAN_CARTO_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-165Preview1";
+#elif XCAN_16_PREVIEW
     // Preview 3 updates Preview 2 in place. Keep the existing 1.6 data and paired radio selection.
     public const string ProfileName = "MeshCore-XCAN-16Preview2";
 #elif XCAN_15_PREVIEW

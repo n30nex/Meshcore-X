@@ -5,6 +5,16 @@ namespace MC1.Core.Tests;
 
 public sealed class DesktopProfileTests
 {
+#if XCAN_CARTO_PREVIEW
+    [Fact]
+    public void CartoPreviewUsesAnIsolatedProfileAndWebViewStore()
+    {
+        const string expected = "MeshCore-XCAN-165Preview1";
+        Assert.Equal(expected, AppPaths.ProfileName);
+        Assert.Equal(expected, Path.GetFileName(AppPaths.LocalRoot));
+    }
+#endif
+
     [Fact]
     public void ChatSelectionIsImmediateInBackupAndFlushesSilently()
     {

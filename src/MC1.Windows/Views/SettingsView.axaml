@@ -309,6 +309,14 @@
                 <ComboBox ItemsSource="{Binding BackgroundChoices}" SelectedIndex="{Binding BackgroundIndex, Mode=TwoWay}"
                           MinWidth="160" AutomationProperties.Name="Background" />
               </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_CartoHome" IsVisible="{Binding HasCarto}" Title="CartoMini on Home"
+                              Hint="Show public traffic from carto.canadaverse.org in place of Local activity.">
+                <ToggleSwitch IsChecked="{Binding CartoHome, Mode=TwoWay}" />
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_CartoChats" IsVisible="{Binding HasCarto}" Title="CartoMini in Chats"
+                              Hint="Use spare space below your conversations.">
+                <ToggleSwitch IsChecked="{Binding CartoChats, Mode=TwoWay}" />
+              </ctl:SettingRow>
               <ctl:SettingRow IsVisible="{Binding !IsDesktop}" Title="Animate horizon"
                               Hint="Play Canadaverse even when Android animations are off.">
                 <ToggleSwitch IsChecked="{Binding AndroidHorizonMotion, Mode=TwoWay}" />

@@ -118,6 +118,7 @@
          steps aside during offline area selection, preserving the map's selection frame. -->
     <Grid x:Name="MapTools" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,14,76,40"
           RowDefinitions="Auto,*" IsVisible="{Binding !IsDownloadPanelOpen}">
+      <StackPanel Orientation="Horizontal" Spacing="6">
       <ComboBox x:Name="MapStylePicker" AutomationProperties.Name="Map style" ToolTip.Tip="Change map style"
                 ItemsSource="{Binding Layers}" SelectedItem="{Binding SelectedLayer, Mode=TwoWay}"
                 Background="{DynamicResource Glass.Chrome}" Foreground="{DynamicResource Glass.Ink}"
@@ -138,6 +139,15 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
+      <Button x:Name="LiveCarto" CornerRadius="22" Padding="13,7" IsVisible="False"
+              Background="{DynamicResource Glass.Chrome}" Foreground="{DynamicResource Glass.Ink}"
+              BorderBrush="{DynamicResource Glass.Rim}" ToolTip.Tip="Watch live packets on CartoLite">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Classes="small" Data="{StaticResource Icon.RadioTower}"/>
+          <TextBlock Text="Live Carto" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      </StackPanel>
     <Border Grid.Row="1" x:Name="ToolCard" Classes="glassChrome" Padding="11" Width="342" CornerRadius="30"
             Margin="0,6,0,0" IsVisible="{Binding #ShowTools.IsChecked}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">

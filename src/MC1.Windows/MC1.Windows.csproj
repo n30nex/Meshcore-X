@@ -15,6 +15,7 @@
     <Title Condition="'$(WorkspacePreview)' == 'true'">MeshCore-XCAN 1.4 Preview</Title>
     <Title Condition="'$(PerformancePreview)' == 'true'">MeshCore-XCAN Performance Preview</Title>
     <Title Condition="'$(Preview15)' == 'true'">MeshCore-XCAN 1.5 Preview 3</Title>
+    <Title Condition="'$(CartoPreview)' == 'true'">$(Product)</Title>
     <Product>$(Title)</Product>
     <AssemblyTitle>$(Title)</AssemblyTitle>
     <Description>MeshCore-XCAN for Windows, macOS and Linux</Description>

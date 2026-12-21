@@ -31,4 +31,9 @@
     <Version>1.6.0-xcan.preview.3</Version>
     <Product>MeshCore-XCAN 1.6 Preview 3</Product>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CartoPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_CARTO_PREVIEW</DefineConstants>
+    <Version>1.6.5-xcan.preview.1</Version>
+    <Product>MeshCore-XCAN 1.6.5 Preview 1</Product>
+  </PropertyGroup>
 </Project>

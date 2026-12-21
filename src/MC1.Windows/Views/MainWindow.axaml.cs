@@ -244,6 +244,15 @@ public partial class MainWindow : Window
     private void OnGlobalKeyDown(object? sender, KeyEventArgs e)
     {
         if (Vm is not { } vm || _overlayHosts.Count != 0) return;
+        if (WorkspaceScale.Child is ShellView { CartoOpen: true } shell)
+        {
+            if (e.Key == Key.Escape)
+            {
+                shell.CartoEscape();
+                e.Handled = true;
+            }
+            return;
+        }
         if (vm.ConnectionOpen && (e.Key == Key.Escape || (e.Key == Key.K && e.KeyModifiers.HasFlag(KeyModifiers.Control))))
         {
             vm.CloseConnection();

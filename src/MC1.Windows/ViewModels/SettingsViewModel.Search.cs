@@ -69,6 +69,11 @@ public sealed partial class SettingsViewModel
         Add("workspace", "ResetPaneWidths", "Reset panel widths", "chat contacts reception sidebar size layout splitter");
         Add("workspace", "Theme", "Theme", "appearance light dark system");
         Add("workspace", "BackgroundStyle", "Background", "appearance animated background animation Canadaverse still horizon glass waves wallpaper reduced motion");
+        if (HasCarto)
+        {
+            Add("workspace", "CartoHome", "CartoMini on Home", "Local activity Beacon CartoLite live map packets routes");
+            Add("workspace", "CartoChats", "CartoMini in Chats", "sidebar map CartoLite live packets");
+        }
         Add("workspace", "Accent", "Accent colour", "appearance color glacier maple spruce pacific aurora autumn");
         Add("workspace", "InterfaceScale", "Interface size", "appearance zoom display scale text font larger smaller accessibility UI");
         Add("workspace", "ChatFontSize", "Chat text size", "messages font readability larger");

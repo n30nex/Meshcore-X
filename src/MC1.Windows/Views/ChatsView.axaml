@@ -128,6 +128,9 @@
             </ListBox.ItemTemplate>
           </ListBox>
         </Border>
+        <Border DockPanel.Dock="Bottom" x:Name="ChatMini" IsVisible="False" Height="196" Padding="8,0,8,8">
+          <views:CartoMiniView DataContext="{Binding Carto}"/>
+        </Border>
         <Button DockPanel.Dock="Bottom" Classes="row" Margin="6,3,6,6" Padding="10,6"
                 IsVisible="{Binding HasArchivedDms}" Command="{Binding OpenArchivedDmsCommand}">
           <StackPanel Orientation="Horizontal" Spacing="8">

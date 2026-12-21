@@ -57,6 +57,7 @@ public sealed partial class ChatsViewModel : ViewModelBase
     internal Dictionary<(string Radio, string Chat, string ChannelId), ReadingPosition> ReadingPositions { get; } = new();
 
     private readonly MainWindowViewModel _main;
+    public CartoViewModel Carto => _main.Carto;
     private readonly Debouncer _reload;
     private bool _saveSelectionQueued;
     private List<ConversationListItem> _all = new();

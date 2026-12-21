@@ -1,0 +1,414 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using MC1.Core.Services;
+using MC1.Windows.Services;
+using MC1.Windows.ViewModels;
+using Station = MC1.Windows.Services.CartoFeed.Station;
+
+namespace MC1.Windows.Controls;
+
+// Three retained layers. Only the short-lived packet trails redraw at animation speed.
+public sealed class CartoSurface : Control
+{
+    public static readonly StyledProperty<string> RegionProperty =
+        AvaloniaProperty.Register<CartoSurface, string>(nameof(Region), "");
+    public static readonly StyledProperty<double> LatitudeProperty =
+        AvaloniaProperty.Register<CartoSurface, double>(nameof(Latitude), double.NaN);
+    public static readonly StyledProperty<double> LongitudeProperty =
+        AvaloniaProperty.Register<CartoSurface, double>(nameof(Longitude), double.NaN);
+    public static readonly StyledProperty<int> HoursProperty =
+        AvaloniaProperty.Register<CartoSurface, int>(nameof(Hours), 0);
+    public static readonly StyledProperty<bool> PausedProperty =
+        AvaloniaProperty.Register<CartoSurface, bool>(nameof(Paused), false);
+    public static readonly StyledProperty<bool> WallpaperProperty =
+        AvaloniaProperty.Register<CartoSurface, bool>(nameof(Wallpaper), false);
+    public static readonly StyledProperty<bool> ActiveProperty =
+        AvaloniaProperty.Register<CartoSurface, bool>(nameof(Active), true);
+    public static readonly StyledProperty<string> LayerIdProperty =
+        AvaloniaProperty.Register<CartoSurface, string>(nameof(LayerId), "Dark");
+    public static readonly DirectProperty<CartoSurface, string> StatusProperty =
+        AvaloniaProperty.RegisterDirect<CartoSurface, string>(nameof(Status), c => c.Status);
+    public static readonly DirectProperty<CartoSurface, int> LinkCountProperty =
+        AvaloniaProperty.RegisterDirect<CartoSurface, int>(nameof(LinkCount), c => c.LinkCount);
+
+    public string Region { get => GetValue(RegionProperty); set => SetValue(RegionProperty, value); }
+    public double Latitude { get => GetValue(LatitudeProperty); set => SetValue(LatitudeProperty, value); }
+    public double Longitude { get => GetValue(LongitudeProperty); set => SetValue(LongitudeProperty, value); }
+    public int Hours { get => GetValue(HoursProperty); set => SetValue(HoursProperty, value); }
+    public bool Paused { get => GetValue(PausedProperty); set => SetValue(PausedProperty, value); }
+    public bool Wallpaper { get => GetValue(WallpaperProperty); set => SetValue(WallpaperProperty, value); }
+    public bool Active { get => GetValue(ActiveProperty); set => SetValue(ActiveProperty, value); }
+    public string LayerId { get => GetValue(LayerIdProperty); set => SetValue(LayerIdProperty, value); }
+    public string Status => _status;
+    public int LinkCount => _linkCount;
+    public event Action<string>? StatusChanged;
+
+    private sealed class Layer(Action<DrawingContext> draw) : Control
+    {
+        public override void Render(DrawingContext context) => draw(context);
+    }
+
+    private readonly record struct Trail(Point From, Point To, long Start);
+    private readonly MapControl _map = new() { IsInteractive = false, IsVisible = false };
+    private readonly Layer _history, _motion;
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private readonly List<Trail> _trails = [];
+    private readonly Dictionary<string, Point> _projected = [];
+    private readonly List<(Point Point, bool Observer)> _points = [];
+    private readonly List<(Point From, Point To, int Age)> _links = [];
+    private Visual[] _ancestors = [];
+    private Window? _window;
+    private string _status = "Connecting";
+    private int _linkCount;
+    private bool _running, _outside, _dirty, _hasCentre, _animate;
+    private long _refresh, _nextCheck;
+    private string _code = "";
+
+    public CartoSurface()
+    {
+        IsHitTestVisible = false;
+        ClipToBounds = true;
+        _history = new Layer(DrawHistory);
+        _motion = new Layer(DrawMotion);
+        if (!CartoViewModel.Available) return;
+        foreach (Control child in new Control[] { _map, _history, _motion })
+        {
+            LogicalChildren.Add(child);
+            VisualChildren.Add(child);
+        }
+        SizeChanged += (_, _) => Configure();
+        _map.SizeChanged += (_, _) => RefreshHistory();
+        EffectiveViewportChanged += (_, e) =>
+        {
+            _outside = !e.EffectiveViewport.Intersects(new Rect(Bounds.Size));
+            UpdateActivity();
+        };
+        _timer.Tick += (_, _) => Tick();
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        foreach (var child in VisualChildren) ((Control)child).Measure(availableSize);
+        return default;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        foreach (var child in VisualChildren) ((Control)child).Arrange(new Rect(finalSize));
+        return finalSize;
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (!CartoViewModel.Available) return;
+        _window = TopLevel.GetTopLevel(this) as Window;
+        // The Chats host can stay mounted while another page is selected.
+        _ancestors = this.GetVisualAncestors().ToArray();
+        foreach (var parent in _ancestors) parent.PropertyChanged += WindowChanged;
+        Configure();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        foreach (var parent in _ancestors) parent.PropertyChanged -= WindowChanged;
+        _ancestors = [];
+        _window = null;
+        _outside = false;
+        Stop();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void WindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.IsActiveProperty || e.Property == Window.WindowStateProperty) UpdateActivity();
+        else if (e.Property == IsVisibleProperty)
+            Dispatcher.UIThread.Post(() => { if (_window != null) UpdateActivity(); }, DispatcherPriority.Loaded);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (_window == null) return;
+        var p = change.Property;
+        if (p == RegionProperty || p == LatitudeProperty || p == LongitudeProperty ||
+            p == LayerIdProperty || p == WallpaperProperty) Configure();
+        else if (p == IsVisibleProperty || p == ActiveProperty || p == PausedProperty)
+            UpdateActivity();
+        else if (p == HoursProperty) RefreshHistory();
+    }
+
+    private void Configure()
+    {
+        if (_window == null) return;
+        _code = BeaconRegion.NormalizeCode(Region);
+        var lat = Latitude;
+        var lon = Longitude;
+        if (!double.IsFinite(lat) || !double.IsFinite(lon))
+        {
+            var region = BeaconRegion.Offline.FirstOrDefault(r => r.Code == _code);
+            lat = region?.Latitude ?? double.NaN;
+            lon = region?.Longitude ?? double.NaN;
+        }
+        _hasCentre = _code.Length > 0 && lat is >= -85 and <= 85 && lon is >= -180 and <= 180;
+        ClearTrails();
+        if (_hasCentre)
+        {
+            _map.CenterLatitude = lat;
+            _map.CenterLongitude = lon;
+            _map.LayerId = LayerId;
+            // Fixed ground footprint across Canadian latitudes, independent of the main map camera.
+            double pixelsPerKm = Math.Min(Bounds.Width / 84, Bounds.Height / 58);
+            _map.Zoom = Math.Clamp(Math.Log2(Math.Max(1, pixelsPerKm * 40075 * Math.Cos(lat * Math.PI / 180) / MapMath.TileSize)), 1, 15);
+        }
+        UpdateActivity();
+        RefreshHistory();
+    }
+
+    private void UpdateActivity()
+    {
+        bool visible = _window is { IsVisible: true, WindowState: not WindowState.Minimized } &&
+            Active && IsEffectivelyVisible && !_outside && Bounds.Width > 0 && Bounds.Height > 0;
+        _map.IsVisible = visible && _hasCentre;
+        if (!visible || !_hasCentre || _window?.IsActive != true || TileService.Instance.OfflineOnly)
+        {
+            Stop();
+            if (visible) SetStatus(!_hasCentre ? (_code.Length == 0 ? "Choose region" : "Centre unavailable") :
+                _window?.IsActive != true ? "Paused" : "Offline");
+            return;
+        }
+        _animate = !Paused && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true);
+        if (!_animate) ClearTrails();
+        if (!_running)
+        {
+            _running = true;
+            CartoFeed.Subscribe(Changed);
+            RefreshHistory();
+            Schedule();
+            _timer.Start();
+        }
+        UpdateStatus();
+    }
+
+    private void Stop()
+    {
+        if (!_running) return;
+        _running = false;
+        _timer.Stop();
+        CartoFeed.Unsubscribe(Changed);
+        ClearTrails();
+        _projected.Clear();
+        _points.Clear();
+        _links.Clear();
+        SetAndRaise(LinkCountProperty, ref _linkCount, 0);
+        _history.InvalidateVisual();
+    }
+
+    private void SetStatus(string value)
+    {
+        if (SetAndRaise(StatusProperty, ref _status, value)) StatusChanged?.Invoke(value);
+    }
+
+    private void UpdateStatus()
+    {
+        var network = CartoFeed.Current;
+        if (!network.Ready || !network.Connected) ClearTrails();
+        SetStatus(Paused ? "Paused" : network.Retrying ? "Retrying" :
+            !network.Ready ? "Connecting" : network.Connected ? "Live" : "Feed offline");
+    }
+
+    private void Changed(CartoFeed.Hop[] hops)
+    {
+        if (!_running) return;
+        if (hops.Length == 0)
+        {
+            _dirty = true;
+            UpdateStatus();
+            return;
+        }
+        bool play = _animate && CartoFeed.Current.Ready && CartoFeed.Current.Connected;
+        if (!play && Hours == 0) return;
+        var area = new Rect(Bounds.Size);
+        var start = Environment.TickCount64;
+        int count = 0;
+        foreach (var hop in hops)
+        {
+            var a = Project(hop.From);
+            var b = Project(hop.To);
+            if (!area.Contains(a) && !area.Contains(b)) continue;
+            // Off-screen traffic does not dirty the retained history layer.
+            if (Hours != 0 && a != b) _dirty = true;
+            if (!play) continue;
+            _trails.Add(new(a, b, start + count * 910));
+            if (++count == 12) break;
+        }
+        int capacity = Wallpaper ? 18 : 48;
+        if (_trails.Count > capacity) _trails.RemoveRange(0, _trails.Count - capacity);
+        if (count > 0) Schedule();
+    }
+
+    private void ClearTrails()
+    {
+        if (_trails.Count == 0) return;
+        _trails.Clear();
+        _motion.InvalidateVisual();
+        Schedule();
+    }
+
+    private void Schedule()
+    {
+        var interval = TimeSpan.FromMilliseconds(_trails.Count == 0 ? 900 : Wallpaper ? 84 : 40);
+        if (_timer.Interval != interval) _timer.Interval = interval;
+    }
+
+    private void Tick()
+    {
+        long now = Environment.TickCount64;
+        if (now >= _nextCheck)
+        {
+            _nextCheck = now + 900;
+            UpdateActivity();
+            if (!_running) return;
+        }
+        if ((_dirty && now - _refresh >= 900) || now - _refresh >= 30000) RefreshHistory();
+        if (_trails.Count == 0) return;
+        for (int i = _trails.Count - 1; i >= 0; i--)
+            if (now - _trails[i].Start >= 1950) _trails.RemoveAt(i);
+        _motion.InvalidateVisual();
+        Schedule();
+    }
+
+    private Point Project(Station point) => _map.ToScreen(point.Lat, point.Lon);
+
+    private void RefreshHistory()
+    {
+        if (!_running) return;
+        _dirty = false;
+        _refresh = Environment.TickCount64;
+        var world = CartoFeed.Current;
+        world.TrimHistory();
+        long now = world.Now;
+        _points.Clear();
+        _links.Clear();
+        var (north, south, west, east) = _map.VisibleBounds();
+        bool Inside(Station n) => n.Lat >= south && n.Lat <= north && n.Lon >= west && n.Lon <= east;
+        _projected.Clear();
+        foreach (var (id, node) in world.Nodes)
+        {
+            if (!Inside(node)) continue;
+            var point = Project(node);
+            _projected[id] = point;
+            _points.Add((point, node.Observer));
+        }
+        int hours = Hours;
+        if (hours is 1 or 6 or 24)
+        {
+            foreach (var route in world.Links.Values)
+            {
+                long age = now - route.Heard;
+                if (age > hours * 3600000L || !world.Nodes.TryGetValue(route.From, out var a) ||
+                    !world.Nodes.TryGetValue(route.To, out var b) || (!Inside(a) && !Inside(b))) continue;
+                if (!_projected.TryGetValue(route.From, out var from)) _projected[route.From] = from = Project(a);
+                if (!_projected.TryGetValue(route.To, out var to)) _projected[route.To] = to = Project(b);
+                _links.Add((from, to, age < 3600000 ? 0 : age < 21600000 ? 1 : 2));
+            }
+        }
+        SetAndRaise(LinkCountProperty, ref _linkCount, _links.Count);
+        _history.InvalidateVisual();
+    }
+
+    private static readonly IBrush Node = Brush.Parse("#75E3E5");
+    private static readonly IBrush Observer = Brush.Parse("#F4F5FF");
+    private static readonly IBrush Sky = Brush.Parse("#2807182A");
+    private static readonly IBrush Glow = Brush.Parse("#39FFB939");
+    private static readonly IBrush Amber = Brush.Parse("#FFC351");
+    private static readonly IBrush Head = Brush.Parse("#FFFFDC");
+    private static readonly IPen Outline = new Pen(Brush.Parse("#BD062C48"), 1.3);
+    private static readonly IPen[] History =
+    [
+        new Pen(Brush.Parse("#706BD9E5"), 1.1),
+        new Pen(Brush.Parse("#4458BCCD"), 1.1),
+        new Pen(Brush.Parse("#293E9AC1"), 1)
+    ];
+    private static readonly IPen[] LightHistory =
+    [
+        new Pen(Brush.Parse("#9C075C78"), 1.1),
+        new Pen(Brush.Parse("#6A096F85"), 1.1),
+        new Pen(Brush.Parse("#45095975"), 1)
+    ];
+    private static readonly IPen[] Ribbon =
+    [
+        new Pen(Brush.Parse("#3062E9DB"), 1.6),
+        new Pen(Brush.Parse("#6783E2C5"), 2.1),
+        new Pen(Brush.Parse("#9ECBD38C"), 2.4),
+        new Pen(Brush.Parse("#D9FEAA3F"), 2.6),
+        new Pen(Brush.Parse("#FFF3B149"), 2.8),
+        new Pen(Brush.Parse("#FFFFD573"), 3.0),
+        new Pen(Brush.Parse("#FFFFE799"), 3.1),
+        new Pen(Brush.Parse("#FFFFF6C4"), 3.2)
+    ];
+    private static readonly IPen Halo = new Pen(Glow, 7);
+    private static readonly IPen Pulse = new Pen(Amber, 1.5);
+
+    private void DrawHistory(DrawingContext context)
+    {
+        if (!_running) return;
+        // Keep the native map's provider attribution readable.
+        using var clip = context.PushClip(new Rect(0, 0, Bounds.Width, Math.Max(0, Bounds.Height - (Bounds.Width < 340 ? 29 : 16))));
+        context.FillRectangle(Sky, new Rect(Bounds.Size));
+        var pens = LayerId is "Dark" or "Satellite" ? History : LightHistory;
+        foreach (var (from, to, age) in _links)
+            context.DrawLine(pens[age], from, to);
+        foreach (var (point, observer) in _points)
+        {
+            double r = observer ? 2.9 : 2.1;
+            context.DrawEllipse(observer ? Observer : Node, Outline, point, r, r);
+        }
+    }
+
+    private static Point Arc(Point a, Point b, double fraction)
+    {
+        var delta = b - a;
+        double distance = Math.Max(1, Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y));
+        double bend = Math.Min(19, distance * .12) * 4 * fraction * (1 - fraction) / distance;
+        return new(a.X + delta.X * fraction + delta.Y * bend, a.Y + delta.Y * fraction - delta.X * bend);
+    }
+
+    private void DrawMotion(DrawingContext context)
+    {
+        using var clip = context.PushClip(new Rect(0, 0, Bounds.Width, Math.Max(0, Bounds.Height - (Bounds.Width < 340 ? 29 : 16))));
+        long now = Environment.TickCount64;
+        foreach (var (a, b, start) in _trails)
+        {
+            var t = (now - start) / 1020d;
+            if (t < 0 || t >= 1.91) continue;
+            using var fade = context.PushOpacity(Math.Clamp((1.91 - t) * 2.3, 0, 1));
+            double fraction = Math.Min(1, t), tail = Math.Max(0, t - .84);
+            var tip = Arc(a, b, fraction);
+            if (a != b && tail < fraction)
+            {
+                var previous = Arc(a, b, tail);
+                for (int i = 0; i < Ribbon.Length; i++)
+                {
+                    var next = Arc(a, b, tail + (fraction - tail) * (i + 1) / Ribbon.Length);
+                    context.DrawLine(Halo, previous, next);
+                    context.DrawLine(Ribbon[i], previous, next);
+                    previous = next;
+                }
+            }
+            context.DrawEllipse(Glow, null, tip, 8, 8);
+            context.DrawEllipse(Amber, null, tip, 4, 4);
+            context.DrawEllipse(Head, null, tip, 2.2, 2.2);
+            var wave = a == b ? t / 1.5 : t < .7 ? t / .7 : (t - 1) / .55;
+            if (wave is >= 0 and <= 1)
+            {
+                using var alpha = context.PushOpacity(1 - wave);
+                var radius = 4 + 19 * wave;
+                context.DrawEllipse(null, Pulse, t < .7 ? a : b, radius, radius);
+            }
+        }
+    }
+}

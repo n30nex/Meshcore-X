@@ -16,6 +16,8 @@ public partial class MapView : UserControl
     public MapView()
     {
         InitializeComponent();
+        LiveCarto.IsVisible = CartoViewModel.Available;
+        LiveCarto.Click += (_, _) => this.FindAncestorOfType<ShellView>()?.OpenCarto();
         AttachedToVisualTree += (_, _) => { _attached = true; Bind(DataContext as MapViewModel); };
         DetachedFromVisualTree += (_, _) => { _attached = false; Bind(null); };
         Map.PointerLocationChanged += (lat, lon) =>

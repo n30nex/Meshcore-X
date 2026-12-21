@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:ctl="using:MC1.Windows.Controls"
+             x:Class="MC1.Windows.Views.CartoMiniView" x:DataType="vm:CartoViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="4">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" Margin="4,0,0,0">
+        <TextBlock Text="CartoMini" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock Text="{Binding Region}" Foreground="{DynamicResource Glass.Ink}" FontSize="12"
+                   VerticalAlignment="Center" FontWeight="SemiBold"/>
+      </StackPanel>
+      <TextBlock Grid.Column="1" Classes="caption" Text="{Binding #Surface.Status}" TextTrimming="CharacterEllipsis"
+                 ToolTip.Tip="{Binding #Surface.Status}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+      <Button Grid.Column="2" Classes="icon" Width="30" Height="30" MinHeight="28" MinWidth="28" Padding="7"
+              Click="ToggleMotion" ToolTip.Tip="Pause or resume packet trails" AutomationProperties.Name="Pause or resume packet trails">
+        <Panel>
+          <PathIcon IsVisible="{Binding !Paused}" Data="M5 4H10V20H5Z M14 4H19V20H14Z"/>
+          <PathIcon IsVisible="{Binding Paused}" Data="M6 3L21 12L6 21Z"/>
+        </Panel>
+      </Button>
+      <Button Grid.Column="3" Classes="icon" Width="30" Height="30" MinHeight="28" MinWidth="28" Padding="7"
+              Click="Expand" ToolTip.Tip="Open Live Carto" AutomationProperties.Name="Open Live Carto">
+        <PathIcon Data="M3 3H10V5H5V10H3Z M21 3V10H19V5H14V3Z M3 21V14H5V19H10V21Z M21 21H14V19H19V14H21Z"/>
+      </Button>
+    </Grid>
+    <Border Grid.Row="1" CornerRadius="14" ClipToBounds="True" BorderThickness="1"
+            BorderBrush="{DynamicResource Glass.Rim}" Background="{DynamicResource Glass.Field}">
+      <Grid>
+        <ctl:CartoSurface x:Name="Surface" Region="{Binding Region}" Latitude="{Binding Latitude}" Longitude="{Binding Longitude}"
+                          LayerId="{Binding Main.Map.LayerId, Mode=OneWay}" Active="{Binding Active}"
+                          Hours="{Binding Hours}" Paused="{Binding Paused}"/>
+        <Border Background="Transparent" Cursor="Hand" Tapped="Expand" Margin="0,0,0,24"/>
+        <ComboBox ItemsSource="{Binding Intervals}" SelectedIndex="{Binding RouteIndex, Mode=TwoWay}"
+                  AutomationProperties.Name="Recent routes" ToolTip.Tip="Show routes over time"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" MinHeight="27" Height="28"
+                  FontSize="11" Padding="9,2" CornerRadius="14" Background="{DynamicResource Glass.Chrome}"
+                  Foreground="{DynamicResource Glass.Ink}" BorderBrush="{DynamicResource Glass.Rim}"/>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

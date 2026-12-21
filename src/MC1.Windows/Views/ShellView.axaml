@@ -78,6 +78,7 @@
     </Style>
   </UserControl.Styles>
   <Grid Background="{DynamicResource Glass.Sky}" ClipToBounds="True">
+  <Grid IsVisible="{Binding !Carto.Expanded}">
     <!-- Fixed vector light field. No backdrop captures or per-frame blur on chat/map scroll. -->
     <Viewbox Stretch="Fill" IsHitTestVisible="False">
       <Canvas Width="1440" Height="900">
@@ -94,6 +95,9 @@
       </Canvas>
     </Viewbox>
     <ctl:CanadaverseHorizon x:Name="Horizon" Mode="{Binding Settings.BackgroundStyle}" Tab="{Binding SelectedNav.Page}"/>
+    <ctl:CartoSurface x:Name="CartoBackground" IsHitTestVisible="False" Opacity="0.38" Wallpaper="True"
+                      Region="{Binding Carto.Region}" Latitude="{Binding Carto.Latitude}" Longitude="{Binding Carto.Longitude}"
+                      Active="{Binding Carto.Active}" Paused="{Binding Carto.Paused}" IsVisible="{Binding Carto.Wallpaper}"/>
     <DockPanel>
       <DockPanel.IsEnabled>
         <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -324,5 +328,8 @@
       </Grid>
     </Border>
   </Grid>
+  </Grid>
+  <ContentControl x:Name="CartoHost" IsVisible="{Binding Carto.Expanded}"
+                  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   </Grid>
 </UserControl>

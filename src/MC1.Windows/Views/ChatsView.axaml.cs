@@ -49,6 +49,7 @@ public partial class ChatsView : UserControl
             if (this.IsAttachedToVisualTree()) BindChats(DataContext as ChatsViewModel);
         };
         Split.SizeChanged += (_, _) => ApplyLayout();
+        ConversationList.SizeChanged += (_, _) => FitMini();
         ChatListPane.SizeChanged += (_, e) => FilterStrip.Classes.Set("wideFilters", e.NewSize.Width >= 395);
         void SaveWidth()
         {
@@ -125,11 +126,37 @@ public partial class ChatsView : UserControl
 
     private void BindChats(ChatsViewModel? vm)
     {
-        if (_vm != null) _vm.PropertyChanged -= OnChatChanged;
+        if (_vm != null)
+        {
+            _vm.PropertyChanged -= OnChatChanged;
+            _vm.ListRows.CollectionChanged -= RowsChanged;
+            _vm.Carto.PropertyChanged -= CartoChanged;
+        }
         _vm = vm;
         if (vm == null) return;
         vm.PropertyChanged += OnChatChanged;
+        if (CartoViewModel.Available)
+        {
+            vm.ListRows.CollectionChanged += RowsChanged;
+            vm.Carto.PropertyChanged += CartoChanged;
+        }
         ApplyLayout();
+    }
+
+    private void RowsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => FitMini();
+    private void CartoChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(CartoViewModel.ShowChats)) FitMini();
+    }
+
+    private void FitMini()
+    {
+        if (_vm == null || !CartoViewModel.Available) return;
+        // Calculate from the unsplit space, including the card if already docked.
+        // Never reduce the history pane, cover a row or add a scrollbar just for a map.
+        var space = ConversationList.Bounds.Height + (ChatMini.IsVisible ? ChatMini.Bounds.Height : 0);
+        ChatMini.IsVisible = !IsNarrow && _vm.Carto.ShowChats &&
+            space >= ChatMini.Height + 12 + Math.Max(2, _vm.ListRows.Count) * 57;
     }
 
     private void OnChatChanged(object? sender, PropertyChangedEventArgs e)
@@ -142,6 +169,7 @@ public partial class ChatsView : UserControl
         var width = Split.Bounds.Width;
         if (_vm == null || width <= 0) return;
         IsNarrow = width < 760;
+        FitMini();
         var listOnly = IsNarrow && _vm.Active == null;
         ChatListPane.IsVisible = !IsNarrow || listOnly;
         ThreadPane.IsVisible = !listOnly;
