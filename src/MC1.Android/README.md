@@ -1,22 +1,16 @@
-# Android 1.8 Preview 1
+# MeshCore-XCAN 1.8 Preview 1 for Android
 
-The Android development build uses `org.canadaverse.meshcore.xcan.preview18` and the label **XCAN 1.8 Preview**. The public 1.7 install keeps its own data. See [the preview guide](../../XCAN.md). The instructions below for the previous public release do not apply to this preview.
+This development build uses `org.canadaverse.meshcore.xcan.preview18` and the label **XCAN 1.8 Preview**. It runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Leave 1.7 installed. The preview has its own storage. See [the preview guide](../../XCAN.md).
 
-# MeshCore-XCAN 1.7 for Android
+## Install alongside 1.7
 
-XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
+1. Transfer the signed preview APK to the phone and open it from Downloads. The unsigned CI artifact requires local signing before installation.
+2. If prompted, grant installation permission to your file manager for this installation. Check the app name and tap **Install**. You can revoke the permission afterward.
+3. Open **XCAN 1.8 Preview**. Disconnect the radio from other clients before connecting the preview.
 
-## Field surveys in 1.7
+## Field surveys
 
-Choose **Map → Coverage → Heard & Reach**. Use a fixed point while stationary or choose phone GPS for fresh positions. Precise location is optional and used only for foreground surveys. GPS stops when the app leaves the foreground. The last 2,000 readings stay in memory unless you choose **Save survey locally**. That stores their locations, signal levels, timestamps and repeater details on this device. **History** lets you view or delete up to 20 saved surveys per radio. XCAN radio backups exclude surveys. To plot past receptions, choose **Match GPX** and select a timestamped track recorded during the same period as your RX log. A two-way test on Home sends direct traces after confirmation.
-
-## Install or update
-
-If you have 1.6.5, 1.6.1, 1.6 or the 1.5 public preview, install 1.7 over your existing copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
-
-1. Download **MeshCore-XCAN-1.7-Android.apk** from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/1.7). The release includes a SHA-256 checksum for verification.
-2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
-3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
+Choose **Map → Coverage → Heard & Reach**. Use a fixed point while stationary or choose phone GPS for fresh positions. Precise location is optional and used only for foreground surveys. GPS stops when the app leaves the foreground. The last 2,000 readings stay in memory unless you choose **Save survey locally**. That stores their locations, signal levels, timestamps and repeater details on this device. **History** lets you view or delete up to 20 saved surveys per radio. XCAN radio backups exclude surveys. On desktop, to plot past receptions, choose **Match GPX** and select a timestamped track recorded during the same period as your RX log. A two-way test on Home sends direct traces after confirmation.
 
 Chats keep your place when new messages arrive. Tap the new-message count or scroll to the bottom to catch up. The antenna counts Beacon stations and the handheld radio counts local paths. Tap a reception count or message to see the map and timeline. Turn on **Radio details** for signal and hop information.
 
@@ -48,10 +42,6 @@ Tap **Disconnect** on the connection notification or in XCAN to stop listening. 
 - The phone does not request the radio's private key for RX logging during sync. Normal direct messages still arrive through the companion. The RX packet inspector cannot decode private message bodies that require that key.
 - Keep RX logging on for local route history. Beacon uses [live.meshcore.ca](https://live.meshcore.ca/) with your selected region. See [XCAN network access and privacy](../../XCAN.md). The IP suggestion is optional.
 - To switch back to a computer, disconnect XCAN on Android first.
-
-## Release process
-
-The Android workflow runs the phone UI tests and produces a ZIP-aligned, unsigned APK and a SHA-256 manifest for the commit. Verify both before signing this exact APK offline using the public app's persistent signing key. Verify with `apksigner verify --verbose --print-certs` and `zipalign -c -P 16 4`. Compare the SHA-256 of each payload entry before and after signing. Keep the signing key outside Git and Actions. Publish the signed APK, notices and checksums with the GitHub release for the same commit.
 
 ## Build a local APK
 
