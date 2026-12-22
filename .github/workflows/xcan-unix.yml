@@ -68,7 +68,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       # Keep the native Arm job and its launch checks. Provide a second package
-      # when GitHub cannot allocate Apple silicon hosts for preview testing.
+      # when GitHub cannot allocate Apple silicon hosts for testing.
       - name: Build and verify a second Apple silicon package on Intel
         if: github.event_name == 'push' && matrix.rid == 'osx-x64'
         run: |

@@ -84,11 +84,7 @@ public sealed partial class SettingsViewModel
         var current = typeof(SettingsViewModel).Assembly.GetName().Version!;
         var version = ParseTag(tag);
         var build = new Version(current.Major, current.Minor, current.Build);
-#if XCAN_18_PREVIEW
-        return version != null && version >= build;
-#else
         return version != null && version > build;
-#endif
     }
 
     private void ApplyRelease(string tag, bool alert)

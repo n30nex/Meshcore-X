@@ -5,37 +5,6 @@ namespace MC1.Core.Tests;
 
 public sealed class DesktopProfileTests
 {
-#if XCAN_18_PREVIEW
-    [Fact]
-    public void Preview18IsolatesDatabaseSettingsCacheAndActivation()
-    {
-        const string preview = "MeshCore-XCAN-18Preview5";
-        Assert.Equal(preview, AppPaths.ProfileName);
-        Assert.Equal(preview, Path.GetFileName(AppPaths.LocalRoot));
-        Assert.False(new AppSettings().ConnectOnLaunch);
-    }
-
-    [Fact]
-    public void Preview18KeepsAndroidHistoryAndIsolatesDesktopOnUpgrade()
-    {
-        var dir = Directory.CreateTempSubdirectory();
-        try
-        {
-            string Phone() => AppPaths.Preview18Directory(dir.FullName, android: true);
-            var first = Path.Combine(dir.FullName, "MeshCore-XCAN-18Preview1");
-            var second = Path.Combine(dir.FullName, "MeshCore-XCAN-18Preview2");
-            Assert.Equal(second, Phone());
-            Directory.CreateDirectory(first);
-            Assert.Equal(first, Phone());
-            Directory.CreateDirectory(second);
-            Assert.Equal(second, Phone());
-            Assert.Equal(Path.Combine(dir.FullName, AppPaths.ProfileName),
-                AppPaths.Preview18Directory(dir.FullName, android: false));
-        }
-        finally { dir.Delete(recursive: true); }
-    }
-#endif
-
 #if XCAN_CARTO_PREVIEW
     [Fact]
     public void CartoPreviewUsesAnIsolatedProfileAndWebViewStore()

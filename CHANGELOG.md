@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8
+
+- **Home and Discover** show activity since your last visit, local mesh health and regional stations, channels and services. Arrange Home cards and pin the tools you use most.
+- **Packet replay** follows a message through the reception map and timeline. Scrub, change speed or pause at an arrival. Switching between chats restores your place and the selected packet.
+- **Node profiles** bring together contact and relay details, signal history and direct reception filters. Save surveys locally in Heard & Reach or match a timestamped GPX track on desktop.
+- **Notifications and setup** add priority alert controls, a quick tour and an optional daily release check. The app opens release notes and leaves installation to you.
+- **Chat performance** improves when moving between short and busy conversations. The timeline can appear before station coordinates finish loading. Scrolling back through earlier messages keeps new arrivals unread until you catch up.
+
 ## 1.7
 
 - **Repeater watch** on Home shows the latest signal heard by your radio. Pick a repeater and optionally receive an alert when it returns after 30 quiet minutes. A quiet repeater may still be working.

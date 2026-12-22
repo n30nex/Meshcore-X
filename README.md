@@ -6,11 +6,13 @@ A Canadian community edition of MeshCore-X for Windows, macOS, Linux and Android
 
 [Download Windows x64](https://github.com/n30nex/Meshcore-X/releases/latest/download/MeshCore-XCAN-x64.zip) · [Release and SHA-256](https://github.com/n30nex/Meshcore-X/releases/latest) · [Getting started and privacy](XCAN.md) · [Canadaverse](https://canadaverse.org/meshcore-xcan/)
 
-[Mac and Linux downloads](https://github.com/n30nex/Meshcore-X/releases/tag/1.7) · [Install on Apple silicon, Intel Mac, x64 or ARM64 Linux](packaging/unix/README.md)
+[Mac and Linux downloads](https://github.com/n30nex/Meshcore-X/releases/tag/1.8) · [Install on Apple silicon, Intel Mac, x64 or ARM64 Linux](packaging/unix/README.md)
 
-[Android 1.7](https://github.com/n30nex/Meshcore-X/releases/tag/1.7) · [Setup and background listening](src/MC1.Android/README.md) · Android 8 or later, ARM64 and x86-64
+[Android 1.8](https://github.com/n30nex/Meshcore-X/releases/tag/1.8) · [Setup and background listening](src/MC1.Android/README.md) · Android 8 or later, ARM64 and x86-64
 
-**New in 1.7** · Find a message in the current chat, group Beacon receivers by route and watch a repeater from Home. Try [Heard & Reach](XCAN.md#measure-a-link) to map signals in both directions. Thanks to [DigitainoMesh](https://github.com/digitaino/DigitainoMesh) for the inspiration.
+**New in 1.8** · Replay a packet from Chats, check signal history in a node profile and save a coverage survey. Customize Home, see what happened while you were away and explore your region in Discover. [See screenshots and installation steps](https://canadaverse.org/meshcore-xcan/).
+
+**Also available** · Find a message in the current chat, group Beacon receivers by route and watch a repeater from Home. Try [Heard & Reach](XCAN.md#measure-a-link) to map signals in both directions. Thanks to [DigitainoMesh](https://github.com/digitaino/DigitainoMesh) for the inspiration.
 
 **CartoMini** · Follow live packet trails on Home and Chats, save the view for each region and turn on route history. Open Live Carto from Map to explore a larger view. [See the maps and platform downloads](https://canadaverse.org/meshcore-xcan/).
 
@@ -18,7 +20,7 @@ In **Public** or a standard hashtag channel like **#ykf**, select a message or i
 
 **Chats in 1.6.1** — Switch channels without losing your place as messages arrive. Scroll to the bottom or select **Jump to latest** to clear the count and follow new traffic. **Manage Repeater** now follows your theme and adapts to narrow screens.
 
-Press **Ctrl+K** to jump to messages, stations and settings. Open the radio status panel for battery, clock, reconnect and Beacon controls. [Explore the changes in 1.7](XCAN.md#whats-new-in-17).
+Press **Ctrl+K** to jump to messages, stations and settings. Open the radio status panel for battery, clock, reconnect and Beacon controls. [Explore the changes in 1.8](XCAN.md#whats-new-in-18).
 
 ![First-launch region picker](docs/images/xcan-region.png)
 

@@ -1,12 +1,14 @@
-# MeshCore-XCAN 1.8 Preview 5 for Android
+# MeshCore-XCAN 1.8 for Android
 
-This development build uses `org.canadaverse.meshcore.xcan.preview18` and the label **XCAN 1.8 Preview**. It runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Leave 1.7 installed. A signed Preview 5 APK from the same developer updates earlier 1.8 previews in place. Keep the preview installed to preserve its storage. See [the preview guide](../../XCAN.md).
+XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
-## Install alongside 1.7
+## Install or update
 
-1. Transfer the signed preview APK to the phone and open it from Downloads. The unsigned CI artifact requires local signing before installation.
-2. If prompted, grant installation permission to your file manager for this installation. Check the app name and tap **Install**. You can revoke the permission afterward.
-3. Open **XCAN 1.8 Preview**. Disconnect the radio from other clients before connecting the preview.
+If you use a public version such as 1.7, install 1.8 over your existing copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
+
+1. Download **MeshCore-XCAN-1.8-Android.apk** from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/1.8). The release includes a SHA-256 checksum for verification.
+2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
+3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
 
 ## Field surveys
 
@@ -43,6 +45,10 @@ Tap **Disconnect** on the connection notification or in XCAN to stop listening. 
 - Keep RX logging on for local route history. Beacon uses [live.meshcore.ca](https://live.meshcore.ca/) with your selected region. See [XCAN network access and privacy](../../XCAN.md). The IP suggestion is optional.
 - To switch back to a computer, disconnect XCAN on Android first.
 
+## Release process
+
+The Android workflow runs the phone UI tests and produces a ZIP-aligned, unsigned APK and a SHA-256 manifest for the commit. Verify both before signing this exact APK offline using the public app's persistent signing key. Verify with `apksigner verify --verbose --print-certs` and `zipalign -c -P 16 4`. Compare the SHA-256 of each payload entry before and after signing. Keep the signing key outside Git and Actions. Publish the signed APK, notices and checksums with the GitHub release for the same commit.
+
 ## Build a local APK
 
 Use the .NET 10 SDK with the Android workload, Android SDK platform 36 and build tools 36.0.0, and JDK 21. Set `ANDROID_HOME` and `JAVA_HOME` for your environment. Run from the repository root.
@@ -52,7 +58,7 @@ dotnet workload install android
 dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage
 ```
 
-The local test package is `src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview18-Signed.apk`. The SDK's development key signs local builds. Updating an existing install in place requires the same signing key. Keep keys outside the repository. Validate the signature with `apksigner verify --verbose` before installing.
+The local test package is `src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview-Signed.apk`. The SDK's development key signs local builds. Updating an existing install in place requires the same signing key. Keep keys outside the repository. Validate the signature with `apksigner verify --verbose` before installing.
 
 The Android entry point hosts the shared Avalonia workspace. The desktop solution still builds without an Android workload. Run the phone layout checks with synthetic data from the repository root.
 

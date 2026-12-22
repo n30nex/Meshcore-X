@@ -1,38 +1,16 @@
-# MeshCore-XCAN 1.8 Preview 5
+# MeshCore-XCAN 1.8
 
-This test build uses a separate desktop profile, activation channel and installation name. Leave 1.7 and earlier desktop previews installed. Only one app can hold a Bluetooth link at a time. Disconnect the other companion app before you choose Connect. A live connection can sync the radio clock and retrieve queued messages.
+**Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64 · Android**
 
-## Changes in Preview 5
+MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
-- When switching from a short chat to a much longer one, XCAN starts near the latest messages or your saved reading position. It skips the extra page of messages that used to load at the old scroll position.
-- The packet timeline builds signal readings only when Radio details or Advanced mode is on. Select any arrival to see its route.
-- When you reopen a packet with a recent Beacon report, you can read its timeline while the map looks up station locations.
+## What's new in 1.8
 
-## Changes in Preview 4
-
-- Desktop Chats prepares the first screen of the last conversation while Home is idle. Reading starts when you open the chat.
-- Switching back to a packet reuses the reception panel and its timeline controls. Each conversation keeps its own message selection and reading position.
-- XCAN checks your radio log again on every return. For up to 30 seconds it can reuse a matching Beacon report. Opening a packet directly or using Refresh Beacon requests the current report.
-
-## Changes in Preview 3
-
-- Messages and mentions stay unread while you read earlier history. Scroll to the end or tap the new-message counter to catch up.
-- Chats prepares the list after startup panels close. Text formatting and cached link images load as rows appear.
-- Windows accessibility tools can read conversation summaries, tab badges and reception buttons without traversing each decorative element. Home draws the 24-hour packet chart as a single graph.
-
-## Testing Preview 5
-
-- Leave Home and Chats open for several minutes each with CartoMini live. Compare CPU use before and after packet replay.
-- Switch between Public and a hashtag channel. Check the time to the first visible message and whether each chat remembers its position and selected packet.
-- Try the same switch with both panels closed. Then select an older packet in Public, scroll a little further and return from the hashtag channel. Check that the same message stays at the top and the right packet reopens.
-- Scroll up in a busy channel. When a new message arrives, check its unread count before and after switching away. Jump to the latest message to catch up. Other channels should keep their unread counts.
-
-## Also in this preview
-
-- New Public and hashtag messages check for late Beacon reports automatically. The reception panel distinguishes a pending lookup from an unavailable service or a completed search with no match.
-- Opening a channel reconciles older read flags when the badge is already clear.
-- Chat rows build extra controls on demand. The desktop horizon slows down after a few seconds and yields to typing, scrolling and clicks.
-- Heard & Reach leaves room for the scrollbar beside the survey controls.
+- **Home and Discover** show activity since your last visit, local mesh health and regional stations, channels and services. Arrange Home cards and pin the tools you use most.
+- **Packet replay** follows a message through the reception map and timeline. Scrub, change speed or pause at an arrival. Switching between chats restores your place and the selected packet.
+- **Node profiles** bring together contact and relay details, signal history and direct reception filters. Save surveys locally in Heard & Reach or match a timestamped GPX track on desktop.
+- **Notifications and setup** add priority alert controls, a quick tour and an optional daily release check. The app opens release notes and leaves installation to you.
+- **Chat performance** improves when moving between short and busy conversations. The timeline can appear before station coordinates finish loading. Scrolling back through earlier messages keeps new arrivals unread until you catch up.
 
 ## Find the new controls
 
@@ -43,19 +21,7 @@ This test build uses a separate desktop profile, activation channel and installa
 - **Map → Coverage → Heard & Reach** can plot a stationary survey, record foreground GPS observations on Windows or Android with permission, or match a timestamped GPX track to RX logs on desktop. Save only when you want local history. Saved surveys include location, observation times and signal data. Review or delete them on the same device. Each radio can keep up to 20 surveys with up to 2,000 points each.
 - In **Settings → Notifications**, choose alerts for mentions, favourites, watched repeaters and coverage changes. Coverage changes compare successive windows of five signals, with a six-decibel threshold and a fifteen-minute cooldown. Quiet hours still apply.
 - In **Settings → Workspace**, choose Compact or Comfortable spacing and pin tools. Look for the shortcuts in the wide desktop header, the radio menu or More on Android.
-- **Settings → About** has a quick tour, release notes and an optional daily GitHub check when the app opens. It never downloads or installs an update automatically. The check sends no radio or location data. The public version may be older than this preview.
-
-## Install side by side
-
-Use a fresh folder for Windows. On macOS and Linux, keep the preview name and follow the included START-HERE file. Android uses its own preview package and a development signature. It updates existing 1.8 Android previews in place when signed with the same key. Install it separately from the public app. Grant Nearby devices for Bluetooth and notifications for background alerts. GPS is optional.
-
-This is a local test build. The public releases and their installation instructions below are for reference only.
-
-## Public release 1.7
-
-**Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64 · Android**
-
-MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+- **Settings → About** has a quick tour, release notes and an optional daily GitHub check when the app opens. It never downloads or installs an update automatically. The check sends no radio or location data.
 
 ## What's new in 1.7
 
@@ -118,7 +84,7 @@ On **Android**, follow the [Android setup guide](src/MC1.Android/README.md) for 
 
 On **Mac and Linux**, follow the [installation guide](packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/1.7). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/1.8). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.
@@ -219,6 +185,7 @@ After a power cycle the T1000-E may start behind. Let XCAN reconnect and verify 
 - Opening the picker requests [the Canadian directory](https://live.meshcore.ca/api/v1/iatas). The public Beacon API is `https://live.meshcore.ca/api/v1/`. An open Public or standard hashtag chat checks the regional packet index periodically when relevant local receptions exist. Manual refresh fetches a fresh sample.
 - A hashtag channel must use the standard key derived from its name. XCAN excludes channels with custom keys even when their names start with `#`. Beacon matching does not send the channel name.
 - Contact or repeater lookups use a public key. Packet requests use IDs already published by Beacon. These features never upload your message text, RX database, contact list or channel secrets. Private channels and direct messages are excluded from Beacon matching.
+- When enabled, the daily update check requests the latest public release from GitHub. GitHub receives the network request, including your IP address. The check sends no radio, message or survey data. You can disable it in **Settings → About**.
 - **Suggest by IP** sends a request to [ipwho.is](https://ipwhois.io/privacy) only when you press it. The provider sees your public IP. XCAN compares the approximate location with available Canadian region centres locally. A VPN or mobile connection can make the suggestion inaccurate. No region is applied without your confirmation. The IP and estimated coordinates are not saved by XCAN.
 - Map tiles may be requested for the displayed area. **Check terrain** sends sampled coordinates along the selected link to Open-Meteo. Other optional services, such as link previews, are separate from Beacon.
 - On Windows, local history is in `%APPDATA%\MeshCore-XCAN`. WebView data uses `%LOCALAPPDATA%\MeshCore-XCAN`. The download contains no user data. To return to a previous client, disconnect and exit XCAN, then reconnect the radio in that client.
