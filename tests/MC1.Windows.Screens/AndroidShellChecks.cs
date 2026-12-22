@@ -225,6 +225,15 @@ internal static class AndroidShellChecks
             vm.Map.ShowRegional = false;
             Tap(Named("ShowTools"));
             Capture("map-tools");
+            window.Width = 320;
+            vm.Map.SelectPresetCommand.Execute(MapPreset.Coverage);
+            vm.Map.CoverageMode = 2;
+            var history = vm.Map.ToggleHistoryCommand.ExecuteAsync(null);
+            Until(() => history.IsCompletedSuccessfully && vm.Map.HistoryOpen, "Open survey history");
+            Capture("survey-history");
+            PacketReplayChecks.CheckSurveyLayout(window, Check);
+            vm.Map.SelectPresetCommand.Execute(MapPreset.Explore);
+            window.Width = 360;
             Check(shell.HandleBack() && vm.SelectedNav.Page == Page.Map, "Back dismisses map tools");
             vm.Map.ToggleDownloadPanelCommand.Execute(null);
             Capture("download");

@@ -5,12 +5,13 @@ namespace MC1.Core.Data;
 
 public sealed partial class AppDatabase
 {
-    private const string MessageColumns = """
+    private const string MessageMetadata = """
         Id,RadioId,ContactId,ChannelIndex,Text,Timestamp,CreatedAt,SortDate,Direction,Status,TextType,AckCode,PathLength,Snr,PathNodes,
         SenderKeyPrefix,SenderName,IsRead,ReplyToId,RoundTripTime,HeardRepeats,SendCount,RetryAttempt,MaxRetryAttempts,DedupKey,
         ContainsSelfMention,MentionSeen,ReactionSummary,RouteType,RegionScope,SenderTimestamp,TimestampCorrected,LinkPreviewUrl,
-        LinkPreviewTitle,LinkPreviewImage,LinkPreviewFetched
+        LinkPreviewTitle,LinkPreviewFetched
         """;
+    private const string MessageColumns = MessageMetadata + ",LinkPreviewImage";
 
     private static readonly string MessageUpsertSql = BuildMessageUpsert();
 
@@ -26,6 +27,21 @@ public sealed partial class AppDatabase
     {
         using var c = Open();
         c.Execute(MessageUpsertSql, m);
+    }
+
+    // A concurrent chat open must see both the message and its badge, or neither.
+    internal void SaveIncomingChannelMessage(MessageRecord m)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        c.Execute(MessageUpsertSql, m, tx);
+        c.Execute("""
+            UPDATE Channels SET LastMessageAt=MAX(LastMessageAt,@CreatedAt),
+                UnreadCount=UnreadCount+@unread, UnreadMentions=UnreadMentions+@mention
+            WHERE RadioId=@RadioId AND Idx=@ChannelIndex
+            """, new { m.RadioId, m.ChannelIndex, m.CreatedAt, unread = m.IsRead ? 0 : 1,
+                mention = !m.IsRead && m.ContainsSelfMention ? 1 : 0 }, tx);
+        tx.Commit();
     }
 
     public MessageRecord? GetMessage(string id)
@@ -47,19 +63,25 @@ public sealed partial class AppDatabase
         return c.Query<MessageRecord>("SELECT * FROM Messages WHERE RadioId=@radioId AND DedupKey=@dedupKey LIMIT 1", new { radioId, dedupKey }).FirstOrDefault();
     }
 
-    public IReadOnlyList<MessageRecord> GetDirectMessages(string contactId, int limit = 500, long? beforeSortDate = null)
+    // History views need the text and RX fields for every row. Fetch cached
+    // pictures separately for visible links instead of copying a page of blobs.
+    public IReadOnlyList<MessageRecord> GetDirectMessages(string contactId, int limit = 500, long? beforeSortDate = null,
+        bool includePreviewImages = true)
     {
         using var c = Open();
-        var rows = c.Query<MessageRecord>("SELECT * FROM Messages WHERE ContactId=@contactId" + PageBySortDate(beforeSortDate),
+        var fields = includePreviewImages ? "*" : MessageMetadata;
+        var rows = c.Query<MessageRecord>($"SELECT {fields} FROM Messages WHERE ContactId=@contactId" + PageBySortDate(beforeSortDate),
             new { contactId, limit, before = beforeSortDate }).AsList();
         rows.Reverse();
         return rows;
     }
 
-    public IReadOnlyList<MessageRecord> GetChannelMessages(string radioId, int channelIndex, int limit = 500, long? beforeSortDate = null)
+    public IReadOnlyList<MessageRecord> GetChannelMessages(string radioId, int channelIndex, int limit = 500, long? beforeSortDate = null,
+        bool includePreviewImages = true)
     {
         using var c = Open();
-        var rows = c.Query<MessageRecord>("SELECT * FROM Messages WHERE RadioId=@radioId AND ChannelIndex=@channelIndex" + PageBySortDate(beforeSortDate),
+        var fields = includePreviewImages ? "*" : MessageMetadata;
+        var rows = c.Query<MessageRecord>($"SELECT {fields} FROM Messages WHERE RadioId=@radioId AND ChannelIndex=@channelIndex" + PageBySortDate(beforeSortDate),
             new { radioId, channelIndex, limit, before = beforeSortDate }).AsList();
         rows.Reverse();
         return rows;
@@ -506,6 +528,18 @@ public sealed partial class AppDatabase
         using var c = Open();
         return c.Query<NodeSnapshotRecord>("SELECT * FROM NodeSnapshots WHERE RadioId=@radioId AND PublicKey=@publicKey AND CapturedAt>=@sinceMs ORDER BY CapturedAt",
             new { radioId, publicKey, sinceMs }).AsList();
+    }
+
+    public NodeSnapshotRecord? GetLatestTelemetry(string radioId, byte[] publicKey, long nowMs)
+    {
+        using var c = Open();
+        return c.QueryFirstOrDefault<NodeSnapshotRecord>("""
+            SELECT CapturedAt, BatteryMv, NoiseFloor, PacketsReceived, TelemetryJson
+            FROM NodeSnapshots WHERE RadioId=@radioId AND PublicKey=@publicKey
+            AND CapturedAt BETWEEN 1 AND @nowMs AND
+                (TelemetryJson IS NOT NULL OR BatteryMv > 0 OR NoiseFloor IS NOT NULL OR PacketsReceived IS NOT NULL)
+            ORDER BY CapturedAt DESC LIMIT 1
+            """, new { radioId, publicKey, nowMs });
     }
 
     public void DeleteSnapshots(string radioId, byte[] publicKey)

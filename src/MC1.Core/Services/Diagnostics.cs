@@ -67,6 +67,10 @@ public sealed class AppLog
 public interface INotifier
 {
     void ShowMessage(string title, string body, string conversationKey, bool allowReply);
+    // Extra context is for the foreground presenter only. Other notifiers
+    // keep the exact original text, especially on a locked screen.
+    void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind)
+        => ShowMessage(title, body, conversationKey, allowReply);
     void ShowInfo(string title, string body, string? actionKey = null);
     void UpdateBadge(int unread);
 }

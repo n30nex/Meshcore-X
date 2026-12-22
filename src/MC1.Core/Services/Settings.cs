@@ -105,6 +105,12 @@ public sealed class AppSettings
     public bool NotifyChannelMessages { get; set; } = true;
     public bool NotifyMentionsOnly { get; set; }
     public bool NotifyFavoritesOnly { get; set; }
+    public bool MarkPriorityAlerts { get; set; } = true;
+    public bool NotifyCoverageChanges { get; set; }
+    public bool NotifyWatchReturns { get; set; } = true;
+    public string[]? HomeOrder { get; set; }
+    public string[]? CollapsedWidgets { get; set; }
+    public Dictionary<string, long>? LastForeground { get; set; }
     public bool QuietHoursEnabled { get; set; }
     public TimeSpan QuietHoursStart { get; set; } = TimeSpan.FromHours(22);
     public TimeSpan QuietHoursEnd { get; set; } = TimeSpan.FromHours(7);
@@ -167,6 +173,10 @@ public sealed class AppSettings
     public string? LastConversation { get; set; }
     /// <summary>Show the navigation rail as a slim icon strip.</summary>
     public bool NavCollapsed { get; set; }
+    public List<string>? PinnedTools { get; set; }
+    public bool CheckForUpdates { get; set; } = true;
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+    public string? LatestReleaseTag { get; set; }
 
     // Windows start-up
     /// <summary>Start the app when the user signs in to Windows.</summary>
@@ -291,6 +301,17 @@ public sealed class SettingsStore
             Current.LastConversation = value;
             _conversationPending = true;
             return true;
+        }
+    }
+
+    // Preserve the last active time without broadcasting a preference change on every app switch.
+    public void RememberForeground(string radioId, long when, bool flush)
+    {
+        lock (_lock)
+        {
+            (Current.LastForeground ??= [])[radioId] = when;
+            _conversationPending = true;
+            if (flush) SaveCore(onlyPendingConversation: true);
         }
     }
 

@@ -124,7 +124,8 @@ public sealed class MessageService
             else _app.Db.ClearContactUnread(contact.Id);
             var s = _app.Settings.Current;
             if (s.AllowsDirectAlert(contact) && !IsConversationOpen(DmKey(contact.Id)))
-                _app.Notifier.ShowMessage(contact.DisplayName, Mecp.MecpCatalog.DisplayText(text), DmKey(contact.Id), allowReply: true);
+                _app.Notifier.ShowMessage(contact.DisplayName, Mecp.MecpCatalog.DisplayText(text), DmKey(contact.Id),
+                    allowReply: true, kind: s.AlertKind(favourite: contact.IsFavorite));
         }
         _app.Notify(DataKind.Messages, DmKey(contact.Id), msg.Id);
         _app.Notify(DataKind.Conversations);
@@ -151,6 +152,8 @@ public sealed class MessageService
         var mention = sender != selfName && MentionUtilities.ContainsSelfMention(text, selfName);
         var captures = _app.RxLog.LookupChannelCaptures(radioId, m.ChannelIndex, ts, dedup);
         var rx = captures.FirstOrDefault();
+        var key = ChannelKey(m.ChannelIndex);
+        var seen = !fromInitialSync && IsSeenOnArrival(key);
         var msg = new MessageRecord
         {
             RadioId = radioId,
@@ -171,19 +174,19 @@ public sealed class MessageService
             SenderName = sender,
             DedupKey = dedup,
             ContainsSelfMention = mention,
+            IsRead = seen,
+            MentionSeen = seen,
         };
-        _app.Db.SaveMessage(msg);
+        _app.Db.SaveIncomingChannelMessage(msg);
         // While the companion queue was waiting, several copies may have arrived before
         // ProcessForRepeats had a message to link them to. The first is already the primary.
         for (int i = 1; i < captures.Count; i++)
             _app.Db.TryRecordReception(msg, captures[i]);
-        ApplyPendingReactions(ChannelKey(m.ChannelIndex), msg, sender);
-        _app.Db.UpdateChannelLastMessage(radioId, m.ChannelIndex, Time.Now());
-        var key = ChannelKey(m.ChannelIndex);
-        if (!IsSeenOnArrival(key)) _app.Db.IncrementChannelUnread(radioId, m.ChannelIndex, mention);
+        ApplyPendingReactions(key, msg, sender);
         var s = _app.Settings.Current;
         if (channel is not null && s.AllowsChannelAlert(channel, mention) && !IsConversationOpen(key))
-            _app.Notifier.ShowMessage($"{channel.DisplayName}", sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}", key, allowReply: true);
+            _app.Notifier.ShowMessage(channel.DisplayName, sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}",
+                key, allowReply: true, kind: s.AlertKind(mention));
         _app.Notify(DataKind.Messages, key, msg.Id);
         _app.Notify(DataKind.Conversations);
         UpdateBadge();
@@ -210,11 +213,13 @@ public sealed class MessageService
 
     // MARK: Open conversation tracking (for unread counts)
 
-    private readonly ConcurrentDictionary<string, byte> _openConversations = new();
+    // Presence suppresses a duplicate foreground notification. The value separately
+    // records whether the viewport follows the newest message.
+    private readonly ConcurrentDictionary<string, bool> _openConversations = new();
 
-    public void SetConversationOpen(string key, bool open)
+    public void SetConversationOpen(string key, bool open, bool followingLatest = true)
     {
-        if (open) _openConversations[key] = 0; else _openConversations.TryRemove(key, out _);
+        if (open) _openConversations[key] = followingLatest; else _openConversations.TryRemove(key, out _);
     }
 
     public bool AppIsForeground { get; set; } = true;
@@ -225,11 +230,12 @@ public sealed class MessageService
     public bool IsConversationOpen(string key) => AppIsForeground && !ScreenLocked && _openConversations.ContainsKey(key);
 
     /// <summary>
-    /// True when a message arriving now is seen immediately: its chat is on screen and the window is in front.
+    /// True when a message arriving now is seen immediately in the foreground at the end of its chat.
     /// Messages the radio queued while the app was closed or disconnected (initial sync) always count as unread,
     /// so the chat shows a "New messages" line above them.
     /// </summary>
-    public bool IsSeenOnArrival(string key) => IsConversationOpen(key) && !_app.IsInitialSyncRunning;
+    public bool IsSeenOnArrival(string key) => AppIsForeground && !ScreenLocked && !_app.IsInitialSyncRunning &&
+        _openConversations.TryGetValue(key, out var followingLatest) && followingLatest;
 
     /// <summary>Unread count stored for a conversation.</summary>
     public int UnreadCount(string key)
@@ -646,6 +652,8 @@ public sealed class MessageService
             Timestamp = Bytes.NowEpoch(),
             Direction = (int)MessageDirection.Outgoing,
             Status = (int)MessageStatus.Pending,
+            IsRead = true,
+            MentionSeen = true,
             SenderName = _app.SelfName,
         };
         _app.Db.SaveMessage(msg);

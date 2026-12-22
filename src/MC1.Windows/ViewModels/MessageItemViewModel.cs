@@ -29,10 +29,16 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public MessageRecord? Record { get; private set; }
     public RoomMessageRecord? RoomRecord { get; private set; }
 
-    public string Text { get; private set; } = "";
-    public string Body { get; private set; } = "";
-    public string? QuoteName { get; private set; }
-    public string? QuoteText { get; private set; }
+    public string Text { get; private init; } = "";
+    // A chat can load thousands of records to restore a reading position. Only
+    // parse the rows actually bound to a bubble, inspector or reply. From()
+    // replaces the entire item if its wire text changes.
+    private ParsedBody? _parsed;
+    private ParsedBody Parsed => _parsed ??= new(Text);
+    internal bool HasParsedBody => _parsed != null;
+    public string Body => Parsed.Body;
+    public string? QuoteName => Parsed.QuoteName;
+    public string? QuoteText => Parsed.QuoteText;
     public bool HasQuote => QuoteName is not null;
     public bool IsOutgoing { get; private set; }
     public string? SenderName { get; private set; }
@@ -43,18 +49,20 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public DateTimeOffset Time { get; private set; }
     /// <summary>When this PC received the message (backlog from the radio can arrive long after it was sent).</summary>
     public long ReceivedAt => Record?.CreatedAt ?? RoomRecord?.CreatedAt ?? 0;
-    [ObservableProperty] private string _timeText = "";
+    private string? _timeText;
+    public string TimeText => _timeText ??= Formatters.Ago(Time);
     public string ExactTime => Time.ToLocalTime().ToString("dddd, MMM d, yyyy · HH:mm:ss zzz", L.DateCulture);
     internal void RefreshTime()
     {
-        if (DateTimeOffset.UtcNow - Time < TimeSpan.FromDays(31)) TimeText = Formatters.Ago(Time);
+        if (_timeText != null && DateTimeOffset.UtcNow - Time < TimeSpan.FromDays(31))
+            SetProperty(ref _timeText, Formatters.Ago(Time), nameof(TimeText));
     }
     public bool IsMention { get; private set; }
-    public string? MapUri { get; private set; }
-    public string? FirstUrl { get; private set; }
-    public bool IsImageUrl { get; private set; }
+    public string? MapUri => Parsed.MapUri;
+    public string? FirstUrl => Parsed.FirstUrl;
+    public bool IsImageUrl => FirstUrl is { } url && LinkDetector.IsImageUrl(url);
     /// <summary>"MECP: &lt;wire text&gt;" when the message is an MECP emergency message (shown under its reading).</summary>
-    public string? MecpDetail { get; private set; }
+    public string? MecpDetail => Parsed.MecpDetail;
     public bool IsMecp => MecpDetail is not null;
 
     [ObservableProperty] private string? _dayHeader;
@@ -97,8 +105,9 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [ObservableProperty] private bool _hasLinkPreview;
     [ObservableProperty] private Bitmap? _inlineImage;
 
-    public ObservableCollection<ReactionChip> Reactions { get; } = new();
-    public bool HasReactions => Reactions.Count > 0;
+    private ObservableCollection<ReactionChip>? _reactions;
+    public ObservableCollection<ReactionChip> Reactions => _reactions ??= new();
+    public bool HasReactions => _reactions is { Count: > 0 };
     public bool HasDayHeader => DayHeader is not null;
     public bool CanResend => IsOutgoing && (IsFailed || Record is { Status: (int)MessageStatus.Sent });
     public bool IsChannelIncoming => Record?.ChannelIndex is not null && !IsOutgoing;
@@ -106,11 +115,31 @@ public sealed partial class MessageItemViewModel : ObservableObject
     // A null preview leaves the optional media template uninstantiated, including
     // the map's tile subscriptions, for ordinary messages.
     public MessageItemViewModel? PreviewContent => HasMap || FirstUrl != null ? this : null;
-    public MessageItemViewModel? AdvancedContent => Conversation.AdvancedMode ? this : null;
-    internal void RefreshAdvancedContent() => OnPropertyChanged(nameof(AdvancedContent));
-    public double MapLat { get; private set; }
-    public double MapLon { get; private set; }
-    public IReadOnlyList<MC1.Windows.Controls.MapMarker> MapMarkers { get; private set; } = [];
+    private bool? _expanded;
+    public bool DetailsExpanded => _expanded ?? Conversation.AdvancedMode;
+    public MessageItemViewModel? AdvancedContent => DetailsExpanded ? this : null;
+    public string DetailAction => DetailsExpanded ? "Hide signal and hops" : "Show signal and hops";
+    public void ToggleDetails()
+    {
+        _expanded = !DetailsExpanded;
+        NotifyDetails();
+    }
+
+    internal void RefreshAdvancedContent()
+    {
+        _expanded = null;
+        NotifyDetails();
+    }
+
+    private void NotifyDetails()
+    {
+        OnPropertyChanged(nameof(AdvancedContent));
+        OnPropertyChanged(nameof(DetailsExpanded));
+        OnPropertyChanged(nameof(DetailAction));
+    }
+    public double MapLat => Parsed.MapLat;
+    public double MapLon => Parsed.MapLon;
+    public IReadOnlyList<MC1.Windows.Controls.MapMarker> MapMarkers => Parsed.MapMarkers;
     public bool HasStatus => StatusText.Length > 0;
     public bool HasRepeatChip => RepeatCount > 0;
     public string RepeatTip => L.Plural(RepeatCount, "Heard {0} repeat", "Heard {0} repeats");
@@ -123,7 +152,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void React(string emoji) => Conversation.ReactCommand.Execute(new ReactionRequest(this, emoji));
-    public IReadOnlyList<LinkDetector.Token> Tokens { get; private set; } = [];
+    public IReadOnlyList<LinkDetector.Token> Tokens => Parsed.Tokens;
 
     partial void OnDayHeaderChanged(string? value) => OnPropertyChanged(nameof(HasDayHeader));
     partial void OnStatusTextChanged(string value) => OnPropertyChanged(nameof(HasStatus));
@@ -135,7 +164,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public static MessageItemViewModel From(MessageRecord m, ConversationViewModel conv, MessageItemViewModel? shown = null)
     {
         var vm = shown?.Record is not null && shown.Text == m.Text
-            ? shown : new MessageItemViewModel { Id = m.Id, Conversation = conv };
+            ? shown : new MessageItemViewModel { Id = m.Id, Conversation = conv, Text = m.Text };
         vm.Apply(m);
         return vm;
     }
@@ -143,46 +172,56 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public static MessageItemViewModel From(RoomMessageRecord m, ConversationViewModel conv, MessageItemViewModel? shown = null)
     {
         var vm = shown?.RoomRecord is not null && shown.Text == m.Text
-            ? shown : new MessageItemViewModel { Id = m.Id, Conversation = conv };
+            ? shown : new MessageItemViewModel { Id = m.Id, Conversation = conv, Text = m.Text };
         vm.Apply(m);
         return vm;
     }
 
-    private void SetText(string text)
+    private sealed class ParsedBody
     {
-        if (text == Text && Tokens.Count > 0) return;
-        Text = text;
-        // An MECP emergency message reads as phrases in the app's language; the wire text stays in the details.
-        var reading = MC1.Core.Mecp.MecpCatalog.Reading(text);
-        MecpDetail = reading is null ? null : L.F("MECP: {0}", text);
-        var match = reading is null ? ReplyRegex.Match(text) : Match.Empty;
-        if (reading is not null) Body = reading;
-        else if (match.Success)
+        public string Body { get; }
+        public string? QuoteName { get; }
+        public string? QuoteText { get; }
+        public string? MecpDetail { get; }
+        public string? FirstUrl { get; }
+        public string? MapUri { get; }
+        public double MapLat { get; }
+        public double MapLon { get; }
+        public IReadOnlyList<MC1.Windows.Controls.MapMarker> MapMarkers { get; } = [];
+        public IReadOnlyList<LinkDetector.Token> Tokens { get; }
+
+        public ParsedBody(string text)
         {
-            QuoteName = match.Groups[1].Value;
-            QuoteText = match.Groups[2].Value;
-            Body = text[match.Length..];
+            // MECP displays phrases in the app's language. Keep the wire text in the details.
+            if (MC1.Core.Mecp.MecpCatalog.Reading(text) is { } reading)
+            {
+                MecpDetail = L.F("MECP: {0}", text);
+                Body = reading;
+            }
+            else if (text.StartsWith("@[", StringComparison.Ordinal) && ReplyRegex.Match(text) is { Success: true } match)
+            {
+                QuoteName = match.Groups[1].Value;
+                QuoteText = match.Groups[2].Value;
+                Body = text[match.Length..];
+            }
+            else Body = text;
+            Tokens = LinkDetector.Tokenize(Body);
+            FirstUrl = Tokens.FirstOrDefault(t => t.Kind == LinkDetector.TokenKind.Url)?.Target;
+            if (Tokens.FirstOrDefault(t => t.Kind == LinkDetector.TokenKind.Coordinate)?.Target is { } uri &&
+                MeshCoreUrl.ParseMap(uri) is { } pos)
+            {
+                MapUri = uri;
+                MapLat = pos.Lat;
+                MapLon = pos.Lon;
+                MapMarkers = [new MC1.Windows.Controls.MapMarker { Id = "pin", Latitude = pos.Lat, Longitude = pos.Lon, Label = "", Kind = MC1.Windows.Controls.MapMarkerKind.Pin }];
+            }
         }
-        else Body = text;
-        Tokens = LinkDetector.Tokenize(Body);
-        MapUri = Tokens.FirstOrDefault(t => t.Kind == LinkDetector.TokenKind.Coordinate)?.Target;
-        if (MapUri is not null && MeshCoreUrl.ParseMap(MapUri) is { } pos)
-        {
-            MapLat = pos.Lat;
-            MapLon = pos.Lon;
-            MapMarkers = [new MC1.Windows.Controls.MapMarker { Id = "pin", Latitude = pos.Lat, Longitude = pos.Lon, Label = "", Kind = MC1.Windows.Controls.MapMarkerKind.Pin }];
-        }
-        else MapUri = null;
-        FirstUrl = Tokens.FirstOrDefault(t => t.Kind == LinkDetector.TokenKind.Url)?.Target;
-        IsImageUrl = FirstUrl is not null && LinkDetector.IsImageUrl(FirstUrl);
     }
 
     private void Apply(MessageRecord m)
     {
-        var first = Record is null;
         var wasResendable = CanResend;
         Record = m;
-        SetText(m.Text);
         IsOutgoing = m.IsOutgoing;
         var core = AppHost.Core;
         SenderName = m.SenderName;
@@ -226,12 +265,11 @@ public sealed partial class MessageItemViewModel : ObservableObject
         if (_reactionSummary != m.ReactionSummary)
         {
             _reactionSummary = m.ReactionSummary;
-            if (Reactions.Count != 0) Reactions.Clear();
+            if (HasReactions) Reactions.Clear();
             foreach (var (emoji, count) in ReactionParser.ParseSummary(m.ReactionSummary)) Reactions.Add(new ReactionChip(emoji, count));
             OnPropertyChanged(nameof(HasReactions));
         }
         if (wasResendable != CanResend) OnPropertyChanged(nameof(CanResend));
-        if (first) _ = LoadPreviewAsync(m);
     }
 
     private string? _reactionSummary;
@@ -240,7 +278,6 @@ public sealed partial class MessageItemViewModel : ObservableObject
     {
         var wasResendable = CanResend;
         RoomRecord = m;
-        SetText(m.Text);
         IsOutgoing = m.IsFromSelf;
         SenderName = m.AuthorName;
         SenderDisplay = m.IsFromSelf ? AppHost.Core.SelfName : m.AuthorName;
@@ -267,8 +304,18 @@ public sealed partial class MessageItemViewModel : ObservableObject
     {
         if (Time == value) return;
         Time = value;
-        TimeText = Formatters.Ago(value);
+        _timeText = null;
+        OnPropertyChanged(nameof(TimeText));
         OnPropertyChanged(nameof(ExactTime));
+    }
+
+    private bool _previewRequested;
+    internal void PrepareForDisplay()
+    {
+        RefreshTime();
+        if (_previewRequested || Record is not { } record || FirstUrl == null) return;
+        _previewRequested = true;
+        _ = LoadPreviewAsync(record);
     }
 
     /// <summary>

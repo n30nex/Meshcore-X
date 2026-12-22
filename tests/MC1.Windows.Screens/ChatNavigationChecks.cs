@@ -45,7 +45,7 @@ internal static class ChatNavigationChecks
                 AppHost.Core.Db.SaveMessage(new() { RadioId = "demo", ChannelIndex = slot,
                     Id = $"bench{slot}-{i}", SenderName = i % 2 == 0 ? "Cedar Hill" : "Pine Ridge",
                     Text = i % 4 == 0 ? "How is the signal from the trailhead? Checking in from the bridge on the other side of the park." : $"Signal check {i}",
-                    Timestamp = stamp, SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = true });
+                    Timestamp = stamp, SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = i != 239 });
             }
         }
         main.Chats.Reload();
@@ -87,7 +87,12 @@ internal static class ChatNavigationChecks
 
         Select(0);
         Paint(window);
+        Check(AppHost.Core.Db.GetMessage("bench0-239")?.IsRead == false,
+            "Preparing Public while hidden leaves zero-badge message flags unchanged");
         Measure("First Chats", () => main.Navigate(Page.Chats), 0);
+        Check(AppHost.Core.Db.GetMessage("bench0-239") is { IsRead: true, MentionSeen: true } &&
+            AppHost.Core.Db.GetMessage("bench2-239")?.IsRead == false,
+            "Displaying Public repairs its stale read flags without reading #ykf");
         var initial = Named<ScrollViewer>("Scroller");
         bool reused = true;
         var switches = new List<double>();
@@ -107,6 +112,9 @@ internal static class ChatNavigationChecks
             return (values[1] + values[2]) / 2;
         }
         Console.WriteLine($"Median switch {Median(switches):F1} ms, median return {Median(returns):F1} ms");
+        SummaryChecks.Run(window, Check);
+        var formatted = main.Chats.Active!.Messages.Count(m => m.HasParsedBody);
+        Check(formatted is > 0 and < 60, $"Opening a 200-message channel formatted {formatted} rows");
         Check(reused && maxRows is > 0 and < 40, "Navigation reuses one viewport and bounds the number of realized rows");
         // Exercise actual context requests without invoking any message command.
         foreach (var slot in new[] { 0, 2 })
@@ -115,6 +123,13 @@ internal static class ChatNavigationChecks
             var row = Named<ItemsControl>("MessageList").GetVisualDescendants().OfType<Grid>()
                 .Single(g => g.Name == "Row" && g.DataContext == target);
             Check(row.ContextMenu is null, $"Channel {slot} defers its message menu until requested");
+            Check(row.GetVisualDescendants().OfType<ContentControl>().Any(c =>
+                    c.Classes.Contains("hoverActions") && !c.IsVisible && !c.GetVisualDescendants().OfType<Button>().Any()),
+                $"Channel {slot} leaves actions unbuilt until hover");
+            var bubble = row.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("bubble"));
+            var point = bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(point);
+            Paint(window);
             var react = row.GetVisualDescendants().OfType<Button>().Single(b => b.Flyout is Flyout);
             var flyout = (Flyout)react.Flyout!;
             var picker = (ContentControl)flyout.Content!;
@@ -125,9 +140,6 @@ internal static class ChatNavigationChecks
                 $"Channel {slot} opens the emoji picker for the right message");
             flyout.Hide();
             Paint(window);
-            var bubble = row.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("bubble"));
-            var point = bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(point);
             window.MouseDown(point, MouseButton.Right);
             window.MouseUp(point, MouseButton.Right);
             Paint(window);
@@ -196,7 +208,7 @@ internal static class ChatNavigationChecks
         Paint(window);
         Check(!window.GetVisualDescendants().OfType<TextBox>().Any(c => c.Name == "Composer" && c.IsEffectivelyVisible),
             "Closing the conversation hides the composer");
-        ChatReadingChecks.Run(window, main, Check);
+        ChatReadingChecks.Run(window, main, Check, minimumRows: 150);
         CheckFollowingLatest(window, main, pump);
         CheckChatMenu(window, prepared);
 
@@ -213,8 +225,12 @@ internal static class ChatNavigationChecks
         for (int i = 0; i < 12; i++) core.Db.IncrementChannelUnread("demo", 2, false);
         core.Settings.SetLastConversation("demo|ch:2");
         main.AutoConnectOnLaunch().GetAwaiter().GetResult();
+        main.ConnectionOpen = true;
         window.DataContext = main;
         Paint(window);
+        pump(250);
+        Check(main.ChatsPage == null, "The connection panel keeps startup responsive during chat preparation");
+        main.CloseConnection();
         for (int i = 0; i < 30 && main.ChatsPage == null; i++) pump(50);
         Paint(window);
         var restored = window.GetVisualDescendants().OfType<ConversationView>().SingleOrDefault();
@@ -222,6 +238,11 @@ internal static class ChatNavigationChecks
             restored is { IsEffectivelyVisible: false } && restored.DataContext == main.Chats.Active &&
             !core.Messages.IsConversationOpen("ch:2") && core.Messages.UnreadCount("ch:2") == 12,
             "Home prepares the saved #ykf thread without reading its messages");
+        pump(100);
+        var preparedList = restored!.GetVisualDescendants().OfType<ItemsControl>().Single(v => v.Name == "MessageList");
+        var readyRows = preparedList.GetRealizedContainers().Select(preparedList.IndexFromContainer).ToArray();
+        Check(readyRows.Length is > 1 and < 30 && !restored!.IsEffectivelyVisible && core.Messages.UnreadCount("ch:2") == 12,
+            $"Home prepares one viewport and leaves #ykf unread (rows {string.Join(",", readyRows)}, divider {main.Chats.Active!.Messages.ToList().FindIndex(m => m.ShowNewDivider)})");
         var warmed = restored!.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "Scroller");
         var tab = Named<ListBox>("TabBar").GetVisualDescendants().OfType<ListBoxItem>()
             .Single(i => i.DataContext is NavItem { Page: Page.Chats });
@@ -235,6 +256,32 @@ internal static class ChatNavigationChecks
             opened.Messages.SingleOrDefault(m => m.ShowNewDivider) is { } boundary && InView(boundary.Id) &&
             Named<ScrollViewer>("Scroller") == warmed,
             "The first Chats click reuses the saved #ykf viewport and shows the unread divider");
+        Check(core.Messages.IsSeenOnArrival("ch:2") == (warmed.Extent.Height - warmed.Offset.Y - warmed.Viewport.Height <= 1),
+            "New packets follow the visible viewport after the hidden chat is shown");
+
+        main.Navigate(Page.Home);
+        main.Chats.CloseActive();
+        window.DataContext = null;
+        Paint(window);
+        main.ChatsPage = null;
+        main.Chats.ReadingPositions.Clear();
+        core.Db.ClearChannelUnread("demo", 0);
+        core.Settings.SetLastConversation("demo|ch:0");
+        main.AutoConnectOnLaunch().GetAwaiter().GetResult();
+        window.DataContext = main;
+        Paint(window);
+        for (int i = 0; i < 30 && main.ChatsPage == null; i++) pump(50);
+        Paint(window);
+        var restoredList = window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "MessageList");
+        var preparedRows = new List<int>();
+        restoredList.ContainerPrepared += (_, e) => preparedRows.Add(e.Index);
+        main.Navigate(Page.Chats);
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Send);
+        Paint(window);
+        Check(main.Chats.Active?.Key == "ch:0" && restoredList.ItemCount >= 100 &&
+              restoredList.ContainerFromIndex(restoredList.ItemCount - 1) != null &&
+              preparedRows.All(i => i >= restoredList.ItemCount - 30),
+            $"Restoring a caught-up Public thread skips intermediate rows ({string.Join(",", preparedRows)})");
     }
 
     private static void CheckChatMenu(MainWindow win, ChatsView prepared)
@@ -406,12 +453,13 @@ internal static class ChatNavigationChecks
         var jump = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "JumpButton");
         void Receive(int slot, int sequence)
         {
-            bool read = service.IsConversationOpen($"ch:{slot}");
+            bool read = service.IsSeenOnArrival($"ch:{slot}");
             var stamp = (uint)now.AddSeconds(180 + sequence).ToUnixTimeSeconds();
             db.SaveMessage(new() { RadioId = "demo", ChannelIndex = slot, Id = $"arrival-{sequence}",
                 SenderName = "Lake Station", Text = $"New report {sequence}", Timestamp = stamp,
-                SortDate = stamp * 1000L, CreatedAt = stamp * 1000L, IsRead = read });
-            if (!read) db.IncrementChannelUnread("demo", slot, false);
+                SortDate = stamp * 1000L, CreatedAt = stamp * 1000L,
+                ContainsSelfMention = true, IsRead = read, MentionSeen = read });
+            if (!read) db.IncrementChannelUnread("demo", slot, true);
             if (main.Chats.Active!.Key == $"ch:{slot}") main.Chats.Active.LoadMessages();
             Paint(window);
         }
@@ -422,6 +470,13 @@ internal static class ChatNavigationChecks
         }
         void CheckReading((int Index, string Id, double Top) before, string phase, int pending)
         {
+            var chat = main.Chats.Active!;
+            var channel = db.GetChannel("demo", chat.Channel!.Idx)!;
+            var unread = db.GetChannelMessages("demo", channel.Idx, 200).Where(m => !m.IsRead).ToList();
+            if (service.IsSeenOnArrival(chat.Key) || channel.UnreadCount != pending ||
+                channel.UnreadMentions != pending || unread.Count != pending || unread.Any(m => m.MentionSeen))
+                throw new InvalidOperationException($"Stale read state during {phase}: " +
+                    $"expected {pending}, badge {channel.UnreadCount}, mentions {channel.UnreadMentions}, unread rows {unread.Count}");
             var after = FirstVisible();
             if (after.Id != before.Id || Math.Abs(after.Top - before.Top) > 2 || !jump.IsEffectivelyVisible)
                 throw new InvalidOperationException($"Reading position changed during {phase}: {before} -> {after}");
@@ -432,6 +487,11 @@ internal static class ChatNavigationChecks
         void CheckLatest(int sequence)
         {
             Paint(window);
+            var chat = main.Chats.Active!;
+            if (!service.IsSeenOnArrival(chat.Key) || service.IsUnread(chat.Key) ||
+                db.GetChannelMessages("demo", chat.Channel!.Idx, 200).Any(m =>
+                    !m.IsRead || (m.ContainsSelfMention && !m.MentionSeen)))
+                throw new InvalidOperationException($"Unread flags or badge survived arrival {sequence} at the end");
             var row = messages.ContainerFromIndex(messages.ItemCount - 1);
             if (row?.DataContext is not MessageItemViewModel item || item.Id != $"arrival-{sequence}" ||
                 row.TranslatePoint(new Point(0, row.Bounds.Height), viewer) is not { } bottom ||
@@ -449,6 +509,11 @@ internal static class ChatNavigationChecks
         main.Chats.SetVisible(true);
         Paint(window);
         CheckReading(reading, "reactivating Public with unread traffic", 2);
+        Select(2);
+        if (service.UnreadCount("ch:0") != 2) throw new InvalidOperationException("Leaving Public marked it read");
+        Select(0);
+        CheckReading(reading, "restoring Public with two unseen mentions", 2);
+        Console.WriteLine("PASS Public keeps unread message and mention flags through focus and channel changes");
         var target = jump.TranslatePoint(new Point(jump.Bounds.Width / 2, jump.Bounds.Height / 2), window)!.Value;
         window.MouseMove(target);
         window.MouseDown(target, MouseButton.Left);
@@ -457,6 +522,19 @@ internal static class ChatNavigationChecks
         Receive(0, 3);
         CheckLatest(3);
         Console.WriteLine("PASS Public holds its position through reactivation and Jump to latest restores following");
+
+        service.SetReadState("ch:0", false);
+        main.Chats.Active!.HoldUnread();
+        window.MouseMove(point);
+        window.MouseWheel(point, new Vector(0, 4));
+        Paint(window);
+        window.MouseWheel(point, new Vector(0, -120));
+        Paint(window);
+        if (service.UnreadCount("ch:0") != 1 || main.Chats.Active?.IsMarkedUnread != true)
+            throw new InvalidOperationException("Scrolling cleared a manual unread mark");
+        main.Chats.ReopenActive("ch:0");
+        CheckLatest(3);
+        Console.WriteLine("PASS Scrolling preserves a manual unread mark until the chat is reopened");
 
         Select(2);
         window.MouseMove(point);

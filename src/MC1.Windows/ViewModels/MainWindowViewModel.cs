@@ -15,8 +15,9 @@ public sealed partial class NavItem(Page page, string label, string iconKey) : O
     public Page Page { get; } = page;
     public string Label { get; } = label;
     public string IconKey { get; } = iconKey;
-    [ObservableProperty] private int _badge;
-    [ObservableProperty] private bool _alert;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleName))] private int _badge;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleName))] private bool _alert;
+    public string AccessibleName => Label + (Badge > 0 ? $", {Badge}" : "") + (Alert ? ", alert" : "");
 }
 
 public sealed partial class MainWindowViewModel : ViewModelBase
@@ -232,6 +233,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _suspended = !active;
         if (!active)
         {
+            Home.RememberAway(flush: true);
             _healthClock.Stop();
             Search.Close();
             if (CurrentPage == Home) Home.Deactivate();
@@ -241,6 +243,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         _healthClock.Start();
+        Core.ResumeBluetooth();
         OnWindowActivated();
         if (CurrentPage == Home) Home.Activate(resuming: true);
         if (CurrentPage == Map) Map.OnShown(Map.ShowReturnToChat);
@@ -251,6 +254,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary>Called when the window comes back to the foreground: the chat on screen counts as read.</summary>
     public void OnWindowActivated()
     {
+        Home.ReturnedToApp();
         if (SelectedNav.Page == Page.Chats && !Carto.Expanded) Chats.SetVisible(true);
     }
 
@@ -459,28 +463,25 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     public async Task StartFirstRunAsync()
     {
-        if (_firstRunStarted || AppHost.ShowOverlay is not { } show) return;
+        if (_firstRunStarted || AppHost.ShowOverlay is null) return;
         _firstRunStarted = true;
         var store = Core.Settings;
-        var showGuide = store.IsFirstRun ? store.Current.WelcomeGuideShown != true : store.Current.WelcomeGuideShown == false;
+        // A first connection only needs a region and a radio. The full tour stays in About.
+        if (AppHost.Main == this) _ = Settings.RefreshReleaseAsync(automatic: true);
         if (!store.Current.BeaconRegionPrompted && string.IsNullOrEmpty(store.Current.BeaconRegion))
         {
-            if (showGuide) store.Update(s => s.WelcomeGuideShown ??= false);
             await RegionPickerViewModel.ChooseAsync(firstRun: true);
         }
         var knowsRadio = Core.Db.GetRadios().Count > 0 || Core.IsConnected;
         _radioSetupPending = !knowsRadio && !store.Current.RadioSetupShown;
-        if (OperatingSystem.IsAndroid())
-        {
-            if (!knowsRadio) await ShowConnectDialog();
-            return;
-        }
-        if (!showGuide && knowsRadio) return;
-        if (showGuide) store.Update(s => s.WelcomeGuideShown ??= false); // seen from now on only once it's finished
+        if (!knowsRadio) await ShowConnectDialog();
+    }
 
-        var guide = new WelcomeGuideViewModel(includeConnect: !knowsRadio, connectOnly: !showGuide);
+    internal async Task ShowTourAsync()
+    {
+        if (AppHost.ShowOverlay is not { } show) return;
+        var guide = new WelcomeGuideViewModel(includeConnect: !Core.IsConnected);
         await show(guide, 620);
-        if (showGuide) store.Update(s => s.WelcomeGuideShown = true);
         if (guide.Result == GuideResult.Connect && !Core.IsConnected) await (AppHost.Main ?? this).ShowConnectDialog();
     }
 

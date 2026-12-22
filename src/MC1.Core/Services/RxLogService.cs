@@ -20,9 +20,11 @@ public sealed class RxLogService(MeshApp app)
     private int _sinceTrim;
 
     public event Action<RxLogRecord>? EntryAdded;
+    private readonly CoverageMonitor _coverage = new();
 
     internal void Configure(string radioId)
     {
+        lock (_coverage) _coverage.Reset();
         _radioId = radioId;
         RefreshChannels();
         RefreshContactKeys();
@@ -104,6 +106,16 @@ public sealed class RxLogService(MeshApp app)
         ProcessForRepeats(rec);
         try { EntryAdded?.Invoke(rec); } catch { /* ignore */ }
         app.Notify(DataKind.RxLog);
+        // Aggregate only while explicitly enabled. Never post an alert for a replaced session.
+        var settings = app.Settings.Current;
+        double? change = null;
+        lock (_coverage)
+        {
+            if (!settings.NotifyCoverageChanges || !settings.NotificationsEnabled) _coverage.Reset();
+            else if (radioId == _radioId) change = _coverage.Push(radioId, rec.ReceivedAt, rec.Snr);
+        }
+        if (change is double delta && radioId == app.RadioId && settings.AllowsAlerts())
+            app.Notifier.ShowInfo("Coverage change", $"Median received signal {delta:+0.#;-0.#} dB across the last five packets.");
         await Task.CompletedTask.ConfigureAwait(false);
     }
 

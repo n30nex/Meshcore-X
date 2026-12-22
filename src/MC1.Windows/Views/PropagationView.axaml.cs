@@ -32,11 +32,28 @@ public partial class PropagationView : UserControl
             _clock.Restart();
             _vm?.Advance(seconds);
         };
-        SizeChanged += (_, _) => Sidebar.IsVisible = Bounds.Width >= 720;
+        Packet.Map = Map;
+        SizeChanged += (_, _) =>
+        {
+            bool compact = Bounds.Width < 520;
+            Sidebar.IsVisible = Bounds.Width >= 720;
+            Heading.IsVisible = Bounds.Height >= 440;
+            Detail.IsVisible = Bounds.Height >= 340;
+            PlaybackLabel.IsVisible = !compact;
+            CountLabel.IsVisible = !compact;
+            Play.Width = compact ? 46 : 98;
+        };
         DataContextChanged += (_, _) => { if (_attached) Bind(DataContext as PropagationViewModel); };
         Map.PropertyChanged += (_, e) =>
         {
             if (e.Property == BoundsProperty && _fitPending) Fit();
+            if (e.Property == MapControl.SelectedMarkerProperty &&
+                Map.SelectedMarker?.Tag is ReceptionHop hop && _vm is { } vm)
+            {
+                vm.Playing = false;
+                Map.SelectedMarker = null;
+                hop.OpenCommand.Execute(null);
+            }
             if (e.Property == MapControl.CenterLatitudeProperty || e.Property == MapControl.CenterLongitudeProperty ||
                 e.Property == MapControl.ZoomProperty || e.Property == BoundsProperty) DrawPacket();
         };
@@ -72,7 +89,7 @@ public partial class PropagationView : UserControl
         }
         _vm = vm;
         _followedStep = null;
-        Packet.IsVisible = false;
+        DrawPacket();
         if (vm is null || !vm.HasRoutes) return;
         Map.ShowLabels = vm.Markers.Count <= 6;
         _fitPending = true;
@@ -130,33 +147,15 @@ public partial class PropagationView : UserControl
         }
     }
 
-    // A moving overlay avoids rebuilding map tiles, labels and polylines on every tick.
-    private void DrawPacket()
+    internal void ConfigureHost(Action back, Action? fullscreen)
     {
-        if (_vm is not { ShowMap: true } vm || vm.Points.Count == 0 || vm.Progress >= 1)
-        {
-            Packet.IsVisible = false;
-            return;
-        }
-        var points = vm.Points;
-        var scaled = vm.Progress * (points.Count - 1);
-        var index = (int)Math.Floor(scaled);
-        var from = points[index];
-        var to = points[Math.Min(index + 1, points.Count - 1)];
-        var fraction = scaled - index;
-        if (!from.ConnectsTo(to))
-        {
-            // Briefly highlight a known endpoint, with no motion across gaps.
-            if (fraction < 0.25 && from.Located) to = from;
-            else if (fraction > 0.75 && to.Located) from = to;
-            else { Packet.IsVisible = false; return; }
-        }
-        var a = Map.ToScreen(from.Location.Lat, from.Location.Lon);
-        var b = Map.ToScreen(to.Location.Lat, to.Location.Lon);
-        Canvas.SetLeft(Packet, a.X + (b.X - a.X) * fraction - 15);
-        Canvas.SetTop(Packet, a.Y + (b.Y - a.Y) * fraction - 15);
-        Packet.IsVisible = true;
+        HostBar.IsVisible = true;
+        Return.Click += (_, _) => back();
+        Expand.IsVisible = fullscreen != null;
+        Expand.Click += (_, _) => fullscreen?.Invoke();
     }
+
+    private void DrawPacket() => Packet.InvalidateVisual();
 
     private void Fit()
     {

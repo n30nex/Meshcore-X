@@ -61,7 +61,7 @@ public sealed class ReceptionMiniMap : Grid
         Refresh();
     }
 
-    private void OnTapped(object? sender, TappedEventArgs e)
+    private async void OnTapped(object? sender, TappedEventArgs e)
     {
         if (_message is not { Busy: false } message) return;
         e.Handled = true;
@@ -87,7 +87,7 @@ public sealed class ReceptionMiniMap : Grid
                 return;
             }
         }
-        message.ReplayCommand.Execute(null);
+        await Views.ShellView.ShowReplayAsync(this, message.CreateReplay());
     }
 
     private void OnMessageChanged(object? sender, PropertyChangedEventArgs e)

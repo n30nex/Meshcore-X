@@ -28,6 +28,10 @@ public static class WindowsPlatform
             catch (Exception ex) { core.Log.Debug("App", "Taskbar badge unavailable: " + ex.Message); }
         };
         AppHost.SystemAnimationsEnabled = ClientAreaAnimationsEnabled;
+        SystemEvents.PowerModeChanged += (_, e) =>
+        {
+            if (e.Mode == PowerModes.Resume) core.ResumeBluetooth();
+        };
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]

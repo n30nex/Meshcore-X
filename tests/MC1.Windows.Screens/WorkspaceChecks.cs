@@ -132,10 +132,18 @@ internal static class WorkspaceChecks
         var mobile = new MobileChecks(window, main, pump, Check, capture);
         mobile.Horizon();
         capture("home");
+        HomeDashboardChecks.Run(window, main, pump, Check);
         MapThemeChecks.CheckHome(window, main.Map, pump, Check);
         Check(main.Home.Hours.Count == 24 && main.Home.Hours.Sum(h => h.Count) == 24 &&
               main.Home.Hours[^1].Count >= 6 && main.Home.Hours[0].Height == 0,
             "Home shows 24 hours of actual packet counts, including quiet hours");
+        var graph = window.GetVisualDescendants().OfType<PacketHistogram>().Single(c => c.IsEffectivelyVisible);
+        Check(graph.DescriptionAt(0) == main.Home.Hours[0].Description &&
+              graph.DescriptionAt(graph.Bounds.Width - .1) == main.Home.Hours[^1].Description &&
+              graph.DescriptionAt(graph.Bounds.Width) == null &&
+              Avalonia.Automation.AutomationProperties.GetHelpText(graph)?.Contains(main.Home.Hours[0].Description) == true,
+            "The single-pass packet graph exposes hourly values for pointers and assistive tools");
+        SummaryChecks.Run(window, Check);
         main.Home.OpenLogCommand.Execute(null);
         Check(main.CurrentPage == main.Tools && main.Tools.Current == main.Tools.RxLog,
             "Home activity opens the packet log for the offline radio");
@@ -259,7 +267,7 @@ internal static class WorkspaceChecks
         map.FitLayersCommand.Execute(null);
         capture("map");
         MapPresetChecks.Run(main, pump, Check);
-        ChatReadingChecks.Run(window, main, Check);
+        ChatReadingChecks.Run(window, main, Check, minimumRows: 1);
         Press(Key.D0, RawInputModifiers.Control);
         Check(main.CurrentPage == main.Home, "Keyboard Home navigation");
         window.SavePlacement();

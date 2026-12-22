@@ -68,8 +68,10 @@ public sealed class TileService
     private readonly Dictionary<TileKey, LinkedListNode<(TileKey Key, Bitmap Bitmap)>> _memory = new();
     private readonly LinkedList<(TileKey Key, Bitmap Bitmap)> _lru = new();
     private readonly object _lock = new();
-    private const int MemoryCapacity = 400;
-    private const int FailureCapacity = MemoryCapacity * 4;
+    // A phone viewport covers a fraction of a desktop. Limit the decoded LRU
+    // (especially 512 px vector tiles) without reducing the offline disk cache.
+    private static readonly int MemoryCapacity = OperatingSystem.IsAndroid() ? 96 : 400;
+    private static readonly int FailureCapacity = MemoryCapacity * 4;
     private readonly HashSet<TileKey> _failed = new();
     private readonly Queue<(TileKey Key, long RetryAt)> _cooldowns = new();
 

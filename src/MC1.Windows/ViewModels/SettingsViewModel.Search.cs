@@ -64,6 +64,8 @@ public sealed partial class SettingsViewModel
         Add("general", "CoreScope", "CoreScope", "network analyzer URL");
 
         Add("workspace", "AdvancedMode", "Advanced mode", "simple mode details telemetry radio controls");
+        Add("workspace", "PinnedTools", "Pin tools", "navigation shortcuts dock more");
+        Add("about", "Updates", "Updates", "GitHub automatic release notes");
         Add("workspace", "CompactLayout", "Compact layout", "density compact comfortable spacing chat list");
         Add("workspace", "CompactSidebar", "Compact tab bar", "bottom navigation dock slim sidebar icons labels Ctrl+B");
         Add("workspace", "ResetPaneWidths", "Reset panel widths", "chat contacts reception sidebar size layout splitter");
@@ -98,6 +100,9 @@ public sealed partial class SettingsViewModel
         if (HasWindowsIntegration) Add("notifications", "ShowUnreadOnTaskbar", "Unread badge", "taskbar tray icons");
         Add("notifications", "QuietHours", "Quiet hours", "do not disturb dnd schedule silence snooze start end pause night");
         Add("notifications", "NotifyDirectMessages", "Direct messages", "private alerts DM");
+        Add("notifications", "MarkPriorityAlerts", "Highlight important messages", "mentions favourites star priority smart notifications");
+        Add("notifications", "NotifyCoverageChanges", "Coverage changes", "signal SNR");
+        Add("notifications", "NotifyWatchReturns", "Repeater watch alerts", "repeaters heard again");
         Add("notifications", "NotifyFavoritesOnly", "Direct messages from favourites only", "favorite stations starred contacts");
         Add("notifications", "NotifyChannelMessages", "Channel messages", "public hashtag alerts");
         Add("notifications", "NotifyMentionsOnly", "Channel mentions only", "@mentions mentions me");

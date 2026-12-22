@@ -46,6 +46,29 @@ public sealed class BluetoothStartupTests
         Assert.True(await AppFixture.Eventually(() => f.App.Db.GetChannelMessages(f.App.RadioId!, 0).Count == 1));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WakeResumesOnlyTheOriginalRadio(bool matching)
+    {
+        await using var f = new AppFixture();
+        await using var different = new SimulatedRadio(seed: 27, chatter: false);
+        var attempts = Prepare(f, 0, matching ? null : different);
+        f.App.Settings.Update(s => s.AutoReconnect = true);
+        await f.App.ConnectAsync(Ble);
+        var original = f.App.RadioId;
+        f.Radio.SimulateDisconnect();
+        Assert.True(await AppFixture.Eventually(() => f.App.Status == LinkStatus.Reconnecting));
+        f.App.ResumeBluetooth();
+        Assert.True(await AppFixture.Eventually(() => matching ? f.App.IsReady : f.App.Status == LinkStatus.Failed));
+        Assert.Equal(2, attempts.Count);
+        Assert.Equal(original, Assert.Single(f.App.Db.GetRadios()).Id);
+        Assert.Equal(matching, f.App.IsReady);
+        await f.App.DisconnectAsync();
+        f.App.ResumeBluetooth();
+        Assert.Equal(LinkStatus.Disconnected, f.App.Status);
+    }
+
     [Fact]
     public async Task TwoContactDropsExhaustTheSingleRetry()
     {

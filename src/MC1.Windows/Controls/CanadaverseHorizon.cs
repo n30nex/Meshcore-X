@@ -46,7 +46,20 @@ public sealed class CanadaverseHorizon : Control
     // The slow-moving background has its own clock. Keep scrolling, transitions
     // and input at the native refresh rate even on high-density phone displays.
     private static readonly bool Mobile = OperatingSystem.IsAndroid();
-    private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / (Mobile ? 12 : 24));
+    // Invalidating a translucent backdrop composites every card above it. Keep the
+    // phone cadence, then ease the slower desktop scenery to five frames/second.
+    private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / 12);
+    private static readonly TimeSpan Ambient = TimeSpan.FromMilliseconds(200);
+    private long _ambientAfter;
+    private long _yieldUntil;
+    internal void YieldForInput()
+    {
+        // No queued frames or restartable timers during a scroll or channel switch.
+        if (!Mobile) _yieldUntil = Environment.TickCount64 + 250;
+    }
+
+    internal static TimeSpan FrameInterval(bool mobile, bool ambient) =>
+        !mobile && ambient ? Ambient : Frame;
     private static readonly TimeSpan CheckMotion = TimeSpan.FromSeconds(2);
 
     public CanadaverseHorizon()
@@ -120,11 +133,15 @@ public sealed class CanadaverseHorizon : Control
         var motion = AppHost.SystemAnimationsEnabled?.Invoke() ?? true;
         if (motion)
         {
-            if (!_elapsed.IsRunning) _lastTick = _elapsed.ElapsedMilliseconds;
+            if (!_elapsed.IsRunning)
+            {
+                _lastTick = _elapsed.ElapsedMilliseconds;
+                _ambientAfter = Environment.TickCount64 + 3000;
+            }
             _elapsed.Start();
         }
         else _elapsed.Stop();
-        var interval = motion ? Frame : CheckMotion;
+        var interval = motion ? FrameInterval(Mobile, Environment.TickCount64 >= _ambientAfter) : CheckMotion;
         if (_timer.Interval != interval) _timer.Interval = interval;
         _checkAfter = Environment.TickCount64 + 1900;
         if (!_timer.IsEnabled) _timer.Start();
@@ -133,7 +150,8 @@ public sealed class CanadaverseHorizon : Control
     private void Tick(object? sender, EventArgs args)
     {
         if (Environment.TickCount64 >= _checkAfter) UpdatePlayback();
-        if (_elapsed.IsRunning && TryAdvanceFrame(_elapsed.ElapsedMilliseconds)) InvalidateVisual();
+        if (_elapsed.IsRunning && TryAdvanceFrame(_elapsed.ElapsedMilliseconds) &&
+            Environment.TickCount64 >= _yieldUntil) InvalidateVisual();
     }
 
     internal bool TryAdvanceFrame(long now)
@@ -143,7 +161,7 @@ public sealed class CanadaverseHorizon : Control
         // The clock keeps running, so the next on-time frame resumes in sync.
         var gap = now - _lastTick;
         _lastTick = now;
-        if (gap > Frame.TotalMilliseconds * 1.5) return false;
+        if (gap > Math.Max(Frame.TotalMilliseconds, _timer.Interval.TotalMilliseconds) * 1.5) return false;
         _animationTime = (now % 86_400_000) / 1000f;
         return true;
     }
@@ -180,7 +198,7 @@ public sealed class CanadaverseHorizon : Control
     // Bound both CPU particle blending and the texture upload per frame. Only
     // the translucent particle texture is subsampled, never the text or glass.
     private static readonly int Batch = Mobile ? 112 : 224;
-    private static readonly int MaxPixels = Mobile ? 540_000 : 1_600_000;
+    private static readonly int MaxPixels = Mobile ? 540_000 : 960_000;
     private static readonly float[] Noise = MakeNoise();
     private static readonly (float Angle, float Sin, float Cos)[] Angles = MakeAngles();
 

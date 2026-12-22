@@ -87,9 +87,10 @@ public partial class App : Application
             _window.Deactivated += (_, _) =>
             {
                 _core.Messages.AppIsForeground = _window.WindowState != WindowState.Minimized && _window.IsVisible && _window.IsActive;
+                if (!_core.Messages.AppIsForeground) AppHost.Main?.Home.RememberAway();
                 AppHost.Main?.Search.Close();
             };
-            desktop.ShutdownRequested += (_, _) => { _window.SavePlacement(); _core.FlushLastConversation(); _quitting = true; };
+            desktop.ShutdownRequested += (_, _) => { AppHost.Main?.Home.RememberAway(); _window.SavePlacement(); _core.FlushLastConversation(); _quitting = true; };
             // Started by Windows at sign-in: stay in the notification area unless the user wants the window.
             var autoStarted = OperatingSystem.IsWindows() && desktop.Args?.Contains("--autostart", StringComparer.OrdinalIgnoreCase) == true;
             if (autoStarted && _core.Settings.Current.StartMinimized)
@@ -220,6 +221,7 @@ public partial class App : Application
 
     private async Task QuitAsync()
     {
+        AppHost.Main?.Home.RememberAway();
         if (_quitting) return;
         _quitting = true;
         try

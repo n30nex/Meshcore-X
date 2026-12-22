@@ -173,6 +173,7 @@ internal static class CartoChecks
         settings.Update(s => s.BeaconRegion = null);
         pump(80);
         Check(!vm.ShowChats && !wall.IsEffectivelyVisible, "Region removal");
+        PacketReplayChecks.Run(shell, main, pump, shot, Check);
         Console.WriteLine($"CartoMini passed {count} checks");
     }
 }

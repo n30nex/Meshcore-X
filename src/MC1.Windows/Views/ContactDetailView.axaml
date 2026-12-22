@@ -73,6 +73,8 @@
             <TextBlock x:Name="ContactName" Text="{Binding Name}" Classes="h1" FontSize="27" FontWeight="Bold" TextWrapping="Wrap"/>
           </DockPanel>
           <TextBlock Text="{Binding TypeText}" Classes="secondary" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding RegionalHeard}" Classes="caption" TextWrapping="Wrap"
+                     IsVisible="{Binding RegionalHeard, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <WrapPanel>
             <TextBlock Text="{Binding LastHeard}" Classes="caption" Margin="0,0,12,0"/>
             <TextBlock Text="{Binding Distance}" Classes="caption" ToolTip.Tip="Straight-line distance from your radio"/>
@@ -84,6 +86,8 @@
       </Grid>
 
       <!-- Actions -->
+      <Button Classes="link" Command="{Binding WatchNodeCommand}" Content="{Binding WatchLabel}"
+              IsVisible="{Binding CanWatchNode}" HorizontalAlignment="Left"/>
       <WrapPanel x:Name="ProfileActions" Classes="profileActions" Margin="0,10,0,0" IsVisible="{Binding !ProfileOnly}">
         <Button Classes="accent" Margin="0,0,8,8" Command="{Binding MessageCommand}" IsVisible="{Binding CanMessage}">
           <StackPanel Spacing="4">
@@ -181,20 +185,22 @@
               <TextBlock FontWeight="SemiBold" Text="{Binding Reception.TypicalSignal}" FontSize="17"/>
             </StackPanel>
           </Grid>
-          <StackPanel Spacing="2" IsVisible="{Binding Samples.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
-            <ItemsControl ItemsSource="{Binding Samples}" Height="50" VerticalAlignment="Bottom">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:AdvertSignal">
-                  <Border Width="7" Background="{DynamicResource App.Local}" CornerRadius="4" VerticalAlignment="Bottom"
-                          Height="{Binding Height}" ToolTip.Tip="{Binding Hint}"/>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Classes="caption" Text="Signal above noise · oldest to newest" Margin="0,4,0,0" TextWrapping="Wrap"
-                       ToolTip.Tip="Up to 24 local advert readings. Taller bars indicate higher SNR, on a scale of −24 to +20 dB."/>
+          <StackPanel Spacing="4" IsVisible="{Binding HasSignal}">
+            <TextBlock Text="Signal history" FontWeight="SemiBold"/>
+            <WrapPanel>
+              <ComboBox ItemsSource="{Binding Metrics}" SelectedIndex="{Binding MetricIndex}" MinWidth="104" Padding="5,4"
+                        AutomationProperties.Name="Signal metric" Margin="0,0,6,4"/>
+              <ComboBox ItemsSource="{Binding SignalRanges}" SelectedIndex="{Binding RangeIndex}" MinWidth="90" Padding="5,4"
+                        AutomationProperties.Name="Time range" Margin="0,0,0,4"/>
+              <CheckBox Content="Direct only" IsChecked="{Binding DirectOnly}" Margin="6,0,0,4"/>
+            </WrapPanel>
+            <ctl:SignalPlot Height="88" Samples="{Binding Samples}" Selected="{Binding SampleIndex, Mode=TwoWay}"
+                       IsVisible="{Binding Samples.Count, Converter={x:Static conv:PositiveConverter.Instance}}"
+                       AutomationProperties.Name="Signal history. Tap a point or use the arrow keys."
+                       ToolTip.Tip="Pick a sample. The signal of a relayed advert describes only its last hop."/>
+            <TextBlock Classes="caption" Text="{Binding PlotSpan}" TextWrapping="Wrap"
+                       IsVisible="{Binding PlotSpan, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding SampleLabel}" TextWrapping="Wrap" FontWeight="SemiBold"/>
           </StackPanel>
           <TextBlock Classes="caption" FontWeight="SemiBold" Margin="0,8,0,0" Text="Recent receptions"
                      IsVisible="{Binding RecentPaths.Count, Converter={x:Static conv:PositiveConverter.Instance}}"/>
@@ -225,6 +231,44 @@
                           CenterLongitude="{Binding ProfileLongitude, Mode=OneWay}" Markers="{Binding LocationMarkers}"/>
         </Border>
       </StackPanel>
+      <StackPanel IsVisible="{Binding HasTelemetry}">
+        <TextBlock Classes="section" Text="{l:T 'TELEMETRY'}" />
+        <TextBlock Classes="caption" Text="{Binding TelemetryStamp}" Margin="0,0,0,6"/>
+        <Border Classes="group">
+          <ItemsControl ItemsSource="{Binding Telemetry}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DetailRow">
+                <Grid ColumnDefinitions="*,*" Classes="setting" MinHeight="42" ColumnSpacing="6">
+                  <TextBlock Text="{Binding Label}" Classes="label secondary" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
+      <StackPanel Spacing="4" Margin="0,6"
+                  IsVisible="{Binding Nearby.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
+        <TextBlock FontWeight="SemiBold" Text="Near this node" />
+        <TextBlock Classes="caption" Text="Heard by your radio in the last 24 hours" TextWrapping="Wrap"/>
+        <ItemsControl ItemsSource="{Binding Nearby}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:NearbyStation">
+              <Button Classes="profileTool" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="46"
+                      Command="{Binding $parent[UserControl].((vm:ContactDetailViewModel)DataContext).OpenNearbyCommand}"
+                      CommandParameter="{Binding}" Margin="0,0,0,3">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Range}" HorizontalAlignment="Right"/>
+                    <TextBlock Classes="caption" Text="{Binding Heard}" HorizontalAlignment="Right"/>
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
       <ContentControl Content="{Binding Beacon}" HorizontalContentAlignment="Stretch" Margin="0,8,0,0" />
       <Expander Header="Contact details" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
         <StackPanel Spacing="4">
@@ -240,22 +284,6 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
-
-          <StackPanel IsVisible="{Binding HasTelemetry}">
-            <TextBlock Classes="section" Text="{l:T 'TELEMETRY'}" />
-            <Border Classes="group">
-              <ItemsControl ItemsSource="{Binding Telemetry}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:DetailRow">
-                    <Grid ColumnDefinitions="2*,3*" Classes="setting" MinHeight="42">
-                      <TextBlock Text="{Binding Label}" Classes="label secondary" />
-                      <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </Border>
-          </StackPanel>
 
           <TextBlock Classes="section" Text="{l:T 'PUBLIC KEY'}" />
           <Border Classes="group" Padding="16,10">

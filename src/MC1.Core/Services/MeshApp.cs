@@ -35,6 +35,9 @@ public sealed partial class MeshApp : IAsyncDisposable
     private CancellationTokenSource? _reconnectCts;
     private Task? _eventLoop;
     private Timer? _batteryTimer;
+    private long _lastInbound;
+    private int _checkingLink;
+    private readonly SemaphoreSlim _wakeSignal = new(0, 1);
     private volatile bool _userDisconnect;
     internal bool RetryBluetoothStartup { get; set; } = OperatingSystem.IsWindows();
 
@@ -213,6 +216,7 @@ public sealed partial class MeshApp : IAsyncDisposable
         var session = new MeshCoreSession(transport, SessionConfiguration.Default with { ClientIdentifier = "MC1W" });
         session.FrameTraced += (outgoing, frame) =>
         {
+            if (!outgoing) Interlocked.Exchange(ref _lastInbound, Environment.TickCount64);
             if (!Log.DebugEnabled) return;
             // Phone diagnostic logs can be shared with another app. A raw protocol
             // frame can contain channel credentials, message text or an exported key.
@@ -364,26 +368,72 @@ public sealed partial class MeshApp : IAsyncDisposable
         _batteryTimer?.Dispose();
         _batteryTimer = new Timer(async _ =>
         {
-            if (!session.IsRunning) return;
-            await RefreshBatteryAsync().ConfigureAwait(false);
+            if (session != Session || !IsReady) return;
+            await CheckLinkAsync(session).ConfigureAwait(false);
         }, null, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(2));
+    }
+
+    // A suspended laptop can wake with a stale BLE handle and no disconnect event.
+    // Reuse the battery query. Only two timeouts with no incoming frames justify teardown.
+    public void ResumeBluetooth()
+    {
+        if (_userDisconnect) return;
+        if (Status == LinkStatus.Reconnecting && _reconnectCts is { IsCancellationRequested: false })
+        {
+            try { _wakeSignal.Release(); } catch (SemaphoreFullException) { }
+        }
+        else if (Session is { } s && IsReady && CurrentTarget?.Kind == ConnectionKind.Bluetooth &&
+                 Environment.TickCount64 - Interlocked.Read(ref _lastInbound) >= 30_000)
+            _ = CheckLinkAsync(s);
+    }
+
+    private async Task CheckLinkAsync(MeshCoreSession session)
+    {
+        if (Interlocked.Exchange(ref _checkingLink, 1) != 0) return;
+        try
+        {
+            if (!IsReady || Session != session || _userDisconnect || _sessionCts is not { } life) return;
+            var ct = life.Token;
+            long last = Interlocked.Read(ref _lastInbound);
+            if (await ReadBatteryAsync(session, ct).ConfigureAwait(false) || CurrentTarget?.Kind != ConnectionKind.Bluetooth
+                || !Settings.Current.AutoReconnect || last != Interlocked.Read(ref _lastInbound)) return;
+            await Task.Delay(2000, ct).ConfigureAwait(false);
+            if (!IsReady || Session != session || last != Interlocked.Read(ref _lastInbound) ||
+                await ReadBatteryAsync(session, ct).ConfigureAwait(false)) return;
+            if (last == Interlocked.Read(ref _lastInbound) && Settings.Current.AutoReconnect && !PowerOffOwns(session))
+                await RecoverLostSessionAsync(session, last).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Debug("Connection", ex.Message); }
+        finally { Volatile.Write(ref _checkingLink, 0); }
     }
 
     public async Task RefreshBatteryAsync()
     {
+        if (Session is { IsRunning: true } s) await ReadBatteryAsync(s, default).ConfigureAwait(false);
+    }
+
+    private async Task<bool> ReadBatteryAsync(MeshCoreSession s, CancellationToken ct)
+    {
         try
         {
-            var s = Session;
-            if (s is null || !s.IsRunning) return;
             var previous = Battery;
-            Battery = await s.GetBatteryAsync().ConfigureAwait(false);
+            var reading = await s.GetBatteryAsync(ct).ConfigureAwait(false);
+            if (Session != s || ct.IsCancellationRequested) return true;
+            Battery = reading;
             Notify(DataKind.Radio);
             try { StatusChanged?.Invoke(); } catch { /* ignore */ }
             var pct = BatteryPercent;
             if (Settings.Current.AllowsAlerts() && Settings.Current.NotifyLowBattery && pct is <= 15 && (previous is null || Utilities.OcvPresets.Percent(previous.Level, OcvCurve) > 15))
                 Notifier.ShowInfo(L.T("Radio battery low"), L.F("{0} is at {1}%.", SelfName, pct));
         }
+        catch (MeshCoreException ex) when (ex.Kind is MeshCoreErrorKind.Timeout or MeshCoreErrorKind.NotConnected or MeshCoreErrorKind.ConnectionLost)
+        {
+            Log.Debug("Battery", ex.Message);
+            return false;
+        }
         catch (Exception ex) { Log.Debug("Battery", ex.Message); }
+        return true;
     }
 
     public int[]? OcvCurve =>
@@ -395,23 +445,26 @@ public sealed partial class MeshApp : IAsyncDisposable
     {
         // A power off that owns this link handles its loss itself (no reconnect).
         if (state.Kind != ConnectionStateKind.Disconnected || !ReferenceEquals(session, Session) || _userDisconnect || PowerOffOwns(session)) return;
-        Log.Warn("Connection", "Radio connection lost");
-        _ = Task.Run(async () =>
+        _ = Task.Run(() => RecoverLostSessionAsync(session));
+    }
+
+    private async Task RecoverLostSessionAsync(MeshCoreSession session, long? silentSince = null)
+    {
+        await _connectLock.WaitAsync().ConfigureAwait(false);
+        try
         {
-            await _connectLock.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                if (!ReferenceEquals(session, Session)) return;
-                var target = CurrentTarget;
-                var restart = AwaitingClockRestart(session);
-                var expected = restart ? RadioId : null;
-                await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true,
-                    restart ? L.T("Radio restarting…") : L.T("Connection lost")).ConfigureAwait(false);
-                if (target is not null && !_userDisconnect && (Settings.Current.AutoReconnect || restart))
-                    StartReconnectLoop(target, expected);
-            }
-            finally { _connectLock.Release(); }
-        });
+            if (_userDisconnect || !ReferenceEquals(session, Session) || PowerOffOwns(session)) return;
+            if (silentSince.HasValue && (silentSince != Interlocked.Read(ref _lastInbound) || !Settings.Current.AutoReconnect)) return;
+            Log.Warn("Connection", "Radio connection lost");
+            var target = CurrentTarget;
+            var restart = AwaitingClockRestart(session);
+            var expected = restart || target?.Kind == ConnectionKind.Bluetooth ? RadioId : null;
+            await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true,
+                restart ? L.T("Radio restarting…") : L.T("Connection lost")).ConfigureAwait(false);
+            if (target is not null && !_userDisconnect && (Settings.Current.AutoReconnect || restart))
+                StartReconnectLoop(target, expected);
+        }
+        finally { _connectLock.Release(); }
     }
 
     private void StartReconnectLoop(ConnectionTarget target, string? verifyRadio)
@@ -420,6 +473,7 @@ public sealed partial class MeshApp : IAsyncDisposable
         // general auto-reconnect preference is off. Never change that preference.
         var bounded = verifyRadio != null && !Settings.Current.AutoReconnect;
         CancelRecovery();
+        _wakeSignal.Wait(0);
         var cts = new CancellationTokenSource();
         _reconnectCts = cts;
         _ = Task.Run(async () =>
@@ -427,18 +481,26 @@ public sealed partial class MeshApp : IAsyncDisposable
             var attempt = 0;
             while (!cts.IsCancellationRequested && !_userDisconnect && (!bounded || attempt < 3))
             {
+                if (cts != _reconnectCts || cts.IsCancellationRequested) return;
                 attempt++;
                 var delay = TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, Math.Min(attempt, 5))));
                 SetStatus(LinkStatus.Reconnecting, L.F("Reconnecting (attempt {0}) in {1:0}s…", attempt, delay.TotalSeconds));
                 try
                 {
-                    await Task.Delay(delay, cts.Token).ConfigureAwait(false);
+                    if (target.Kind == ConnectionKind.Bluetooth)
+                        await _wakeSignal.WaitAsync(delay, cts.Token).ConfigureAwait(false);
+                    else await Task.Delay(delay, cts.Token).ConfigureAwait(false);
                     await _connectLock.WaitAsync(cts.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) { return; }
                 try
                 {
                     if (cts.IsCancellationRequested || _userDisconnect || Session is { IsRunning: true }) return;
+                    if (!bounded && !Settings.Current.AutoReconnect)
+                    {
+                        SetStatus(LinkStatus.Disconnected);
+                        return;
+                    }
                     await ConnectCoreAsync(target, attempt, cts.Token, verifyRadio).ConfigureAwait(false);
                     Log.Info("Connection", "Reconnected");
                     return;

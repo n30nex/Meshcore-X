@@ -56,6 +56,74 @@
         </ItemsControl>
       </StackPanel>
     </DataTemplate>
+    <!-- Build optional message controls only when they first become visible. -->
+    <DataTemplate x:Key="UnreadDivider" x:DataType="vm:MessageItemViewModel">
+      <Grid Classes="newdivider" ColumnDefinitions="*,Auto,*" Margin="4,10,4,8">
+        <Border Classes="newline" Height="1" VerticalAlignment="Center" />
+        <Border Grid.Column="1" Classes="newlabel" Margin="10,0" Padding="8,2" CornerRadius="9">
+          <TextBlock Text="{l:T 'New Messages'}" FontSize="11" FontWeight="Bold" />
+        </Border>
+        <Border Grid.Column="2" Classes="newline" Height="1" VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="MessageQuote" x:DataType="vm:MessageItemViewModel">
+      <Border BorderThickness="3,0,0,0" BorderBrush="{Binding SenderColor, Converter={x:Static conv:HexBrushConverter.Instance}}"
+              Background="#14000000" CornerRadius="4" Padding="8,4">
+        <StackPanel>
+          <TextBlock Classes="chatName" Text="{Binding QuoteName}" FontWeight="SemiBold" FontSize="12" />
+          <TextBlock Text="{Binding QuoteText}" FontSize="12" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" Opacity="0.85" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="DeliveryActions" x:DataType="vm:MessageItemViewModel">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Text="{Binding StatusText}" Classes="tertiary" Classes.error="{Binding IsFailed}" IsVisible="{Binding !NoRepeat}" />
+        <TextBlock Text="{l:T 'No repeat heard'}" Classes="tertiary" VerticalAlignment="Center" IsVisible="{Binding NoRepeat}"
+                   ToolTip.Tip="Your radio heard no repeat. Others may still have received the message." />
+        <Button Classes="link" Content="{l:T 'Send again'}" FontSize="12" IsVisible="{Binding NoRepeat}"
+                Command="{Binding Conversation.ResendUnheardCommand}" CommandParameter="{Binding}" />
+        <Button Classes="link" Content="{l:T 'Retry'}" FontSize="12" IsVisible="{Binding IsFailed}"
+                Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="MessageActions" x:DataType="vm:MessageItemViewModel">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
+        <Button Classes="icon" ToolTip.Tip="{l:T 'React'}" AutomationProperties.Name="{l:T 'React'}" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}"
+                DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
+          <PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" />
+          <Button.Flyout>
+            <Flyout Placement="Top">
+              <ContentControl Content="{Binding}">
+                <ContentControl.DataTemplates>
+                  <DataTemplate DataType="vm:MessageItemViewModel">
+                    <StackPanel Spacing="4">
+                      <ItemsControl ItemsSource="{Binding Conversation.QuickEmoji}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Button Classes="emoji" Content="{Binding}" Click="ReactEmoji_OnClick" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Expander Header="{l:T 'More'}">
+                        <ScrollViewer MaxHeight="240" Width="350">
+                          <ItemsControl ItemsSource="{x:Static svc:EmojiCatalog.Groups}" ItemTemplate="{StaticResource EmojiGroupTemplate}" />
+                        </ScrollViewer>
+                      </Expander>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.DataTemplates>
+              </ContentControl>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button Classes="icon" ToolTip.Tip="{l:T 'Reply'}" AutomationProperties.Name="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}">
+          <PathIcon Classes="small" Data="{StaticResource Icon.Reply}" />
+        </Button>
+      </StackPanel>
+    </DataTemplate>
   </UserControl.Resources>
 
   <UserControl.Styles>
@@ -179,13 +247,13 @@
       <Setter Property="MaxHeight" Value="128"/>
     </Style>
     <!-- Hover buttons shift the text under a fingertip. All actions are in the message menu. -->
-    <Style Selector="StackPanel.hoverActions">
+    <Style Selector="ContentControl.hoverActions">
       <Setter Property="IsVisible" Value="False"/>
     </Style>
-    <Style Selector="StackPanel.hoverActions.hovered">
+    <Style Selector="ContentControl.hoverActions.hovered">
       <Setter Property="IsVisible" Value="True"/>
     </Style>
-    <Style Selector="views|MobileShell StackPanel.hoverActions.hovered">
+    <Style Selector="views|MobileShell ContentControl.hoverActions.hovered">
       <Setter Property="IsVisible" Value="False"/>
     </Style>
   </UserControl.Styles>
@@ -499,7 +567,7 @@
           <Button Classes="link" HorizontalAlignment="Center" Margin="0,8" Content="{l:T 'Load earlier messages'}" IsVisible="{Binding CanLoadOlder}" Command="{Binding LoadOlderCommand}" />
           <ItemsControl x:Name="MessageList" ItemsSource="{Binding Messages}" Margin="16,0">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+              <ItemsPanelTemplate><ctl:MessageStackPanel /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MessageItemViewModel">
@@ -509,13 +577,8 @@
                     <TextBlock Text="{Binding DayHeader}" Classes="caption" FontWeight="SemiBold" />
                   </Border>
                   <!-- "New Messages" line above the first message not yet seen -->
-                  <Grid Classes="newdivider" ColumnDefinitions="*,Auto,*" Margin="4,10,4,8" IsVisible="{Binding ShowNewDivider}">
-                    <Border Classes="newline" Height="1" VerticalAlignment="Center" />
-                    <Border Grid.Column="1" Classes="newlabel" Margin="10,0" Padding="8,2" CornerRadius="9">
-                      <TextBlock Text="{l:T 'New Messages'}" FontSize="11" FontWeight="Bold" />
-                    </Border>
-                    <Border Grid.Column="2" Classes="newline" Height="1" VerticalAlignment="Center" />
-                  </Grid>
+                  <ContentControl Content="{Binding}" IsVisible="{Binding ShowNewDivider}" HorizontalContentAlignment="Stretch"
+                                  ContentTemplate="{StaticResource UnreadDivider}" />
                   <Grid x:Name="Row" Background="Transparent" ColumnDefinitions="*,Auto" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}"
                         ContextRequested="MessageRow_OnContextRequested" DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
 
@@ -535,13 +598,8 @@
                               HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                         <StackPanel Spacing="4">
                           <!-- Quote -->
-                          <Border IsVisible="{Binding HasQuote}" BorderThickness="3,0,0,0" BorderBrush="{Binding SenderColor, Converter={x:Static conv:HexBrushConverter.Instance}}"
-                                  Background="#14000000" CornerRadius="4" Padding="8,4">
-                            <StackPanel>
-                              <TextBlock Classes="chatName" Text="{Binding QuoteName}" FontWeight="SemiBold" FontSize="12" />
-                              <TextBlock Text="{Binding QuoteText}" FontSize="12" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" Opacity="0.85" />
-                            </StackPanel>
-                          </Border>
+                          <ContentControl Content="{Binding}" IsVisible="{Binding HasQuote}" HorizontalContentAlignment="Stretch"
+                                          ContentTemplate="{StaticResource MessageQuote}" />
                           <ctl:MessageText Tokens="{Binding Tokens}" LinkCommand="{Binding Conversation.OpenLinkCommand}" FontSize="{Binding Conversation.ChatFontSize}"
                                            Classes.out="{Binding IsOutgoing}" />
                           <!-- MECP emergency message: the wire text under its reading -->
@@ -577,10 +635,10 @@
                         </StackPanel>
                       </Border>
                       <Border Classes="underpill messageMeta" Classes.channel="{Binding Conversation.IsBeaconChannel}"
-                              Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.withSender="{Binding ShowSender}"
+                              Classes.advanced="{Binding DetailsExpanded}" Classes.withSender="{Binding ShowSender}"
                               CornerRadius="9" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                           <WrapPanel>
-                            <Button Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
+                            <ctl:SummaryButton Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
                                     Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}"
                                     IsVisible="{Binding ShowReceptionBadge}" Margin="0,0,6,0"
                                     ToolTip.Tip="{Binding ReceptionBadge.AccessibleName}" AutomationProperties.Name="{Binding ReceptionBadge.AccessibleName}">
@@ -589,8 +647,8 @@
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanBeacon}" IsVisible="{Binding !ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                               </StackPanel>
-                            </Button>
-                            <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding Conversation.AdvancedMode}" VerticalAlignment="Center">
+                            </ctl:SummaryButton>
+                            <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding DetailsExpanded}" VerticalAlignment="Center">
                               <ContentControl.DataTemplates>
                                 <DataTemplate DataType="vm:MessageItemViewModel">
                                   <StackPanel Orientation="Horizontal" Spacing="4" Opacity="0.86">
@@ -618,7 +676,11 @@
                                 </DataTemplate>
                               </ContentControl.DataTemplates>
                             </ContentControl>
-                            <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" Classes="messageStamp" Margin="4,0" Foreground="{DynamicResource App.TextSecondary}" VerticalAlignment="Center"/>
+                            <ctl:SummaryButton AutomationProperties.ItemStatus="{Binding TimeText}" Classes="detailStamp" Click="ToggleStamp" Background="Transparent" Padding="4,0" BorderThickness="0"
+                                    MinHeight="0" MinWidth="0" VerticalAlignment="Center"
+                                    ToolTip.Tip="{Binding DetailAction}" AutomationProperties.Name="{Binding DetailAction}">
+                              <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" Classes="messageStamp" Foreground="{DynamicResource App.TextSecondary}"/>
+                            </ctl:SummaryButton>
                             <PathIcon Classes="tiny" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" IsVisible="{Binding IsOutgoing}"
                                       ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding StatusText}" />
                           </WrapPanel>
@@ -640,55 +702,13 @@
                       <Border Grid.Row="4" Grid.ColumnSpan="2" Classes="underpill delivery" Classes.failed="{Binding IsFailed}" Classes.pending="{Binding IsPending}"
                               Classes.outgoing="{Binding IsOutgoing}" Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.unheard="{Binding NoRepeat}"
                               HorizontalAlignment="Right" Margin="0,4,6,2" CornerRadius="8">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock Text="{Binding StatusText}" Classes="tertiary" Classes.error="{Binding IsFailed}" IsVisible="{Binding !NoRepeat}" />
-                          <TextBlock Text="{l:T 'No repeat heard'}" Classes="tertiary" VerticalAlignment="Center" IsVisible="{Binding NoRepeat}"
-                                     ToolTip.Tip="Your radio heard no repeat. Others may still have received the message." />
-                          <Button Classes="link" Content="{l:T 'Send again'}" FontSize="12" IsVisible="{Binding NoRepeat}"
-                                  Command="{Binding Conversation.ResendUnheardCommand}" CommandParameter="{Binding}" />
-                          <Button Classes="link" Content="{l:T 'Retry'}" FontSize="12" IsVisible="{Binding IsFailed}"
-                                  Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" />
-                        </StackPanel>
+                        <ContentControl Content="{Binding}" HorizontalContentAlignment="Right"
+                                        ContentTemplate="{StaticResource DeliveryActions}" />
                       </Border>
                     </Grid>
                     <!-- Hover actions -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0" Spacing="0"
-                                Classes="hoverActions" Classes.hovered="{Binding #Row.IsPointerOver}">
-                      <Button Classes="icon" ToolTip.Tip="{l:T 'React'}" AutomationProperties.Name="{l:T 'React'}" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}"
-                              DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
-                        <PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" />
-                        <Button.Flyout>
-                          <Flyout Placement="Top">
-                            <ContentControl Content="{Binding}">
-                              <ContentControl.DataTemplates>
-                                <DataTemplate DataType="vm:MessageItemViewModel">
-                                  <StackPanel Spacing="4">
-                                    <ItemsControl ItemsSource="{Binding Conversation.QuickEmoji}">
-                                      <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                                      </ItemsControl.ItemsPanel>
-                                      <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                          <Button Classes="emoji" Content="{Binding}" Click="ReactEmoji_OnClick" />
-                                        </DataTemplate>
-                                      </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <Expander Header="{l:T 'More'}">
-                                      <ScrollViewer MaxHeight="240" Width="350">
-                                        <ItemsControl ItemsSource="{x:Static svc:EmojiCatalog.Groups}" ItemTemplate="{StaticResource EmojiGroupTemplate}" />
-                                      </ScrollViewer>
-                                    </Expander>
-                                  </StackPanel>
-                                </DataTemplate>
-                              </ContentControl.DataTemplates>
-                            </ContentControl>
-                          </Flyout>
-                        </Button.Flyout>
-                      </Button>
-                      <Button Classes="icon" ToolTip.Tip="{l:T 'Reply'}" AutomationProperties.Name="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}">
-                        <PathIcon Classes="small" Data="{StaticResource Icon.Reply}" />
-                      </Button>
-                    </StackPanel>
+                    <ContentControl Content="{Binding}" Grid.Column="1" VerticalAlignment="Center" Classes="hoverActions" Classes.hovered="{Binding #Row.IsPointerOver}"
+                                    ContentTemplate="{StaticResource MessageActions}" />
                   </Grid>
                 </StackPanel>
               </DataTemplate>
@@ -749,7 +769,7 @@
             <Button Content="Refresh Beacon" Command="{Binding RefreshBeaconCommand}" IsEnabled="{Binding !BeaconBusy}"/>
           </StackPanel>
         </ScrollViewer>
-        <ContentControl Content="{Binding Reception}" IsVisible="{Binding Reception, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <Border x:Name="ReceptionHost" IsVisible="{Binding Reception, Converter={x:Static ObjectConverters.IsNotNull}}"/>
       </Panel>
     </DockPanel>
   </Border>

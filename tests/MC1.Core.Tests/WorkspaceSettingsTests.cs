@@ -90,6 +90,9 @@ public class WorkspaceSettingsTests
         app.Messages.IngestChannel(packet, false);
         app.Messages.IngestChannel(packet, false);
         Assert.Equal(1, app.Messages.UnreadCount(key));
+        MessageRecord Stored(string text) =>
+            app.Db.GetChannelMessages(channel.RadioId, channel.Idx, 20).Single(m => m.Text == text);
+        Assert.False(Stored("Screen off").IsRead);
         Assert.Single(fixture.Notifier.Messages, m => m.Key == key && m.Body == "Alice: Screen off");
 
         string? cleared = null;
@@ -97,9 +100,41 @@ public class WorkspaceSettingsTests
         app.Messages.AppIsForeground = true;
         app.Messages.MarkRead(key);
         Assert.Equal(key, cleared);
+        Assert.True(Stored("Screen off").IsRead);
         app.Messages.IngestChannel(new ChannelMessage((byte)channel.Idx, 1, 0, now, "Alice: Screen on", 8), false);
         Assert.Equal(0, app.Messages.UnreadCount(key));
+        Assert.True(Stored("Screen on") is { IsRead: true, MentionSeen: true });
         Assert.DoesNotContain(fixture.Notifier.Messages, m => m.Body == "Alice: Screen on");
+
+        app.Messages.IngestChannel(new ChannelMessage((byte)channel.Idx, 1, 0, now, "Alice: Queued", 8), true);
+        Assert.Equal(1, app.Messages.UnreadCount(key));
+        Assert.False(Stored("Queued").IsRead);
+    }
+
+    [Fact]
+    public async Task ReadingEarlierMessagesPreservesUnseenMentionsWithoutForegroundAlerts()
+    {
+        await using var fixture = new AppFixture();
+        await fixture.ConnectAsync();
+        var app = fixture.App;
+        var channel = app.Channels.GetAll().Single(c => c.Name == "#test");
+        var key = MessageService.ChannelKey(channel.Idx);
+        app.Messages.MarkRead(key);
+        app.Messages.SetConversationOpen(key, true, followingLatest: false);
+        var packet = new ChannelMessage((byte)channel.Idx, 1, 0, DateTimeOffset.UtcNow, "Alice: @[Demo Radio] still there?", 8);
+        app.Messages.IngestChannel(packet, false);
+        app.Messages.IngestChannel(packet, false);
+        Assert.True(app.Messages.IsConversationOpen(key));
+        Assert.False(app.Messages.IsSeenOnArrival(key));
+        Assert.DoesNotContain(fixture.Notifier.Messages, m => m.Key == key && m.Body.Contains("still there?"));
+        Assert.True(app.Db.GetChannel(channel.RadioId, channel.Idx) is { UnreadCount: 1, UnreadMentions: 1 });
+        MessageRecord Stored() => app.Db.GetChannelMessages(channel.RadioId, channel.Idx, 20)
+            .Single(m => m.Text == "@[Demo Radio] still there?");
+        Assert.True(Stored() is { IsRead: false, MentionSeen: false });
+        app.Messages.SetConversationOpen(key, true, followingLatest: true);
+        app.Messages.MarkRead(key);
+        Assert.True(Stored() is { IsRead: true, MentionSeen: true });
+        Assert.False(app.Messages.IsUnread(key));
     }
 
     [Fact]

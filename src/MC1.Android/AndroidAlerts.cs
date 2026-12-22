@@ -74,9 +74,12 @@ internal sealed class AndroidAlerts : INotifier
         return PendingIntent.GetActivity(Context, 0, intent, PendingIntentFlags.Immutable);
     }
 
-    public void ShowMessage(string title, string body, string conversationKey, bool allowReply)
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply) =>
+        ShowMessage(title, body, conversationKey, allowReply, MessageAlertKind.Normal);
+
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind)
     {
-        if (_core.Messages.AppIsForeground) _inApp.ShowMessage(title, body, conversationKey, allowReply);
+        if (_core.Messages.AppIsForeground) _inApp.ShowMessage(title, body, conversationKey, allowReply, kind);
         else Post(title, body, conversationKey, ChatId);
     }
 

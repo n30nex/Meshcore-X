@@ -29,14 +29,8 @@ public sealed partial class ReceptionHop(string radioId, BeaconHop hop) : ViewMo
     private Task Open() => Guard(async () =>
     {
         if (!CanOpen || Core.Messages.ScreenLocked || Core.RadioId != radioId) return;
-        var key = Convert.FromHexString(hop.PublicKey!);
         // An external repeater can be inspected without adding it to the radio or database.
-        var contact = Core.Db.GetContactByKey(radioId, key) ?? new ContactRecord
-        {
-            RadioId = radioId, PublicKey = key, Name = hop.Label, Type = (int)ContactType.Repeater,
-            Latitude = hop.Latitude ?? 0, Longitude = hop.Longitude ?? 0
-        };
-        if (!contact.IsBlocked) await ContactProfile.OpenAsync(contact);
+        await ContactProfile.OpenHopAsync(radioId, hop);
     }, "Could not open repeater");
 }
 
@@ -122,6 +116,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         _local = local;
         _summary = summary;
         _service = service;
+        _indexNotice = service.Region.Length == 0 ? "Choose a Beacon region" : summary == null ? "Checking Beacon…" : "";
         _radio = item.Record!.RadioId;
         Conversation = item.Conversation;
         _outgoing = item.IsOutgoing;
@@ -148,7 +143,16 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     [ObservableProperty] private string _beaconNames = "";
     [ObservableProperty] private string _localNames = "";
     [ObservableProperty] private bool _busy;
-    [ObservableProperty] private string _status = "";
+    // An absent summary may still be pending. Update this text without rebuilding
+    // the local map or clearing the selected route when the regional index arrives.
+    private string _indexNotice;
+    private string _details = "";
+    public string Status
+    {
+        get => _details.Length == 0 ? _indexNotice : _details;
+        private set => SetProperty(ref _details, value);
+    }
+    internal void UpdateIndexNotice(string message) => SetProperty(ref _indexNotice, message, nameof(Status));
     [ObservableProperty] private string _total = "";
     [ObservableProperty] private IReadOnlyList<ReceptionRow> _timeline = [];
     [ObservableProperty] private bool _radioDetails;
@@ -160,15 +164,18 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private bool _localOnly;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFocus))]
     private bool _beaconOnly;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRoutes)), NotifyPropertyChangedFor(nameof(RouteCaption))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRoutes)), NotifyPropertyChangedFor(nameof(RouteCaption)),
+        NotifyPropertyChangedFor(nameof(RouteChoices))]
     private IReadOnlyList<ReceptionPath> _paths = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(RouteCaption)), NotifyPropertyChangedFor(nameof(HasFocus))]
     private ReceptionPath? _focusedPath;
-    [ObservableProperty] private bool _choosingRoute;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RouteChoices))] private bool _choosingRoute;
+    public IReadOnlyList<ReceptionPath> RouteChoices => ChoosingRoute ? Paths : [];
     public bool HasRoutes => Paths.Count != 0;
     public string RouteCaption => FocusedPath?.Summary ?? (Paths.Count == 1 ? "1 Beacon route" : $"{Paths.Count} Beacon routes");
     public bool HasFocus => Selected != null || LocalOnly || BeaconOnly || FocusedPath != null;
     public bool HasBeacon => BeaconCount > 0;
+    internal bool MissingPacket => !Busy && _summary != null && !HasBeacon;
     public bool ShowUncertainty => DisplayRows.Any(r => r.Uncertain);
 
     partial void OnSelectedChanged(ReceptionRow? oldValue, ReceptionRow? newValue)
@@ -264,7 +271,10 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         ScrollOffset = previous.ScrollOffset;
     }
 
-    public async Task LoadAsync(CancellationToken ct)
+    public Task LoadAsync(CancellationToken ct) => LoadAsync(ct, null, null);
+
+    internal async Task LoadAsync(CancellationToken ct, BeaconChatFeed? feed, BeaconPacket? restored,
+        Action? timelineReady = null)
     {
         Busy = true;
         try
@@ -273,20 +283,12 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
                 _repeaters = await Task.Run(() => LocalRelay.Snapshot(Core.Db.GetContacts(_radio), Core.Db.GetDiscoveredNodes(_radio))
                     .Where(c => c.Type == ContactType.Repeater).ToArray(), ct);
             ct.ThrowIfCancellationRequested();
-            if (_repeaters.Length > 0) Present([]);
-            if (_service.Region.Length == 0)
-            {
-                Status = "Choose a Beacon region";
-                return;
-            }
-            if (_summary is null || !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase))
-            {
-                Status = $"No match in {_service.Region}";
-                return;
-            }
+            if (_repeaters.Length > 0 && restored == null) Present([]);
+            if (_service.Region.Length == 0 || _summary is null ||
+                !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase)) return;
 
             Status = "Checking…";
-            var packet = await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);
+            var packet = restored ?? await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);
             ct.ThrowIfCancellationRequested();
             if (packet?.Receptions is not { Count: > 0 } receipts)
             {
@@ -294,8 +296,14 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
                 return;
             }
             Present(receipts);
+            if (restored == null) feed?.RememberPacket(_summary, _local.ChannelHash, packet);
             Status = "";
-            try { _locations = await _service.GetObserverLocationsAsync(receipts.Select(r => r.Iata), ct); }
+            try
+            {
+                var locations = _service.GetObserverLocationsAsync(receipts.Select(r => r.Iata), ct);
+                if (!locations.IsCompleted) timelineReady?.Invoke();
+                _locations = await locations;
+            }
             catch (BeaconException) { Status = "Locations unavailable"; }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -385,7 +393,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             var location = row.ObserverId is null ? null : _locations.GetValueOrDefault(row.ObserverId);
             var end = new PropagationPoint(row.Receiver, row.Local ? self?.Latitude : location?.Latitude,
                 row.Local ? self?.Longitude : location?.Longitude);
-            return new PropagationRoute(row.Receiver, row.At, [origin, .. row.Hops.Select(h => h.Point), end]);
+            return new PropagationRoute(row.Receiver, row.At, [origin, .. row.Hops.Select(h => h.Point with { Profile = h.CanOpen ? h : null }), end]);
         }).ToArray();
     }
 
@@ -415,13 +423,12 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             }
     });
 
-    [RelayCommand]
-    private Task Replay() => Guard(async () =>
+    internal PropagationViewModel CreateReplay()
     {
-        var map = new PropagationViewModel($"{Origin}   ·   {Caption}", VisibleRoutes());
+        var routes = VisibleRoutes();
         if (Selected != null)
-            for (var i = 0; i < DisplayRows.Count; i++)
-                if (DisplayRows[i] == Selected) { map.SelectedIndex = i; break; }
-        await AppHost.Dialogs.ShowDialog(map, "Message propagation", 980, 690);
-    }, "Could not replay paths");
+            for (int i = 0; i < DisplayRows.Count; i++)
+                if (DisplayRows[i] == Selected) { routes = [routes[i]]; break; }
+        return new($"{Origin}   ·   {Caption}", routes);
+    }
 }

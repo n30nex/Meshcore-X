@@ -10,6 +10,7 @@ public sealed record PropagationRoute(string Receiver, DateTimeOffset HeardAt, I
 public sealed record PropagationPoint(string Name, double? Latitude, double? Longitude)
 {
     public string? Hash { get; init; }
+    internal ReceptionHop? Profile { get; init; }
     internal bool Trace { get; init; }
     // The radio uses (0,0) when it has no position.
     internal bool Located => Latitude is >= -MapMath.MaxLatitude and <= MapMath.MaxLatitude &&
@@ -79,7 +80,11 @@ public sealed partial class PropagationViewModel : ObservableObject
 
     public string Title { get; }
     [RelayCommand]
-    private Task Inspect() => MapLabTools.InspectAsync(_index < 0 ? _routes : [_routes[_index], .. _routes.Where((_, i) => i != _index)]);
+    private Task Inspect()
+    {
+        Playing = false;
+        return MapLabTools.InspectAsync(_index < 0 ? _routes : [_routes[_index], .. _routes.Where((_, i) => i != _index)]);
+    }
     public IReadOnlyList<PropagationEntry> Entries { get; }
     public bool HasRoutes => _routes.Length > 0;
     public double Duration => HasRoutes ? _ends[^1] : 1;
@@ -138,10 +143,17 @@ public sealed partial class PropagationViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasPrevious))] private void Previous() => SelectedIndex = _index - 1;
     [RelayCommand(CanExecute = nameof(HasNext))] private void Next() => SelectedIndex = _index + 1;
 
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SpeedText))]
+    private double _speed = 1;
+    public string SpeedText => $"{Speed:0.#}×";
+
+    [RelayCommand]
+    private void CycleSpeed() => Speed = Speed switch { 1 => 2, 2 => 4, 4 => .5, _ => 1 };
+
     internal void Advance(double seconds)
     {
         if (!Playing || !HasRoutes || !double.IsFinite(seconds) || seconds <= 0) return;
-        Seek(Math.Min(Duration, Position + seconds));
+        Seek(Math.Min(Duration, Position + seconds * Speed));
         if (Position >= Duration) Playing = false;
     }
 
@@ -218,7 +230,7 @@ public sealed partial class PropagationViewModel : ObservableObject
             markers.Add(new MapMarker
             {
                 Id = $"observation-{_index}-{i}", Latitude = point.Location.Lat, Longitude = point.Location.Lon,
-                Label = point.Name, Kind = receiver ? MapMarkerKind.Self : i == 0 ? MapMarkerKind.Chat : MapMarkerKind.Hop,
+                Label = point.Name, Tag = point.Profile, Kind = receiver ? MapMarkerKind.Self : i == 0 ? MapMarkerKind.Chat : MapMarkerKind.Hop,
                 Color = receiver ? "#00856A" : i == 0 ? "#B45309" : "#2463EB",
                 Badge = receiver ? "RX" : i == 0 ? "TX" : i.ToString()
             });

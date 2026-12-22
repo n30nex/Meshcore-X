@@ -40,6 +40,7 @@ public static class LockScreenStatus
                 _locked = true;
                 _dismissed = false;
                 if (_core is not null) _core.Messages.ScreenLocked = true;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => AppHost.Main?.Home.RememberAway());
                 if (Enabled) Show(LiveStatusHub.Current);
                 break;
             case SessionSwitchReason.SessionUnlock:

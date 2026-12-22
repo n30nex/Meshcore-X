@@ -311,6 +311,10 @@ public static partial class LinkDetector
     /// <summary>Splits message text into styled runs (links, mentions, hashtags, coordinates).</summary>
     public static IReadOnlyList<Token> Tokenize(string text)
     {
+        // Skip the matchers entirely for a plain message. Schemes and contact
+        // shares include a colon, coordinates and www links include a dot.
+        if (text.Length == 0) return [];
+        if (!text.AsSpan().ContainsAny(":.#@")) return [new Token(text, TokenKind.Text)];
         var spans = new List<(int Start, int Length, TokenKind Kind, string? Target)>();
         void Add(int s, int l, TokenKind k, string? t)
         {

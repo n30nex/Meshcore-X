@@ -9,7 +9,7 @@ using MeshCore;
 
 internal static class ChatReadingChecks
 {
-    public static void Run(MainWindow window, MainWindowViewModel main, Action<bool, string> check)
+    public static void Run(MainWindow window, MainWindowViewModel main, Action<bool, string> check, int minimumRows)
     {
         var db = AppHost.Core.Db;
         db.UpsertChannel(new() { RadioId = "demo", Name = "#reading", Idx = 3, Secret = ChannelSecrets.HashSecret("#reading") });
@@ -47,7 +47,16 @@ internal static class ChatReadingChecks
         var before = FirstVisible();
         var offset = view.Offset.Y;
         check(offset > 300 && chat.InspectionOpen, "Long channel opens with selected message");
+        var list = view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+        var prepared = 0;
+        void CountRow(object? sender, ContainerPreparedEventArgs e) => prepared++;
+        list.ContainerPrepared += CountRow;
         Open("ch:2");
+        list.ContainerPrepared -= CountRow;
+        // The workspace demo has a short #ykf thread. The navigation fixture
+        // uses a long one to catch accidental realization of the entire page.
+        check(list.ItemCount >= minimumRows && prepared is > 0 and < 60,
+            $"Leaving a short chat with the packet panel open prepares only visible pages ({prepared}/{list.ItemCount})");
         var saved = chat.ReadingPosition;
         Open("ch:3");
         var restored = main.Chats.Active?.InspectedMessage;
@@ -70,5 +79,41 @@ internal static class ChatReadingChecks
         view = Viewer();
         check(view.Extent.Height - view.Offset.Y - view.Viewport.Height < 2
             && main.Chats.Active?.InspectionOpen == false, "Following the end clears stale reading positions");
+
+        if (minimumRows < 150) return;
+        // Start a caught-up switch independently of the earlier search anchor.
+        main.Chats.ReadingPositions.Clear();
+        db.ClearChannelUnread("demo", 2);
+        // A short, caught-up thread used to prepare a second page near its old
+        // offset on every return to a longer channel. Check work, not wall time.
+        var indices = new List<int>();
+        void TrackPage(object? sender, ContainerPreparedEventArgs e) => indices.Add(e.Index);
+        list.ContainerPrepared += TrackPage;
+        Open("ch:2");
+        list.ContainerPrepared -= TrackPage;
+        check(indices.Count > 0 && indices.All(i => i >= list.ItemCount - 30) &&
+              list.ContainerFromIndex(list.ItemCount - 1) != null,
+            $"A plain channel switch prepares only the end of the longer thread ({string.Join(",", indices)})");
+
+        var longer = main.Chats.Active!;
+        var selected = longer.Messages[^12];
+        longer.OpenReceptionCommand.Execute(selected);
+        ChatNavigationChecks.Paint(window);
+        view = Viewer();
+        view.Offset = new Vector(0, view.Extent.Height - view.Viewport.Height - 950);
+        ChatNavigationChecks.Paint(window);
+        var location = FirstVisible();
+        Open("ch:3");
+        indices.Clear();
+        list.ContainerPrepared += TrackPage;
+        Open("ch:2");
+        list.ContainerPrepared -= TrackPage;
+        var returned = FirstVisible();
+        check(main.Chats.Active?.InspectedMessage?.Id == selected.Id && location.Id == returned.Id &&
+              Math.Abs(location.Top - returned.Top) <= 2 && indices.Count is > 0 and < 40 &&
+              indices.All(i => i > list.ItemCount / 2),
+            $"A docked packet returns to its own page and reading position ({location} → {returned}, rows {string.Join(",", indices)})");
+        main.Chats.Active!.CloseInspectionCommand.Execute(null);
+        Open("ch:3");
     }
 }

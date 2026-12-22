@@ -135,6 +135,19 @@ public partial class IntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ChatTextFastPathKeepsAllStylesOfLink()
+    {
+        Assert.Empty(LinkDetector.Tokenize(""));
+        const string plain = "Heard you loud and clear 👍";
+        Assert.Equal(new LinkDetector.Token(plain, LinkDetector.TokenKind.Text), Assert.Single(LinkDetector.Tokenize(plain)));
+        Assert.Equal(LinkDetector.TokenKind.Hashtag, Assert.Single(LinkDetector.Tokenize("#ykf")).Kind);
+        Assert.Equal(LinkDetector.TokenKind.Mention, Assert.Single(LinkDetector.Tokenize("@[Alice]")).Kind);
+        Assert.Equal(LinkDetector.TokenKind.MeshCoreLink, Assert.Single(LinkDetector.Tokenize("meshcore://test")).Kind);
+        Assert.Equal(LinkDetector.TokenKind.Url, Assert.Single(LinkDetector.Tokenize("www.example.com")).Kind);
+        Assert.Equal(LinkDetector.TokenKind.Coordinate, Assert.Single(LinkDetector.Tokenize("43.000, -80.000")).Kind);
+    }
+
+    [Fact]
     public void SharedContactsShowAsTheirName()
     {
         var key = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();

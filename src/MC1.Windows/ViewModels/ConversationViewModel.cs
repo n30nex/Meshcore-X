@@ -61,7 +61,11 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (vm is null) return null;
         var unread = vm.Channel?.UnreadCount ?? vm.Contact?.UnreadCount ?? vm.Room!.UnreadCount;
         if (vm.ReadingPosition is { } saved)
+        {
+            // Activation can run before the restored viewport has been laid out.
+            vm._followingLatest = saved.Id is null;
             vm._limit = Math.Clamp(saved.Depth + unread + 10, PageSize, MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth);
+        }
         vm.LoadMessages(unread);
         vm.LoadDraft();
         return vm;
@@ -150,8 +154,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
             const int limit = MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth;
             IEnumerable<string> ids = Kind switch
             {
-                ConversationKind.Channel => Core.Db.GetChannelMessages(Channel!.RadioId, Channel.Idx, limit).Select(m => m.Id),
-                ConversationKind.Direct => Core.Db.GetDirectMessages(Contact!.Id, limit).Select(m => m.Id),
+                ConversationKind.Channel => Core.Db.GetChannelMessages(Channel!.RadioId, Channel.Idx, limit, includePreviewImages: false).Select(m => m.Id),
+                ConversationKind.Direct => Core.Db.GetDirectMessages(Contact!.Id, limit, includePreviewImages: false).Select(m => m.Id),
                 _ => Core.Db.GetRoomMessages(Room!.Id, limit).Select(m => m.Id)
             };
             var recent = ids.ToList();
@@ -244,15 +248,29 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (open) ScheduleBeacon();
         else StopBeacon();
         // A chat marked unread while on screen doesn't count as seen until it is opened again.
-        Core.Messages.SetConversationOpen(Key, open && _active && !_unreadHeld);
-        // Coming back to the chat (window restored, page shown): place the "New messages" line above what arrived
-        // meanwhile, then count it as read.
-        var unread = open && _active && !_unreadHeld ? Core.Messages.UnreadCount(Key) : 0;
-        if (unread > 0) LoadMessages(unread);
+        var displayed = open && _active && !_unreadHeld && _radioId == Core.RadioId;
+        Core.Messages.SetConversationOpen(Key, displayed, _followingLatest);
+        // Restore the boundary even if the user was reading older messages.
+        var unread = 0;
+        if (displayed)
+            unread = Channel is { } channel && Core.Messages.IsConversationOpen(Key) && !Core.IsInitialSyncRunning
+                ? Core.Db.OpenChannelForReading(channel.RadioId, channel.Idx)
+                : Core.Messages.UnreadCount(Key);
+        if (unread > 0)
+        {
+            // A newly selected chat already loaded this page. Reuse its divider
+            // unless more messages arrived while it was prepared in the background.
+            if (unread != _loadedUnread || !HasNewDivider) LoadMessages(unread);
+            else if (CanReadLatest)
+            {
+                MarkCaughtUp();
+                DividerPlaced?.Invoke(0);
+            }
+        }
         if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {
             if (saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
-                _ = OpenReception(selected);
+                _ = LoadReception(selected, restoring: true);
             ReadingRestored?.Invoke();
         }
     }
@@ -260,6 +278,27 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private bool _open;
     private bool _unreadHeld;
     private bool _retired;
+    private bool _followingLatest = true;
+    private int _loadedUnread;
+
+    internal void SetFollowingLatest(bool following)
+    {
+        if (!_active || !_open || _followingLatest == following || _radioId != Core.RadioId) return;
+        _followingLatest = following;
+        if (_unreadHeld) return;
+        Core.Messages.SetConversationOpen(Key, true, following);
+        if (CanReadLatest && Core.Messages.IsUnread(Key)) MarkCaughtUp();
+    }
+
+    private bool CanReadLatest => _active && _open && !_unreadHeld && _radioId == Core.RadioId &&
+                                  Core.Messages.IsSeenOnArrival(Key);
+
+    private void MarkCaughtUp()
+    {
+        _loadedUnread = 0;
+        _dividerStillUnseen = false;
+        Core.Messages.MarkRead(Key);
+    }
 
     /// <summary>The user marked this chat unread while it is on screen: keep it unread (new messages count too).</summary>
     public void HoldUnread()
@@ -285,9 +324,6 @@ public sealed partial class ConversationViewModel : ViewModelBase
     /// <summary>Count only new rows here. The unread total may include rows already displayed while inactive.</summary>
     public event Action<int>? DividerPlaced;
     internal event Action? HistoryReplacing;
-
-    /// <summary>True while this chat is on screen with the window in front (and not marked unread meanwhile).</summary>
-    private bool IsViewing => _active && !_unreadHeld && Core.Messages.IsConversationOpen(Key);
 
     [ObservableProperty] private bool _hasNewDivider;
 
@@ -323,7 +359,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 {
                     if (!_active) return;
                     IsPinned = Core.Messages.IsPinned(Key);
-                    if (!_unreadHeld && Core.Messages.UnreadCount(Key) > 0) _reload.Trigger();
+                    if (CanReadLatest && Core.Messages.UnreadCount(Key) > 0) _reload.Trigger();
                 });
                 break;
         }
@@ -419,10 +455,10 @@ public sealed partial class ConversationViewModel : ViewModelBase
         switch (Kind)
         {
             case ConversationKind.Direct:
-                AddMessages(Core.Db.GetDirectMessages(Contact!.Id, _limit));
+                AddMessages(Core.Db.GetDirectMessages(Contact!.Id, _limit, includePreviewImages: false));
                 break;
             case ConversationKind.Channel when Core.RadioId is { } rid:
-                AddMessages(Core.Db.GetChannelMessages(rid, Channel!.Idx, _limit));
+                AddMessages(Core.Db.GetChannelMessages(rid, Channel!.Idx, _limit, includePreviewImages: false));
                 break;
             case ConversationKind.Room:
                 var rms = Core.Db.GetRoomMessages(Room!.Id, _limit);
@@ -446,7 +482,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
             lastTime = i.Time;
         }
         // "New messages" line: above the oldest of the last `unread` received messages (like the iPhone app).
-        if (unread > 0 && _active && !_unreadHeld)
+        _loadedUnread = _unreadHeld ? 0 : unread;
+        if (unread > 0 && !_unreadHeld)
         {
             // The unread ones are the most recently *received* messages; messages the radio kept while the app was
             // closed are sorted by when they were sent, so they may sit above older ones. The line goes above the
@@ -473,10 +510,9 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (Finding && !_loadingHistory && (appended || items.Count != shown.Count)) QueueFind();
         // The backlog the radio kept while the app was closed stays unread until it has all arrived.
         var arriving = appended && !_loadingHistory ? items.Count(m => !m.IsOutgoing && !shown.ContainsKey(m.Id)) : 0;
-        if (unread > 0 && IsViewing && !Core.IsInitialSyncRunning)
+        if (unread > 0 && CanReadLatest)
         {
-            Core.Messages.MarkRead(Key);
-            _dividerStillUnseen = false;
+            MarkCaughtUp();
             if (_loadingHistory) return;
             if (HasNewDivider) DividerPlaced?.Invoke(arriving);
             else if (appended) MessagesAppended?.Invoke(false, arriving);
@@ -521,8 +557,22 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (Messages.Count > items.Count || !Messages.SequenceEqual(items.Take(Messages.Count)))
         {
             HistoryReplacing?.Invoke();
-            Messages.Clear();
-            foreach (var i in items) Messages.Add(i);
+            // A radio drain may deliver an older packet after a newer one. Preserve
+            // realized rows outside the change instead of tearing down the entire thread.
+            int prefix = 0, suffix = 0;
+            int shared = Math.Min(Messages.Count, items.Count);
+            while (prefix < shared && Messages[prefix] == items[prefix]) prefix++;
+            while (suffix < shared - prefix && Messages[^(suffix + 1)] == items[^(suffix + 1)]) suffix++;
+            if (prefix + suffix > 0 && Math.Max(Messages.Count, items.Count) - prefix - suffix <= 24)
+            {
+                for (int k = Messages.Count - suffix - 1; k >= prefix; k--) Messages.RemoveAt(k);
+                for (int k = prefix; k < items.Count - suffix; k++) Messages.Insert(k, items[k]);
+            }
+            else
+            {
+                Messages.Clear();
+                foreach (var i in items) Messages.Add(i);
+            }
             return true;
         }
         var appended = false;

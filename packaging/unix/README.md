@@ -1,6 +1,8 @@
-# MeshCore-XCAN 1.7 for Mac and Linux
+# MeshCore-XCAN 1.8 for Mac and Linux
 
 These community builds include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, reception map and route timeline as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.
+
+Upgrading from 1.7 uses the existing public profile. Quit the app before replacing it. Test previews keep separate profiles. In 1.8, select a message and choose **Replay** to follow its recorded arrivals. Use **Map → Coverage → Heard & Reach** to save a survey on this device or match a timestamped GPX file to your RX log.
 
 ## Mac
 

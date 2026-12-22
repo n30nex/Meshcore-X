@@ -124,6 +124,7 @@ public sealed partial class MapViewModel : ViewModelBase
     [ObservableProperty] private bool _selIsRepeater;
     private PropagationRoute? _pathForInspection;
     [ObservableProperty] private bool _selIsDiscovered;
+    [ObservableProperty] private bool _selCanOpenLocalProfile;
     [ObservableProperty] private bool _selCanMessage;
     [ObservableProperty] private bool _selCanManage;
 
@@ -162,6 +163,9 @@ public sealed partial class MapViewModel : ViewModelBase
     partial void OnZoomChanged(double value) => ViewportChanged();
     private void ViewportChanged()
     {
+        // The temporary coverage viewport can follow live fixes every two seconds.
+        // Do not enqueue disk writes or persist the last tracked location.
+        if (SurveyVisible) return;
         _viewportSaved = true;
         _persist.Trigger();
         if (IsDownloadPanelOpen) _estimate.Trigger();
@@ -315,6 +319,7 @@ public sealed partial class MapViewModel : ViewModelBase
         SelIsContact = value?.Tag is ContactRecord;
         SelIsRepeater = value?.Tag is ContactRecord { ContactType: ContactType.Repeater } or RegionalRepeater;
         SelIsDiscovered = value?.Tag is DiscoveredNodeRecord;
+        SelCanOpenLocalProfile = SelIsDiscovered || RelayKey(value) != null;
         SelCanMessage = value?.Tag is ContactRecord { ContactType: ContactType.Chat or ContactType.Room or ContactType.Sensor };
         SelCanManage = value?.Tag is ContactRecord { ContactType: ContactType.Repeater or ContactType.Room or ContactType.Sensor };
         if (value is null) return;
@@ -598,6 +603,25 @@ public sealed partial class MapViewModel : ViewModelBase
         var lookup = Core.Contacts.LookupPath();
         var paths = await Task.Run(() => MapLabTools.FromLog(Core.Db.GetRxLog(id, 256), lookup, self));
         if (Core.RadioId == id) await MapLabTools.InspectAsync(paths);
+    });
+
+    // Coverage markers carry a full local identity in the ID. Never guess a path hop from coordinates.
+    private static string? RelayKey(MapMarker? marker) =>
+        marker is { Tag: CoverageNote { Private: false }, Id: { Length: 70 } id } &&
+        id.StartsWith("relay:", StringComparison.Ordinal) && id[6..].All(Uri.IsHexDigit) ? id[6..] : null;
+
+    [RelayCommand]
+    private Task OpenDiscoveredProfile() => Guard(() =>
+    {
+        if (SelectedMarker?.Tag is DiscoveredNodeRecord node)
+            return ContactProfile.OpenAsync(ContactProfile.FromDiscovery(node));
+        if (RelayKey(SelectedMarker) is not { } key || Core.RadioId is not { } radio ||
+            _snapshot?.Radio != radio || SelectedMarker == null) return Task.CompletedTask;
+        return ContactProfile.OpenAsync(new ContactRecord
+        {
+            RadioId = radio, PublicKey = Convert.FromHexString(key), Name = SelectedMarker.Label,
+            Latitude = SelectedMarker.Latitude, Longitude = SelectedMarker.Longitude, Type = (int)ContactType.Repeater
+        });
     });
 
     [RelayCommand]

@@ -151,6 +151,31 @@ public partial class ChatsView : UserControl
         if (e.PropertyName == nameof(CartoViewModel.ShowChats)) FitMini();
     }
 
+    // Hidden controls measure a single row. Give virtualization one synchronous
+    // layout pass while the host is transparent and non-interactive. No page
+    // selection, message reads, media fetches or Carto subscriptions are needed.
+    internal void PrepareViewport(ContentControl host)
+    {
+        var thread = ThreadPane.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault();
+        if (thread == null || host.IsVisible || ChatMini.Child is not { } mini) return;
+        try
+        {
+            mini.IsVisible = false;
+            host.IsHitTestVisible = false;
+            host.Opacity = 0;
+            host.SetCurrentValue(IsVisibleProperty, true);
+            thread.PositionLatestPage();
+            host.UpdateLayout();
+        }
+        finally
+        {
+            host.SetCurrentValue(IsVisibleProperty, false);
+            host.Opacity = 1;
+            host.IsHitTestVisible = true;
+            mini.IsVisible = true;
+        }
+    }
+
     private void FitMini()
     {
         if (_vm == null || !CartoViewModel.Available) return;

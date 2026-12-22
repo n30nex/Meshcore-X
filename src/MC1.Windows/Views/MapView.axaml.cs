@@ -37,6 +37,12 @@ public partial class MapView : UserControl
         };
     }
 
+    private async void ReplayRoute(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MapViewModel vm && vm.CreateReplay() is { } replay)
+            await ShellView.ShowReplayAsync(this, replay);
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);

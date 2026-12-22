@@ -28,7 +28,7 @@ public sealed record SurveyReading(SurveyPosition Position, ActivityStation Stat
 /// <summary>Memory only. No location, signal or radio data leaves the active radio's survey.</summary>
 public sealed class SignalSurvey
 {
-    private const int Capacity = 2000;
+    public const int Capacity = 2000;
     private readonly Queue<SurveyReading> _points = new();
     private SurveyPosition? _fixed;
     private readonly Queue<(long At, SurveyPosition Position)> _fixes = new();
@@ -64,6 +64,19 @@ public sealed class SignalSurvey
         Gaps = 0;
         Radio = null;
         _points.Clear();
+    }
+
+    public void Load(string radio, IReadOnlyList<SurveyReading> readings, int gaps)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(radio);
+        if (Recording || readings.Count > Capacity || gaps < 0 ||
+            readings.Any(r => !r.Position.Valid || !r.Station.IsRepeater || !Enum.IsDefined(r.Result) ||
+                r.AtMs is < 1 or > 253402214399999 || r.Snr is { } value && !double.IsFinite(value)))
+            throw new InvalidOperationException("Invalid survey or recording in progress.");
+        Clear();
+        Radio = radio;
+        Gaps = gaps;
+        foreach (var reading in readings) _points.Enqueue(reading);
     }
 
     public void UpdateGps(SurveyPosition position, long measuredMs, double accuracyMetres)

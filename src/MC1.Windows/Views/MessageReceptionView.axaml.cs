@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using MC1.Windows.ViewModels;
@@ -8,6 +9,8 @@ namespace MC1.Windows.Views;
 
 public partial class MessageReceptionView : UserControl
 {
+    private MessageReceptionViewModel? _packet;
+
     public MessageReceptionView()
     {
         InitializeComponent();
@@ -17,7 +20,11 @@ public partial class MessageReceptionView : UserControl
         };
         DataContextChanged += (_, _) =>
         {
-            if (DataContext is not MessageReceptionViewModel vm || vm.ScrollOffset <= 0)
+            if (_packet != null) _packet.PropertyChanged -= PacketChanged;
+            _packet = DataContext as MessageReceptionViewModel;
+            if (_packet != null) _packet.PropertyChanged += PacketChanged;
+            UpdateTimeline();
+            if (_packet is not { ScrollOffset: > 0 } vm)
             {
                 DetailsScroll.ScrollToHome();
                 return;
@@ -33,9 +40,54 @@ public partial class MessageReceptionView : UserControl
         SizeChanged += (_, e) => Excerpt.IsVisible = e.NewSize.Height >= 340;
     }
 
+    private void PacketChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MessageReceptionViewModel.DisplayRows)) UpdateTimeline();
+    }
+
+    // A report progresses from local copies to resolved routes to Beacon arrivals.
+    // Rebind the same row controls instead of tearing down each button, style and
+    // binding at every step. Never retain a hidden arrival or truncate a long report.
+    private void UpdateTimeline()
+    {
+        const int idleCapacity = 24;
+        var rows = _packet?.DisplayRows ?? [];
+        var controls = TimelineRows.Children;
+        var template = (IDataTemplate)TimelineRows.Resources["ArrivalTemplate"]!;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (i == controls.Count)
+            {
+                var row = template.Build(rows[i])!;
+                row.DataContext = rows[i];
+                controls.Add(row);
+            }
+            else
+            {
+                controls[i].DataContext = rows[i];
+                controls[i].IsVisible = true;
+            }
+        }
+        while (controls.Count > Math.Max(rows.Count, idleCapacity)) controls.RemoveAt(controls.Count - 1);
+        for (var i = rows.Count; i < controls.Count; i++)
+        {
+            controls[i].IsVisible = false;
+            controls[i].DataContext = null;
+        }
+    }
+
+    private async void OpenReplay(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MessageReceptionViewModel vm)
+            await ShellView.ShowReplayAsync(this, vm.CreateReplay());
+    }
+
     private void OnArrivalClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: ReceptionRow row, Parent: StackPanel entry }) return;
+        if (sender is not Button { DataContext: ReceptionRow row, Parent: StackPanel entry } || _packet == null) return;
+        // Keyboard, pointer and accessibility activation all raise Click. Resolve
+        // the current command here instead of rebinding every pooled row.
+        _packet.FocusArrivalCommand.Execute(row);
         // Reveal the opened route, keeping the selected row visible for a long path.
         Dispatcher.UIThread.Post(() =>
         {

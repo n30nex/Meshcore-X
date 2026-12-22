@@ -18,9 +18,19 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         DetachedFromVisualTree += (_, _) => _dismissCarto?.Invoke();
+        // A prepared viewport can already have all its rows. Resume deferred
+        // media and refresh timestamps on real navigation only.
+        ChatsHost.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ChatsHost.IsVisible && DataContext is MainWindowViewModel { IsChatsShown: true })
+                ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.RefreshVisibleTimes(prepareMedia: true);
+        };
         if (mobile) ConfigurePhone();
         else
         {
+            AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+            AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+            AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
             Loaded += (_, _) => QueueChats();
             DataContextChanged += (_, _) => QueueChats();
         }
@@ -59,7 +69,8 @@ public partial class ShellView : UserControl
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {
-            VersionTag.IsVisible = e.NewSize.Width >= 900;
+            HeaderPins.IsVisible = !mobile && e.NewSize.Width >= 1220;
+            VersionTag.IsVisible = e.NewSize.Width >= 960;
             SearchHint.IsVisible = e.NewSize.Width >= 800;
             HeaderBattery.IsVisible = e.NewSize.Width >= 840;
             FullName.IsVisible = e.NewSize.Width >= 640;
@@ -82,7 +93,11 @@ public partial class ShellView : UserControl
         {
             if (e.Property != IsVisibleProperty) return;
             if (ConnectionLayer.IsVisible) ClosePanel.Focus();
-            else if (ConnectionButton.IsEffectivelyVisible) ConnectionButton.Focus();
+            else
+            {
+                if (ConnectionButton.IsEffectivelyVisible) ConnectionButton.Focus();
+                if (!mobile) QueueChats();
+            }
         };
         AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -92,8 +107,10 @@ public partial class ShellView : UserControl
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         SearchLayer.PropertyChanged += (_, e) =>
         {
-            if (e.Property != IsVisibleProperty || !SearchLayer.IsVisible) return;
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Query.IsEffectivelyVisible) Query.Focus(); });
+            if (e.Property != IsVisibleProperty) return;
+            if (SearchLayer.IsVisible)
+                Dispatcher.UIThread.Post(() => { if (Query.IsEffectivelyVisible) Query.Focus(); });
+            else if (!mobile) QueueChats();
         };
     }
 
@@ -101,19 +118,19 @@ public partial class ShellView : UserControl
     // Prepare that same view while idle, without opening a chat or marking it read.
     private void QueueChats()
     {
-        if (!IsLoaded || DataContext is not MainWindowViewModel main ||
+        if (!IsLoaded || DataContext is not MainWindowViewModel main || main.CurrentPage != main.Home ||
             TopLevel.GetTopLevel(this) is not Window window || main.ChatsPage != null) return;
         if (window.Content is Panel root && root.Children.OfType<Controls.StartupSplash>().FirstOrDefault() is { } splash)
             splash.Finished += Queue;
         else Queue();
 
-        // Leave the first Home render free of list construction. If the user
-        // opens Chats immediately the regular navigation path wins instead.
+        // Let the list receive channels as they sync, even if it starts empty.
+        // If a startup overlay blocks this idle pass, its close requeues it.
+        // Opening Chats immediately still wins over any queued preparation.
         void Queue() => DispatcherTimer.RunOnce(() =>
         {
             if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || window.WindowState == WindowState.Minimized ||
-                main.CurrentPage != main.Home || main.ChatsPage != null ||
-                main.Chats.ListRows.Count == 0 || main.ConnectionOpen || main.Search.IsOpen) return;
+                main.CurrentPage != main.Home || main.ChatsPage != null || main.ConnectionOpen || main.Search.IsOpen) return;
             main.ChatsPage = main.Chats;
             ChatsHost.ApplyTemplate();
             ChatsHost.Presenter?.UpdateChild();
@@ -123,15 +140,36 @@ public partial class ShellView : UserControl
                 list.Arrange(new Rect(size));
                 // The normal focus request from a restored thread occurs while
                 // the host is hidden. Repeat it once on the first actual visit.
-                if (main.Chats.Active != null && !ChatsHost.IsVisible)
+                if (main.Chats.Active is { } active && !ChatsHost.IsVisible)
+                {
                     ChatsHost.PropertyChanged += OnFirstShow;
+                    // Yield between preparing the shell and its one viewport.
+                    // Input, notification navigation and overlays take priority.
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || main.CurrentPage != main.Home ||
+                            main.Chats.Active != active || ChatsHost.IsVisible || ChatsHost.Presenter?.Child != list ||
+                            window.WindowState == WindowState.Minimized || main.ConnectionOpen || main.Search.IsOpen || main.Carto.Expanded)
+                            return;
+                        list.PrepareViewport(ChatsHost);
+                    }, DispatcherPriority.ApplicationIdle);
+                }
             }
         }, TimeSpan.FromMilliseconds(150), DispatcherPriority.ApplicationIdle);
 
         void OnFirstShow(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible) return;
+            if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible || !main.IsChatsShown) return;
             ChatsHost.PropertyChanged -= OnFirstShow;
+            // Finish navigation (including an unread divider or search target)
+            // before the first layout can realize an intermediate viewport.
+            var active = main.Chats.Active;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ChatsHost.IsEffectivelyVisible && DataContext == main && main.Chats.Active == active &&
+                    !main.Search.IsOpen && !main.ConnectionOpen)
+                    ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.PositionLatestPage();
+            }, DispatcherPriority.Send);
             Dispatcher.UIThread.Post(() =>
             {
                 if (ChatsHost.IsEffectivelyVisible && DataContext == main && !main.Search.IsOpen && !main.ConnectionOpen)

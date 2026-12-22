@@ -98,7 +98,7 @@ public sealed partial class MapViewModel
         return $"{displayed:N0} mapped relays · {Describe(report.Packets)}";
     }
 
-    // Survey points never enter Settings, RX storage, diagnostics, Beacon or radio commands.
+    // Recording stays in memory. Save is a separate, explicit local action.
     private readonly SignalSurvey _survey = new();
     private readonly DispatcherTimer _surveyTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private volatile RepeaterIndex? _surveyIndex;
@@ -106,6 +106,13 @@ public sealed partial class MapViewModel
     private ISurveyGps? _gps;
     private int _indexGeneration;
     private bool _surveyDirty;
+    private int _surveySession;
+    [ObservableProperty] private bool _followSurvey = true;
+    [ObservableProperty] private bool _colourBySignal = true;
+    partial void OnColourBySignalChanged(bool value)
+    {
+        if (SurveyVisible) ComposeSurvey();
+    }
     private bool _surveyDisposed;
     [ObservableProperty] private bool _surveyRecording;
     [ObservableProperty] private string _surveyCoordinates = "";
@@ -113,7 +120,10 @@ public sealed partial class MapViewModel
     [ObservableProperty] private string _surveyStatus = "";
     [ObservableProperty] private string _surveySummary = "";
     [ObservableProperty] private string _surveyLegend = "";
-    public bool HasSurveyGps => SurveyLocation.Phone != null;
+    public bool HasSurveyGps => SurveyLocation.Provider != null;
+    public string TrackingLabel => OperatingSystem.IsAndroid() ? "Track with phone GPS" : "Track with Windows location";
+    public string TrackingHint => OperatingSystem.IsAndroid()
+        ? "Keep XCAN in front while moving." : "Only fresh positions within 75 m accuracy.";
 
     private void InitializeSurvey()
     {
@@ -162,10 +172,13 @@ public sealed partial class MapViewModel
     private bool CheckSurveyConnection()
     {
         if (_surveyDisposed) return false;
+        if (_historyRadio != null && _historyRadio != Core.RadioId) ResetHistory();
         if (_survey.Radio != null && _survey.Radio != Core.RadioId)
         {
             StopRecording("");
             _survey.Clear();
+            UnsavedSurvey = false;
+            _surveyDirty = false;
             SurveyCoordinates = "";
             if (_active && SurveyVisible) ComposeSurvey();
         }
@@ -197,7 +210,7 @@ public sealed partial class MapViewModel
     {
         if (AppHost.GetPcLocation is not { } locate) return;
         var position = await locate();
-        if (SurveyRecording || _surveyDisposed) return;
+        if (SurveyRecording || _surveyDisposed || SurveyBusy) return;
         if (position is { } point) SurveyCoordinates = new SurveyPosition(point.Lat, point.Lon).ToString();
         else SurveyStatus = "Location unavailable. Enter a stationary position.";
     }
@@ -205,7 +218,7 @@ public sealed partial class MapViewModel
     [RelayCommand]
     private async Task StartSurvey()
     {
-        if (SurveyRecording || _surveyDisposed) return;
+        if (SurveyRecording || _surveyDisposed || SurveyBusy || Core.Messages.ScreenLocked) return;
         if (!Core.IsReady || Core.RadioId is not { } radio)
         {
             SurveyStatus = "Connect a companion radio first.";
@@ -216,6 +229,13 @@ public sealed partial class MapViewModel
         {
             SurveyStatus = "Enter latitude, longitude or choose the map centre.";
             return;
+        }
+        HistoryOpen = false;
+        if (_loadedSession != null && !UnsavedSurvey)
+        {
+            _survey.Clear();
+            _loadedSession = null;
+            SelectedMarker = null;
         }
         _survey.Start(radio, stationary, Time.Now());
 
@@ -228,20 +248,35 @@ public sealed partial class MapViewModel
         _surveyTimer.Start();
         if (UseSurveyGps)
         {
-            _gps = SurveyLocation.Phone;
+            _gps = SurveyLocation.Provider;
             if (_gps == null) { StopRecording("GPS unavailable."); return; }
             SurveyStatus = "Waiting for a fresh GPS fix…";
-            _gps.Start((point, at, accuracy) => Ui(() => _survey.UpdateGps(point, at, accuracy)),
-                error => Ui(() => StopRecording(error, true)));
+            var session = ++_surveySession;
+            _gps.Start((point, at, accuracy) => Ui(() =>
+            {
+                if (session != _surveySession || !SurveyRecording) return;
+                _survey.UpdateGps(point, at, accuracy);
+                if (_active && SurveyVisible && !Core.Messages.ScreenLocked && FollowSurvey &&
+                    _survey.PositionAt(at) is { } tracked && tracked == point)
+                {
+                    CenterLatitude = point.Latitude;
+                    CenterLongitude = point.Longitude;
+                    if (Zoom < 11) Zoom = 14;
+                }
+            }), error => Ui(() =>
+            {
+                if (session == _surveySession && SurveyRecording) StopRecording(error, true);
+            }));
         }
         else SurveyStatus = $"Recording · fixed at {stationary}";
-        _surveyDirty = true;
+        if (SurveyVisible && _active) ComposeSurvey();
     }
 
     [RelayCommand] private void StopSurvey() => StopRecording("Recording stopped.");
     private void StopRecording(string status, bool interrupted = false)
     {
         ++_indexGeneration;
+        ++_surveySession;
         _surveyTimer.Stop();
         _indexDirty = false;
         _gps?.Stop();
@@ -249,6 +284,7 @@ public sealed partial class MapViewModel
         Core.RxLog.EntryAdded -= SurveyReception;
         Core.RepeaterProbeCompleted -= SurveyProbe;
         _survey.Stop(interrupted);
+        if (_surveyDirty && _survey.Points.Count > 0) UnsavedSurvey = true;
         _surveyIndex = null;
         SurveyRecording = false;
         SurveyStatus = status;
@@ -258,8 +294,11 @@ public sealed partial class MapViewModel
     [RelayCommand]
     private void ClearSurvey()
     {
-        if (SurveyRecording) return;
+        if (SurveyRecording || SurveyBusy) return;
         _survey.Clear();
+        _surveyDirty = false;
+        _loadedSession = null;
+        UnsavedSurvey = false;
         SurveyStatus = SurveyCoordinates = "";
         SelectedMarker = null;
         ComposeSurvey();
@@ -293,6 +332,7 @@ public sealed partial class MapViewModel
 
     private void ComposeSurvey()
     {
+        if (_surveyDirty && _survey.Points.Count > 0) UnsavedSurvey = true;
         _surveyDirty = false;
         var selected = SelectedMarker?.Id;
         var markers = new List<MapMarker>();
@@ -301,7 +341,9 @@ public sealed partial class MapViewModel
             $"{points.Count(p => p.Result == SurveyResult.Reach)} reach · " +
             $"{points.Count(p => p.Result == SurveyResult.NoReply)} no reply" +
             (_survey.Gaps == 0 ? "" : $" · {_survey.Gaps} gaps");
-        SurveyLegend = "H  Heard here   ·   R  Reached   ·   ?  No reply";
+        SurveyLegend = ColourBySignal
+            ? "SNR · green ≥ 0 dB · blue ≥ −8 dB · amber below −8 dB · grey unknown"
+            : "H  Heard here   ·   R  Reached   ·   ?  No reply";
         foreach (var group in points.Where(p => SurveyFilter <= 0 || (int)p.Result == SurveyFilter - 1)
                      .GroupBy(p => (Lat: Math.Round(p.Position.Latitude, 4), Lon: Math.Round(p.Position.Longitude, 4))))
         {
@@ -309,14 +351,19 @@ public sealed partial class MapViewModel
             var (badge, color) = group.Any(p => p.Result == SurveyResult.Reach) ? ("R", "#17814A") :
                 group.Any(p => p.Result == SurveyResult.Heard) ? ("H", "#006EA4") : ("?", "#A15F10");
             // The label and badge must refer to the same station, even at a fixed test point.
-            var label = group.Last(p => p.Result == (badge == "R" ? SurveyResult.Reach :
-                badge == "H" ? SurveyResult.Heard : SurveyResult.NoReply)).Station.Name;
+            var reading = group.Last(p => p.Result == (badge == "R" ? SurveyResult.Reach :
+                badge == "H" ? SurveyResult.Heard : SurveyResult.NoReply));
+            if (ColourBySignal) color = reading.Snr switch
+            {
+                >= 0 => "#17814A", >= -8 => "#006EA4", null => "#657381", _ => "#A15F10"
+            };
+            var label = reading.Station.Name;
             var rows = group.Reverse().DistinctBy(p => (p.Station.Key, p.Result)).Take(6);
             markers.Add(new MapMarker
             {
                 Id = $"survey:{group.Key.Lat},{group.Key.Lon}",
                 Latitude = latest.Position.Latitude, Longitude = latest.Position.Longitude,
-                Kind = MapMarkerKind.Hop, Label = label, Badge = badge, Color = color,
+                Kind = MapMarkerKind.Sample, Label = label, Badge = badge, Color = color,
                 Tag = new CoverageNote($"Survey · {group.Count()} readings", string.Join("\n", rows.Select(p =>
                     $"{Time.FromMs(p.AtMs).LocalDateTime:HH:mm:ss} · {p.Station.Name} · {SurveyFilters[(int)p.Result + 1]}" +
                     (p.Snr.HasValue ? $" {p.Snr:0.#} dB" : ""))), true)

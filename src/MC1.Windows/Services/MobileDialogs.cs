@@ -56,8 +56,8 @@ internal sealed class MobileDialogs : Grid, IDialogService
         var layer = new Border { Background = new SolidColorBrush(Color.Parse("#96040B15")) };
         var card = new Border
         {
-            CornerRadius = new CornerRadius(sheet ? 22 : 0), MaxWidth = sheet ? 450 : 760,
-            Margin = new Thickness(sheet ? 12 : 0), VerticalAlignment = sheet ? VerticalAlignment.Center : VerticalAlignment.Stretch,
+            CornerRadius = sheet ? new CornerRadius(24, 24, 0, 0) : new CornerRadius(0), MaxWidth = sheet ? 520 : 760,
+            Margin = new Thickness(0), VerticalAlignment = sheet ? VerticalAlignment.Bottom : VerticalAlignment.Stretch,
         };
         if (model is NodeManagementViewModel node) title = L.F("Manage {0}", node.Admin.TypeText);
         var background = model is NodeManagementViewModel or LoginViewModel ? "Glass.Sky" : "App.Surface";

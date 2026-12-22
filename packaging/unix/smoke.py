@@ -1,13 +1,14 @@
 """Exercise the actual packages on disposable CI hosts without a radio or pairing."""
 import json
 import os
+import platform
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
 
-from package import NAME, DIST, run, sha
+from package import NAME, PACKAGE, DIST, run, sha
 
 if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("Run on a fresh Actions runner only.")
@@ -25,11 +26,14 @@ if mac:
     run("codesign", "--verify", "--deep", "--strict", "--verbose", app)
     exe = app / "Contents/MacOS" / NAME
     helper = [exe.with_name("xcan-ble")]
+    target = "arm64" if rid == "osx-arm64" else "x86_64"
+    for binary in (exe, *helper, *exe.parent.glob("*.dylib")):
+        run("xcrun", "lipo", binary, "-verify_arch", target)
 else:
     run("tar", "xzf", DIST / f"{NAME}-{rid}.tar.gz", "-C", work)
     run("dpkg-deb", "-x", DIST / f"{NAME}-{rid}.deb", work / "deb")
     payload = work / NAME
-    run("diff", "-r", payload, work / "deb/opt/meshcore-xcan")
+    run("diff", "-r", payload, work / "deb/opt" / PACKAGE)
     exe = payload / NAME
     helper = ["/usr/bin/python3", "-I", "-B", payload / "ble.py"]
     run("/usr/bin/python3", "-I", "-c", "from bleak import BleakClient, BleakScanner")
@@ -38,6 +42,13 @@ assert os.environ["GITHUB_SHA"] in (payload / "BUILD.txt").read_text()
 for line in (payload / "SHA256SUMS.txt").read_text().splitlines():
     expected, filename = line.split("  ", 1)
     assert sha(payload / filename) == expected, filename
+
+if sys.argv[2:] == ["--from-intel"]:
+    # Only the extra build on the Intel host stops here. The native jobs launch as usual.
+    assert mac and platform.machine() == "x86_64" and rid == "osx-arm64"
+    assert "Built for Apple silicon on an Intel Mac" in (payload / "BUILD.txt").read_text()
+    print("Verified the arm64 ZIP, binaries, checksums and code signature on Intel. No arm64 launch.")
+    sys.exit(0)
 
 # Invalid ID must fail before any Bluetooth API or permissions request.
 probe = subprocess.run([*helper, "connect", "not-a-radio"], input=b"", capture_output=True, timeout=10)

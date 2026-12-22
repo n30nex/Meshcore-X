@@ -48,6 +48,23 @@ internal static partial class PerformanceChecks
         CheckHashtagChat(app, radio);
         var first = chat.Messages[0];
         var last = chat.Messages[^1];
+        Check(!chat.Messages.Any(m => m.HasParsedBody), "Opening a channel leaves unbound message bodies unparsed");
+        var tokens = last.Tokens;
+        Check(chat.Messages.Count(m => m.HasParsedBody) == 1 && last.Body == last.Text,
+            "Inspecting one message parses only that message");
+        var quote = MessageItemViewModel.From(new MessageRecord
+        {
+            Id = "quoted", RadioId = radio, ChannelIndex = slot, Text = "@[Alice]\n>Report\nSee https://example.com/path"
+        }, chat);
+        Check(!quote.HasParsedBody && quote.QuoteName == "Alice" && quote.QuoteText == "Report" &&
+            quote.Body == "See https://example.com/path" && quote.FirstUrl == "https://example.com/path" &&
+            !quote.HasMap, "On-demand parsing preserves quotes and links");
+        var edited = MessageItemViewModel.From(new MessageRecord
+        {
+            Id = quote.Id, RadioId = radio, ChannelIndex = slot, Text = "Edited"
+        }, chat, quote);
+        Check(!edited.HasParsedBody && edited.Body == "Edited" && !edited.HasQuote && edited.FirstUrl == null,
+            "Replacing a message cannot reuse old parsed content");
         int changes = 0;
         foreach (var bubble in chat.Messages)
         {
@@ -56,6 +73,8 @@ internal static partial class PerformanceChecks
         }
         Measure("Reload 200 chat bubbles", chat.LoadMessages);
         Check(changes == 0, $"Unchanged bubbles emitted {changes} notifications");
+        Check(chat.Messages.Count(m => m.HasParsedBody) == 1 && ReferenceEquals(chat.Messages[^1].Tokens, tokens),
+            "Reloads reuse formatted content and skip unseen rows");
         Measure("Match 800 receptions to 200 messages", () =>
         {
             var index = db.GetBeaconChatIndex(radio, slot, messages);

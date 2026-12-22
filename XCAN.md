@@ -1,8 +1,27 @@
-# MeshCore-XCAN 1.7
+# MeshCore-XCAN 1.8
 
 **Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64 · Android**
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.8
+
+- **Home and Discover** show activity since your last visit, local mesh health and regional stations, channels and services. Arrange Home cards and pin the tools you use most.
+- **Packet replay** follows a message through the reception map and timeline. Scrub, change speed or pause at an arrival. Switching between chats restores your place and the selected packet.
+- **Node profiles** bring together contact and relay details, signal history and direct reception filters. Save surveys locally in Heard & Reach or match a timestamped GPX track on desktop.
+- **Notifications and setup** add priority alert controls, a quick tour and an optional daily release check. The app opens release notes and leaves installation to you.
+- **Chat performance** improves when moving between short and busy conversations. The timeline can appear before station coordinates finish loading. Scrolling back through earlier messages keeps new arrivals unread until you catch up.
+
+## Find the new controls
+
+- On Home, use the sliders next to Connect to move, hide or restore cards. **While you were away** appears when there is activity to catch up on. It summarizes unread chats, newly discovered nodes and returning repeaters since you left.
+- **Mesh health** compares local traffic with the prior hour and shows your reception quality. Beacon counts reflect available reports. Select **Discover** to browse regional channels, repeaters and services. Channel activity requires matching public or hashtag captures. A suggested channel does not prove it is active.
+- Select a message in Public or a hashtag channel, then **Reception → Replay**. Play, pause, scrub, change speed and switch to full screen. Arrival times are recorded. Travel between hops is animated using estimated timing. Missing locations stay unplaced. Use Back or Escape to return to the thread.
+- Select a message time to expand or collapse just that message’s signal details. Click a map marker, contact or resolved packet hop for a **node profile**. Explore the **Signal history** chart with touch, mouse or arrow keys. Switch between SNR and RSSI, adjust the time range or filter for direct reception. A relayed signal measures the last hop.
+- **Map → Coverage → Heard & Reach** can plot a stationary survey, record foreground GPS observations on Windows or Android with permission, or match a timestamped GPX track to RX logs on desktop. Save only when you want local history. Saved surveys include location, observation times and signal data. Review or delete them on the same device. Each radio can keep up to 20 surveys with up to 2,000 points each.
+- In **Settings → Notifications**, choose alerts for mentions, favourites, watched repeaters and coverage changes. Coverage changes compare successive windows of five signals, with a six-decibel threshold and a fifteen-minute cooldown. Quiet hours still apply.
+- In **Settings → Workspace**, choose Compact or Comfortable spacing and pin tools. Look for the shortcuts in the wide desktop header, the radio menu or More on Android.
+- **Settings → About** has a quick tour, release notes and an optional daily GitHub check when the app opens. It never downloads or installs an update automatically. The check sends no radio or location data.
 
 ## What's new in 1.7
 
@@ -17,9 +36,15 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 Choose **Home → Repeater watch**. Passive monitoring uses the RX log. To check both directions, choose a two-way test and confirm one or three direct traces. This sends test traffic. Leave at least 15 seconds between probes. Stop cancels remaining tests. An unanswered trace may reflect interference or a busy repeater.
 
-Choose **Map → Coverage → Heard & Reach**. Enter a fixed position or choose the map centre while stationary. Start recording to mark your reception locations. On Android, you can choose precise foreground GPS instead. For a return measurement, run the two-way test on Home during a survey. A confirmed reply marks Reach. A timeout is recorded separately from an interruption. Restart recording after a disconnect.
+Choose **Map → Coverage → Heard & Reach**. Enter a fixed position or choose the map centre while stationary. For a walk or drive, enable phone GPS on Android or Windows location on a supported PC before starting. XCAN accepts fresh fixes with an accuracy of 75 m or better. Android GPS stops when you leave the app. Restart recording after a disconnect.
 
-Survey samples stay in memory on this device and are excluded from backups. Clear them when finished. XCAN uses the survey position locally. A map provider can still see which tiles you view. Phone GPS stops when you leave the app. The stationary option works without phone location access.
+**Match GPX** works on every platform. Choose a timestamped GPX track covering up to three days. XCAN matches the most recent position at or before each known repeater reception in this radio’s RX log, within 15 seconds. Track times must include a time zone. Only matched samples appear on the map. Gaps can mean missing positions or ambiguous relays. For a return measurement while recording, confirm a two-way test from **Home → Repeater watch**. Reach means a confirmed reply. A timeout is recorded separately from an interruption.
+
+Recording keeps the last 2,000 readings in memory. Choose **Save survey locally** after stopping to store the sampled locations, times, signal levels and repeater details on this device. Each radio can have up to 20 saved surveys. Use **History** to show or delete one. **Clear** only clears the current map readings. Surveys are excluded from XCAN radio backups. Map providers can see which tiles you view.
+
+### Replay a packet
+
+Open **Reception** from a channel message and select **Replay**. Choose a Beacon route or a single arrival first to limit playback to that path. Drag the timeline to pause and scrub. Tap the speed to cycle through 1×, 2×, 4× and 0.5×. Times come from recorded arrivals. Hop animation timing is illustrative. Unknown positions remain gaps. Back returns to the message.
 
 ### Optional radio features
 
@@ -59,7 +84,7 @@ On **Android**, follow the [Android setup guide](src/MC1.Android/README.md) for 
 
 On **Mac and Linux**, follow the [installation guide](packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/1.7). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/tag/1.8). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.
@@ -160,6 +185,7 @@ After a power cycle the T1000-E may start behind. Let XCAN reconnect and verify 
 - Opening the picker requests [the Canadian directory](https://live.meshcore.ca/api/v1/iatas). The public Beacon API is `https://live.meshcore.ca/api/v1/`. An open Public or standard hashtag chat checks the regional packet index periodically when relevant local receptions exist. Manual refresh fetches a fresh sample.
 - A hashtag channel must use the standard key derived from its name. XCAN excludes channels with custom keys even when their names start with `#`. Beacon matching does not send the channel name.
 - Contact or repeater lookups use a public key. Packet requests use IDs already published by Beacon. These features never upload your message text, RX database, contact list or channel secrets. Private channels and direct messages are excluded from Beacon matching.
+- When enabled, the daily update check requests the latest public release from GitHub. GitHub receives the network request, including your IP address. The check sends no radio, message or survey data. You can disable it in **Settings → About**.
 - **Suggest by IP** sends a request to [ipwho.is](https://ipwhois.io/privacy) only when you press it. The provider sees your public IP. XCAN compares the approximate location with available Canadian region centres locally. A VPN or mobile connection can make the suggestion inaccurate. No region is applied without your confirmation. The IP and estimated coordinates are not saved by XCAN.
 - Map tiles may be requested for the displayed area. **Check terrain** sends sampled coordinates along the selected link to Open-Meteo. Other optional services, such as link previews, are separate from Beacon.
 - On Windows, local history is in `%APPDATA%\MeshCore-XCAN`. WebView data uses `%LOCALAPPDATA%\MeshCore-XCAN`. The download contains no user data. To return to a previous client, disconnect and exit XCAN, then reconnect the radio in that client.

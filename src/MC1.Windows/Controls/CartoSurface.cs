@@ -465,30 +465,36 @@ public sealed class CartoSurface : Control
             // Reproject active hops so trails stay attached to their stations during a drag.
             var a = Project(from);
             var b = Project(to);
-            using var fade = context.PushOpacity(Math.Clamp((1.91 - t) * 2.3, 0, 1));
-            double fraction = Math.Min(1, t), tail = Math.Max(0, t - .84);
-            var tip = Arc(a, b, fraction);
-            if (a != b && tail < fraction)
+            DrawTrail(context, a, b, t);
+        }
+    }
+
+    // Replay uses the live Carto renderer with a recorded playhead, never the live feed.
+    internal static void DrawTrail(DrawingContext context, Point a, Point b, double t)
+    {
+        using var fade = context.PushOpacity(Math.Clamp((1.91 - t) * 2.3, 0, 1));
+        double fraction = Math.Min(1, t), tail = Math.Max(0, t - .84);
+        var tip = Arc(a, b, fraction);
+        if (a != b && tail < fraction)
+        {
+            var previous = Arc(a, b, tail);
+            for (int i = 0; i < Ribbon.Length; i++)
             {
-                var previous = Arc(a, b, tail);
-                for (int i = 0; i < Ribbon.Length; i++)
-                {
-                    var next = Arc(a, b, tail + (fraction - tail) * (i + 1) / Ribbon.Length);
-                    context.DrawLine(Halo, previous, next);
-                    context.DrawLine(Ribbon[i], previous, next);
-                    previous = next;
-                }
+                var next = Arc(a, b, tail + (fraction - tail) * (i + 1) / Ribbon.Length);
+                context.DrawLine(Halo, previous, next);
+                context.DrawLine(Ribbon[i], previous, next);
+                previous = next;
             }
-            context.DrawEllipse(Glow, null, tip, 8, 8);
-            context.DrawEllipse(Amber, null, tip, 4, 4);
-            context.DrawEllipse(Head, null, tip, 2.2, 2.2);
-            var wave = a == b ? t / 1.5 : t < .7 ? t / .7 : (t - 1) / .55;
-            if (wave is >= 0 and <= 1)
-            {
-                using var alpha = context.PushOpacity(1 - wave);
-                var radius = 4 + 19 * wave;
-                context.DrawEllipse(null, Pulse, t < .7 ? a : b, radius, radius);
-            }
+        }
+        context.DrawEllipse(Glow, null, tip, 8, 8);
+        context.DrawEllipse(Amber, null, tip, 4, 4);
+        context.DrawEllipse(Head, null, tip, 2.2, 2.2);
+        var wave = a == b ? t / 1.5 : t < .7 ? t / .7 : (t - 1) / .55;
+        if (wave is >= 0 and <= 1)
+        {
+            using var alpha = context.PushOpacity(1 - wave);
+            var radius = 4 + 19 * wave;
+            context.DrawEllipse(null, Pulse, t < .7 ? a : b, radius, radius);
         }
     }
 }

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="using:MC1.Windows.Localization"
              xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:data="using:MC1.Core.Data"
              xmlns:svc="using:MC1.Windows.Services"
              xmlns:ctl="using:MC1.Windows.Controls"
              xmlns:conv="using:MC1.Windows.Converters"
@@ -16,6 +17,17 @@
     <Style Selector="Button.link">
       <Setter Property="MinHeight" Value="38"/>
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+    </Style>
+    <!-- Fluent overlays its auto-hiding scroll bar. Keep its full hit area clear
+         even when opening History or changing the survey status adds rows. -->
+    <Style Selector="StackPanel.surveyTools">
+      <Setter Property="Margin" Value="0,0,16,0"/>
+    </Style>
+    <Style Selector="StackPanel.surveyTools Button.link">
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinWidth" Value="48"/>
+      <Setter Property="Padding" Value="6,0"/>
     </Style>
     <Style Selector="Button.mapPreset">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -152,7 +164,7 @@
     <Border Grid.Row="1" x:Name="ToolCard" Classes="glassChrome" Padding="11" Width="342" CornerRadius="30"
             Margin="0,6,0,0" IsVisible="{Binding #ShowTools.IsChecked}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="8" Classes.surveyTools="{Binding SurveyVisible}">
         <Button Classes="link" IsVisible="{Binding ShowReturnToChat}" Command="{Binding ReturnToChatCommand}" MinHeight="38">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}" />
@@ -244,9 +256,11 @@
           <TextBlock Classes="caption" Text="{Binding SurveySummary}" TextWrapping="Wrap"/>
           <ComboBox ItemsSource="{Binding SurveyFilters}" SelectedIndex="{Binding SurveyFilter, Mode=TwoWay}"
                     AutomationProperties.Name="Survey results" HorizontalAlignment="Stretch"/>
+          <CheckBox Content="Colour by signal" IsChecked="{Binding ColourBySignal}"/>
           <TextBlock Classes="caption" Text="{Binding SurveyLegend}" TextWrapping="Wrap"/>
-          <StackPanel Spacing="5" IsVisible="{Binding !SurveyRecording}">
-            <CheckBox Content="Use phone GPS" IsChecked="{Binding UseSurveyGps}" IsVisible="{Binding HasSurveyGps}"/>
+          <StackPanel Spacing="5" IsVisible="{Binding !SurveyRecording}" IsEnabled="{Binding !SurveyBusy}">
+            <CheckBox Content="{Binding TrackingLabel}" IsChecked="{Binding UseSurveyGps}" IsVisible="{Binding HasSurveyGps}"/>
+            <TextBlock Classes="caption" IsVisible="{Binding UseSurveyGps}" TextWrapping="Wrap" Text="{Binding TrackingHint}"/>
             <StackPanel Spacing="5" IsVisible="{Binding !UseSurveyGps}">
               <TextBlock Classes="caption" Text="Stationary position" />
               <TextBox Text="{Binding SurveyCoordinates, Mode=TwoWay}" Watermark="Latitude, longitude" MinHeight="44"
@@ -257,15 +271,39 @@
               </Grid>
             </StackPanel>
           </StackPanel>
+          <CheckBox Content="Follow my position" IsVisible="{Binding UseSurveyGps}" IsChecked="{Binding FollowSurvey}"/>
           <TextBlock Classes="caption" Text="{Binding SurveyStatus}" TextWrapping="Wrap"
                      IsVisible="{Binding SurveyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsEnabled="{Binding !SurveyBusy}">
             <Button Classes="mapTool" Content="Start recording" Command="{Binding StartSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
             <Button Classes="mapTool selected" Content="Stop recording" Command="{Binding StopSurveyCommand}" IsVisible="{Binding SurveyRecording}"/>
             <Button Grid.Column="1" Classes="link" Content="Clear" Command="{Binding ClearSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
           </Grid>
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="Listening only. For Reach, run a two-way test in Home → Repeater watch."/>
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="Last 2,000 readings in memory only. Recording stops on disconnect."/>
+          <StackPanel Spacing="4" IsVisible="{Binding !SurveyRecording}" IsEnabled="{Binding !SurveyBusy}">
+            <Button Classes="mapTool selected" Content="Save survey locally" IsVisible="{Binding UnsavedSurvey}"
+                    Command="{Binding SaveSurveyCommand}"/>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+              <Button Classes="mapTool" Content="History" Classes.selected="{Binding HistoryOpen}" Command="{Binding ToggleHistoryCommand}"/>
+              <Button Grid.Column="1" Classes="mapTool" Content="Match GPX" Command="{Binding ImportTrackCommand}"
+                      ToolTip.Tip="Match a timestamped GPX track to this radio’s RX log"/>
+            </Grid>
+            <StackPanel Spacing="4" IsVisible="{Binding HistoryOpen}">
+              <ComboBox ItemsSource="{Binding SavedSurveys}" SelectedItem="{Binding ChosenSurvey, Mode=TwoWay}"
+                        IsVisible="{Binding HasSavedSurvey}" HorizontalAlignment="Stretch" AutomationProperties.Name="Saved surveys">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="data:CoverageSession">
+                    <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="4" IsVisible="{Binding HasSavedSurvey}">
+                <Button Classes="mapTool" Content="Show" Command="{Binding OpenSurveyCommand}"/>
+                <Button Grid.Column="1" Classes="link" Content="Delete" Command="{Binding RemoveSurveyCommand}"/>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="Last 2,000 readings. Save to keep them. Recording stops on disconnect."/>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="For Reach, run a two-way test in Home → Repeater watch."/>
         </StackPanel>
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding HeatVisible}">
           <TextBlock Classes="caption" Text="Less active"/>
@@ -291,7 +329,7 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-            <Button Classes="mapTool" Command="{Binding ReplayRouteCommand}" ToolTip.Tip="Replay this path">
+            <Button Classes="mapTool" Click="ReplayRoute" ToolTip.Tip="Replay this path">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource Icon.XcanReplay}" />
                 <TextBlock Text="Replay" />
@@ -488,7 +526,8 @@
         <TextBlock Text="{Binding SelDetail}" Classes="caption" TextWrapping="Wrap" />
         <WrapPanel>
           <Button Classes="accent" Content="{l:T 'Message'}" Margin="0,4,6,0" Command="{Binding MessageSelectedCommand}" IsVisible="{Binding SelCanMessage}" />
-          <Button Content="{l:T 'Contact'}" Margin="0,4,6,0" Command="{Binding ShowSelectedContactCommand}" IsVisible="{Binding SelIsContact}" />
+          <Button Content="Node profile" Margin="0,4,6,0" Command="{Binding ShowSelectedContactCommand}" IsVisible="{Binding SelIsContact}" />
+          <Button Content="Node profile" Margin="0,4,6,0" Command="{Binding OpenDiscoveredProfileCommand}" IsVisible="{Binding SelCanOpenLocalProfile}" />
           <Button Content="Beacon profile" Margin="0,4,6,0" Command="{Binding RepeaterInfoCommand}" IsVisible="{Binding SelIsRepeater}" />
           <Button Content="{l:T 'Add to radio'}" Margin="0,4,6,0" Command="{Binding AddSelectedCommand}" IsVisible="{Binding SelIsDiscovered}" />
           <Button Classes="link" Margin="0,4,0,0" Command="{Binding ToggleSelectionToolsCommand}">

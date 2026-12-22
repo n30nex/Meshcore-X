@@ -436,8 +436,34 @@ public sealed partial class AppDatabase
     public void ClearChannelUnread(string radioId, int idx)
     {
         using var c = Open();
-        c.Execute("UPDATE Channels SET UnreadCount=0, UnreadMentions=0 WHERE RadioId=@radioId AND Idx=@idx", new { radioId, idx });
-        c.Execute("UPDATE Messages SET IsRead=1, MentionSeen=1 WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0", new { radioId, idx });
+        using var tx = c.BeginTransaction();
+        c.Execute("UPDATE Channels SET UnreadCount=0, UnreadMentions=0 WHERE RadioId=@radioId AND Idx=@idx", new { radioId, idx }, tx);
+        c.Execute("UPDATE Messages SET IsRead=1, MentionSeen=1 WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0", new { radioId, idx }, tx);
+        tx.Commit();
+    }
+
+    /// <summary>Older clients left read messages flagged unread. Keep the newest received
+    /// rows covered by the badge, even when its count is nonzero. Only repair a displayed channel.</summary>
+    public int OpenChannelForReading(string radioId, int idx)
+    {
+        using var c = Open();
+        var slot = new { radioId, idx };
+        var (count, stale) = c.QuerySingleOrDefault<(int, bool)>("""
+            SELECT UnreadCount, (SELECT COUNT(*) FROM Messages
+                WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0) > UnreadCount
+            FROM Channels WHERE RadioId=@radioId AND Idx=@idx
+            """, slot);
+        // Recheck the badge in case an unseen packet arrived between the read and the repair.
+        if (stale)
+            c.Execute("""
+                UPDATE Messages SET IsRead=1, MentionSeen=1
+                WHERE rowid IN (
+                    SELECT rowid FROM Messages
+                    WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0
+                    ORDER BY Direction, CreatedAt DESC, rowid DESC LIMIT -1 OFFSET @count)
+                  AND EXISTS (SELECT 1 FROM Channels WHERE RadioId=@radioId AND Idx=@idx AND UnreadCount=@count)
+                """, new { radioId, idx, count });
+        return count;
     }
 
     public void SetChannelDraft(string radioId, int idx, string? draft)

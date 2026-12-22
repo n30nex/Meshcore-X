@@ -66,6 +66,34 @@ public sealed class DatabaseQueryTests
     }
 
     [Fact]
+    public async Task ChatPagesCanOmitCachedPicturesWithoutLosingReadStateOrRxMetadata()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        foreach (bool channel in new[] { false, true })
+        {
+            var id = channel ? "public" : "dm";
+            db.SaveMessage(new()
+            {
+                Id = id, RadioId = "r", ChannelIndex = channel ? 0 : null, ContactId = channel ? null : "c",
+                Text = "https://example.com/", IsRead = true, MentionSeen = true, HeardRepeats = 2,
+                PathNodes = [1, 2], LinkPreviewFetched = true, LinkPreviewUrl = "https://example.com/",
+                LinkPreviewTitle = "Example", LinkPreviewImage = [3, 4]
+            });
+            var row = Assert.Single(channel
+                ? db.GetChannelMessages("r", 0, includePreviewImages: false)
+                : db.GetDirectMessages("c", includePreviewImages: false));
+            Assert.Equal(id, row.Id);
+            Assert.True(row.IsRead && row.MentionSeen && row.LinkPreviewFetched);
+            Assert.Equal(2, row.HeardRepeats);
+            Assert.Equal(new byte[] { 1, 2 }, row.PathNodes);
+            Assert.Equal("Example", row.LinkPreviewTitle);
+            Assert.Null(row.LinkPreviewImage);
+            Assert.Equal(new byte[] { 3, 4 }, db.GetMessage(id)!.LinkPreviewImage);
+        }
+    }
+
+    [Fact]
     public async Task ChatPreviewsRespectRadioVisibilityOrderingAndRoomTimeUnits()
     {
         await using var f = new AppFixture();
@@ -122,6 +150,46 @@ public sealed class DatabaseQueryTests
         db.TrimRxLog("r", 0);
         Assert.Empty(db.GetRxLog("r"));
         Assert.Single(db.GetRxLog("other"));
+    }
+
+    [Fact]
+    public async Task OpeningAChannelRepairsOnlyItsStaleReadFlagsAndPreservesGenuineUnreadCounts()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        db.UpsertChannel(new() { RadioId = "r", Idx = 0 });
+        db.UpsertChannel(new() { RadioId = "r", Idx = 2 });
+        db.SaveMessage(new() { RadioId = "r", ChannelIndex = 0, Id = "stale", ContainsSelfMention = true });
+        db.SaveMessage(new() { RadioId = "s", ChannelIndex = 0, Id = "other" });
+        db.SaveIncomingChannelMessage(new() { RadioId = "r", ChannelIndex = 2, Id = "waiting", ContainsSelfMention = true });
+        Assert.Equal(0, db.OpenChannelForReading("r", 0));
+        Assert.Equal(1, db.OpenChannelForReading("r", 2));
+        db = new AppDatabase(db.Path);
+        Assert.True(db.GetMessage("stale") is { IsRead: true, MentionSeen: true });
+        Assert.False(db.GetMessage("other")!.IsRead);
+        Assert.False(db.GetMessage("waiting")!.IsRead);
+        Assert.True(db.GetChannel("r", 2) is { UnreadCount: 1, UnreadMentions: 1 });
+        db.ClearChannelUnread("r", 2);
+        Assert.True(db.GetMessage("waiting") is { IsRead: true, MentionSeen: true });
+        Assert.True(db.GetChannel("r", 2) is { UnreadCount: 0, UnreadMentions: 0 });
+    }
+
+    [Fact]
+    public async Task OpeningAChannelWithALegacySurplusKeepsTheNewestUnreadArrivalsAndTheirMentions()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        db.UpsertChannel(new() { RadioId = "r", Idx = 1 });
+        db.SaveMessage(new() { RadioId = "r", ChannelIndex = 1, Id = "leftover", CreatedAt = 1, SortDate = 90 });
+        for (var i = 1; i <= 5; i++)
+            db.SaveIncomingChannelMessage(new() { RadioId = "r", ChannelIndex = 1, Id = $"new{i}",
+                CreatedAt = 2, SortDate = i, ContainsSelfMention = i == 3 });
+
+        Assert.Equal(5, db.OpenChannelForReading("r", 1));
+        Assert.True(db.GetMessage("leftover") is { IsRead: true, MentionSeen: true });
+        Assert.True(db.GetChannel("r", 1) is { UnreadCount: 5, UnreadMentions: 1 });
+        Assert.Equal(5, db.GetChannelMessages("r", 1, 10).Count(m => !m.IsRead));
+        Assert.False(db.GetMessage("new3")!.MentionSeen);
     }
 
     [Fact]

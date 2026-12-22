@@ -1,18 +1,18 @@
-# MeshCore-XCAN 1.7 for Android
+# MeshCore-XCAN 1.8 for Android
 
 XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
-## Field surveys in 1.7
-
-Choose **Map → Coverage → Heard & Reach**. Use a fixed point while stationary or choose phone GPS for fresh positions. Precise location is optional and used only for foreground surveys. GPS stops when the app leaves the foreground. Survey readings are held in memory and never included in backup files. A two-way test on Home sends direct traces after confirmation.
-
 ## Install or update
 
-If you have 1.6.5, 1.6.1, 1.6 or the 1.5 public preview, install 1.7 over your existing copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
+If you use a public version such as 1.7, install 1.8 over your existing copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
 
-1. Download **MeshCore-XCAN-1.7-Android.apk** from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/1.7). The release includes a SHA-256 checksum for verification.
+1. Download **MeshCore-XCAN-1.8-Android.apk** from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/1.8). The release includes a SHA-256 checksum for verification.
 2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
 3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
+
+## Field surveys
+
+Choose **Map → Coverage → Heard & Reach**. Use a fixed point while stationary or choose phone GPS for fresh positions. Precise location is optional and used only for foreground surveys. GPS stops when the app leaves the foreground. The last 2,000 readings stay in memory unless you choose **Save survey locally**. That stores their locations, signal levels, timestamps and repeater details on this device. **History** lets you view or delete up to 20 saved surveys per radio. XCAN radio backups exclude surveys. On desktop, to plot past receptions, choose **Match GPX** and select a timestamped track recorded during the same period as your RX log. A two-way test on Home sends direct traces after confirmation.
 
 Chats keep your place when new messages arrive. Tap the new-message count or scroll to the bottom to catch up. The antenna counts Beacon stations and the handheld radio counts local paths. Tap a reception count or message to see the map and timeline. Turn on **Radio details** for signal and hop information.
 

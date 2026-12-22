@@ -23,6 +23,7 @@ public sealed partial class HomeViewModel : ViewModelBase
     {
         Main = main;
         _feed = new MapActivityFeed(messages: true, Update);
+        InitializeDashboard();
     }
 
     [ObservableProperty] private string _received = "—";
@@ -47,7 +48,9 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     public void Activate(bool resuming = false)
     {
+        _activeHome = true;
         Watch.Activate();
+        RefreshAway();
         OnPropertyChanged(nameof(Metric));
         Main.Chats.ItemsUpdated -= RefreshChats;
         Main.Chats.ItemsUpdated += RefreshChats;
@@ -56,12 +59,15 @@ public sealed partial class HomeViewModel : ViewModelBase
         // loading a replacement snapshot. Never show another radio's history.
         if (!resuming || _displayedRadio == null || _displayedRadio != Core.RadioId)
             Update(null, "Loading local history…");
-        Regional.Start();
+        Regional.Start(RefreshRegion);
+        RefreshRegion();
         _feed.Start();
     }
 
     public void Deactivate()
     {
+        _activeHome = false;
+        StopPulse();
         Main.Chats.ItemsUpdated -= RefreshChats;
         Watch.Deactivate();
         _feed.Stop();
@@ -81,6 +87,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         HasRadio = radio != null;
         var next = radio != null && Main.Chats.ItemsRadioId == radio ? PickChats(Main.Chats.AllItems) : [];
         if (!RecentChats.SequenceEqual(next)) RecentChats = next;
+        UpdateAwayChats();
     }
 
     [RelayCommand]
@@ -101,6 +108,8 @@ public sealed partial class HomeViewModel : ViewModelBase
     private void Update(MapSnapshot? data, string notice)
     {
         Watch.Update(data);
+        RefreshAway();
+        UpdateHealth(data);
         _displayedRadio = data?.Radio;
         if (data is null)
         {
