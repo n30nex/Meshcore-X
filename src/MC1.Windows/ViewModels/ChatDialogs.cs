@@ -199,7 +199,7 @@ public sealed partial class RoomInfoViewModel : ViewModelBase
             _ => L.T("Signed in as guest (read-only)"),
         };
         IsAdmin = room.IsAdmin;
-        HasSavedPassword = Core.Secrets.GetPassword(room.PublicKey) is not null;
+        _ = CheckSavedPasswordAsync();
         NotificationLevel = (NotificationLevel)room.NotificationLevel;
         Key = Convert.ToHexString(room.PublicKey);
     }
@@ -237,11 +237,17 @@ public sealed partial class RoomInfoViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
-    private void ForgetPassword()
+    private async Task CheckSavedPasswordAsync()
     {
-        Core.Remote.ForgetPassword(_room.PublicKey);
+        HasSavedPassword = await Task.Run(() => Core.Remote.StoredPassword(_room.PublicKey)) is { Length: > 0 };
+    }
+
+    [RelayCommand]
+    private async Task ForgetPassword()
+    {
+        await Task.Run(() => Core.Remote.ForgetPassword(_room.PublicKey));
         HasSavedPassword = false;
+        if (Core.Secrets.StorageUnavailable) Message = L.T("Couldn’t remove the saved password from this device.");
     }
 
     [RelayCommand]
@@ -271,19 +277,19 @@ public sealed partial class LoginViewModel : ViewModelBase
     {
         Node = node;
         Title = node.ContactType == ContactType.Room ? L.F("Sign in to {0}", node.DisplayName) : L.F("Log in to {0}", node.DisplayName);
-        Password = Core.Secrets.GetPassword(node.PublicKey) ?? "";
-        Remember = true;
         Hint = node.ContactType == ContactType.Room
             ? L.T("Leave the password empty to join as a guest (if the room allows it).")
             : L.T("Enter the admin password to manage this repeater, or the guest password for read-only status.");
+        _ = LoadPasswordAsync();
     }
 
     public ContactRecord Node { get; }
     public string Title { get; }
     public string Hint { get; }
-    [ObservableProperty] private string _password;
-    public string RememberLabel => OperatingSystem.IsWindows()
-        ? L.T("Remember password on this PC (encrypted)")
+    [ObservableProperty] private string _password = "";
+    [ObservableProperty] private bool _hasSavedPassword;
+    public string RememberLabel => Core.Secrets.CanPersist
+        ? L.T("Remember password on this device")
         : L.T("Remember password until I quit");
     [ObservableProperty] private bool _remember;
     [ObservableProperty] private bool _busy;
@@ -291,10 +297,46 @@ public sealed partial class LoginViewModel : ViewModelBase
     [ObservableProperty] private string? _progress;
     public LoginResult? Result { get; private set; }
     public Action? Close { get; set; }
+    private CancellationTokenSource? _pendingLogin;
+    public void CancelPendingLogin() => _pendingLogin?.Cancel();
+
+    private async Task LoadPasswordAsync()
+    {
+        Busy = true;
+        try
+        {
+            Password = await Task.Run(() => Core.Remote.StoredPassword(Node.PublicKey)) ?? "";
+            HasSavedPassword = Remember = Password.Length > 0;
+            OnPropertyChanged(nameof(RememberLabel));
+            if (Core.Secrets.StorageUnavailable)
+                Error = L.T("Saved passwords are unavailable. You can still sign in.");
+        }
+        finally { Busy = false; }
+    }
+
+    [RelayCommand]
+    private async Task ForgetPassword()
+    {
+        Busy = true;
+        try
+        {
+            await Task.Run(() => Core.Remote.ForgetPassword(Node.PublicKey));
+            Password = "";
+            HasSavedPassword = Remember = false;
+            OnPropertyChanged(nameof(RememberLabel));
+            Error = Core.Secrets.StorageUnavailable
+                ? L.T("Couldn’t remove the saved password from this device.") : null;
+        }
+        finally { Busy = false; }
+    }
 
     [RelayCommand]
     private async Task SignIn()
     {
+        if (Busy) return;
+        bool couldSave = Core.Secrets.CanPersist;
+        using var pending = new CancellationTokenSource();
+        _pendingLogin = pending;
         Error = null;
         Busy = true;
         Progress = L.T("Sending login…");
@@ -303,14 +345,17 @@ public sealed partial class LoginViewModel : ViewModelBase
             var timeout = new Progress<int>(s => Progress = L.F("Waiting for reply (up to {0}s)…", s));
             if (Node.ContactType == ContactType.Room)
             {
-                await Core.Rooms.JoinAsync(Node, Password, Remember, timeout);
+                await Core.Rooms.JoinAsync(Node, Password, Remember, timeout, pending.Token);
                 Result = new LoginResult(true, false, RoomPermission.Guest, null);
             }
-            else Result = await Core.Remote.LoginAsync(Node, Password, Remember, timeout);
+            else Result = await Core.Remote.LoginAsync(Node, Password, Remember, timeout, pending.Token);
             Close?.Invoke();
+            if (couldSave && Core.Secrets.StorageUnavailable)
+                AppHost.Main?.ShowToast(L.T("Signed in"), L.T("Couldn’t update saved passwords on this device."));
         }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
         catch (Exception ex) { Error = ex.Message; }
-        finally { Busy = false; Progress = null; }
+        finally { _pendingLogin = null; Busy = false; Progress = null; }
     }
 }
 

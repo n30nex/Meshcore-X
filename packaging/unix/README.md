@@ -1,4 +1,4 @@
-# MeshCore-XCAN 1.8 for Mac and Linux
+# MeshCore-XCAN 1.8.1 for Mac and Linux
 
 These community builds include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, reception map and route timeline as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.
 
@@ -25,7 +25,9 @@ Native builds have automated startup and simulated Bluetooth checks. Hardware pa
 
 Choose the connection that matches your companion firmware. For USB use a data cable and pick the radio’s serial port. For Wi-Fi enter its address and port. For Bluetooth turn on the radio, disconnect other clients, allow Bluetooth access, scan and select your radio. Enter its PIN in the system prompt. If needed, pair in Linux Bluetooth settings first. Pairing management belongs to the operating system.
 
-Closing the main window quits the app. Remote-node passwords are kept only for this session. Windows startup, tray, taskbar and lock-screen features are unavailable. Profiles are local to your account, usually under `~/Library/Application Support/MeshCore-XCAN` on Mac or `~/.config/MeshCore-XCAN` on Linux. Treat saved chats, keys, RX logs and backups as private. See XCAN.md for Beacon privacy and feature details. Its Windows installation instructions apply only to Windows.
+Choose **Remember password on this device** at sign-in to keep a repeater or room login. On Mac, allow access to your login Keychain when prompted. On Linux this needs an unlocked Secret Service keyring and `/usr/bin/secret-tool` from the `libsecret-tools` package on Debian or Ubuntu. Without a usable keyring, XCAN keeps the password only until you quit. Use **Forget** to remove a login.
+
+Closing the main window quits the app. Windows startup, tray, taskbar and lock-screen features are unavailable. Profiles are local to your account, usually under `~/Library/Application Support/MeshCore-XCAN` on Mac or `~/.config/MeshCore-XCAN` on Linux. Treat saved chats, keys, RX logs and backups as private. See XCAN.md for Beacon privacy and feature details. Its Windows installation instructions apply only to Windows.
 
 To remove the app, quit the app and delete the extracted folder or Mac app, or remove the Debian package with `sudo apt remove meshcore-xcan`. Your profile stays in place.
 

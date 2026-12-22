@@ -10,7 +10,14 @@ public partial class LoginView : UserControl
     {
         InitializeComponent();
         AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => PasswordBox.Focus(), DispatcherPriority.Background);
+        // Also covers Escape, the window close button and Android Back.
+        DetachedFromVisualTree += (_, _) => (DataContext as LoginViewModel)?.CancelPendingLogin();
     }
 
-    private void Cancel_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => (DataContext as LoginViewModel)?.Close?.Invoke();
+    private void Cancel_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not LoginViewModel vm) return;
+        vm.CancelPendingLogin();
+        vm.Close?.Invoke();
+    }
 }

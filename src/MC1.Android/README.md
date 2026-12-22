@@ -1,12 +1,12 @@
-# MeshCore-XCAN 1.8 for Android
+# MeshCore-XCAN 1.8.1 for Android
 
 XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
 ## Install or update
 
-If you use a public version such as 1.7, install 1.8 over your existing copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
+Install the public APK over your existing public copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
 
-1. Download **MeshCore-XCAN-1.8-Android.apk** from the [Android release](https://github.com/n30nex/Meshcore-X/releases/tag/1.8). The release includes a SHA-256 checksum for verification.
+1. Download the **Android.apk** file from the [latest release](https://github.com/n30nex/Meshcore-X/releases/latest). The release includes a SHA-256 checksum for verification.
 2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
 3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
 
@@ -39,6 +39,7 @@ Tap **Disconnect** on the connection notification or in XCAN to stop listening. 
 
 - **More → Settings → Workspace → Appearance → Animate horizon** lets you play the Canadaverse background when Android animations are disabled. XCAN pauses the horizon on the map and when you leave the app.
 - New Android profiles use Enter for line breaks. Tap the send arrow to transmit or change **Enter sends** in Chat settings.
+- Select **Remember password on this device** when signing in to save a repeater or room login. XCAN uses Android Keystore to protect the saved login. Select **Forget** on that node’s sign-in screen to remove it.
 - USB serial transport is unavailable on Android.
 - The radio delivers queued messages to the connected app. Another app may not receive that history when you switch back. Contacts, history and RX logs use app-private storage. Android automatic backup is disabled. Uninstalling the app removes that local data.
 - The phone does not request the radio's private key for RX logging during sync. Normal direct messages still arrive through the companion. The RX packet inspector cannot decode private message bodies that require that key.

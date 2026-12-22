@@ -37,7 +37,7 @@ internal static class ChatFeatureChecks
               SettingsViewModel.ParseTag("1.8-preview") == null &&
               SettingsViewModel.ParseTag("https://invalid.example") == null &&
               !SettingsViewModel.NewerThanBuild("1.7") && !SettingsViewModel.NewerThanBuild("1.8") &&
-              SettingsViewModel.NewerThanBuild("1.8.1") &&
+              !SettingsViewModel.NewerThanBuild("1.8.1") && SettingsViewModel.NewerThanBuild("1.8.2") &&
               SettingsViewModel.NewerThanBuild("1.10"), "Public update tags compare numerically and exclude drafts");
         var pin = main.Settings.ToolShortcuts.Single(t => t.Title == main.Tools.Items.Single(i => i.Id == "rxlog").Title);
         pin.IsPinned = true;
@@ -59,6 +59,27 @@ internal static class ChatFeatureChecks
         main.OpenConversation("ch:0");
         ChatNavigationChecks.Paint(window);
         var convo = main.Chats.Active!;
+        var source = convo.Messages.Single(m => m.Id == "find-226");
+        var prefix = "@[Blue Sky] ";
+        var exact = new string('x', convo.MaxBytes - System.Text.Encoding.UTF8.GetByteCount(prefix + "é🌲")) + "é🌲";
+        convo.Draft = $"  {exact}  ";
+        convo.ReplyCommand.Execute(source);
+        Check(!convo.OverLimit && convo.ByteCounter == $"{convo.MaxBytes}/{convo.MaxBytes}",
+            "Reply counts the trimmed UTF-8 bytes including the mention without the quoted line");
+        convo.Draft = exact + "!";
+        Check(convo.OverLimit, "One extra reply byte exceeds the channel limit");
+        convo.Draft = prefix + exact;
+        Check(!convo.OverLimit, "Reply avoids duplicating a mention from history");
+        convo.CancelReplyCommand.Execute(null);
+        convo.Draft = "";
+        Check(!convo.OverLimit && convo.ByteCounter == "", "Clearing a reply resets the counter");
+        foreach (var nl in new[] { "\n", "\r\n" })
+        {
+            var legacy = MessageItemViewModel.From(new MessageRecord
+                { Id = "legacy", RadioId = "demo", Text = $"@[Blue Sky]{nl}>older text{nl}Thank you!" }, convo);
+            Check(legacy.HasQuote && legacy.QuoteText == "older text" && legacy.Body == "Thank you!",
+                  "Existing quoted replies remain readable");
+        }
         var stampRow = convo.Messages[^1];
         bool previous = stampRow.DetailsExpanded;
         stampRow.ToggleDetails();

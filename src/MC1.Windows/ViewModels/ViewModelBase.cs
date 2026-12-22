@@ -131,6 +131,7 @@ public sealed class Debouncer(TimeSpan delay, Action action)
 /// <summary>Global access to the core app and UI services.</summary>
 public static class AppHost
 {
+    public static string BuildVersion { get; } = typeof(AppHost).Assembly.GetName().Version!.ToString(3);
     public static MeshApp Core { get; set; } = null!;
     public static IDialogService Dialogs { get; set; } = null!;
     public static MainWindowViewModel? Main { get; set; }

@@ -6,9 +6,11 @@ A Canadian community edition of MeshCore-X for Windows, macOS, Linux and Android
 
 [Download Windows x64](https://github.com/n30nex/Meshcore-X/releases/latest/download/MeshCore-XCAN-x64.zip) · [Release and SHA-256](https://github.com/n30nex/Meshcore-X/releases/latest) · [Getting started and privacy](XCAN.md) · [Canadaverse](https://canadaverse.org/meshcore-xcan/)
 
-[Mac and Linux downloads](https://github.com/n30nex/Meshcore-X/releases/tag/1.8) · [Install on Apple silicon, Intel Mac, x64 or ARM64 Linux](packaging/unix/README.md)
+[Mac and Linux downloads](https://github.com/n30nex/Meshcore-X/releases/latest) · [Install on Apple silicon, Intel Mac, x64 or ARM64 Linux](packaging/unix/README.md)
 
-[Android 1.8](https://github.com/n30nex/Meshcore-X/releases/tag/1.8) · [Setup and background listening](src/MC1.Android/README.md) · Android 8 or later, ARM64 and x86-64
+[Android download](https://github.com/n30nex/Meshcore-X/releases/latest) · [Setup and background listening](src/MC1.Android/README.md) · Android 8 or later, ARM64 and x86-64
+
+**1.8.1 changes** · [Remember repeater logins, send shorter replies and follow your sent messages](XCAN.md#changes-in-181).
 
 **New in 1.8** · Replay a packet from Chats, check signal history in a node profile and save a coverage survey. Customize Home, see what happened while you were away and explore your region in Discover. [See screenshots and installation steps](https://canadaverse.org/meshcore-xcan/).
 

@@ -81,7 +81,7 @@ public sealed partial class RemoteNodeService(MeshApp app)
     {
         var session = app.RequireSession();
         var remote = GetOrCreateSession(contact);
-        var pwd = password ?? app.Secrets.GetPassword(contact.PublicKey) ?? "";
+        var pwd = password ?? await Task.Run(() => StoredPassword(contact.PublicKey), ct).ConfigureAwait(false) ?? "";
         var prefix = Prefix(contact.PublicKey);
         var tcs = new TaskCompletionSource<LoginResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (_pendingLogins.TryRemove(prefix, out var old)) old.TrySetCanceled();
@@ -102,22 +102,35 @@ public sealed partial class RemoteNodeService(MeshApp app)
             timeoutSeconds?.Report((int)Math.Ceiling(timeout.TotalSeconds));
             var retransmit = TimeSpan.FromMilliseconds(Math.Max(1000, sent.SuggestedTimeoutMs));
             var deadline = DateTime.UtcNow + timeout;
-            while (DateTime.UtcNow < deadline)
+            while (true)
             {
-                var wait = deadline - DateTime.UtcNow < retransmit ? deadline - DateTime.UtcNow : retransmit;
+                var remaining = deadline - DateTime.UtcNow;
+                if (remaining <= TimeSpan.Zero) break;
+                var wait = remaining < retransmit ? remaining : retransmit;
                 var done = await Task.WhenAny(tcs.Task, Task.Delay(wait, ct)).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
                 if (done == tcs.Task) break;
                 if (DateTime.UtcNow >= deadline) break;
                 try { await session.SendLoginAsync(contact.PublicKey, pwd, ct).ConfigureAwait(false); } catch (Exception ex) { app.Log.Debug("Remote", "Login retransmit failed: " + ex.Message); }
             }
+            ct.ThrowIfCancellationRequested();
             if (!tcs.Task.IsCompleted) throw new LoginTimedOut();
             var result = await tcs.Task.ConfigureAwait(false);
             if (!result.Success) throw new RemoteNodeException(L.T("Login failed — wrong password?"));
             app.Db.SetRemoteSessionConnected(remote.Id, true, result.Permission);
-            if (remember && password is not null) app.Secrets.SetPassword(contact.PublicKey, password);
             StartKeepAlive(remote.Id);
             app.Notify(DataKind.Sessions, remote.Id);
             SessionStateChanged?.Invoke(remote.Id, true);
+            // Only explicit credentials accepted by the node can update the saved choice.
+            // Keyring access can prompt or block, so keep it off the UI and radio threads.
+            if (password is not null)
+            {
+                await Task.Run(() =>
+                {
+                    if (remember && password.Length > 0) app.Secrets.SetPassword(contact.PublicKey, password);
+                    else app.Secrets.DeletePassword(contact.PublicKey);
+                }).ConfigureAwait(false);
+            }
             return result;
         }
         finally { _pendingLogins.TryRemove(new KeyValuePair<string, TaskCompletionSource<LoginResult>>(prefix, tcs)); }

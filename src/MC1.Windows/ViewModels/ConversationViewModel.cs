@@ -109,7 +109,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public bool IsRoom => Kind == ConversationKind.Room;
     public int MaxBytes => Kind == ConversationKind.Channel ? Core.Messages.MaxChannelMessageBytes : MessageService.MaxDirectMessageBytes;
 
-    /// <summary>Raised when new messages were appended (the view scrolls to the end).</summary>
+    /// <summary>Reports a local composer send and the number of newly received rows, respectively.</summary>
     public event Action<bool, int>? MessagesAppended;
     public event Action<MessageItemViewModel>? RevealRequested;
     public MessageItemViewModel? SearchMatch { get; private set; }
@@ -436,7 +436,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     public void LoadMessages() => LoadMessages(null);
 
-    private void LoadMessages(int? knownUnread)
+    private void LoadMessages(int? knownUnread, bool sentHere = false)
     {
         if (_retired || (Channel is { } activeChannel && activeChannel.RadioId != Core.RadioId)) return;
         var unread = knownUnread ?? Core.Messages.UnreadCount(Key);
@@ -483,7 +483,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         }
         // "New messages" line: above the oldest of the last `unread` received messages (like the iPhone app).
         _loadedUnread = _unreadHeld ? 0 : unread;
-        if (unread > 0 && !_unreadHeld)
+        if (unread > 0 && !_unreadHeld && !sentHere)
         {
             // The unread ones are the most recently *received* messages; messages the radio kept while the app was
             // closed are sorted by when they were sent, so they may sit above older ones. The line goes above the
@@ -509,16 +509,15 @@ public sealed partial class ConversationViewModel : ViewModelBase
         UpdateRepeatPrompt();
         if (Finding && !_loadingHistory && (appended || items.Count != shown.Count)) QueueFind();
         // The backlog the radio kept while the app was closed stays unread until it has all arrived.
-        var arriving = appended && !_loadingHistory ? items.Count(m => !m.IsOutgoing && !shown.ContainsKey(m.Id)) : 0;
-        if (unread > 0 && CanReadLatest)
-        {
-            MarkCaughtUp();
-            if (_loadingHistory) return;
-            if (HasNewDivider) DividerPlaced?.Invoke(arriving);
-            else if (appended) MessagesAppended?.Invoke(false, arriving);
-        }
-        else if (appended && !_loadingHistory)
-            MessagesAppended?.Invoke(items.LastOrDefault() is { IsOutgoing: true } last && !shown.ContainsKey(last.Id), arriving);
+        var caughtUp = unread > 0 && CanReadLatest;
+        if (caughtUp) MarkCaughtUp();
+        if (_loadingHistory) return;
+        var arriving = appended ? items.Count(m => !m.IsOutgoing && !shown.ContainsKey(m.Id)) : 0;
+        // A simultaneous arrival or a fast sender clock can sort another row
+        // after our send. A refresh may even have loaded our row already.
+        if (sentHere) MessagesAppended?.Invoke(true, arriving);
+        else if (caughtUp && HasNewDivider) DividerPlaced?.Invoke(arriving);
+        else if (appended) MessagesAppended?.Invoke(false, arriving);
     }
 
     /// <summary>True while the messages below the current line haven't been looked at yet.</summary>
@@ -638,9 +637,17 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (!_loadingDraft) _draftSave.Trigger();
     }
 
+    partial void OnReplyingToChanged(MessageItemViewModel? value) => UpdateCounter();
+
+    private string OutgoingText()
+    {
+        var text = (Draft ?? "").Trim();
+        return ReplyingTo is { } sender ? MentionUtilities.WithReplyMention(sender.SenderDisplay, text) : text;
+    }
+
     private void UpdateCounter()
     {
-        var bytes = (Draft ?? "").Utf8Length() + (ReplyingTo is { } r ? MentionUtilities.BuildReplyText(r.SenderDisplay, r.Text).Utf8Length() : 0);
+        var bytes = OutgoingText().Utf8Length();
         var max = MaxBytes;
         OverLimit = bytes > max;
         ByteCounter = bytes > max * 0.7 ? $"{bytes}/{max}" : "";
@@ -672,10 +679,10 @@ public sealed partial class ConversationViewModel : ViewModelBase
     [RelayCommand]
     private async Task Send()
     {
-        var text = (Draft ?? "").Trim();
+        if (_retired || _radioId != (Core.RadioId ?? "")) return;
+        var text = OutgoingText();
         if (text.Length == 0 || !CanPost) return;
         CloseFind();
-        if (ReplyingTo is { } r) text = MentionUtilities.BuildReplyText(r.SenderDisplay, r.Text) + text;
         if (text.Utf8Length() > MaxBytes)
         {
             await AppHost.Dialogs.ShowError(L.T("Message too long"), L.F("Messages can be at most {0} bytes here. Emoji and accented letters use more than one byte.", MaxBytes));
@@ -691,22 +698,22 @@ public sealed partial class ConversationViewModel : ViewModelBase
             switch (Kind)
             {
                 case ConversationKind.Direct: Core.Messages.QueueDirectMessage(Contact!, text, ReplyingTo?.Id); break;
-                case ConversationKind.Channel: Core.Messages.QueueChannelMessage(Channel!.Idx, text); break;
+                case ConversationKind.Channel: Core.Messages.QueueChannelMessage(Channel!.Idx, text, Channel.Id); break;
                 case ConversationKind.Room: Core.Rooms.Post(Room!, text); break;
             }
             Draft = "";
             ReplyingTo = null;
             SaveDraft();
-            ClearDivider();
             ReleaseUnreadHold();
+            ClearDivider();
             // It's saved already: show it right away rather than after the change notification's short delay.
-            LoadMessages();
+            LoadMessages(null, sentHere: true);
             await Task.CompletedTask;
         }, L.T("Send"));
     }
 
     [RelayCommand]
-    private void CancelReply() { ReplyingTo = null; UpdateCounter(); }
+    private void CancelReply() => ReplyingTo = null;
 
     [RelayCommand]
     public void AppendEmoji(string emoji) => Draft = (Draft ?? "") + emoji;
@@ -764,7 +771,6 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         CloseFind();
         ReplyingTo = m;
-        UpdateCounter();
         FocusComposerRequested?.Invoke();
     }
 

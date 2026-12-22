@@ -92,7 +92,9 @@ public partial class ConversationView : UserControl
             // Measuring variable-height rows can change both extent and offset at once.
             // Keep following the end for either direction of reflow, including when
             // reception badges shrink the estimated extent but clip the last bubble.
-            if (_stickToBottom && (e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0))
+            // An offset notification from the previous layout can also arrive
+            // before a queued jump runs. Real scroll input clears _stickToBottom.
+            if (_stickToBottom && (_pendingEnd == _scrollRequest || e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0))
             {
                 if (distance > 1) Scroller.ScrollToEnd();
                 return;
@@ -654,16 +656,16 @@ public partial class ConversationView : UserControl
         ToolTip.SetTip(JumpButton, label);
     }
 
-    private void OnMessagesAppended(bool outgoing, int arriving)
+    private void OnMessagesAppended(bool sentHere, int arriving)
     {
-        if (_vm is { Finding: true, SearchMatch: not null } && !outgoing)
+        if (_vm is { Finding: true, SearchMatch: not null } && !sentHere)
         {
             _stickToBottom = false;
             _newMessages += arriving;
             UpdateJump(Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y);
             return;
         }
-        if (outgoing || _stickToBottom) ScrollToEnd();
+        if (sentHere || _stickToBottom) ScrollToEnd();
         else
         {
             _newMessages += arriving;

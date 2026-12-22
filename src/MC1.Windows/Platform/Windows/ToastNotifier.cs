@@ -25,7 +25,11 @@ public sealed class ToastNotifier : INotifier
 
     private bool Silent => !_core.Settings.Current.NotificationSound;
 
-    public void ShowMessage(string title, string body, string conversationKey, bool allowReply)
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply) =>
+        ShowMessage(title, body, conversationKey, allowReply, MessageAlertKind.Normal);
+
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind,
+        string? channelId = null)
     {
         try
         {
@@ -46,6 +50,7 @@ public sealed class ToastNotifier : INotifier
                      .AddArgument("action", "reply")
                      .AddArgument("key", conversationKey)
                      .AddArgument("radio", radio)
+                     .AddArgument("channelId", channelId ?? "")
                      .SetTextBoxId("reply"));
             }
             b.Show(t =>
@@ -79,6 +84,7 @@ public sealed class ToastNotifier : INotifier
         args.TryGetValue("action", out var action);
         args.TryGetValue("key", out var key);
         args.TryGetValue("radio", out var radio);
+        args.TryGetValue("channelId", out var channelId);
         Dispatcher.UIThread.Post(async () =>
         {
             var main = AppHost.Main;
@@ -86,7 +92,7 @@ public sealed class ToastNotifier : INotifier
             switch (action)
             {
                 case "reply" when key is not null && e.UserInput.TryGetValue("reply", out var v) && v is string text && !string.IsNullOrWhiteSpace(text):
-                    await QuickReply(radio, key, text.Trim());
+                    await QuickReply(radio, key, text.Trim(), channelId);
                     break;
                 case "open" when key is not null && (string.IsNullOrEmpty(radio) || radio == _core.RadioId):
                     main.OpenConversation(key);
@@ -103,12 +109,11 @@ public sealed class ToastNotifier : INotifier
         });
     }
 
-    private async Task QuickReply(string? radio, string key, string text)
+    private async Task QuickReply(string? radio, string key, string text, string? channelId)
     {
         try
         {
-            // Rejected when this notification came from another radio than the one connected now.
-            _core.Messages.SendQuickReply(string.IsNullOrEmpty(radio) ? null : radio, key, text);
+            _core.Messages.SendQuickReply(string.IsNullOrEmpty(radio) ? null : radio, key, text, channelId);
         }
         catch (Exception ex)
         {

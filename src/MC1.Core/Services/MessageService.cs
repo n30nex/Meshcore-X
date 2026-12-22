@@ -186,7 +186,7 @@ public sealed class MessageService
         var s = _app.Settings.Current;
         if (channel is not null && s.AllowsChannelAlert(channel, mention) && !IsConversationOpen(key))
             _app.Notifier.ShowMessage(channel.DisplayName, sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}",
-                key, allowReply: true, kind: s.AlertKind(mention));
+                key, allowReply: true, kind: s.AlertKind(mention), channelId: channel.Id);
         _app.Notify(DataKind.Messages, key, msg.Id);
         _app.Notify(DataKind.Conversations);
         UpdateBadge();
@@ -329,7 +329,7 @@ public sealed class MessageService
     /// Sends a reply typed into a notification. It goes out only through the radio the notification came from: a
     /// notification can outlive its connection, and a channel slot on another radio is another channel.
     /// </summary>
-    public void SendQuickReply(string? radioId, string key, string text)
+    public void SendQuickReply(string? radioId, string key, string text, string? channelId = null)
     {
         text = text.Trim();
         if (text.Length == 0) return;
@@ -337,7 +337,14 @@ public sealed class MessageService
         if (radioId is null || radioId != _app.RadioId || RadioIdFor(key) != radioId)
             throw new MessageServiceException(L.T("This notification is from another radio. Connect to that radio to reply."));
         if (key.StartsWith("dm:") && _app.Db.GetContact(key[3..]) is { } contact) QueueDirectMessage(contact, text);
-        else if (key.StartsWith("ch:") && int.TryParse(key[3..], out var idx) && _app.Db.GetChannel(radioId, idx) is not null) QueueChannelMessage(idx, text);
+        else if (key.StartsWith("ch:") && int.TryParse(key[3..], out var idx))
+        {
+            // A radio can reuse a slot while a notification is still in Windows history.
+            // Notifications from older versions have no channel ID and cannot be verified.
+            if (string.IsNullOrEmpty(channelId))
+                throw new MessageServiceException(L.T("This channel may have changed. Open Chats to reply."));
+            QueueChannelMessage(idx, text, channelId);
+        }
         else if (key.StartsWith("room:") && _app.Db.GetRemoteSession(key[5..]) is { } room) _app.Rooms.Post(room, text);
         else throw new MessageServiceException(L.T("This conversation is no longer on your radio."));
         MarkRead(key);
@@ -640,10 +647,19 @@ public sealed class MessageService
 
     // MARK: Channels
 
-    public MessageRecord QueueChannelMessage(int channelIndex, string text)
+    private string RequireCurrentChannel(string radioId, int index, string? expectedId)
+    {
+        if (_app.RadioId != radioId || _app.Db.GetChannel(radioId, index) is not { } channel ||
+            (expectedId != null && channel.Id != expectedId) || !channel.Secret.Any(b => b != 0))
+            throw new MessageServiceException(L.T("Channel changed or unavailable. Reopen the chat to send."));
+        return channel.Id;
+    }
+
+    public MessageRecord QueueChannelMessage(int channelIndex, string text, string? expectedChannelId = null)
     {
         if (text.Utf8Length() > MaxChannelMessageBytes) throw new MessageServiceException(L.F("Message is too long (max {0} bytes on channels).", MaxChannelMessageBytes));
         var radioId = _app.RequireRadioId();
+        var channelId = RequireCurrentChannel(radioId, channelIndex, expectedChannelId);
         var msg = new MessageRecord
         {
             RadioId = radioId,
@@ -660,7 +676,7 @@ public sealed class MessageService
         _app.Db.UpdateChannelLastMessage(radioId, channelIndex, Time.Now());
         _app.Notify(DataKind.Messages, ChannelKey(channelIndex), msg.Id);
         _app.Notify(DataKind.Conversations);
-        _ = Task.Run(() => SendChannelAsync(msg.Id, channelIndex, preserveTimestamp: true));
+        _ = Task.Run(() => SendChannelAsync(msg.Id, channelIndex, preserveTimestamp: true, expectedChannelId: channelId));
         return msg;
     }
 
@@ -672,7 +688,8 @@ public sealed class MessageService
         _ = Task.Run(() => SendChannelAsync(messageId, idx, preserveTimestamp: false, isResend: true));
     }
 
-    private async Task SendChannelAsync(string messageId, int channelIndex, bool preserveTimestamp, bool isResend = false)
+    private async Task SendChannelAsync(string messageId, int channelIndex, bool preserveTimestamp, bool isResend = false,
+        string? expectedChannelId = null)
     {
         var key = ChannelKey(channelIndex);
         var gate = LockFor(key);
@@ -696,7 +713,13 @@ public sealed class MessageService
             {
                 // The channel's region is set right before the message (also for retries and notification replies).
                 await _app.Channels.SendChannelScopedAsync(session, channelIndex,
-                    () => SendWithPoolBackoffAsync(() => session.SendChannelMessageAsync((byte)channelIndex, msg.Text, DateTimeOffset.FromUnixTimeSeconds(ts)))).ConfigureAwait(false);
+                    () => SendWithPoolBackoffAsync(() =>
+                    {
+                        // A queued send can wait for both a previous packet and the session scope lock.
+                        // Recheck the slot after those waits and before each retry.
+                        RequireCurrentChannel(msg.RadioId, channelIndex, expectedChannelId);
+                        return session.SendChannelMessageAsync((byte)channelIndex, msg.Text, DateTimeOffset.FromUnixTimeSeconds(ts));
+                    })).ConfigureAwait(false);
                 _app.Db.UpdateMessageStatus(messageId, MessageStatus.Sent);
                 if (isResend) _app.Db.IncrementSendCount(messageId);
             }

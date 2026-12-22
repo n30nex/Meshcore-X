@@ -44,6 +44,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         App.ConfigureMobile = core =>
         {
             var context = Android.App.Application.Context;
+            core.Secrets.UseProtection(new KeystorePasswordProtection());
             MC1.Windows.ViewModels.AppHost.MobileVersion = typeof(MainActivity).Assembly
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
             AndroidBluetooth.Initialize(core, context, AskForBluetoothAsync);

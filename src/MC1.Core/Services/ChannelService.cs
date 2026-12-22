@@ -47,10 +47,12 @@ public sealed class ChannelService(MeshApp app)
                     app.Db.DeleteChannel(radioId, info.Index, deleteMessages: false);
                 continue;
             }
-            var rec = existing.GetValueOrDefault(info.Index) ?? new ChannelRecord { RadioId = radioId, Idx = info.Index };
-            rec.Name = info.Name;
-            rec.Secret = info.Secret;
-            app.Db.UpsertChannel(rec);
+            // The radio may have been edited by another client. Upsert preserves local
+            // state for the same key only. Never copy a previous channel's draft into a new one.
+            app.Db.UpsertChannel(new ChannelRecord
+            {
+                RadioId = radioId, Idx = info.Index, Name = info.Name, Secret = info.Secret
+            });
         }
         app.UpdateRadioRecord(r => r.LastChannelSync = Time.Now());
         app.RxLog.RefreshChannels();
@@ -83,7 +85,7 @@ public sealed class ChannelService(MeshApp app)
         var rec = app.Db.GetChannel(radioId, index) ?? new ChannelRecord { RadioId = radioId, Idx = index };
         var secretChanged = !rec.Secret.SequenceEquals(secret);
         // Another channel in this slot starts fresh: no unread count, draft, pin, region or notification choice carried over.
-        if (secretChanged) rec = new ChannelRecord { Id = rec.Id, RadioId = radioId, Idx = index };
+        if (secretChanged) rec = new ChannelRecord { RadioId = radioId, Idx = index };
         rec.Name = name;
         rec.Secret = secret;
         app.Db.UpsertChannel(rec);
