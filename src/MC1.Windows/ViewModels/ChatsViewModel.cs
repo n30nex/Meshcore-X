@@ -17,6 +17,7 @@ public sealed record ConversationListItem
     public required string Key { get; init; }
     public required string Title { get; init; }
     public string Preview { get; init; } = "";
+    public bool HasDraft { get; init; }
     public string TimeText { get; init; } = "";
     public long SortKey { get; init; }
     public int Unread { get; init; }
@@ -43,7 +44,7 @@ public sealed record ConversationListItem
     public bool ShowIcon => Kind != ChatFilter.Direct;
     public string AccessibleName => string.Join(", ", new[]
     {
-        Title, IsMuted ? L.T("Muted") : null, Preview, TimeText,
+        Title, IsMuted ? L.T("Muted") : null, HasDraft ? "Draft" : null, Preview, TimeText,
         Unread > 0 ? $"{Unread} unread" : null, Mentions > 0 ? $"@ {Mentions}" : null
     }.Where(part => !string.IsNullOrWhiteSpace(part)));
 }
@@ -239,6 +240,7 @@ public sealed partial class ChatsViewModel : ViewModelBase
             {
                 Key = key,
                 Title = c.DisplayName,
+                HasDraft = !string.IsNullOrWhiteSpace(c.DraftText),
                 Preview = m is null ? "" : m.IsOutgoing ? L.F("You: {0}", OneLine(m.Text)) : OneLine(m.Text),
                 TimeText = m is null ? "" : Formatters.RelativeTime(m.Date),
                 SortKey = Math.Max(c.LastMessageAt, m?.SortDate ?? 0),
@@ -261,6 +263,7 @@ public sealed partial class ChatsViewModel : ViewModelBase
             {
                 Key = key,
                 Title = ch.DisplayName,
+                HasDraft = !string.IsNullOrWhiteSpace(ch.DraftText),
                 Preview = m is null ? (ch.IsPublic ? L.T("Public channel") : ch.IsHashtag ? L.T("Hashtag channel") : L.T("Private channel"))
                     : m.IsOutgoing ? L.F("You: {0}", OneLine(m.Text)) : (m.SenderName ?? "?") + ": " + OneLine(m.Text),
                 TimeText = m is null ? "" : Formatters.RelativeTime(m.Date),
@@ -283,6 +286,7 @@ public sealed partial class ChatsViewModel : ViewModelBase
             {
                 Key = key,
                 Title = r.Name,
+                HasDraft = !string.IsNullOrWhiteSpace(r.DraftText),
                 Preview = m is null ? (r.IsConnected ? L.T("Room · signed in") : L.T("Room · not signed in"))
                     : m.IsOutgoing ? L.F("You: {0}", OneLine(m.Text)) : $"{m.SenderName}: {OneLine(m.Text)}",
                 TimeText = m is null ? "" : Formatters.RelativeTime(m.Date),

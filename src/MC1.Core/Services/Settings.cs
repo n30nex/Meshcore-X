@@ -51,6 +51,10 @@ public sealed class AppSettings
     public bool CartoChats { get; set; } = true;
     public int CartoRouteHours { get; set; }
     public Dictionary<string, CartoMiniViewport>? CartoMiniViews { get; set; }
+    public Dictionary<string, CartoMiniViewport>? CartoPlaces { get; set; }
+    public string[]? CartoFavourites { get; set; }
+    public int CartoTrailSeconds { get; set; } = 2;
+    public bool CartoNight { get; set; }
     public Dictionary<string, RepeaterWatchPreference>? RepeaterWatches { get; set; }
 
     // Connection
@@ -364,7 +368,9 @@ public sealed class SettingsStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_CARTO_PREVIEW
+#if XCAN_19_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-19Preview1";
+#elif XCAN_CARTO_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-165Preview2";
 #elif XCAN_16_PREVIEW
     // Preview 3 updates Preview 2 in place. Keep the existing 1.6 data and paired radio selection.

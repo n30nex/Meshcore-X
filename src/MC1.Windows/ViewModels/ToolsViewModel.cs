@@ -25,6 +25,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
             new("rxlog", L.T("RX Log"), L.T("Every packet your radio hears, decoded"), "Icon.FormatListBulleted", true),
             new("noise", L.T("Noise Floor"), L.T("Live noise floor, RSSI and SNR"), "Icon.Waveform", true),
             new("discover", L.T("Node Discovery"), L.T("Find repeaters and rooms in direct range"), "Icon.Radar", true),
+            new("repeaters", L.T("Repeater Studio"), L.T("Manage repeaters, settings and maintenance notes"), "Icon.RadioTower", false),
             new("cli", L.T("CLI Terminal"), L.T("Command line for your radio and remote nodes"), "Icon.Console", true),
         ];
         _selected = Items[0];
@@ -38,6 +39,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
     public NoiseFloorViewModel Noise { get; }
     public NodeDiscoveryViewModel Discovery { get; }
     public CliViewModel Cli { get; }
+    public RepeaterStudioViewModel Repeaters { get; } = new();
 
     [ObservableProperty] private ToolItem _selected;
     [ObservableProperty] private ViewModelBase _current;
@@ -59,6 +61,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
             "rxlog" => RxLog,
             "noise" => Noise,
             "discover" => Discovery,
+            "repeaters" => Repeaters,
             _ => Cli,
         };
         if (!_opening && Current is ToolPage page) page.OnShown();
@@ -66,6 +69,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
 
     private void Show(string id) => Selected = Items.First(i => i.Id == id);
     public void OpenRxLog() => Show("rxlog");
+    public void OpenRepeaterStudio() => Show("repeaters");
 
     public void OpenLineOfSight((double Lat, double Lon)? from, (double Lat, double Lon) to, string toLabel)
     {

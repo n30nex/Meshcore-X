@@ -34,15 +34,15 @@ jobs:
           dotnet workload install android --skip-manifest-update
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-36" "build-tools;36.0.0"
-      - name: Build and check the public package
+      - name: Build and check the preview package
         shell: pwsh
         run: |
           $env:JAVA_HOME = $env:JAVA_HOME_21_X64
           $tools = "$env:ANDROID_HOME/build-tools/36.0.0"
-          dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage -p:XcanPublicPreview=true "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
+          dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # Publish only the unsigned package. Never distribute an SDK debug signature.
-          $unsigned = "src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.apk"
+          $unsigned = "src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview19.apk"
           New-Item -Type Directory -Path dist/phone -Force | Out-Null
           $apk = "dist/phone/MeshCore-XCAN-unsigned.apk"
           & "$tools/zipalign.exe" -P 16 4 $unsigned $apk
@@ -50,8 +50,8 @@ jobs:
           & "$tools/zipalign.exe" -c -P 16 4 $apk
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $meta = (& "$tools/aapt.exe" dump badging $apk) -join "`n"
-          if ($LASTEXITCODE -or !$meta.Contains("name='org.canadaverse.meshcore.xcan'") -or
-              !$meta.Contains("versionCode='1080101'") -or !$meta.Contains("versionName='1.8.1'") -or
+          if ($LASTEXITCODE -or !$meta.Contains("name='org.canadaverse.meshcore.xcan.preview19'") -or
+              !$meta.Contains("versionCode='1090001'") -or !$meta.Contains("versionName='1.9.0-preview.1'") -or
               !$meta.Contains("sdkVersion:'26'") -or !$meta.Contains("targetSdkVersion:'36'") -or
               !$meta.Contains("'arm64-v8a'") -or !$meta.Contains("'x86_64'") -or
               $meta.Contains("application-debuggable")) { throw "Unexpected APK metadata" }

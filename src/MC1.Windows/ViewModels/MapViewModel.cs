@@ -733,6 +733,7 @@ public sealed partial class MapViewModel : ViewModelBase
         {
             RefreshDetailOptions();
             RefreshCacheSize();
+            _ = ReloadAreasAsync();
         }
     }
 
@@ -767,7 +768,7 @@ public sealed partial class MapViewModel : ViewModelBase
         {
             DownloadEstimate = "";
             DownloadTiles = "";
-            DownloadWarning = L.T("Topographic maps can't be downloaded for offline use. Areas you saved before still work offline.");
+            DownloadWarning = L.T("Choose Dark or Street to save an offline area.");
             CanDownload = false;
             return;
         }
@@ -781,13 +782,14 @@ public sealed partial class MapViewModel : ViewModelBase
             : !fits ? L.T("Reduce detail or select a smaller area to fit the available storage.")
             : summary.EstimatedBytes > OfflineMapPolicy.LargeDownloadBytes ? L.T("Large download area. This may take a while and use significant storage.")
             : null;
-        CanDownload = summary.PermitsDownload && fits && !IsDownloading;
+        if (TileService.Instance.OfflineOnly) DownloadWarning = L.T("Offline. Save cached tiles or open a saved area.");
+        CanDownload = !TileService.Instance.OfflineOnly && summary.PermitsDownload && fits && !IsDownloading && !AreaBusy;
     }
 
     [RelayCommand]
     private async Task DownloadVisibleArea()
     {
-        if (SelectionArea is not { } selection || IsDownloading) return;
+        if (SelectionArea is not { } selection || IsDownloading || TileService.Instance.OfflineOnly || AreaBusy) return;
         var profile = OfflineMapPolicy.Profile(LayerId);
         if (!profile.AllowsDownload) return;
         var area = selection();
@@ -829,7 +831,7 @@ public sealed partial class MapViewModel : ViewModelBase
             if (failed == 0)
             {
                 Core.Settings.Update(s => s.OfflineMapDownload = null);
-                DownloadText = L.F("Done — the area of the {0} map is saved on this PC.", LayerTitle(job.LayerId));
+                DownloadText = L.F("Saved {0} to the cache. Name this area to keep it separately.", LayerTitle(job.LayerId));
             }
             else
             {
@@ -869,7 +871,7 @@ public sealed partial class MapViewModel : ViewModelBase
         var job = Core.Settings.Current.OfflineMapDownload;
         HasPendingDownload = job is not null && !IsDownloading;
         PendingDownloadText = job is null ? ""
-            : !OfflineMapPolicy.Profile(job.LayerId).AllowsDownload ? L.T("A download of the topographic map can't continue: those maps can't be downloaded any more.")
+            : !OfflineMapPolicy.Profile(job.LayerId).AllowsDownload ? L.T("Downloads are unavailable for this layer. Previously saved tiles remain in the cache.")
             : job.FailedTiles > 0 ? L.Plural(job.FailedTiles, "The last download of the {1} map missed {0:N0} tile. Resume to try again.", "The last download of the {1} map missed {0:N0} tiles. Resume to try again.", LayerTitle(job.LayerId))
             : job.Paused ? L.F("The download of the {0} map is paused.", LayerTitle(job.LayerId))
             : L.F("The download of the {0} map was interrupted.", LayerTitle(job.LayerId));
@@ -880,7 +882,7 @@ public sealed partial class MapViewModel : ViewModelBase
     private void ResumeInterruptedDownload()
     {
         if (IsDownloading || Core.Settings.Current.OfflineMapDownload is not { Paused: false } job) return;
-        if (!OfflineMapPolicy.Profile(job.LayerId).AllowsDownload) { LoadPendingDownload(); return; }
+        if (TileService.Instance.OfflineOnly || !OfflineMapPolicy.Profile(job.LayerId).AllowsDownload) { LoadPendingDownload(); return; }
         if (!IsDownloadPanelOpen) ToggleDownloadPanel();
         _ = RunDownloadAsync(job);
     }
@@ -888,11 +890,11 @@ public sealed partial class MapViewModel : ViewModelBase
     [RelayCommand]
     private async Task ResumeDownload()
     {
-        if (IsDownloading || Core.Settings.Current.OfflineMapDownload is not { } job) return;
+        if (IsDownloading || AreaBusy || TileService.Instance.OfflineOnly || Core.Settings.Current.OfflineMapDownload is not { } job) return;
         if (!OfflineMapPolicy.Profile(job.LayerId).AllowsDownload)
         {
             DiscardDownload();
-            DownloadText = L.T("Topographic maps can't be downloaded for offline use. Areas you saved before still work offline.");
+            DownloadText = L.T("Choose Dark or Street to save an offline area.");
             return;
         }
         job.Paused = false;
@@ -915,13 +917,13 @@ public sealed partial class MapViewModel : ViewModelBase
     [RelayCommand]
     private async Task ClearTileCache()
     {
-        if (!await AppHost.Dialogs.Confirm(L.T("Clear offline maps?"), L.T("Deletes all downloaded and cached map tiles."), L.T("Clear"), true)) return;
+        if (AreaBusy || !await AppHost.Dialogs.Confirm(L.T("Clear map cache?"), L.T("Named offline areas will remain available."), L.T("Clear"), true)) return;
         _discardDownload = true;
         _downloadCts?.Cancel();
         TileService.Instance.ClearCache();
         Core.Settings.Update(s => s.OfflineMapDownload = null);
         LoadPendingDownload();
         CacheSize = Formatters.Bytes(0);
-        DownloadText = L.T("Offline maps cleared.");
+        DownloadText = L.T("Map cache cleared.");
     }
 }

@@ -26,9 +26,9 @@ internal static class CartoFeed
 
     static CartoFeed() => Client.DefaultRequestHeaders.UserAgent.ParseAdd($"MeshCore-XCAN/{ViewModels.AppHost.BuildVersion}");
 
-    internal readonly record struct Station(double Lat, double Lon, bool Observer);
-    internal readonly record struct Link(string From, string To, long Heard);
-    internal readonly record struct Hop(Station From, Station To);
+    internal readonly record struct Station(double Lat, double Lon, bool Observer, string Name = "", bool Relay = false);
+    internal readonly record struct Link(string From, string To, long Heard, string Kind = "Other", string? Channel = null);
+    internal readonly record struct Hop(Station From, Station To, Link Link);
     private readonly record struct Segment(string Id, Link Link);
 
     internal sealed class Network
@@ -114,8 +114,13 @@ internal static class CartoFeed
         var lat = node.GetProperty("lat").GetDouble();
         var lon = node.GetProperty("lng").GetDouble();
         if (lat is not (>= -MapMath.MaxLatitude and <= MapMath.MaxLatitude) || lon is not (>= -180 and <= 180)) return null;
-        return new(lat, lon, Has(node, "observer", JsonValueKind.True));
+        return new(lat, lon, Has(node, "observer", JsonValueKind.True), Label(node, "label", ""),
+            Label(node, "role", "") == "repeater");
     }
+
+    private static string Label(JsonElement item, string key, string fallback = "Other") =>
+        Has(item, key, JsonValueKind.String) && item.GetProperty(key).GetString() is { Length: > 0 and <= 100 } text
+            ? text : fallback;
 
     private static bool Online(JsonElement data) =>
         Has(data, "status", JsonValueKind.Object) && Text(data.GetProperty("status"), "feed") == "connected";
@@ -133,7 +138,7 @@ internal static class CartoFeed
             token.ThrowIfCancellationRequested();
             var heard = Stamp(route, "lastHeard");
             if (heard >= world.ServerTime - 86_400_000)
-                world.Links[Text(route, "id")] = new(Text(route, "fromId"), Text(route, "toId"), heard);
+                world.Links[Text(route, "id")] = new(Text(route, "fromId"), Text(route, "toId"), heard, Label(route, "lastKind"));
         }
         return world;
     }
@@ -170,14 +175,18 @@ internal static class CartoFeed
         else if (Text(data, "mode") == "observer")
         {
             if (!replay && Has(data, "observer", JsonValueKind.Object) && Locate(data.GetProperty("observer")) is { } here)
-                Publish(cancel, () => [new(here, here)]);
+            {
+                var ping = new Link("", "", Stamp(data, "at"), Label(data, "payloadType"));
+                Publish(cancel, () => [new(here, here, ping)]);
+            }
         }
         else
         {
             if (!Has(data, "segments", JsonValueKind.Array)) throw new InvalidDataException();
             var at = Stamp(data, "at");
+            var kind = Label(data, "payloadType");
             var parts = data.GetProperty("segments").EnumerateArray().Select(s =>
-                new Segment(Text(s, "routeId"), new(Text(s, "fromId"), Text(s, "toId"), at))).ToArray();
+                new Segment(Text(s, "routeId"), new(Text(s, "fromId"), Text(s, "toId"), at, kind))).ToArray();
             Publish(cancel, () =>
             {
                 List<Hop>? hops = null;
@@ -186,7 +195,7 @@ internal static class CartoFeed
                     if (!Current.Links.TryGetValue(id, out var previous) || link.Heard > previous.Heard)
                         Current.Links[id] = link;
                     if (!replay && Current.Nodes.TryGetValue(link.From, out var a) && Current.Nodes.TryGetValue(link.To, out var b))
-                        (hops ??= []).Add(new(a, b));
+                        (hops ??= []).Add(new(a, b, link));
                 }
                 // A replay can refresh history but must never start an animation.
                 return replay ? [] : hops?.ToArray();

@@ -123,6 +123,13 @@
                 </ItemsControl>
               </StackPanel>
             </Border>
+            <StackPanel IsVisible="{Binding IsRepeater}" Spacing="6">
+              <TextBlock Classes="section" Text="{l:T 'MAINTENANCE NOTES'}"/>
+              <TextBox Text="{Binding MaintenanceNote}" AcceptsReturn="True" MinHeight="74" MaxHeight="148"
+                       MaxLength="2000" TextWrapping="Wrap" AutomationProperties.Name="{l:T 'Maintenance notes'}"
+                       Watermark="{l:T 'Local notes only. Keep passwords out of notes.'}"/>
+              <Button Content="{l:T 'Save notes'}" HorizontalAlignment="Right" Command="{Binding SaveNoteCommand}"/>
+            </StackPanel>
             <StackPanel IsVisible="{Binding OwnerInfo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Spacing="4">
               <TextBlock Classes="section" Text="{l:T 'OWNER INFO'}" />
               <Border Classes="group" Padding="16,10">
@@ -145,6 +152,18 @@
               <Button Grid.Column="1" Content="{l:T 'Export CSV…'}" Command="{Binding ExportHistoryCommand}" />
             </Grid>
             <TextBlock Text="{Binding HistorySummary}" Classes="caption" />
+            <Expander Header="{l:T 'Recent telemetry'}" HorizontalAlignment="Stretch" IsVisible="{Binding !!PastTelemetry.Count}">
+              <ItemsControl ItemsSource="{Binding PastTelemetry}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:DetailRow">
+                    <StackPanel Spacing="3" Margin="0,4">
+                      <TextBlock Text="{Binding Label}" Classes="caption"/>
+                      <TextBlock Text="{Binding Value}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
             <TextBlock ToolTip.Tip="{x:Static vm:RadioHints.Battery}" Classes="section" Text="{l:T 'BATTERY (V)'}" />
             <Border Classes="card" Height="190" Padding="6">
               <ctl:LineChart ToolTip.Tip="{x:Static vm:RadioHints.Battery}" Series="{Binding BatterySeries}" YUnit="V" YFormat="0.00" Revision="{Binding Revision}" />
@@ -223,6 +242,21 @@
               <Button Classes="accent" Content="{l:T 'Load settings'}" Command="{Binding LoadSettingsCommand}" IsEnabled="{Binding !Busy}" />
               <TextBlock Grid.Column="1" Text="{Binding SettingsProgress}" Classes="caption" Margin="8,0,0,0" VerticalAlignment="Center" />
             </Grid>
+            <Expander Header="{l:T 'Configuration snapshots'}" IsVisible="{Binding IsRepeater}" HorizontalAlignment="Stretch">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{l:T 'Save the last reading, including location. Reload settings after a change to compare. This device keeps the latest 12.'}" Classes="caption" TextWrapping="Wrap"/>
+                <Button Content="{l:T 'Save snapshot'}" Command="{Binding SaveSnapshotCommand}" IsEnabled="{Binding CanSaveSnapshot}"/>
+                <StackPanel IsVisible="{Binding !!SavedSnapshots.Count}" Spacing="4">
+                  <TextBlock Text="{l:T 'Compare against'}" Classes="caption"/>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <ComboBox ItemsSource="{Binding SavedSnapshots}" SelectedItem="{Binding Baseline, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Compare against'}"/>
+                    <Button Grid.Column="1" Content="{l:T 'Delete'}" Command="{Binding DeleteSnapshotCommand}"/>
+                  </Grid>
+                </StackPanel>
+                <TextBlock Text="{Binding Comparison}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Expander>
             <StackPanel IsVisible="{Binding SettingsLoaded}" Spacing="6">
               <TextBlock Text="{Binding NodeVersion, StringFormat={l:T 'Firmware: {0}'}}" Classes="caption"
                          IsVisible="{Binding NodeVersion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -391,7 +425,7 @@
 
       <!-- Console -->
       <TabItem Header="{l:T 'Console'}">
-        <Grid RowDefinitions="*,Auto" Margin="6,10">
+        <Grid RowDefinitions="*,Auto,Auto" Margin="6,10">
           <Border Background="{DynamicResource App.CodeBackground}" CornerRadius="16" BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1" Padding="12">
             <ScrollViewer x:Name="CliScroll">
               <ItemsControl ItemsSource="{Binding CliLines}">
@@ -404,9 +438,16 @@
               </ItemsControl>
             </ScrollViewer>
           </Border>
-          <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,8,0,0">
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,8,0,0" IsVisible="{Binding IsRepeater}">
+            <ComboBox x:Name="CliPicker" HorizontalAlignment="Stretch" ItemsSource="{Binding CliChoices}"
+                      PlaceholderText="{l:T 'Favourites &amp; history'}" AutomationProperties.Name="{l:T 'Command suggestions'}"/>
+            <Button Grid.Column="1" Content="{Binding FavouriteLabel}" MinWidth="46" FontSize="18"
+                    ToolTip.Tip="{l:T 'Save or remove a read-only favourite'}" AutomationProperties.Name="{l:T 'Toggle favourite command'}"
+                    Command="{Binding ToggleFavouriteCommand}" IsEnabled="{Binding CanFavourite}"/>
+          </Grid>
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,8,0,0">
             <TextBox x:Name="CliBox" Text="{Binding CliInput}" Classes="mono" Watermark="{l:T 'Command, e.g. get radio'}" />
-            <Button Grid.Column="1" Classes="accent" Content="{l:T 'Send'}" Margin="8,0,0,0" Command="{Binding SendCliCommand}" />
+            <Button Grid.Column="1" Classes="accent" Content="{l:T 'Send'}" Margin="8,0,0,0" Command="{Binding SendCliCommand}" IsEnabled="{Binding !Busy}"/>
             <Button x:Name="Terminal" Grid.Column="2" Content="{l:T 'Open full terminal'}" Margin="8,0,0,0" Command="{Binding OpenFullCliCommand}" />
           </Grid>
         </Grid>

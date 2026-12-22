@@ -2,10 +2,10 @@ using MC1.Core.Services;
 
 namespace MC1.Windows.Services;
 
-/// <summary>The optional mobile provider exists only while the foreground activity is attached.</summary>
+/// <summary>GPS is foreground-only unless the user opts in for this recording on a supported phone.</summary>
 public interface ISurveyGps
 {
-    void Start(Action<SurveyPosition, long, double> fix, Action<string> interrupted);
+    void Start(Action<SurveyPosition, long, double> fix, Action<string> interrupted, bool screenOff = false);
     void Stop();
 }
 

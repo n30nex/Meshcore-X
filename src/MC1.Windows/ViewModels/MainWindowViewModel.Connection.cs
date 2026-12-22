@@ -7,7 +7,9 @@ namespace MC1.Windows.ViewModels;
 
 public sealed partial class MainWindowViewModel
 {
-#if XCAN_CARTO_PREVIEW
+#if XCAN_19_PREVIEW
+    public string ProductCaption => "1.9 Preview 1";
+#elif XCAN_CARTO_PREVIEW
     public string ProductCaption => "1.6.5 Preview 2";
 #elif XCAN_16_PREVIEW
     public string ProductCaption => "1.6 Preview 3";
@@ -21,6 +23,8 @@ public sealed partial class MainWindowViewModel
 
     [ObservableProperty] private bool _connectionOpen;
     [ObservableProperty] private bool _radioReady;
+    [ObservableProperty] private bool _canRetryConnection;
+    [RelayCommand] private void RetryConnection() => Core.RetryConnectionNow();
     [ObservableProperty] private string _clockSummary = "";
     [ObservableProperty] private string _connectionSummary = "";
     [ObservableProperty] private bool _needsAttention;
@@ -45,10 +49,11 @@ public sealed partial class MainWindowViewModel
     private void UpdateConnection()
     {
         RadioReady = Core.IsReady;
+        CanRetryConnection = Core.CanRetryNow;
         RegionCode = BeaconViewModel.CurrentRegion is { Length: > 0 } region ? region : L.T("Choose region");
         ConnectionSummary = Core.Status switch
         {
-            LinkStatus.Ready => Core.SelfInfo?.Name is { Length: > 0 } name ? name : L.T("Connected"),
+            LinkStatus.Ready => Core.RadioNickname(Core.RadioId) ?? (Core.SelfInfo?.Name is { Length: > 0 } name ? name : L.T("Connected")),
             LinkStatus.Failed => L.T("Connection failed"),
             LinkStatus.Disconnected => L.T("Offline"),
             LinkStatus.Reconnecting => L.T("Reconnecting…"),

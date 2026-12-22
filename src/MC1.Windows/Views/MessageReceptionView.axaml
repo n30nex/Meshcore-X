@@ -160,6 +160,7 @@
                 <TextBlock Text="Repeaters" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
+            <Button Classes="action" Command="{Binding ShareCardCommand}" Content="Share" AutomationProperties.Name="Share packet card" ToolTip.Tip="Save a reception card"/>
           </UniformGrid>
         </StackPanel>
       </Border>
@@ -191,15 +192,22 @@
         </ItemsControl>
       </StackPanel>
       <Grid ColumnDefinitions="*,Auto" Margin="3,0,0,0" MinHeight="30">
-        <StackPanel Orientation="Horizontal" Spacing="7" ToolTip.Tip="Reported arrival times. Receiver clocks may differ.">
+        <ToggleButton Classes="chip" IsChecked="{Binding TimelineExpanded, Mode=TwoWay}" HorizontalAlignment="Left"
+                      AutomationProperties.Name="Toggle timeline" ToolTip.Tip="Show or hide arrival times. Receiver clocks may differ.">
+          <StackPanel Orientation="Horizontal" Spacing="7">
           <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanClock}" Foreground="{DynamicResource Glass.Ink}"/>
-          <TextBlock Text="Timeline" Classes="receptionHeading"/>
-        </StackPanel>
+            <TextBlock Text="Timeline" Classes="receptionHeading"/>
+            <TextBlock IsVisible="{Binding TimelineExpanded}" Text="⌃" VerticalAlignment="Center"/>
+            <TextBlock IsVisible="{Binding !TimelineExpanded}" Text="⌄" VerticalAlignment="Center"/>
+          </StackPanel>
+        </ToggleButton>
         <ToggleButton Grid.Column="1" IsVisible="{Binding !Conversation.AdvancedMode}" IsChecked="{Binding RadioDetails, Mode=TwoWay}"
                       Classes="chip" FontSize="12" Content="Radio details" ToolTip.Tip="Show exact times, signal levels and the packet hash"/>
       </Grid>
-      <TextBlock Text="?  Unconfirmed repeater" Margin="4,0" Classes="caption" IsVisible="{Binding ShowUncertainty}" Foreground="{DynamicResource App.StatusAlert}"/>
-      <StackPanel x:Name="TimelineRows" Classes.withReadings="{Binding RadioDetails}" Classes.advanced="{Binding Conversation.AdvancedMode}">
+      <Panel IsVisible="{Binding TimelineExpanded}">
+        <TextBlock Text="?  Unconfirmed repeater" Margin="4,0" Classes="caption" IsVisible="{Binding ShowUncertainty}" Foreground="{DynamicResource App.StatusAlert}"/>
+      </Panel>
+      <StackPanel x:Name="TimelineRows" IsVisible="{Binding TimelineExpanded}" Classes.withReadings="{Binding RadioDetails}" Classes.advanced="{Binding Conversation.AdvancedMode}">
         <StackPanel.Resources>
           <DataTemplate x:Key="ArrivalTemplate" x:DataType="vm:ReceptionRow">
             <StackPanel Margin="0,0,0,1">

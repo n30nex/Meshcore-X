@@ -37,7 +37,7 @@ internal static class ChatFeatureChecks
               SettingsViewModel.ParseTag("1.8-preview") == null &&
               SettingsViewModel.ParseTag("https://invalid.example") == null &&
               !SettingsViewModel.NewerThanBuild("1.7") && !SettingsViewModel.NewerThanBuild("1.8") &&
-              !SettingsViewModel.NewerThanBuild("1.8.1") && SettingsViewModel.NewerThanBuild("1.8.2") &&
+              !SettingsViewModel.NewerThanBuild("1.8.1") && !SettingsViewModel.NewerThanBuild("1.8.2") && SettingsViewModel.NewerThanBuild("1.9") &&
               SettingsViewModel.NewerThanBuild("1.10"), "Public update tags compare numerically and exclude drafts");
         var pin = main.Settings.ToolShortcuts.Single(t => t.Title == main.Tools.Items.Single(i => i.Id == "rxlog").Title);
         pin.IsPinned = true;

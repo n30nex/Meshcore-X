@@ -1,12 +1,12 @@
-# MeshCore-XCAN 1.8.1 for Mac and Linux
+# MeshCore-XCAN 1.9 Preview 1 for Mac and Linux
 
 These community builds include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, reception map and route timeline as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.
 
-Upgrading from 1.7 uses the existing public profile. Quit the app before replacing it. Test previews keep separate profiles. In 1.8, select a message and choose **Replay** to follow its recorded arrivals. Use **Map → Coverage → Heard & Reach** to save a survey on this device or match a timestamped GPX file to your RX log.
+This preview keeps a separate profile and can be installed alongside the stable version. Close other companion apps before connecting a radio. Select a message and choose **Replay** to follow its recorded arrivals. Use **Map → Coverage → Heard & Reach** to save a survey on this device or match a timestamped GPX file to your RX log.
 
 ## Mac
 
-Choose **osx-arm64** for Apple silicon or **osx-x64** for an Intel Mac. Use macOS 14 or newer. Extract the ZIP, then drag **MeshCore-XCAN.app** to Applications. Keep the app bundle intact.
+Choose **osx-arm64** for Apple silicon or **osx-x64** for an Intel Mac. Use macOS 14 or newer. Extract the ZIP, then drag **MeshCore-XCAN-19Preview1.app** to Applications. Keep the app bundle intact.
 
 These builds have a local ad hoc signature only. Apple has not notarized them. Check the ZIP against its SHA-256 file before opening it. If Gatekeeper blocks the app, follow [Apple’s guidance on opening apps](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). Keep system security enabled.
 
@@ -14,8 +14,8 @@ These builds have a local ad hoc signature only. Apple has not notarized them. C
 
 Choose **linux-x64** for an Intel or AMD desktop or **linux-arm64** for 64-bit ARM. Use a glibc desktop with X11 or XWayland. The test environment is Ubuntu 24.04.
 
-- **Debian or Ubuntu** — Open the matching `.deb` with your package installer or run `sudo apt install ./MeshCore-XCAN-linux-x64.deb` in the download folder, substituting the arm64 file if needed. Launch MeshCore-XCAN from the applications menu or run `meshcore-xcan`.
-- **Portable** — Extract the `.tar.gz`, open the extracted folder and run `./MeshCore-XCAN` as your normal user. Keep the native libraries and Bluetooth helper beside it. See the Debian package metadata for runtime libraries.
+- **Debian or Ubuntu** — Open the matching `.deb` with your package installer or run `sudo apt install ./MeshCore-XCAN-19Preview1-linux-x64.deb` in the download folder, substituting the arm64 file if needed. Launch MeshCore-XCAN-19Preview1 from the applications menu or run `meshcore-xcan-19preview1`.
+- **Portable** — Extract the `.tar.gz`, open the extracted folder and run `./MeshCore-XCAN-19Preview1` as your normal user. Keep the native libraries and Bluetooth helper beside it. See the Debian package metadata for runtime libraries.
 - **Bluetooth** uses BlueZ and the system Python package `python3-bleak` (0.21 or newer). On Ubuntu 24.04, install both with `sudo apt install bluez python3-bleak`. USB, Wi-Fi and Demo work independently.
 - **USB** needs read and write access to the selected serial device. Check your distribution’s serial group (often `dialout`) if access is denied. Sign out and back in after a group change. Avoid running the app as root.
 
@@ -27,12 +27,14 @@ Choose the connection that matches your companion firmware. For USB use a data c
 
 Choose **Remember password on this device** at sign-in to keep a repeater or room login. On Mac, allow access to your login Keychain when prompted. On Linux this needs an unlocked Secret Service keyring and `/usr/bin/secret-tool` from the `libsecret-tools` package on Debian or Ubuntu. Without a usable keyring, XCAN keeps the password only until you quit. Use **Forget** to remove a login.
 
-Closing the main window quits the app. Windows startup, tray, taskbar and lock-screen features are unavailable. Profiles are local to your account, usually under `~/Library/Application Support/MeshCore-XCAN` on Mac or `~/.config/MeshCore-XCAN` on Linux. Treat saved chats, keys, RX logs and backups as private. See XCAN.md for Beacon privacy and feature details. Its Windows installation instructions apply only to Windows.
+Closing the main window quits the app. Windows startup, tray, taskbar and lock-screen features are unavailable. Profiles are local to your account, usually under `~/Library/Application Support/MeshCore-XCAN-19Preview1` on Mac or `~/.config/MeshCore-XCAN-19Preview1` on Linux. Treat saved chats, keys, RX logs and backups as private. See XCAN.md for Beacon privacy and feature details. Its Windows installation instructions apply only to Windows.
 
-To remove the app, quit the app and delete the extracted folder or Mac app, or remove the Debian package with `sudo apt remove meshcore-xcan`. Your profile stays in place.
+To remove the app, quit the app and delete the extracted folder or Mac app, or remove the Debian package with `sudo apt remove meshcore-xcan-19preview1`. Your profile stays in place.
+
+The optional field tone uses the system audio output. Linux needs one of `paplay`, `pw-play` or `aplay` under `/usr/bin`.
 
 ## Build and verify
 
 Use a clean Git checkout with .NET 10, Python 3 and the native build tools for the target computer. Mac builds require Xcode command line tools. Debian packages use dpkg-deb. Run `python3 packaging/unix/package.py linux-x64`, substituting the matching runtime above. Packages and checksums go to `dist/`. Use a fresh build directory for each run.
 
-Check a download with `shasum -a 256 -c MeshCore-XCAN-osx-arm64.zip.sha256` on macOS or `sha256sum -c MeshCore-XCAN-linux-x64.deb.sha256` on Linux, substituting the file you chose. The checksum and download should be in the same directory.
+Check a download with `shasum -a 256 -c MeshCore-XCAN-19Preview1-osx-arm64.zip.sha256` on macOS or `sha256sum -c MeshCore-XCAN-19Preview1-linux-x64.deb.sha256` on Linux, substituting the file you chose. The checksum and download should be in the same directory.

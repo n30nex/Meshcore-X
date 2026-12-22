@@ -400,19 +400,24 @@ public sealed partial class RemoteNodeService(MeshApp app)
             return;
         }
         pending.Tcs.TrySetResult(text);
-        CliOutput?.Invoke(prefix, text);
+        // The initiating CLI already renders its own masked response. Do not mirror a
+        // password change or other potentially sensitive reply to a second open console.
+        if (RepeaterCommands.IsQuery(pending.Command)) CliOutput?.Invoke(prefix, text);
     }
 
-    /// <summary>Every CLI reply (matched or not), keyed by 6-byte hex prefix.</summary>
+    /// <summary>Read-only query responses and unsolicited replies, keyed by 6-byte hex prefix.</summary>
     public event Action<string, string>? CliOutput;
 
     /// <summary>Reads the common repeater/room settings via CLI "get" commands.</summary>
     public async Task<Dictionary<string, CliResponse>> ReadNodeSettingsAsync(ContactRecord contact, IEnumerable<string> queries, IProgress<string>? progress = null, CancellationToken ct = default)
     {
+        var session = app.RequireSession();
         var results = new Dictionary<string, CliResponse>();
         foreach (var q in queries)
         {
             ct.ThrowIfCancellationRequested();
+            if (app.Session != session || app.RadioId != contact.RadioId)
+                throw new RemoteNodeException(L.T("Connection changed. Reload settings."));
             progress?.Report(q);
             try
             {

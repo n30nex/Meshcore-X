@@ -121,7 +121,7 @@ public partial class MapView : UserControl
     {
         if (_bound is not { SurveyVisible: true, SurveyRecording: false, UseSurveyGps: false } vm) return;
         vm.SelectedMarker = null;
-        MapChrome.IsVisible = false;
+        MapChrome.SetCurrentValue(IsVisibleProperty, false);
         SurveyPicker.IsVisible = true;
         ConfirmSpot.Focus();
     }
@@ -138,7 +138,7 @@ public partial class MapView : UserControl
                 vm.UseMapCentreCommand.Execute(null);
         }
         SurveyPicker.IsVisible = false;
-        MapChrome.IsVisible = true;
+        MapChrome.SetCurrentValue(IsVisibleProperty, _bound?.FieldMode != true);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -149,12 +149,19 @@ public partial class MapView : UserControl
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && _bound is { FieldMode: true } vm)
+        {
+            vm.FieldCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
         base.OnKeyDown(e);
     }
 
     internal bool CloseMobileTools()
     {
         if (SurveyPicker.IsVisible) { FinishPositionChoice(false); return true; }
+        if (_bound is { FieldMode: true } vm) { vm.FieldCommand.Execute(null); return true; }
         if (ShowTools.IsChecked != true) return false;
         ShowTools.IsChecked = false;
         return true;

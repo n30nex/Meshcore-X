@@ -18,8 +18,10 @@ internal sealed class SurveyGps(Activity activity) : Java.Lang.Object, ILocation
     private Action<string>? _interrupted;
     private bool _requesting;
     private bool _foreground;
+    private bool _screenOff;
+    private bool _serviceActive;
 
-    public void Start(Action<SurveyPosition, long, double> fix, Action<string> interrupted)
+    public void Start(Action<SurveyPosition, long, double> fix, Action<string> interrupted, bool screenOff = false)
     {
         if (!_foreground || activity.IsFinishing || activity.IsDestroyed || _requesting)
         {
@@ -28,6 +30,7 @@ internal sealed class SurveyGps(Activity activity) : Java.Lang.Object, ILocation
         }
         _fix = fix;
         _interrupted = interrupted;
+        _screenOff = screenOff;
         if (Granted) Subscribe();
         else
         {
@@ -58,7 +61,7 @@ internal sealed class SurveyGps(Activity activity) : Java.Lang.Object, ILocation
     {
         _foreground = foreground;
         if (foreground) Subscribe();
-        else if (!_requesting && _fix != null) Fail("GPS stopped when XCAN left the foreground.");
+        else if (!_requesting && !_serviceActive && _fix != null) Fail("GPS stopped when XCAN left the foreground.");
     }
 
     private void Subscribe()
@@ -72,6 +75,22 @@ internal sealed class SurveyGps(Activity activity) : Java.Lang.Object, ILocation
                 Fail("GPS is off. Enable location or choose a stationary point.");
                 return;
             }
+            // Android requires promotion while the Activity is visible and
+            // location permission is already granted. Never retry in the background.
+            if (_screenOff)
+            {
+                if (!AndroidAlerts.RadioCardEnabled)
+                {
+                    Fail("Enable Bluetooth connection notifications to record with the screen off.");
+                    return;
+                }
+                if (!RadioService.StartSurvey(this))
+                {
+                    Fail("Connect over Bluetooth and start GPS with XCAN open.");
+                    return;
+                }
+                _serviceActive = true;
+            }
             _manager = manager;
             manager.RequestLocationUpdates(LocationManager.GpsProvider!, 2000L, 0f, this, Looper.MainLooper);
         }
@@ -80,7 +99,7 @@ internal sealed class SurveyGps(Activity activity) : Java.Lang.Object, ILocation
 
     public void OnLocationChanged(Location location)
     {
-        if (!_foreground || _manager == null || !location.HasAccuracy) return;
+        if ((!_foreground && !_serviceActive) || _manager == null || !location.HasAccuracy) return;
         var age = (SystemClock.ElapsedRealtimeNanos() - location.ElapsedRealtimeNanos) / 1_000_000;
         if (age is < 0 or > 15_000) return;
         _fix?.Invoke(new(location.Latitude, location.Longitude),
@@ -90,6 +109,8 @@ internal sealed class SurveyGps(Activity activity) : Java.Lang.Object, ILocation
     public void OnProviderDisabled(string provider) => Fail("GPS disabled. Recording stopped.");
     public void OnProviderEnabled(string provider) { }
     public void OnStatusChanged(string? provider, Availability status, Bundle? extras) { }
+
+    internal void Interrupt(string reason) => Fail(reason);
 
     private void Fail(string reason)
     {
@@ -102,9 +123,15 @@ internal sealed class SurveyGps(Activity activity) : Java.Lang.Object, ILocation
     {
         _fix = null;
         _interrupted = null;
+        _screenOff = false;
         var manager = _manager;
         _manager = null;
         try { manager?.RemoveUpdates(this); }
         catch (Java.Lang.Exception) { /* Permission may already be revoked. */ }
+        if (_serviceActive)
+        {
+            _serviceActive = false;
+            RadioService.EndSurvey(this);
+        }
     }
 }

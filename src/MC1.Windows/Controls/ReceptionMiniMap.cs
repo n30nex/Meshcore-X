@@ -118,7 +118,7 @@ public sealed class ReceptionMiniMap : Grid
         _map.Lines = lines;
         _map.IsVisible = markers.Length > 0;
         _empty.IsVisible = !_map.IsVisible;
-        Height = markers.Length == 0 ? 48 : 188;
+        Height = markers.Length == 0 ? 48 : 228;
         _empty.Text = L.T("No known locations");
         Fit();
     }

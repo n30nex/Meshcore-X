@@ -12,7 +12,7 @@ import tarfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "MeshCore-XCAN"
+NAME = "MeshCore-XCAN-19Preview1"
 PACKAGE = NAME.lower()
 ICON = ROOT / "src/MC1.Windows/Assets/Xcan.png"
 HERE = Path(__file__).resolve().parent
@@ -97,7 +97,7 @@ Maintainer: Canadaverse <noreply@github.com>
 Section: hamradio
 Priority: optional
 Depends: libc6, libstdc++6, libgcc-s1, libicu74 | libicu76 | libicu78 | libicu72, libssl3t64 | libssl3, zlib1g, libfontconfig1, libx11-6, libice6, libsm6, libxrandr2, libxrender1, libxext6, libxi6, libxcursor1
-Recommends: bluez, python3-bleak (>= 0.21), fonts-noto-color-emoji, libsecret-tools
+Recommends: bluez, python3-bleak (>= 0.21), fonts-noto-color-emoji, libsecret-tools, pulseaudio-utils | pipewire-bin | alsa-utils
 Homepage: https://canadaverse.org/meshcore-xcan/
 Description: Canadian MeshCore desktop companion
  Explore the mesh, inspect message routes and compare local and Beacon receptions.

@@ -5,6 +5,16 @@ namespace MC1.Core.Tests;
 
 public sealed class DesktopProfileTests
 {
+#if XCAN_19_PREVIEW
+    [Fact]
+    public void SeparateProfileAndManualConnection()
+    {
+        const string name = "MeshCore-XCAN-19Preview1";
+        Assert.Equal(name, AppPaths.ProfileName);
+        Assert.Equal(name, Path.GetFileName(AppPaths.LocalRoot));
+        Assert.False(new AppSettings().ConnectOnLaunch);
+    }
+#endif
 #if XCAN_CARTO_PREVIEW
     [Fact]
     public void CartoPreviewUsesAnIsolatedProfileAndWebViewStore()

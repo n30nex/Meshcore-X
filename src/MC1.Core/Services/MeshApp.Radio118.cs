@@ -149,19 +149,21 @@ public sealed partial class MeshApp
     /// <summary>Overrides WiFi (TCP) transports (tests connect "WiFi" to the simulated radio).</summary>
     public Func<ConnectionTarget, IMeshTransport>? TcpTransportFactory { get; set; }
 
-    /// <summary>Remembers <paramref name="target"/> as <paramref name="radioId"/>'s Bluetooth or WiFi link. An endpoint
+    /// <summary>Remembers <paramref name="target"/> as <paramref name="radioId"/>'s Bluetooth, USB or WiFi link. An endpoint
     /// belongs to one radio, so another radio that had it (e.g. a reused IP address) forgets it.</summary>
     private static void RememberRadioLink(AppSettings s, string radioId, ConnectionTarget target)
     {
-        if (target.Kind is not (ConnectionKind.Bluetooth or ConnectionKind.Tcp)) return;
+        if (target.Kind is not (ConnectionKind.Bluetooth or ConnectionKind.Tcp or ConnectionKind.Serial)) return;
         if (!s.RadioLinks.TryGetValue(radioId, out var links)) s.RadioLinks[radioId] = links = new SavedRadioLinks();
         if (target.Kind == ConnectionKind.Bluetooth) links.Bluetooth = target;
+        else if (target.Kind == ConnectionKind.Serial) links.Usb = target;
         else links.Wifi = target;
         foreach (var (id, other) in s.RadioLinks)
         {
             if (id == radioId) continue;
             if (RadioLinkRules.SameEndpoint(other.Bluetooth, target)) other.Bluetooth = null;
             if (RadioLinkRules.SameEndpoint(other.Wifi, target)) other.Wifi = null;
+            if (RadioLinkRules.SameEndpoint(other.Usb, target)) other.Usb = null;
         }
     }
 
@@ -169,19 +171,31 @@ public sealed partial class MeshApp
     /// The saved links of a radio. Radios last connected by an older version have only their last connection, which
     /// is used as its one link.
     /// </summary>
-    public SavedRadioLinks? RadioLinksFor(string? radioId)
+    public SavedRadioLinks? RadioLinksFor(string? radioId) => RadioLinksFor(radioId, null);
+
+    private SavedRadioLinks? RadioLinksFor(string? radioId, Models.RadioRecord? known)
     {
         if (radioId is null) return null;
-        if (Settings.Current.RadioLinks.TryGetValue(radioId, out var saved) && !saved.IsEmpty) return saved;
-        if (StoredLastConnection(Db.GetRadio(radioId)) is { } last)
+        Settings.Current.RadioLinks.TryGetValue(radioId, out var saved);
+        if (saved?.Usb != null) return saved;
+        // 1.8 remembers USB only in LastConnection, even when a Bluetooth/WiFi profile exists.
+        // Consult the latest owner before adopting that endpoint. An empty saved row can also
+        // mean a serial port or IP address has been reassigned to another radio.
+        var radio = known ?? (Radio?.Id == radioId ? Radio : Db.GetRadio(radioId));
+        if (StoredLastConnection(radio) is { Kind: not ConnectionKind.Simulator } last &&
+            (saved == null || last.Kind == ConnectionKind.Serial) && RadioIdFor(last) == radioId)
             return last.Kind switch
             {
                 ConnectionKind.Bluetooth => new SavedRadioLinks { Bluetooth = last },
                 ConnectionKind.Tcp => new SavedRadioLinks { Wifi = last },
+                ConnectionKind.Serial => new SavedRadioLinks { Usb = last, Bluetooth = saved?.Bluetooth, Wifi = saved?.Wifi,
+                    Nickname = saved?.Nickname, Icon = saved?.Icon },
                 _ => saved,
             };
         return saved;
     }
+
+    public SavedRadioLinks? ProfileLinks(Models.RadioRecord radio) => RadioLinksFor(radio.Id, radio);
 
     private static ConnectionTarget? StoredLastConnection(Models.RadioRecord? radio)
     {
@@ -194,7 +208,7 @@ public sealed partial class MeshApp
     public string? RadioIdFor(ConnectionTarget target)
     {
         foreach (var (id, links) in Settings.Current.RadioLinks)
-            if (RadioLinkRules.SameEndpoint(links.Bluetooth, target) || RadioLinkRules.SameEndpoint(links.Wifi, target)) return id;
+            if (links.Contains(target)) return id;
         foreach (var r in Db.GetRadios().OrderByDescending(r => r.LastConnected))
             if (RadioLinkRules.SameEndpoint(StoredLastConnection(r), target)) return r.Id;
         return null;
@@ -225,7 +239,7 @@ public sealed partial class MeshApp
         try
         {
             Log.Info("Connection", $"Switching link to {target.Kind}");
-            await ConnectAsync(target, ct).ConfigureAwait(false);
+            await ConnectPinnedAsync(target, RadioId, ct).ConfigureAwait(false);
         }
         finally
         {

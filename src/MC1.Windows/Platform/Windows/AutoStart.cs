@@ -11,7 +11,7 @@ public static class AutoStart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-#if XCAN_15_PREVIEW || XCAN_16_PREVIEW || XCAN_CARTO_PREVIEW
+#if XCAN_19_PREVIEW || XCAN_15_PREVIEW || XCAN_16_PREVIEW || XCAN_CARTO_PREVIEW
     private const string ValueName = AppPaths.ProfileName;
 #else
     private const string ValueName = "MeshCore";

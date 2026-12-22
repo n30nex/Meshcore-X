@@ -15,6 +15,14 @@ internal sealed class AndroidAlerts : INotifier
     private static Context Context => Application.Context;
     private static NotificationManager Manager => (NotificationManager)Context.GetSystemService(Context.NotificationService!)!;
     internal static bool Enabled => Manager.AreNotificationsEnabled();
+    internal static bool RadioCardEnabled
+    {
+        get
+        {
+            try { return Enabled && Manager.GetNotificationChannel(RadioChannel) is { Importance: not NotificationImportance.None }; }
+            catch (Java.Lang.RuntimeException) { return false; }
+        }
+    }
     private readonly MeshApp _core;
     private readonly INotifier _inApp;
     private readonly Lazy<AlertRoutes> _routes = new(() =>

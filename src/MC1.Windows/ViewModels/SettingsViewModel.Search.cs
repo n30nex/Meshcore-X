@@ -113,6 +113,8 @@ public sealed partial class SettingsViewModel
         Add("notifications", "TestNotification", "Send a test notification", "preview");
         if (HasWidget) Add("notifications", "LockScreenStatus", "Status on the lock screen", "widget install privacy");
 
+        Add("data", "ProfileTransfer", "Move a profile", "encrypted transfer bookmarks passphrase import export");
+        Add("diagnostics", "Health", "Save diagnostic summary", "support private performance memory");
         Add("data", "Backup", "Backup", "back up import restore messages channels contacts paths");
         Add("data", "ExportSettings", "Export app settings", "JSON");
         Add("data", "MapTiles", "Map tiles", "clear offline cache maps");

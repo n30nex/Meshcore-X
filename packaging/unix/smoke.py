@@ -59,10 +59,11 @@ home = work / "blank-home"
 env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"))
 # macOS can resolve Application Support through the logged-in runner account,
 # even with a temporary HOME. Only accept a new profile on this disposable host.
-profiles = [home / ".config" / NAME, home / "Library/Application Support" / NAME]
+parents = [home / ".config", home / "Library/Application Support"]
 if mac:
-    profiles.extend([Path.home() / "Library/Application Support" / NAME,
-                     Path.home() / ".config" / NAME])
+    parents.extend([Path.home() / "Library/Application Support", Path.home() / ".config"])
+profiles = [p / NAME for p in parents]
+stable = [p / "MeshCore-XCAN" for p in parents if not (p / "MeshCore-XCAN").exists()]
 if any(p.exists() for p in profiles):
     raise RuntimeError("Expected a fresh profile on a disposable test runner")
 process = subprocess.Popen([exe], env=env, cwd=home)
@@ -79,6 +80,8 @@ try:
         raise RuntimeError(f"Startup check timed out. Found {len(logs)} logs under the clean profile.")
     time.sleep(5)
     assert process.poll() is None and not any((p / "logs/crash.log").exists() for p in profiles)
+    if NAME != "MeshCore-XCAN":
+        assert not any(p.exists() for p in stable), "Preview unexpectedly created a stable profile"
 finally:
     if process.poll() is None:
         process.terminate()

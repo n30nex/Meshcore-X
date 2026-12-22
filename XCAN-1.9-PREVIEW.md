@@ -1,0 +1,22 @@
+# MeshCore-XCAN 1.9 Preview 1
+
+Install this test build alongside the stable app. Extract Windows and Linux archives into a new directory. On macOS, copy the separately named preview app into Applications. Android uses a separate app ID and needs a signed preview APK. The CI Android artifact is unsigned. Keep the stable app installed.
+
+Desktop uses the **MeshCore-XCAN-19Preview1** data folder. Android uses **org.canadaverse.meshcore.xcan.preview19**. Both start with independent storage. A Bluetooth companion can usually serve only one client at a time. Disconnect the other client before connecting here.
+
+## What to try
+
+1. **Home** shows unread conversations, mentions, quick replies, local activity, regional changes and radio status. The battery estimate needs at least 30 minutes of readings and a drop of three percentage points. Charging or switching radios resets the estimate.
+2. **Chats** adds saved messages, mentions, thread navigation, quick replies and emoji. A local thread can infer replies from mentions when the radio protocol has no reply ID. Check the sender and context. Bookmarks and reply associations stay on this device unless exported.
+3. **Mesh insights** explains local signal rankings, relay activity, the busiest hour and changes between two 24-hour periods. A relayed signal measures the final hop. Recording gaps and movement can change the results.
+4. **CartoMini** can follow the regional feed or your radio. Try named views, trails, terrain and satellite backgrounds, day/night shading, filters and a replay scrubber. Regional history depends on feed availability. Channel filters and seven-day playback use local RX data. Save offline map areas before leaving coverage. Live feeds and uncached maps need internet access.
+5. **Repeater Studio** brings managed repeaters, notes, configuration snapshots and maintenance tools together. Review proposed changes before applying them. Remote commands still need the appropriate access on the repeater.
+6. **Field mode** lives in Coverage. Choose a fixed position or device GPS, record readings and optionally enable signal tones. Android can keep the GPS survey active with a visible notification when permission is granted. Stop recording when finished. Save a survey to compare it later. Export temporary note pins before switching radios or closing the app. CSV and GPX contain real positions.
+7. **Share cards** save a PNG from a reception, station or coverage survey. Names, message content and locations start hidden. Review the preview, region and time before sharing.
+8. **Radio profiles** support distinct labels, connection choices and an encrypted transfer file in Settings. Disconnect first. Choose a unique passphrase of at least 12 characters. The file includes private messages, channel keys, contacts, sender blocks, saved replies, bookmarks, RX history and selected appearance preferences for one radio. Keep the file private. Only open your own trusted exports. The limit is 64 MiB. Importing over an existing profile replaces its local history. Export that profile first. Pairings, login credentials, device identity keys, maps, surveys and maintenance records stay on the original device. Import does not write to a companion.
+
+## Interface and performance
+
+Try the larger reception map and collapsible timeline on narrow and wide screens. Check Standard and Advanced settings, keyboard navigation, touch gestures and reduced motion. Saved messages and mentions load in pages. Search waits until typing pauses. Replay filtering runs in the background and discards superseded results. SQLite can refresh query statistics at shutdown. Settings can save a diagnostic summary without message text, raw logs or location data.
+
+Report the platform, steps to reproduce, expected outcome and observed behaviour. Remove identifying details from screenshots. Never attach a profile, radio backup, credentials or private logs to a public issue.

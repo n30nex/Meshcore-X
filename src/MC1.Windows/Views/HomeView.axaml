@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc19="using:MC1.Core.Services"
              xmlns:l="using:MC1.Windows.Localization"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:svc="using:MC1.Windows.Services"
@@ -235,13 +236,21 @@
                 <Button Grid.Column="1" Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="All chats" Command="{Binding OpenChatsCommand}"/>
               </Grid>
               <TextBlock Classes="hint" Text="New messages will appear here." TextWrapping="Wrap" IsVisible="{Binding !RecentChats.Count}" Margin="0,6"/>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                <TextBlock Text="{Binding Briefing}" VerticalAlignment="Center" TextWrapping="Wrap" Classes="caption"/>
+                <Button Classes="link" Grid.Column="1" Content="Mentions" Command="{Binding Main.Chats.OpenMentionsCommand}" MinHeight="36"/>
+              </Grid>
               <ItemsControl ItemsSource="{Binding RecentChats}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ConversationListItem">
+                    <Grid ColumnDefinitions="*,Auto">
                     <ctl:SummaryButton AutomationProperties.Name="{Binding AccessibleName}" Classes="homeRow chatShortcut" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenChatCommand}" CommandParameter="{Binding}">
                       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="9">
                         <ctl:Avatar Size="32" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Classes="caption" Text="{Binding Preview}" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
                         <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TimeText}" VerticalAlignment="Center"/>
                         <Border Grid.Column="3" Classes="badge" Background="{DynamicResource App.Local}" IsVisible="{Binding ShowCountBadge}" VerticalAlignment="Center">
                           <TextBlock Text="{Binding UnreadText}" Foreground="#081C24" FontWeight="Bold"/>
@@ -250,9 +259,25 @@
                         <TextBlock Grid.Column="3" Text="@" Foreground="{DynamicResource App.Beacon}" VerticalAlignment="Center" IsVisible="{Binding MentionOnly}"/>
                       </Grid>
                     </ctl:SummaryButton>
+                    <Button Grid.Column="1" Classes="link" MinWidth="40" MinHeight="44" HorizontalContentAlignment="Center"
+                            Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).QuickCommand}" CommandParameter="{Binding}"
+                            ToolTip.Tip="Quick reply" AutomationProperties.Name="Quick reply">
+                      <PathIcon Width="16" Height="16" Data="M10 3 1 11 10 19 10 14 C17 14 20 16 23 21 Q23 8 10 8Z"/>
+                    </Button>
+                    </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <StackPanel IsVisible="{Binding QuickOpen}" Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding QuickTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <Button Classes="link" Grid.Column="1" Content="Cancel" Command="{Binding CancelQuickCommand}"/>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <TextBox Text="{Binding QuickText}" Watermark="Write a reply" MaxLength="200"/>
+                  <Button Grid.Column="1" Classes="accent" Content="Send" Command="{Binding SendQuickCommand}"/>
+                </Grid>
+              </StackPanel>
             </StackPanel>
           </Border>
           <Border x:Name="RoutesCard" Classes="card" IsVisible="{Binding Routes.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
@@ -287,6 +312,25 @@
               <TextBlock Text="{Binding RegionalActivity}" IsVisible="{Binding RegionalActivity,Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding Traffic}" IsVisible="{Binding HasRadio}" TextWrapping="Wrap"/>
               <TextBlock Classes="caption" Text="{Binding Reception}" IsVisible="{Binding HasRadio}" TextWrapping="Wrap"/>
+              <TextBlock Classes="caption" Text="{Binding BatteryEstimate}" TextWrapping="Wrap" IsVisible="{Binding BatteryEstimate,Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <Button Classes="homeRow" Command="{Binding InsightsCommand}" IsVisible="{Binding HasRadio}" MinHeight="44">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <TextBlock FontWeight="SemiBold" Text="Insights" Foreground="{DynamicResource App.Local}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding LeadFinding}" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+              </Button>
+              <StackPanel IsVisible="{Binding ShowFindings}">
+                <TextBlock Classes="caption" Text="Local RX · last 24 h vs previous 24 h"/>
+                <ItemsControl ItemsSource="{Binding Findings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="svc19:MeshFinding">
+                      <Button Classes="homeRow" MinHeight="40" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).EvidenceCommand}" CommandParameter="{Binding}">
+                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </StackPanel>
           </Border>
           <Border x:Name="BeaconCard" Classes="card">
@@ -316,7 +360,7 @@
             </MultiBinding>
           </StackPanel.IsVisible>
           <Border Classes="card" Padding="10" IsVisible="{Binding Main.Carto.ShowHome}">
-            <views:CartoMiniView x:Name="HomeMini" Height="258" DataContext="{Binding Main.Carto}"/>
+            <views:CartoMiniView x:Name="HomeMini" Height="318" DataContext="{Binding Main.Carto}"/>
           </Border>
           <Border Classes="card" IsVisible="{Binding !Main.Carto.ShowHome}">
             <Grid RowDefinitions="Auto,*" RowSpacing="4">

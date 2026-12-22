@@ -94,6 +94,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         Emoji = Formatters.AvatarEmoji(contact.DisplayName);
         Color = Formatters.ContactColor(contact.ContactType);
         KeyText = Convert.ToHexString(contact.PublicKey);
+        LoadNotebook();
         RefreshSession();
         LoadHistory();
         Action<string, bool> onSession = (_, _) => Ui(RefreshSession);
@@ -243,7 +244,13 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
 
     private void RefreshSession()
     {
-        _contact = Core.Db.GetContact(_contact.Id) ?? _contact;
+        if (!IsCurrentRadio)
+        {
+            IsLoggedIn = IsAdmin = false;
+            SessionText = L.T("Open this repeater on its original radio profile.");
+            return;
+        }
+        _contact = Core.Db.GetContactByKey(_contact.RadioId, _contact.PublicKey) ?? _contact;
         var s = Core.Remote.Sessions().FirstOrDefault(x => x.PublicKey.SequenceEqual(_contact.PublicKey));
         IsLoggedIn = s is { IsConnected: true };
         IsAdmin = s is { IsConnected: true, IsAdmin: true };
@@ -265,7 +272,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     /// </summary>
     private async Task Run(Func<Task> action, string progress, Func<string, string> failed)
     {
-        if (!Core.IsConnected) { Message = L.T("Connect to your radio first."); return; }
+        if (!CanSend()) return;
         Busy = true;
         Message = progress;
         try { await action(); if (Message == progress) Message = null; }
@@ -276,6 +283,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     [RelayCommand]
     private async Task Login()
     {
+        if (!CanSend()) return;
         var vm = new LoginViewModel(_contact);
         await AppHost.Dialogs.ShowDialog(vm, vm.Title, 440, 360);
         RefreshSession();
@@ -364,8 +372,13 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
 
     private void LoadHistory()
     {
+        if (!IsCurrentRadio) return;
         var window = HistoryWindow switch { 1 => TimeSpan.FromDays(7), 2 => TimeSpan.FromDays(30), _ => TimeSpan.FromHours(24) };
         var snaps = Core.Remote.History(_contact, window);
+        PastTelemetry = snaps.AsEnumerable().Reverse().Where(s => s.TelemetryJson != null).Take(24)
+            .Select(s => (s.CapturedAt, Text: RepeaterCommands.TelemetrySummary(s.TelemetryJson)))
+            .Where(t => t.Text != null).Select(t => new DetailRow(
+                DateTimeOffset.FromUnixTimeMilliseconds(t.CapturedAt).LocalDateTime.ToString("g"), t.Text!)).ToList();
         // Captures with impossible signal values (garbled replies) stay stored but aren't charted.
         var chartable = RadioHistoryFilter.Chartable(snaps);
         BatterySeries.Clear();
@@ -395,6 +408,12 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
             // q is the CLI query sent to the node ("get radio"), shown as is.
             var progress = new Progress<string>(q => SettingsProgress = L.F("Reading {0}…", q));
             var r = await Core.Remote.ReadNodeSettingsAsync(_contact, queries, progress);
+            if (!IsCurrentRadio) return;
+            if (IsRepeater)
+            {
+                _reading = RepeaterSnapshot.Capture(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), r);
+                UpdateComparison();
+            }
             string Raw(string q) => r.TryGetValue(q, out var v) ? v switch
             {
                 CliResponse.Name n => n.Value,
@@ -412,10 +431,11 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
             if (r.GetValueOrDefault("get radio") is CliResponse.Radio radio)
             {
                 SetFrequency = radio.Frequency.ToString("0.###", inv);
-                SetBandwidth = radio.Bandwidth.ToString("0.#", inv);
+                SetBandwidth = radio.Bandwidth.ToString("0.######", inv);
                 SetSf = radio.SpreadingFactor.ToString();
                 SetCr = radio.CodingRate.ToString();
             }
+            else SetFrequency = SetBandwidth = SetSf = SetCr = "";
             SetTx = r.GetValueOrDefault("get tx") is CliResponse.TxPower tx ? tx.Value.ToString() : Raw("get tx");
             SetRepeat = r.GetValueOrDefault("get repeat") is CliResponse.RepeatMode { On: true };
             SetAdvertInterval = r.GetValueOrDefault("get advert.interval") is CliResponse.AdvertInterval ai ? ai.Minutes.ToString() : Raw("get advert.interval");
@@ -435,15 +455,46 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     }
 
     /// <summary>Sends a settings command (English CLI, unchanged); <paramref name="label"/> is the setting's translated name shown in messages.</summary>
-    private async Task Apply(string command, string label)
+    private async Task Apply(string command, string label, string? second = null, bool alreadyConfirmed = false)
     {
         if (!IsAdmin) { Message = L.T("Sign in as admin first."); return; }
+        string[] commands = second == null ? [command] : [command, second];
+        foreach (var line in commands)
+        {
+            var parts = line.Split(' ', 3);
+            if (line.Any(char.IsControl) || parts is ["set", var field, var value] && !RepeaterCommands.ValidValue(field, value))
+            {
+                Message = L.F("Check the value for {0}. Use a decimal point for numbers.", label);
+                return;
+            }
+        }
+        var details = label + "\n" + string.Join("\n", commands.Select(ChangeText));
+        if (!alreadyConfirmed && !await ConfirmChange(L.T("Apply changes?"), details, WarningFor(command))) return;
+        var session = Core.Session;
+        var acknowledged = 0;
         await Run(async () =>
         {
-            var reply = await Core.Remote.SendCliAsync(_contact, command);
-            var parsed = CliResponse.Parse(reply);
-            Message = parsed is CliResponse.Error or CliResponse.UnknownCommand ? $"{label}: {reply}" : L.F("{0} updated ({1}).", label, reply.Trim());
-        }, L.F("Applying {0}…", label), e => L.F("Applying {0} failed: {1}", label, e));
+            foreach (var line in commands)
+            {
+                if (!IsAdmin || Core.Session != session || !IsCurrentRadio)
+                {
+                    Message = L.T("Session changed. Reload settings to verify the node.");
+                    return;
+                }
+                var reply = await Core.Remote.SendCliAsync(_contact, line);
+                if (RemoteCliNoReply.ForNode(line) != null) { Message = reply; return; }
+                if (CliResponse.Parse(reply) is not CliResponse.Ok &&
+                    !(line.StartsWith("password ") && reply.Trim().StartsWith("password now:", StringComparison.OrdinalIgnoreCase)))
+                {
+                    Message = L.F("{0} not confirmed. Reload settings to check the result.", label);
+                    return;
+                }
+                acknowledged++;
+            }
+            Message = L.F("{0} acknowledged. Reload settings to verify changes.", label);
+        }, L.F("Applying {0}…", label), e => acknowledged > 0
+            ? L.T("Only part of the change was confirmed. Reload settings before retrying.")
+            : L.F("Applying {0} failed: {1}", label, CommandHistory.Transcript(command, e)));
     }
 
     [RelayCommand] private Task ApplyName() => Apply($"set name {SetName.Trim()}", L.T("Name"));
@@ -452,22 +503,19 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     [RelayCommand] private Task ApplyAdvertInterval() => Apply($"set advert.interval {SetAdvertInterval.Trim()}", L.T("Advert interval"));
     [RelayCommand] private Task ApplyFloodAdvertInterval() => Apply($"set flood.advert.interval {SetFloodAdvertInterval.Trim()}", L.T("Flood advert interval"));
     [RelayCommand] private Task ApplyFloodMax() => Apply($"set flood.max {SetFloodMax.Trim()}", L.T("Max flood hops"));
-    [RelayCommand] private Task ApplyOwnerInfo() => Apply($"set owner.info {SetOwnerInfo.Trim().Replace("\n", "|")}", L.T("Owner info"));
+    [RelayCommand] private Task ApplyOwnerInfo() => Apply($"set owner.info {SetOwnerInfo.Trim().ReplaceLineEndings("|")}", L.T("Owner info"));
     [RelayCommand] private Task ApplyGuestPassword() => Apply($"set guest.password {SetGuestPassword.Trim()}", L.T("Guest password"));
     [RelayCommand] private Task ApplyAllowReadOnly() => Apply($"set allow.read.only {(SetAllowReadOnly ? "on" : "off")}", L.T("Read-only access"));
 
     [RelayCommand]
     private async Task ApplyLocation()
     {
-        await Apply($"set lat {SetLat.Trim()}", L.T("Latitude"));
-        await Apply($"set lon {SetLon.Trim()}", L.T("Longitude"));
+        await Apply($"set lat {SetLat.Trim()}", L.T("Location"), $"set lon {SetLon.Trim()}");
     }
 
     [RelayCommand]
     private async Task ApplyRadio()
     {
-        if (!await AppHost.Dialogs.Confirm(L.T("Change the node's radio settings?"),
-                L.T("If the new settings don't match your radio, you will lose contact with this node until it is changed back locally. The node applies them after a reboot."), L.T("Change"), true)) return;
         await Apply($"set radio {SetFrequency.Trim()},{SetBandwidth.Trim()},{SetSf.Trim()},{SetCr.Trim()}", L.T("Radio"));
     }
 
@@ -477,7 +525,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         if (Core.SelfInfo is not { } s) return;
         var inv = CultureInfo.InvariantCulture;
         SetFrequency = s.RadioFrequency.ToString("0.###", inv);
-        SetBandwidth = s.RadioBandwidth.ToString("0.#", inv);
+        SetBandwidth = s.RadioBandwidth.ToString("0.######", inv);
         SetSf = s.RadioSpreadingFactor.ToString();
         SetCr = s.RadioCodingRate.ToString();
         await Task.CompletedTask;
@@ -489,7 +537,6 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         var pwd = await AppHost.Dialogs.Prompt(L.T("Change admin password"), L.T("New admin password for this node:"), "", password: true);
         if (string.IsNullOrEmpty(pwd)) return;
         await Apply($"password {pwd}", L.T("Admin password"));
-        Core.Remote.ForgetPassword(_contact.PublicKey);
     }
 
     [RelayCommand] private Task SyncClock() => Apply("clock sync", L.T("Clock"));
@@ -498,15 +545,19 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     [RelayCommand]
     private async Task Reboot()
     {
-        if (!await AppHost.Dialogs.Confirm(L.F("Reboot {0}?", _contact.DisplayName), L.T("The node will be offline for a few seconds."), L.T("Reboot"), true)) return;
-        await Apply("reboot", L.T("Reboot"));
+        if (!await ConfirmChange(L.F("Reboot {0}?", _contact.DisplayName), L.T("The node will be offline for a few seconds."))) return;
+        await Apply("reboot", L.T("Reboot"), alreadyConfirmed: true);
     }
 
     // ---- inline CLI ----
 
     private readonly CommandHistory _history = new();
 
-    partial void OnCliInputChanged(string value) => _history.Edited(value);
+    partial void OnCliInputChanged(string value)
+    {
+        _history.Edited(value);
+        UpdateChoices();
+    }
 
     internal InputEntry? Recall(bool older, int caret)
     {
@@ -520,17 +571,25 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     private async Task SendCli()
     {
         var cmd = CliInput.Trim();
-        if (cmd.Length == 0) return;
-        CliInput = "";
+        if (cmd.Length == 0 || !CanSend()) return;
+        if (cmd.Any(char.IsControl)) { Message = L.T("Enter one command at a time."); return; }
+        if (IsRepeater && !RepeaterCommands.IsQuery(cmd) &&
+            !await ConfirmChange(L.T("Send repeater command?"), ChangeText(cmd), WarningFor(cmd))) return;
         _history.Select(Core.RadioId, _contact.PublicKey);
         CliLines.Add(new CliLine("> " + _history.Record(cmd), CliLineKind.Input));
-        if (!Core.IsConnected) { CliLines.Add(new CliLine(L.T("Not connected."), CliLineKind.Error)); return; }
+        CliInput = "";
+        Busy = true;
         try
         {
             var reply = await Core.Remote.SendCliAsync(_contact, cmd, TimeSpan.FromSeconds(12));
             foreach (var l in CommandHistory.Transcript(cmd, reply).Replace("\r", "").Split('\n')) CliLines.Add(new CliLine(l, CliLineKind.Output));
         }
         catch (Exception ex) { CliLines.Add(new CliLine(CommandHistory.Transcript(cmd, ex.Message), CliLineKind.Error)); }
+        finally
+        {
+            Busy = false;
+            while (CliLines.Count > 1000) CliLines.RemoveAt(0);
+        }
     }
 
     [RelayCommand]

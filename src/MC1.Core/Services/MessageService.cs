@@ -655,7 +655,8 @@ public sealed class MessageService
         return channel.Id;
     }
 
-    public MessageRecord QueueChannelMessage(int channelIndex, string text, string? expectedChannelId = null)
+    public MessageRecord QueueChannelMessage(int channelIndex, string text, string? expectedChannelId = null,
+        string? replyToId = null)
     {
         if (text.Utf8Length() > MaxChannelMessageBytes) throw new MessageServiceException(L.F("Message is too long (max {0} bytes on channels).", MaxChannelMessageBytes));
         var radioId = _app.RequireRadioId();
@@ -665,6 +666,7 @@ public sealed class MessageService
             RadioId = radioId,
             ChannelIndex = channelIndex,
             Text = text,
+            ReplyToId = replyToId, // Local context only. No additional bytes go over the air.
             Timestamp = Bytes.NowEpoch(),
             Direction = (int)MessageDirection.Outgoing,
             Status = (int)MessageStatus.Pending,

@@ -154,15 +154,26 @@ public sealed partial class MeshApp : IAsyncDisposable
     };
 
     /// <summary>Connects to a radio and runs the initial sync. Throws on failure.</summary>
-    public async Task ConnectAsync(ConnectionTarget target, CancellationToken ct = default)
+    public Task ConnectAsync(ConnectionTarget target, CancellationToken ct = default) => ConnectPinnedAsync(target, null, ct);
+
+    /// <summary>Reject a reused IP, serial port or Bluetooth address before importing or syncing anything.</summary>
+    public Task ConnectProfileAsync(string radioId, ConnectionTarget target, CancellationToken ct = default)
+    {
+        if (Db.GetRadio(radioId) is null || RadioLinksFor(radioId)?.Contains(target) != true)
+            throw new InvalidOperationException(L.T("This connection is no longer saved for the selected radio."));
+        return ConnectPinnedAsync(target, radioId, ct);
+    }
+
+    private async Task ConnectPinnedAsync(ConnectionTarget target, string? expectedRadio, CancellationToken ct)
     {
         await _connectLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            if (expectedRadio != null && IsReady && RadioId == expectedRadio && RadioLinkRules.SameEndpoint(CurrentTarget, target)) return;
             CancelRecovery();
             _userDisconnect = false;
             await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true).ConfigureAwait(false);
-            await ConnectCoreAsync(target, null, ct).ConfigureAwait(false);
+            await ConnectCoreAsync(target, null, ct, expectedRadio).ConfigureAwait(false);
         }
         finally { _connectLock.Release(); }
     }
@@ -186,8 +197,8 @@ public sealed partial class MeshApp : IAsyncDisposable
                 if (_userDisconnect) retry.Cancel();
                 retry.Token.ThrowIfCancellationRequested();
                 Log.Info("Connection", "Bluetooth dropped during setup. Reopening the saved link once.");
-                SetStatus(LinkStatus.Reconnecting, L.T("Bluetooth interrupted. Trying again…"));
-                await Task.Delay(TimeSpan.FromSeconds(1.5), retry.Token).ConfigureAwait(false);
+                await WaitForRetryAsync(retry, TimeSpan.FromSeconds(1.5),
+                    L.T("Bluetooth interrupted. Trying again…")).ConfigureAwait(false);
                 await ConnectCoreAsync(target, 1, retry.Token, id).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (retry.IsCancellationRequested)
@@ -242,7 +253,7 @@ public sealed partial class MeshApp : IAsyncDisposable
             try { await transport.DisposeAsync().ConfigureAwait(false); } catch { /* ignore */ }
             if (CanRetry(ex))
             {
-                await RetryStartupAsync(null).ConfigureAwait(false);
+                await RetryStartupAsync(expectedRadio).ConfigureAwait(false);
                 return;
             }
             SetStatus(ct.IsCancellationRequested ? LinkStatus.Disconnected : LinkStatus.Failed, ex.Message);
@@ -343,6 +354,10 @@ public sealed partial class MeshApp : IAsyncDisposable
         r.MaxContacts = caps.MaxContacts;
         r.MaxChannels = caps.MaxChannels;
         r.LastConnected = Time.Now();
+        // Preserve the previous 1.8 endpoint before replacing LastConnection with a new link.
+        if (target.Kind is ConnectionKind.Bluetooth or ConnectionKind.Tcp or ConnectionKind.Serial &&
+            StoredLastConnection(r) is { } previous && previous.Kind != target.Kind && RadioIdFor(previous) == id)
+            RememberRadioLink(Settings.Current, id, previous);
         r.LastConnection = System.Text.Json.JsonSerializer.Serialize(target);
         r.OcvPreset ??= Utilities.OcvPresets.ForManufacturer(caps.Model);
         Db.UpsertRadio(r);
@@ -378,10 +393,7 @@ public sealed partial class MeshApp : IAsyncDisposable
     public void ResumeBluetooth()
     {
         if (_userDisconnect) return;
-        if (Status == LinkStatus.Reconnecting && _reconnectCts is { IsCancellationRequested: false })
-        {
-            try { _wakeSignal.Release(); } catch (SemaphoreFullException) { }
-        }
+        if (Status == LinkStatus.Reconnecting) RetryConnectionNow();
         else if (Session is { } s && IsReady && CurrentTarget?.Kind == ConnectionKind.Bluetooth &&
                  Environment.TickCount64 - Interlocked.Read(ref _lastInbound) >= 30_000)
             _ = CheckLinkAsync(s);
@@ -458,7 +470,8 @@ public sealed partial class MeshApp : IAsyncDisposable
             Log.Warn("Connection", "Radio connection lost");
             var target = CurrentTarget;
             var restart = AwaitingClockRestart(session);
-            var expected = restart || target?.Kind == ConnectionKind.Bluetooth ? RadioId : null;
+            // A network lease or serial port may now point at a different companion.
+            var expected = RadioId;
             await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true,
                 restart ? L.T("Radio restarting…") : L.T("Connection lost")).ConfigureAwait(false);
             if (target is not null && !_userDisconnect && (Settings.Current.AutoReconnect || restart))
@@ -473,7 +486,6 @@ public sealed partial class MeshApp : IAsyncDisposable
         // general auto-reconnect preference is off. Never change that preference.
         var bounded = verifyRadio != null && !Settings.Current.AutoReconnect;
         CancelRecovery();
-        _wakeSignal.Wait(0);
         var cts = new CancellationTokenSource();
         _reconnectCts = cts;
         _ = Task.Run(async () =>
@@ -483,13 +495,14 @@ public sealed partial class MeshApp : IAsyncDisposable
             {
                 if (cts != _reconnectCts || cts.IsCancellationRequested) return;
                 attempt++;
-                var delay = TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, Math.Min(attempt, 5))));
-                SetStatus(LinkStatus.Reconnecting, L.F("Reconnecting (attempt {0}) in {1:0}s…", attempt, delay.TotalSeconds));
+                var delay = TimeSpan.FromSeconds(attempt == 1 && target.Kind != ConnectionKind.Bluetooth
+                    ? 1 : Math.Min(30, Math.Pow(2, Math.Min(attempt, 5))));
+                var hint = attempt >= 3 && target.Kind == ConnectionKind.Bluetooth
+                    ? L.T(" Another device may be using the radio. Check other phones or apps.") : "";
                 try
                 {
-                    if (target.Kind == ConnectionKind.Bluetooth)
-                        await _wakeSignal.WaitAsync(delay, cts.Token).ConfigureAwait(false);
-                    else await Task.Delay(delay, cts.Token).ConfigureAwait(false);
+                    await WaitForRetryAsync(cts, delay,
+                        L.F("Reconnecting (attempt {0}) in {1:0}s…", attempt, delay.TotalSeconds) + hint).ConfigureAwait(false);
                     await _connectLock.WaitAsync(cts.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) { return; }
@@ -576,12 +589,21 @@ public sealed partial class MeshApp : IAsyncDisposable
     {
         FlushLastConversation();
         await DisconnectAsync().ConfigureAwait(false);
+        await Task.Run(Db.Optimize).ConfigureAwait(false);
         Db.Checkpoint();
     }
 
     /// <summary>Forgets a radio and all of its local data.</summary>
     public void ForgetRadio(string radioId)
     {
+        var links = RadioLinksFor(radioId);
+        if (links != null)
+            Settings.Update(s =>
+            {
+                s.RadioLinks.Remove(radioId);
+                s.RecentConnections.RemoveAll(links.Contains);
+                if (s.LastConnection is { } target && links.Contains(target)) s.LastConnection = null;
+            });
         Db.DeleteRadioData(radioId);
         if (Radio?.Id == radioId && !IsConnected) Radio = null;
         Notify(DataKind.Radio);

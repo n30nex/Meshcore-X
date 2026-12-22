@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:l="using:MC1.Windows.Localization"
+             x:Class="MC1.Windows.Views.ChatLibraryView"
+             x:DataType="vm:ChatLibraryViewModel">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10" Margin="14,8,14,12">
+    <TextBox Text="{Binding Search}" Watermark="Find a message or sender" AutomationProperties.Name="Filter messages"
+             MinHeight="44" CornerRadius="20" VerticalContentAlignment="Center">
+      <TextBox.InnerLeftContent>
+        <PathIcon Data="{StaticResource Icon.Magnify}" Classes="small" Margin="10,0,0,0" Foreground="{DynamicResource App.TextSecondary}"/>
+      </TextBox.InnerLeftContent>
+    </TextBox>
+    <TextBlock Grid.Row="1" Text="{Binding Hint}" Classes="hint" TextWrapping="Wrap" Margin="4,0"/>
+    <ListBox Grid.Row="2" Classes="plain" ItemsSource="{Binding Rows}" IsEnabled="{Binding !Searching}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem">
+          <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          <Setter Property="Padding" Value="0"/>
+        </Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ChatLibraryRow">
+          <Grid ColumnDefinitions="*,Auto">
+            <Button Classes="row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8"
+                    AutomationProperties.Name="{Binding AccessibleName}" CommandParameter="{Binding}"
+                    Command="{Binding $parent[UserControl].((vm:ChatLibraryViewModel)DataContext).GoToCommand}">
+              <StackPanel Spacing="3">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
+                  <Border Width="7" Height="7" Background="{DynamicResource Glass.Blue}" CornerRadius="4" IsVisible="{Binding Unread}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource App.Beacon}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="2" Text="{Binding When}" Classes="caption" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Text="{Binding Source.Text}" TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding Context}" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Relation}" FontSize="12" FontWeight="SemiBold"
+                             Foreground="{DynamicResource App.Beacon}" Margin="6,0,0,0"/>
+                </Grid>
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Classes="icon" Width="48" Height="48" CornerRadius="24"
+                    AutomationProperties.Name="Remove bookmark" ToolTip.Tip="Remove bookmark" CommandParameter="{Binding}"
+                    IsVisible="{Binding $parent[UserControl].((vm:ChatLibraryViewModel)DataContext).Saved}"
+                    Command="{Binding $parent[UserControl].((vm:ChatLibraryViewModel)DataContext).ForgetCommand}">
+              <PathIcon Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" Width="18" Height="18"/>
+            </Button>
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock Grid.Row="2" Text="{Binding EmptyText}" IsVisible="{Binding Empty}" VerticalAlignment="Center"
+               TextAlignment="Center" Margin="14" TextWrapping="Wrap" Classes="hint"/>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="3" IsVisible="{Binding ShowPages}" IsEnabled="{Binding !Searching}">
+        <Button Classes="icon" Width="44" Height="44" Command="{Binding PreviousCommand}" IsEnabled="{Binding HasPrevious}"
+                Content="‹" FontSize="22" ToolTip.Tip="Previous page" AutomationProperties.Name="Previous page"/>
+        <TextBlock Text="{Binding Page}" Classes="caption" VerticalAlignment="Center"/>
+        <Button Classes="icon" Width="44" Height="44" Command="{Binding NextCommand}" IsEnabled="{Binding HasNext}"
+                Content="›" FontSize="22" ToolTip.Tip="Next page" AutomationProperties.Name="Next page"/>
+      </StackPanel>
+      <Button Grid.Column="1" Content="{l:T 'Close'}" HorizontalAlignment="Right" MinHeight="44" Command="{Binding DismissCommand}"/>
+    </Grid>
+  </Grid>
+</UserControl>

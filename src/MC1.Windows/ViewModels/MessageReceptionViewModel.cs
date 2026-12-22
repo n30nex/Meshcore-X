@@ -155,6 +155,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     internal void UpdateIndexNotice(string message) => SetProperty(ref _indexNotice, message, nameof(Status));
     [ObservableProperty] private string _total = "";
     [ObservableProperty] private IReadOnlyList<ReceptionRow> _timeline = [];
+    [ObservableProperty] private bool _timelineExpanded = true;
     [ObservableProperty] private bool _radioDetails;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowUncertainty))]
     private IReadOnlyList<ReceptionRow> _displayRows = [];
@@ -262,6 +263,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             PacketHash != previous.PacketHash || _local.ChannelHash != previous._local.ChannelHash) return;
 
         RadioDetails = previous.RadioDetails;
+        TimelineExpanded = previous.TimelineExpanded;
         Filter(previous.LocalOnly, previous.BeaconOnly && HasBeacon);
         if (previous.FocusedPath is { } path)
             PickRoute(Paths.FirstOrDefault(p => p.Key == path.Key));

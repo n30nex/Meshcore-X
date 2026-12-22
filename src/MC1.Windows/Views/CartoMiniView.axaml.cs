@@ -12,7 +12,8 @@ namespace MC1.Windows.Views;
 public partial class CartoMiniView : UserControl
 {
     private IPointer? _drag, _second;
-    private Point _last, _other;
+    private Point _last, _other, _start;
+    private bool _tap;
     private double _startZoom, _startSpan;
 
     private Point Midpoint => new((_last.X + _other.X) / 2, (_last.Y + _other.Y) / 2);
@@ -29,12 +30,14 @@ public partial class CartoMiniView : UserControl
             if (touch) e.PreventGestureRecognition();
             if (_drag == null)
             {
-                _last = e.GetPosition(Surface);
+                _start = _last = e.GetPosition(Surface);
+                _tap = true;
                 _drag = e.Pointer;
                 if (!touch) Gestures.Focus();
             }
             else if (touch && _drag.Type == PointerType.Touch && e.Pointer != _drag && _second == null)
             {
+                _tap = false;
                 _second = e.Pointer;
                 _other = e.GetPosition(Surface);
                 _startSpan = Span;
@@ -50,6 +53,7 @@ public partial class CartoMiniView : UserControl
             var before = _second == null ? _last : Midpoint;
             if (e.Pointer == _drag) _last = e.GetPosition(Surface);
             else _other = e.GetPosition(Surface);
+            if (Point.Distance(_last, _start) > 5) _tap = false;
             var after = _second == null ? _last : Midpoint;
             Surface.PanBy(after.X - before.X, after.Y - before.Y);
             if (_second != null)
@@ -59,6 +63,8 @@ public partial class CartoMiniView : UserControl
         Gestures.PointerReleased += (_, e) =>
         {
             if (e.Pointer != _drag && e.Pointer != _second) return;
+            if (_tap && e.Pointer == _drag) Surface.FocusRelay(e.GetPosition(Surface));
+            _tap = false;
             EndPointer(e.Pointer);
             if (e.Pointer.Captured == Gestures) e.Pointer.Capture(null);
             e.Handled = true;

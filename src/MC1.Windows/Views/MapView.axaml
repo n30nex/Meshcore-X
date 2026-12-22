@@ -125,7 +125,7 @@
                     SelectedMarker="{Binding SelectedMarker}" ShowLabels="{Binding ShowLabels}" Metric="{Binding Metric}"
                     ShowSelection="{Binding ShowSelection}" SelectionInset="40,40,424,40" HighlightArea="{Binding DownloadArea}" />
 
-    <Panel x:Name="MapChrome">
+    <Panel x:Name="MapChrome" IsVisible="{Binding !FieldMode}">
     <!-- Keep every tool accessible even with a short window or enlarged text. -->
     <!-- Keep the basemap available when the mobile tools are collapsed. The whole overlay
          steps aside during offline area selection, preserving the map's selection frame. -->
@@ -253,6 +253,7 @@
           <TextBlock Classes="caption" Text="Local RX · all known hops. Select a relay for counts." TextWrapping="Wrap"/>
         </StackPanel>
         <StackPanel Spacing="6" IsVisible="{Binding SurveyVisible}">
+          <Button Classes="mapTool selected" Content="Field mode" Command="{Binding FieldCommand}" MinHeight="48"/>
           <TextBlock Classes="caption" Text="{Binding SurveySummary}" TextWrapping="Wrap"/>
           <ComboBox ItemsSource="{Binding SurveyFilters}" SelectedIndex="{Binding SurveyFilter, Mode=TwoWay}"
                     AutomationProperties.Name="Survey results" HorizontalAlignment="Stretch"/>
@@ -260,6 +261,7 @@
           <TextBlock Classes="caption" Text="{Binding SurveyLegend}" TextWrapping="Wrap"/>
           <StackPanel Spacing="5" IsVisible="{Binding !SurveyRecording}" IsEnabled="{Binding !SurveyBusy}">
             <CheckBox Content="{Binding TrackingLabel}" IsChecked="{Binding UseSurveyGps}" IsVisible="{Binding HasSurveyGps}"/>
+            <CheckBox Content="Keep GPS on with screen off" IsChecked="{Binding ScreenOffGps}" IsVisible="{Binding OfferScreenOffGps}"/>
             <TextBlock Classes="caption" IsVisible="{Binding UseSurveyGps}" TextWrapping="Wrap" Text="{Binding TrackingHint}"/>
             <StackPanel Spacing="5" IsVisible="{Binding !UseSurveyGps}">
               <TextBlock Classes="caption" Text="Stationary position" />
@@ -280,6 +282,16 @@
             <Button Grid.Column="1" Classes="link" Content="Clear" Command="{Binding ClearSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
           </Grid>
           <StackPanel Spacing="4" IsVisible="{Binding !SurveyRecording}" IsEnabled="{Binding !SurveyBusy}">
+            <UniformGrid Columns="3" Rows="1">
+              <Button Classes="mapTool" Content="GPX" Command="{Binding ExportSurveyCommand}" CommandParameter="gpx"/>
+              <Button Classes="mapTool" Content="CSV" Command="{Binding ExportSurveyCommand}" CommandParameter="csv"/>
+              <Button Classes="mapTool" Content="Card" Command="{Binding ExportSurveyCommand}" CommandParameter="png"/>
+            </UniformGrid>
+            <WrapPanel>
+              <Button Classes="link" Content="Mark spot" Command="{Binding AddFieldNoteCommand}"/>
+              <Button Classes="link" Content="Save notes" Command="{Binding FieldNotesCommand}"/>
+              <Button Classes="link" Content="Clear notes" Command="{Binding ClearNotesCommand}"/>
+            </WrapPanel>
             <Button Classes="mapTool selected" Content="Save survey locally" IsVisible="{Binding UnsavedSurvey}"
                     Command="{Binding SaveSurveyCommand}"/>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
@@ -296,6 +308,7 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+              <Button Content="Compare with current" Classes="mapTool" IsVisible="{Binding HasSavedSurvey}" Command="{Binding CompareSurveyCommand}"/>
               <Grid ColumnDefinitions="*,*" ColumnSpacing="4" IsVisible="{Binding HasSavedSurvey}">
                 <Button Classes="mapTool" Content="Show" Command="{Binding OpenSurveyCommand}"/>
                 <Button Grid.Column="1" Classes="link" Content="Delete" Command="{Binding RemoveSurveyCommand}"/>
@@ -453,7 +466,7 @@
         <Border Height="1" Background="{DynamicResource Glass.Hairline}" Margin="6,2"/>
         <Button Classes="icon" Command="{Binding CenterOnMeCommand}" ToolTip.Tip="{l:T 'Center on my radio'}" AutomationProperties.Name="{l:T 'Center on my radio'}"><PathIcon Data="{StaticResource Icon.CrosshairsGps}" /></Button>
         <Button Classes="icon" Command="{Binding FitAllCommand}" ToolTip.Tip="{l:T 'Show all nodes'}" AutomationProperties.Name="{l:T 'Show all nodes'}"><PathIcon Data="{StaticResource Icon.Resize}" /></Button>
-        <Button Classes="icon" Command="{Binding ToggleDownloadPanelCommand}" ToolTip.Tip="{l:T 'Offline maps'}" AutomationProperties.Name="{l:T 'Offline maps'}"><PathIcon Data="{StaticResource Icon.Download}" /></Button>
+        <Button Classes="icon" x:Name="OfflineMaps" Command="{Binding ToggleDownloadPanelCommand}" ToolTip.Tip="{l:T 'Offline maps'}" AutomationProperties.Name="{l:T 'Offline maps'}"><PathIcon Data="{StaticResource Icon.Download}" /></Button>
       </StackPanel>
     </Border>
 
@@ -466,8 +479,33 @@
           <TextBlock Classes="h3" Text="{l:T 'Offline maps'}" />
           <Button Grid.Column="1" Classes="icon" Command="{Binding ToggleDownloadPanelCommand}" ToolTip.Tip="{l:T 'Close'}" AutomationProperties.Name="{l:T 'Close'}"><PathIcon Classes="small" Data="{StaticResource Icon.Close}" /></Button>
         </Grid>
+        <StackPanel Spacing="6" IsEnabled="{Binding !AreaBusy}">
+          <StackPanel Spacing="5" IsVisible="{Binding HasAreas}">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+              <ComboBox AutomationProperties.Name="Saved areas" ItemsSource="{Binding Areas}"
+                        HorizontalAlignment="Stretch" SelectedItem="{Binding SelectedArea}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="svc:OfflineArea">
+                    <TextBlock Text="{Binding Name}" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Grid.Column="1" Content="Open" Command="{Binding OpenSavedAreaCommand}" IsEnabled="{Binding !IsDownloading}"/>
+              <Button Grid.Column="2" Classes="icon" Command="{Binding RemoveSavedAreaCommand}" ToolTip.Tip="Remove saved area"
+                      AutomationProperties.Name="Remove saved area"><PathIcon Data="{StaticResource Icon.TrashCanOutline}"/></Button>
+            </Grid>
+            <TextBlock Classes="caption" Text="{Binding SelectedArea.Description}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5" IsVisible="{Binding LayerAllowsDownload}">
+            <TextBox Watermark="Area name" MaxLength="40" AutomationProperties.Name="Area name" Text="{Binding AreaName}"/>
+            <Button Grid.Column="1" Content="Save cached" Command="{Binding SaveCachedAreaCommand}"
+                    IsEnabled="{Binding !IsDownloading}" ToolTip.Tip="Keep cached tiles inside the frame, even after clearing the map cache."/>
+          </Grid>
+        </StackPanel>
+        <TextBlock Classes="caption" Text="{Binding AreaStatus}" TextWrapping="Wrap"
+                   IsVisible="{Binding AreaStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         <StackPanel Spacing="8" IsVisible="{Binding LayerAllowsDownload}">
-          <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'Saves the area inside the frame, for the current map layer, so the map works without internet.'}" />
+          <TextBlock Classes="hint" TextWrapping="Wrap" Text="Download fills the frame. Save cached keeps a separate copy of tiles already on this device." />
           <Grid ColumnDefinitions="Auto,*">
             <TextBlock Text="{l:T 'Detail'}" VerticalAlignment="Center" Margin="0,0,10,0" />
             <ComboBox Grid.Column="1" ItemsSource="{Binding DetailOptions}" SelectedItem="{Binding SelectedDetail}" HorizontalAlignment="Stretch"
@@ -504,7 +542,7 @@
           <Button Content="{l:T 'Pause'}" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding IsDownloading}" />
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{l:T 'Includes the map tiles kept from browsing the map, so it is more than the areas you downloaded.'}">
-          <TextBlock Classes="tertiary" Text="{Binding CacheSize, StringFormat={l:T 'Stored on this PC: {0}'}}" VerticalAlignment="Center" />
+          <TextBlock Classes="tertiary" Text="{Binding CacheSize, StringFormat='Map cache · {0}' }" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="link" MinHeight="32" Content="{l:T 'Clear'}" Command="{Binding ClearTileCacheCommand}" />
         </Grid>
       </StackPanel>
@@ -576,5 +614,31 @@
         </StackPanel>
       </Border>
     </Panel>
+    <Grid IsVisible="{Binding FieldMode}" RowDefinitions="Auto,*,Auto" Margin="8,6,8,38">
+      <Border Grid.Row="0" Background="#F0071621" CornerRadius="16" Padding="14,8" MaxWidth="540" HorizontalAlignment="Center">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding FieldSignal}" Foreground="#B9FF79" FontWeight="Bold" TextWrapping="Wrap" FontSize="20"/>
+            <TextBlock Text="{Binding SurveyStatus}" MaxLines="2" TextWrapping="Wrap" Foreground="White"/>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="mapTool" MinHeight="48" Content="Exit" Command="{Binding FieldCommand}"/>
+        </Grid>
+      </Border>
+      <Border Grid.Row="2" Background="#F0071621" CornerRadius="18" Padding="10" MaxWidth="520" HorizontalAlignment="Center">
+        <StackPanel Spacing="6">
+          <TextBlock IsVisible="{Binding UseSurveyGps}" Text="Following device location" Foreground="#8DEADB"/>
+          <TextBlock IsVisible="{Binding !UseSurveyGps}" Text="{Binding SurveyCoordinates, StringFormat='Fixed location · {0}'}" Foreground="#8DEADB" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding SurveySummary}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+            <CheckBox Content="Signal tones" Foreground="White" IsChecked="{Binding AudibleSignal}"/>
+            <Button Grid.Column="1" Classes="mapTool" Content="Mark spot" Command="{Binding AddFieldNoteCommand}"/>
+          </Grid>
+          <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="54" FontSize="18"
+                  IsVisible="{Binding !SurveyRecording}" Content="Start recording" Command="{Binding StartSurveyCommand}"/>
+          <Button Classes="mapTool selected" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="54" FontSize="18"
+                  IsVisible="{Binding SurveyRecording}" Content="Stop recording" Command="{Binding StopSurveyCommand}"/>
+        </StackPanel>
+      </Border>
+    </Grid>
   </Panel>
 </UserControl>

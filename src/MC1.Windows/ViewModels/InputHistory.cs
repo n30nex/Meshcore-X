@@ -71,6 +71,8 @@ internal sealed class CommandHistory
 
     public void Edited(string text) => _cursor.Edited(text);
 
+    public IReadOnlyList<string> Recent => _targets.GetValueOrDefault(_target) ?? [];
+
     public InputEntry? Move(bool older, string current, int caret) =>
         Sensitive(current) ? null : _cursor.Move(older, current, caret, _targets.GetValueOrDefault(_target) ?? []);
 

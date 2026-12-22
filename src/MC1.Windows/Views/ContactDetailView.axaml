@@ -88,6 +88,7 @@
       <!-- Actions -->
       <Button Classes="link" Command="{Binding WatchNodeCommand}" Content="{Binding WatchLabel}"
               IsVisible="{Binding CanWatchNode}" HorizontalAlignment="Left"/>
+      <Button Classes="link" Content="Share station card" Command="{Binding ShareNodeCommand}" MinHeight="40"/>
       <WrapPanel x:Name="ProfileActions" Classes="profileActions" Margin="0,10,0,0" IsVisible="{Binding !ProfileOnly}">
         <Button Classes="accent" Margin="0,0,8,8" Command="{Binding MessageCommand}" IsVisible="{Binding CanMessage}">
           <StackPanel Spacing="4">

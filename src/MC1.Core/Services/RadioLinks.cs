@@ -3,8 +3,7 @@ using MeshCore;
 namespace MC1.Core.Services;
 
 /// <summary>
-/// Both links of one radio, remembered so the app can switch between them or reconnect through either (port of the
-/// Swift <c>Device.connectionMethods</c> Bluetooth / WiFi pair). Kept in <see cref="AppSettings.RadioLinks"/> by radio id.
+/// Local profile and last successful endpoints, keyed by the radio's full public identity.
 /// </summary>
 public sealed class SavedRadioLinks
 {
@@ -13,10 +12,17 @@ public sealed class SavedRadioLinks
     /// <summary>The radio's WiFi host and port (the last one connected).</summary>
     public ConnectionTarget? Wifi { get; set; }
 
-    public bool IsEmpty => Bluetooth is null && Wifi is null;
+    public ConnectionTarget? Usb { get; set; }
+    public string? Nickname { get; set; }
+    public string? Icon { get; set; }
+    public bool IsEmpty => Bluetooth is null && Wifi is null && Usb is null;
+
+    public bool Contains(ConnectionTarget target) =>
+        RadioLinkRules.SameEndpoint(Bluetooth, target) || RadioLinkRules.SameEndpoint(Wifi, target) ||
+        RadioLinkRules.SameEndpoint(Usb, target);
 }
 
-/// <summary>One row of the radio's link list: Bluetooth or WiFi (port of Swift <c>ConnectionLinkRows.Row</c>).</summary>
+/// <summary>One row of the radio's link list.</summary>
 /// <param name="Kind"><see cref="ConnectionKind.Bluetooth"/> or <see cref="ConnectionKind.Tcp"/>.</param>
 /// <param name="Target">What a switch to this link dials (null when the link can't be dialled).</param>
 /// <param name="IsLive">The app talks to the radio over this link right now.</param>
@@ -25,6 +31,7 @@ public sealed record RadioLinkRow(ConnectionKind Kind, ConnectionTarget? Target,
 {
     /// <summary>The host (WiFi) or the radio's Bluetooth name/address, for display.</summary>
     public string? Address => Target is null ? null
+        : Kind == ConnectionKind.Serial ? Target.Address
         : Kind == ConnectionKind.Tcp ? (Target.Port == TcpTransport.DefaultPort ? Target.Address : $"{Target.Address}:{Target.Port}")
         : Target.DisplayName ?? Target.Address;
 }
@@ -78,6 +85,9 @@ public static class RadioLinkRules
             var reachable = live is null ? IsDialable(saved?.Wifi) : wifi?.IsConnected == true;
             rows.Add(new RadioLinkRow(ConnectionKind.Tcp, dial, liveWifi, !demo && !liveWifi && dial is not null && reachable));
         }
+        var liveUsb = live is { Kind: ConnectionKind.Serial };
+        if (liveUsb || saved?.Usb is not null)
+            rows.Add(new RadioLinkRow(ConnectionKind.Serial, liveUsb ? live : saved!.Usb, liveUsb, !demo && !liveUsb && saved?.Usb is not null));
         return rows;
     }
 }

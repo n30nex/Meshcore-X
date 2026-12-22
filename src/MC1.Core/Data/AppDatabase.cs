@@ -38,6 +38,18 @@ public sealed partial class AppDatabase
         return c;
     }
 
+    // Run off the UI thread at shutdown. Let SQLite choose stale planner statistics
+    // and cap analysis work even on older Android system SQLite versions.
+    internal void Optimize()
+    {
+        try
+        {
+            using var db = Open();
+            db.Execute("PRAGMA analysis_limit=400; PRAGMA optimize=0x10002;", commandTimeout: 1);
+        }
+        catch (SqliteException) { /* Busy or read-only. Retry on the next shutdown. */ }
+    }
+
     private void Initialize()
     {
         using var c = Open();
@@ -51,6 +63,7 @@ public sealed partial class AppDatabase
         }
         // New and existing databases take the same steps, so every migration also runs on each fresh database.
         Migrate(c, version);
+        EnsureChatLibrary(c);
         // Marking a chat read should visit only its unread rows, even with years of history.
         // Add these optional indexes to existing profiles without changing the file format.
         c.Execute("""

@@ -5,10 +5,58 @@
              xmlns:conv="using:MC1.Windows.Converters"
              x:Class="MC1.Windows.Views.ConnectView"
              x:DataType="vm:ConnectViewModel">
-  <Grid RowDefinitions="Auto,*,Auto" Margin="20,14,20,16">
-    <!-- Recent -->
-    <StackPanel IsVisible="{Binding HasRecent}" Margin="0,0,0,8">
-      <TextBlock Classes="section" Text="{l:T 'RECENT'}" Margin="2,0,0,4" />
+  <Grid RowDefinitions="Auto,*,Auto" Margin="12">
+    <StackPanel IsEnabled="{Binding !IsConnecting}" Spacing="4" Margin="0,0,0,6">
+    <StackPanel IsVisible="{Binding !!Profiles.Count}" Spacing="5">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsEnabled="{Binding !EditingProfile}">
+        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile, Mode=TwoWay}"
+                  AutomationProperties.Name="{l:T 'Radio profiles'}" MinHeight="44">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:RadioProfileRow">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
+                <PathIcon Classes="small" Data="{Binding Icon.IconKey, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.Accent}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                <TextBlock Grid.Column="2" Text="{Binding Key}" Classes="caption" VerticalAlignment="Center"/>
+              </Grid>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Grid.Column="1" Width="44" MinHeight="44" Command="{Binding EditProfileCommand}"
+                AutomationProperties.Name="{l:T 'Edit radio profile'}" ToolTip.Tip="{l:T 'Edit radio profile'}">
+          <PathIcon Classes="small" Data="{StaticResource Icon.Pencil}"/>
+        </Button>
+      </Grid>
+      <ItemsControl ItemsSource="{Binding Profile.Links}" IsVisible="{Binding !EditingProfile}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ProfileLink">
+            <Button Command="{Binding $parent[UserControl].((vm:ConnectViewModel)DataContext).ConnectProfileCommand}"
+                    CommandParameter="{Binding}" Content="{Binding Label}" ToolTip.Tip="{Binding Hint}"
+                    IsEnabled="{Binding !IsLive}" AutomationProperties.Name="{Binding Hint}" MinHeight="44" Margin="0,0,6,0"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel IsVisible="{Binding EditingProfile}" Spacing="6">
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Choose a local name and icon. The radio still advertises its original name.'}"/>
+        <Grid ColumnDefinitions="76,*" ColumnSpacing="6">
+          <ComboBox ItemsSource="{Binding ProfileIcons}" SelectedItem="{Binding EditedIcon, Mode=TwoWay}"
+                    HorizontalAlignment="Stretch" MinHeight="44" AutomationProperties.Name="{l:T 'Profile icon'}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:RadioProfileIcon">
+                <PathIcon Classes="small" Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" AutomationProperties.Name="{Binding Name}"/>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBox Grid.Column="1" Text="{Binding EditedNickname}" MaxLength="32" MinHeight="44" Watermark="{Binding Profile.RadioName}" AutomationProperties.Name="{l:T 'Profile name'}"/>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+          <Button Content="{l:T 'Cancel'}" Command="{Binding CancelEditProfileCommand}" MinHeight="44"/>
+          <Button Classes="accent" Content="{l:T 'Save profile'}" Command="{Binding SaveProfileCommand}" MinHeight="44"/>
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+    <Expander Header="{l:T 'Recent connections'}" IsVisible="{Binding HasRecent}" IsEnabled="{Binding !EditingProfile}" HorizontalAlignment="Stretch">
+      <ScrollViewer MaxHeight="128" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl ItemsSource="{Binding Recent}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:RecentConnectionRow">
@@ -19,13 +67,13 @@
                       IsEnabled="{Binding !$parent[UserControl].((vm:ConnectViewModel)DataContext).IsConnecting}" VerticalAlignment="Center" Margin="8,0" />
               <Button Classes="row" Command="{Binding $parent[UserControl].((vm:ConnectViewModel)DataContext).ConnectRecentCommand}" CommandParameter="{Binding}"
                       IsEnabled="{Binding !$parent[UserControl].((vm:ConnectViewModel)DataContext).IsConnecting}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                   <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Foreground="{DynamicResource App.Accent}" />
-                  <StackPanel>
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Subtitle}" Classes="caption" />
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Subtitle}" Classes="caption" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
-                </StackPanel>
+                </Grid>
               </Button>
               <Button Grid.Column="2" Classes="icon" ToolTip.Tip="{l:T 'Remove'}" Command="{Binding $parent[UserControl].((vm:ConnectViewModel)DataContext).RemoveRecentCommand}" CommandParameter="{Binding}">
                 <PathIcon Classes="small" Data="{StaticResource Icon.Close}" />
@@ -34,9 +82,11 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      </ScrollViewer>
+    </Expander>
     </StackPanel>
 
-    <TabControl Grid.Row="1" Classes="pages" SelectedIndex="{Binding TabIndex}" IsEnabled="{Binding !IsConnecting}">
+    <TabControl Grid.Row="1" Classes="pages" SelectedIndex="{Binding TabIndex}" IsEnabled="{Binding !IsConnecting}" IsVisible="{Binding !EditingProfile}">
       <TabItem Header="Bluetooth" IsVisible="{Binding BluetoothSupported}">
         <DockPanel Margin="0,10,0,0">
           <StackPanel DockPanel.Dock="Top" Spacing="6">

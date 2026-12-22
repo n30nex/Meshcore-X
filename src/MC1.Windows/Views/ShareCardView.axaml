@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:vm="using:MC1.Windows.ViewModels" x:Class="MC1.Windows.Views.ShareCardView" x:DataType="vm:ShareCardViewModel">
+ <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+  <StackPanel Margin="12" Spacing="8">
+   <Image Source="{Binding Preview}" Stretch="Uniform" MaxHeight="350"/>
+   <TextBlock Classes="h3" Text="Include in image"/>
+   <CheckBox Content="Station and sender names" IsChecked="{Binding Names}"/>
+   <CheckBox Content="Mapped locations and distances" IsChecked="{Binding Coordinates}"/>
+   <CheckBox Content="Message text" IsVisible="{Binding HasText}" IsChecked="{Binding Message}"/>
+   <TextBlock Text="Check the preview before sharing. The time and region stay visible. Messages can contain names or coordinates." TextWrapping="Wrap" Classes="caption"/>
+   <Button Classes="accent" Command="{Binding SaveCommand}" Content="Save PNG" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="44"/>
+  </StackPanel>
+ </ScrollViewer>
+</UserControl>

@@ -116,14 +116,21 @@ public sealed partial class MapViewModel
     private bool _surveyDisposed;
     [ObservableProperty] private bool _surveyRecording;
     [ObservableProperty] private string _surveyCoordinates = "";
-    [ObservableProperty] private bool _useSurveyGps;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(OfferScreenOffGps))] private bool _useSurveyGps;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TrackingHint))] private bool _screenOffGps;
+    public bool OfferScreenOffGps => OperatingSystem.IsAndroid() && UseSurveyGps;
+    partial void OnUseSurveyGpsChanged(bool value)
+    {
+        if (!value) ScreenOffGps = false;
+    }
     [ObservableProperty] private string _surveyStatus = "";
     [ObservableProperty] private string _surveySummary = "";
     [ObservableProperty] private string _surveyLegend = "";
     public bool HasSurveyGps => SurveyLocation.Provider != null;
     public string TrackingLabel => OperatingSystem.IsAndroid() ? "Track with phone GPS" : "Track with Windows location";
-    public string TrackingHint => OperatingSystem.IsAndroid()
-        ? "Keep XCAN in front while moving." : "Only fresh positions within 75 m accuracy.";
+    public string TrackingHint => !OperatingSystem.IsAndroid() ? "Only fresh positions within 75 m accuracy."
+        : ScreenOffGps ? "GPS stays on when you leave XCAN. Stop this survey from the Bluetooth notification."
+        : "Keep XCAN in front while moving.";
 
     private void InitializeSurvey()
     {
@@ -136,7 +143,8 @@ public sealed partial class MapViewModel
                 _ = RefreshSurveyIndex();
             }
             if (UseSurveyGps)
-                SurveyStatus = _survey.PositionAt(Time.Now()) == null ? "Waiting for a fresh GPS fix…" : "Recording · GPS";
+                SurveyStatus = _survey.PositionAt(Time.Now()) == null ? "Waiting for a fresh GPS fix…"
+                    : ScreenOffGps ? "Recording · GPS with screen off" : "Recording · GPS";
             if (_active && SurveyVisible && _surveyDirty) ComposeSurvey();
         };
         OnStatus(() =>
@@ -173,6 +181,12 @@ public sealed partial class MapViewModel
     {
         if (_surveyDisposed) return false;
         if (_historyRadio != null && _historyRadio != Core.RadioId) ResetHistory();
+        if (_noteRadio != null && _noteRadio != Core.RadioId) { _notes.Clear(); _noteRadio = null; }
+        if (!Core.IsReady || (_survey.Radio != null && _survey.Radio != Core.RadioId))
+        {
+            FieldSignal = "Waiting for a signal";
+            AudibleSignal = false;
+        }
         if (_survey.Radio != null && _survey.Radio != Core.RadioId)
         {
             StopRecording("");
@@ -266,7 +280,7 @@ public sealed partial class MapViewModel
             }), error => Ui(() =>
             {
                 if (session == _surveySession && SurveyRecording) StopRecording(error, true);
-            }));
+            }), screenOff: OfferScreenOffGps && ScreenOffGps);
         }
         else SurveyStatus = $"Recording · fixed at {stationary}";
         if (SurveyVisible && _active) ComposeSurvey();
@@ -281,6 +295,7 @@ public sealed partial class MapViewModel
         _indexDirty = false;
         _gps?.Stop();
         _gps = null;
+        ScreenOffGps = false; // Each survey requires a fresh opt-in.
         Core.RxLog.EntryAdded -= SurveyReception;
         Core.RepeaterProbeCompleted -= SurveyProbe;
         _survey.Stop(interrupted);
@@ -312,7 +327,13 @@ public sealed partial class MapViewModel
         Ui(() =>
         {
             if (CheckSurveyConnection() && _surveyIndex?.Find(station.Key) != null)
-                _surveyDirty |= _survey.Observe(radio, station, SurveyResult.Heard, at, snr);
+            {
+                if (_survey.Observe(radio, station, SurveyResult.Heard, at, snr))
+                {
+                    _surveyDirty = true;
+                    FieldReading(snr);
+                }
+            }
         });
     }
 
@@ -369,6 +390,7 @@ public sealed partial class MapViewModel
                     (p.Snr.HasValue ? $" {p.Snr:0.#} dB" : ""))), true)
             });
         }
+        AddNoteMarkers(markers);
         HeatPoints = [];
         DisplayLines = [];
         Markers = markers;
