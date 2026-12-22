@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-from package import NAME, DIST, run, sha
+from package import NAME, PACKAGE, DIST, run, sha
 
 if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("Run on a fresh Actions runner only.")
@@ -33,7 +33,7 @@ else:
     run("tar", "xzf", DIST / f"{NAME}-{rid}.tar.gz", "-C", work)
     run("dpkg-deb", "-x", DIST / f"{NAME}-{rid}.deb", work / "deb")
     payload = work / NAME
-    run("diff", "-r", payload, work / "deb/opt/meshcore-xcan-18preview2")
+    run("diff", "-r", payload, work / "deb/opt" / PACKAGE)
     exe = payload / NAME
     helper = ["/usr/bin/python3", "-I", "-B", payload / "ble.py"]
     run("/usr/bin/python3", "-I", "-c", "from bleak import BleakClient, BleakScanner")

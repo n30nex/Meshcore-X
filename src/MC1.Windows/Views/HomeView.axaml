@@ -216,19 +216,9 @@
                 <TextBlock Grid.Column="2" Text="RX log" Foreground="{DynamicResource Glass.Ink}" VerticalAlignment="Center"/>
                 <PathIcon Grid.Column="3" Width="13" Height="13" Data="{StaticResource Icon.ChevronRight}" Foreground="{DynamicResource Glass.Ink}"/>
               </Grid>
-              <ItemsControl ItemsSource="{Binding Hours}" Height="30" UseLayoutRounding="False">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><UniformGrid Rows="1" Columns="24"/></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:HomeHour">
-                    <Grid Margin="1.5,0" Background="Transparent" ToolTip.Tip="{Binding Description}" AutomationProperties.Name="{Binding Description}">
-                      <Border CornerRadius="2" Height="2" VerticalAlignment="Bottom" Background="{DynamicResource Glass.Ink}" Opacity="0.3"/>
-                      <Border CornerRadius="3" Height="{Binding Height}" VerticalAlignment="Bottom" Background="{DynamicResource App.Local}"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <ctl:PacketHistogram Hours="{Binding Hours}" Height="30" UseLayoutRounding="False"
+                                   BarBrush="{DynamicResource App.Local}" BaselineBrush="{DynamicResource Glass.Ink}"
+                                   AutomationProperties.Name="Packets per hour"/>
             </StackPanel>
           </Button>
         </Grid>
@@ -248,7 +238,7 @@
               <ItemsControl ItemsSource="{Binding RecentChats}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ConversationListItem">
-                    <Button Classes="homeRow chatShortcut" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenChatCommand}" CommandParameter="{Binding}">
+                    <ctl:SummaryButton AutomationProperties.Name="{Binding AccessibleName}" Classes="homeRow chatShortcut" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenChatCommand}" CommandParameter="{Binding}">
                       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="9">
                         <ctl:Avatar Size="32" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -259,7 +249,7 @@
                         <PathIcon Grid.Column="3" Width="15" Height="15" Data="{StaticResource Icon.ChevronRight}" IsVisible="{Binding !IsUnread}"/>
                         <TextBlock Grid.Column="3" Text="@" Foreground="{DynamicResource App.Beacon}" VerticalAlignment="Center" IsVisible="{Binding MentionOnly}"/>
                       </Grid>
-                    </Button>
+                    </ctl:SummaryButton>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -274,14 +264,14 @@
               <ItemsControl ItemsSource="{Binding Routes}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="svc:MapRoute">
-                    <Button Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRouteCommand}"
+                    <ctl:SummaryButton AutomationProperties.Name="{Binding Name}" AutomationProperties.ItemStatus="{Binding Clock}" Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRouteCommand}"
                             CommandParameter="{Binding}" ToolTip.Tip="{Binding Detail}">
                       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                         <TextBlock Classes="caption" Text="{Binding Clock}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <PathIcon Grid.Column="2" Classes="small" Data="{StaticResource Icon.ChevronRight}" />
                       </Grid>
-                    </Button>
+                    </ctl:SummaryButton>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

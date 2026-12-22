@@ -41,6 +41,11 @@ public sealed record ConversationListItem
     public bool MentionOnly => HasMentions && !ShowCountBadge;
     public string UnreadText => Unread > 99 ? "99+" : Unread.ToString();
     public bool ShowIcon => Kind != ChatFilter.Direct;
+    public string AccessibleName => string.Join(", ", new[]
+    {
+        Title, IsMuted ? L.T("Muted") : null, Preview, TimeText,
+        Unread > 0 ? $"{Unread} unread" : null, Mentions > 0 ? $"@ {Mentions}" : null
+    }.Where(part => !string.IsNullOrWhiteSpace(part)));
 }
 
 public sealed record ChatSectionHeader(ChatFilter Group, string Title, int Count, int Unread, bool Expanded)

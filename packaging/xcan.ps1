@@ -18,9 +18,9 @@ if ($version -like '1.5.0-xcan.preview.*') {
     $name = 'MeshCore-XCAN-1.5-Preview-3'
     $product = 'MeshCore-XCAN 1.5 Preview 3'
 }
-if ($version -eq '1.8.0-xcan.preview.2') {
-    $name = 'MeshCore-XCAN-1.8-Preview-2'
-    $product = 'MeshCore-XCAN 1.8 Preview 2'
+if ($version -eq '1.8.0-xcan.preview.3') {
+    $name = 'MeshCore-XCAN-1.8-Preview-3'
+    $product = 'MeshCore-XCAN 1.8 Preview 3'
 }
 $program = Get-Item -LiteralPath "dist/$name-x64.exe"
 if ($program.VersionInfo.ProductName -ne $product) {

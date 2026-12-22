@@ -154,7 +154,7 @@
             </ListBox.Styles>
             <ListBox.DataTemplates>
               <DataTemplate DataType="vm:ChatSectionHeader">
-                <Button Classes="row chatSection" Padding="9,5" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding AccessibleName}"
+                <ctl:SummaryButton Classes="row chatSection" Padding="9,5" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding AccessibleName}"
                         Command="{Binding $parent[UserControl].((vm:ChatsViewModel)DataContext).ToggleSectionCommand}" CommandParameter="{Binding}">
                   <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                     <PathIcon Classes="small" IsVisible="{Binding Expanded}" Data="{StaticResource Icon.ChevronDown}" />
@@ -165,10 +165,10 @@
                       <TextBlock Text="{Binding Unread}" />
                     </Border>
                   </Grid>
-                </Button>
+                </ctl:SummaryButton>
               </DataTemplate>
               <DataTemplate DataType="vm:ConversationListItem">
-                <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
+                <ctl:SummaryGrid AutomationProperties.Name="{Binding AccessibleName}" ColumnDefinitions="Auto,*,Auto" Background="Transparent">
                   <ctl:Avatar Classes="listAvatar" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
                   <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="2">
                     <DockPanel>
@@ -191,7 +191,7 @@
                       </Border>
                     </StackPanel>
                   </StackPanel>
-                </Grid>
+                </ctl:SummaryGrid>
               </DataTemplate>
             </ListBox.DataTemplates>
           </ListBox>

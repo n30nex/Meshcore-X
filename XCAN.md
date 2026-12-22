@@ -1,11 +1,23 @@
-# MeshCore-XCAN 1.8 Preview 2
+# MeshCore-XCAN 1.8 Preview 3
 
-This is a separate test build. It has its own profile, activation channel and installation name. Leave 1.7 installed. Only one app can hold a Bluetooth link at a time. Disconnect the other companion app before you choose Connect. A live connection can sync the radio clock and retrieve queued messages.
+This test build uses a separate desktop profile, activation channel and installation name. Leave 1.7 and earlier desktop previews installed. Only one app can hold a Bluetooth link at a time. Disconnect the other companion app before you choose Connect. A live connection can sync the radio clock and retrieve queued messages.
 
-## Changes in Preview 2
+## Changes in Preview 3
+
+- Messages and mentions stay unread while you read earlier history. Scroll to the end or tap the new-message counter to catch up.
+- Chats prepares the list after startup panels close. Text formatting and cached link images load as rows appear.
+- Windows accessibility tools can read conversation summaries, tab badges and reception buttons without traversing each decorative element. Home draws the 24-hour packet chart as a single graph.
+
+## Testing Preview 3
+
+- Leave Home and Chats open for several minutes each with CartoMini live. Compare CPU use before and after packet replay.
+- Switch between Public and a hashtag channel. Check the time to the first visible message and whether each chat remembers its position and selected packet.
+- Scroll up in a busy channel. When a new message arrives, check its unread count before and after switching away. Jump to the latest message to catch up. Other channels should keep their unread counts.
+
+## Also in this preview
 
 - New Public and hashtag messages check for late Beacon reports automatically. The reception panel distinguishes a pending lookup from an unavailable service or a completed search with no match.
-- Open channels save the read state of incoming messages. Opening a channel also reconciles older read flags when the badge is already clear.
+- Opening a channel reconciles older read flags when the badge is already clear.
 - Chat rows build extra controls on demand. The desktop horizon slows down after a few seconds and yields to typing, scrolling and clicks.
 - Heard & Reach leaves room for the scrollbar beside the survey controls.
 
@@ -22,7 +34,7 @@ This is a separate test build. It has its own profile, activation channel and in
 
 ## Install side by side
 
-Use a fresh folder for Windows. On macOS and Linux, keep the preview name and follow the included START-HERE file. Android uses its own preview package and a development signature. Install it separately from the public app. Grant Nearby devices for Bluetooth and notifications for background alerts. GPS is optional.
+Use a fresh folder for Windows. On macOS and Linux, keep the preview name and follow the included START-HERE file. Android uses its own preview package and a development signature. It updates existing 1.8 Android previews in place when signed with the same key. Install it separately from the public app. Grant Nearby devices for Bluetooth and notifications for background alerts. GPS is optional.
 
 This is a local test build. The public releases and their installation instructions below are for reference only.
 

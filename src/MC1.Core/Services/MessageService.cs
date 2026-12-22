@@ -213,11 +213,13 @@ public sealed class MessageService
 
     // MARK: Open conversation tracking (for unread counts)
 
-    private readonly ConcurrentDictionary<string, byte> _openConversations = new();
+    // Presence suppresses a duplicate foreground notification. The value separately
+    // records whether the viewport follows the newest message.
+    private readonly ConcurrentDictionary<string, bool> _openConversations = new();
 
-    public void SetConversationOpen(string key, bool open)
+    public void SetConversationOpen(string key, bool open, bool followingLatest = true)
     {
-        if (open) _openConversations[key] = 0; else _openConversations.TryRemove(key, out _);
+        if (open) _openConversations[key] = followingLatest; else _openConversations.TryRemove(key, out _);
     }
 
     public bool AppIsForeground { get; set; } = true;
@@ -228,11 +230,12 @@ public sealed class MessageService
     public bool IsConversationOpen(string key) => AppIsForeground && !ScreenLocked && _openConversations.ContainsKey(key);
 
     /// <summary>
-    /// True when a message arriving now is seen immediately: its chat is on screen and the window is in front.
+    /// True when a message arriving now is seen immediately in the foreground at the end of its chat.
     /// Messages the radio queued while the app was closed or disconnected (initial sync) always count as unread,
     /// so the chat shows a "New messages" line above them.
     /// </summary>
-    public bool IsSeenOnArrival(string key) => IsConversationOpen(key) && !_app.IsInitialSyncRunning;
+    public bool IsSeenOnArrival(string key) => AppIsForeground && !ScreenLocked && !_app.IsInitialSyncRunning &&
+        _openConversations.TryGetValue(key, out var followingLatest) && followingLatest;
 
     /// <summary>Unread count stored for a conversation.</summary>
     public int UnreadCount(string key)

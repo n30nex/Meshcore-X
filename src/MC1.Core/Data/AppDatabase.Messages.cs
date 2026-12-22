@@ -5,12 +5,13 @@ namespace MC1.Core.Data;
 
 public sealed partial class AppDatabase
 {
-    private const string MessageColumns = """
+    private const string MessageMetadata = """
         Id,RadioId,ContactId,ChannelIndex,Text,Timestamp,CreatedAt,SortDate,Direction,Status,TextType,AckCode,PathLength,Snr,PathNodes,
         SenderKeyPrefix,SenderName,IsRead,ReplyToId,RoundTripTime,HeardRepeats,SendCount,RetryAttempt,MaxRetryAttempts,DedupKey,
         ContainsSelfMention,MentionSeen,ReactionSummary,RouteType,RegionScope,SenderTimestamp,TimestampCorrected,LinkPreviewUrl,
-        LinkPreviewTitle,LinkPreviewImage,LinkPreviewFetched
+        LinkPreviewTitle,LinkPreviewFetched
         """;
+    private const string MessageColumns = MessageMetadata + ",LinkPreviewImage";
 
     private static readonly string MessageUpsertSql = BuildMessageUpsert();
 
@@ -62,19 +63,25 @@ public sealed partial class AppDatabase
         return c.Query<MessageRecord>("SELECT * FROM Messages WHERE RadioId=@radioId AND DedupKey=@dedupKey LIMIT 1", new { radioId, dedupKey }).FirstOrDefault();
     }
 
-    public IReadOnlyList<MessageRecord> GetDirectMessages(string contactId, int limit = 500, long? beforeSortDate = null)
+    // History views need the text and RX fields for every row. Fetch cached
+    // pictures separately for visible links instead of copying a page of blobs.
+    public IReadOnlyList<MessageRecord> GetDirectMessages(string contactId, int limit = 500, long? beforeSortDate = null,
+        bool includePreviewImages = true)
     {
         using var c = Open();
-        var rows = c.Query<MessageRecord>("SELECT * FROM Messages WHERE ContactId=@contactId" + PageBySortDate(beforeSortDate),
+        var fields = includePreviewImages ? "*" : MessageMetadata;
+        var rows = c.Query<MessageRecord>($"SELECT {fields} FROM Messages WHERE ContactId=@contactId" + PageBySortDate(beforeSortDate),
             new { contactId, limit, before = beforeSortDate }).AsList();
         rows.Reverse();
         return rows;
     }
 
-    public IReadOnlyList<MessageRecord> GetChannelMessages(string radioId, int channelIndex, int limit = 500, long? beforeSortDate = null)
+    public IReadOnlyList<MessageRecord> GetChannelMessages(string radioId, int channelIndex, int limit = 500, long? beforeSortDate = null,
+        bool includePreviewImages = true)
     {
         using var c = Open();
-        var rows = c.Query<MessageRecord>("SELECT * FROM Messages WHERE RadioId=@radioId AND ChannelIndex=@channelIndex" + PageBySortDate(beforeSortDate),
+        var fields = includePreviewImages ? "*" : MessageMetadata;
+        var rows = c.Query<MessageRecord>($"SELECT {fields} FROM Messages WHERE RadioId=@radioId AND ChannelIndex=@channelIndex" + PageBySortDate(beforeSortDate),
             new { radioId, channelIndex, limit, before = beforeSortDate }).AsList();
         rows.Reverse();
         return rows;

@@ -8,7 +8,7 @@
              x:DataType="vm:MainWindowViewModel">
   <UserControl.Resources>
     <DataTemplate x:Key="WorkspaceTab" x:DataType="vm:NavItem">
-      <Grid Classes="tabTarget" Background="Transparent" AutomationProperties.Name="{Binding Label}">
+      <ctl:SummaryGrid Classes="tabTarget" Background="Transparent" AutomationProperties.Name="{Binding AccessibleName}">
         <!-- The tab's transparent grid owns the whole hit area, even during icon animation. -->
         <StackPanel VerticalAlignment="Center" Spacing="1" IsHitTestVisible="False">
           <Panel Height="26">
@@ -24,7 +24,7 @@
         </Border>
         <Ellipse Width="9" Height="9" IsHitTestVisible="False" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
                  IsVisible="{Binding Alert}"/>
-      </Grid>
+      </ctl:SummaryGrid>
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
@@ -124,14 +124,14 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-        <Button x:Name="SearchButton" Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="topControl" Margin="0,0,8,0"
+        <ctl:SummaryButton x:Name="SearchButton" Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="topControl" Margin="0,0,8,0"
                 VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Search'}"
                 ToolTip.Tip="Search messages, stations, channels and settings (Ctrl+K)">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <PathIcon Data="{StaticResource Icon.Magnify}" Width="17" Height="17" Foreground="{DynamicResource App.Text}"/>
             <TextBlock x:Name="SearchHint" Text="Search   Ctrl+K" Classes="caption" VerticalAlignment="Center"/>
           </StackPanel>
-        </Button>
+        </ctl:SummaryButton>
         <Button x:Name="ConnectionButton" Grid.Column="3" Classes="topControl"
                 Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="Radio and Beacon"
                 ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">

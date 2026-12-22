@@ -53,7 +53,7 @@ public partial class ConversationView : UserControl
         // Let that input take precedence over a coincident layout correction.
         Scroller.AddHandler(PointerWheelChangedEvent, (_, e) =>
         {
-            if (e.Delta.Y != 0) StartUserScroll();
+            if (e.Delta.Y != 0) StartUserScroll(towardsHistory: e.Delta.Y > 0);
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         // Record reaching the current end immediately after input. Realizing
         // the last rows can grow the extent again before ScrollChanged fires.
@@ -64,7 +64,7 @@ public partial class ConversationView : UserControl
         Scroller.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End)
-                StartUserScroll();
+                StartUserScroll(towardsHistory: e.Key is Key.Up or Key.PageUp or Key.Home);
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Scroller.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -111,7 +111,7 @@ public partial class ConversationView : UserControl
             if (row.DataContext is MessageItemViewModel message) message.RefreshTime();
     }
 
-    private void StartUserScroll()
+    private void StartUserScroll(bool towardsHistory = false)
     {
         if (_readingAnchor != null || _placingMessage)
         {
@@ -121,6 +121,9 @@ public partial class ConversationView : UserControl
         }
         if (!_stickToBottom || Scroller.Offset.Y <= 0) return;
         _stickToBottom = false;
+        // A packet can arrive on the radio thread before layout reports the
+        // first upward scroll. A consumed gesture is reconciled below.
+        if (towardsHistory) _vm?.SetFollowingLatest(false);
         // A gesture can be consumed by a child or end without moving the list.
         var request = _scrollRequest;
         Dispatcher.UIThread.Post(() =>
@@ -260,8 +263,8 @@ public partial class ConversationView : UserControl
         else if (_vm.ReadingPosition is { Id: not null } saved && _vm.Messages.FirstOrDefault(m => m.Id == saved.Id) is { } anchor)
         {
             _stickToBottom = false;
-            // Foreground arrivals are already marked read. Count only messages after
-            // the previous tail when returning, even if the chat stayed loaded.
+            // Saved.Pending already includes arrivals seen by this viewport before
+            // leaving. Only add incoming rows after the saved tail on return.
             _newMessages = saved.Pending;
             int added = 0;
             for (var i = _vm.Messages.Count - 1; i >= 0; i--)
@@ -472,6 +475,9 @@ public partial class ConversationView : UserControl
         // In that case the live viewport is newer than any saved position.
         if (_stickToBottom) ScrollToDivider();
         else if (arriving > 0) OnMessagesAppended(false, arriving);
+        // A long unread divider can already have been placed by the hidden
+        // Home preload. Publish its position now that the viewport is open.
+        else if (!_placingMessage) _vm?.SetFollowingLatest(false);
     }
 
     /// <summary>Scrolls so the "New messages" line sits near the top (or to the end if everything new fits).</summary>
@@ -577,6 +583,9 @@ public partial class ConversationView : UserControl
     private void SetReadingDistance(double distance)
     {
         _stickToBottom = distance <= 1;
+        // A foreground chat can be reading history. Publish actual changes in
+        // position, not transient container measurements during restoration.
+        _vm?.SetFollowingLatest(_stickToBottom);
         if (_stickToBottom)
         {
             _newMessages = 0;
@@ -918,7 +927,7 @@ public partial class ConversationView : UserControl
     private void MessageOwner_OnChanged(object? sender, EventArgs e)
     {
         if (e is not VisualTreeAttachmentEventArgs && sender is Grid { DataContext: MessageItemViewModel row })
-            row.RefreshTime();
+            row.PrepareForDisplay();
         if (sender is Grid { ContextMenu: { IsOpen: true } menu }) menu.Close();
         if (sender is Button { Flyout: { IsOpen: true } flyout }) flyout.Hide();
     }

@@ -638,7 +638,7 @@
                               Classes.advanced="{Binding DetailsExpanded}" Classes.withSender="{Binding ShowSender}"
                               CornerRadius="9" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                           <WrapPanel>
-                            <Button Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
+                            <ctl:SummaryButton Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
                                     Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}"
                                     IsVisible="{Binding ShowReceptionBadge}" Margin="0,0,6,0"
                                     ToolTip.Tip="{Binding ReceptionBadge.AccessibleName}" AutomationProperties.Name="{Binding ReceptionBadge.AccessibleName}">
@@ -647,7 +647,7 @@
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanBeacon}" IsVisible="{Binding !ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                                 <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
                               </StackPanel>
-                            </Button>
+                            </ctl:SummaryButton>
                             <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding DetailsExpanded}" VerticalAlignment="Center">
                               <ContentControl.DataTemplates>
                                 <DataTemplate DataType="vm:MessageItemViewModel">
@@ -676,11 +676,11 @@
                                 </DataTemplate>
                               </ContentControl.DataTemplates>
                             </ContentControl>
-                            <Button Classes="detailStamp" Click="ToggleStamp" Background="Transparent" Padding="4,0" BorderThickness="0"
+                            <ctl:SummaryButton AutomationProperties.ItemStatus="{Binding TimeText}" Classes="detailStamp" Click="ToggleStamp" Background="Transparent" Padding="4,0" BorderThickness="0"
                                     MinHeight="0" MinWidth="0" VerticalAlignment="Center"
                                     ToolTip.Tip="{Binding DetailAction}" AutomationProperties.Name="{Binding DetailAction}">
                               <TextBlock Text="{Binding TimeText}" ToolTip.Tip="{Binding ExactTime}" Classes="messageStamp" Foreground="{DynamicResource App.TextSecondary}"/>
-                            </Button>
+                            </ctl:SummaryButton>
                             <PathIcon Classes="tiny" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}" IsVisible="{Binding IsOutgoing}"
                                       ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding StatusText}" />
                           </WrapPanel>

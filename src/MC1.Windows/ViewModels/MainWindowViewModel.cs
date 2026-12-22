@@ -15,8 +15,9 @@ public sealed partial class NavItem(Page page, string label, string iconKey) : O
     public Page Page { get; } = page;
     public string Label { get; } = label;
     public string IconKey { get; } = iconKey;
-    [ObservableProperty] private int _badge;
-    [ObservableProperty] private bool _alert;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleName))] private int _badge;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleName))] private bool _alert;
+    public string AccessibleName => Label + (Badge > 0 ? $", {Badge}" : "") + (Alert ? ", alert" : "");
 }
 
 public sealed partial class MainWindowViewModel : ViewModelBase

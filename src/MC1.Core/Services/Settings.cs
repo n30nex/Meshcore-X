@@ -418,7 +418,7 @@ public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
 #if XCAN_18_PREVIEW
-    public const string ProfileName = "MeshCore-XCAN-18Preview2";
+    public const string ProfileName = "MeshCore-XCAN-18Preview3";
 #elif XCAN_CARTO_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-165Preview2";
 #elif XCAN_16_PREVIEW
@@ -443,8 +443,24 @@ public static class AppPaths
     {
         var parent = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.Create);
         if (!Path.IsPathFullyQualified(parent)) throw new IOException("Could not locate the user data folder.");
+#if XCAN_18_PREVIEW
+        return Preview18Directory(parent, OperatingSystem.IsAndroid());
+#else
         return Path.Combine(parent, ProfileName);
+#endif
     }
+
+#if XCAN_18_PREVIEW
+    internal static string Preview18Directory(string parent, bool android)
+    {
+        if (!android) return Path.Combine(parent, ProfileName);
+        // Android upgrades the same preview18 app in place. Keep its data in place too,
+        // including direct upgrades from Preview 1. Desktop previews have separate profiles.
+        var second = Path.Combine(parent, "MeshCore-XCAN-18Preview2");
+        var first = Path.Combine(parent, "MeshCore-XCAN-18Preview1");
+        return !Directory.Exists(second) && Directory.Exists(first) ? first : second;
+    }
+#endif
 
     internal static void EnsureRoot()
     {

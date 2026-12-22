@@ -93,7 +93,11 @@ public partial class ShellView : UserControl
         {
             if (e.Property != IsVisibleProperty) return;
             if (ConnectionLayer.IsVisible) ClosePanel.Focus();
-            else if (ConnectionButton.IsEffectivelyVisible) ConnectionButton.Focus();
+            else
+            {
+                if (ConnectionButton.IsEffectivelyVisible) ConnectionButton.Focus();
+                if (!mobile) QueueChats();
+            }
         };
         AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -103,8 +107,10 @@ public partial class ShellView : UserControl
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         SearchLayer.PropertyChanged += (_, e) =>
         {
-            if (e.Property != IsVisibleProperty || !SearchLayer.IsVisible) return;
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Query.IsEffectivelyVisible) Query.Focus(); });
+            if (e.Property != IsVisibleProperty) return;
+            if (SearchLayer.IsVisible)
+                Dispatcher.UIThread.Post(() => { if (Query.IsEffectivelyVisible) Query.Focus(); });
+            else if (!mobile) QueueChats();
         };
     }
 
@@ -112,19 +118,19 @@ public partial class ShellView : UserControl
     // Prepare that same view while idle, without opening a chat or marking it read.
     private void QueueChats()
     {
-        if (!IsLoaded || DataContext is not MainWindowViewModel main ||
+        if (!IsLoaded || DataContext is not MainWindowViewModel main || main.CurrentPage != main.Home ||
             TopLevel.GetTopLevel(this) is not Window window || main.ChatsPage != null) return;
         if (window.Content is Panel root && root.Children.OfType<Controls.StartupSplash>().FirstOrDefault() is { } splash)
             splash.Finished += Queue;
         else Queue();
 
-        // Leave the first Home render free of list construction. If the user
-        // opens Chats immediately the regular navigation path wins instead.
+        // Let the list receive channels as they sync, even if it starts empty.
+        // If a startup overlay blocks this idle pass, its close requeues it.
+        // Opening Chats immediately still wins over any queued preparation.
         void Queue() => DispatcherTimer.RunOnce(() =>
         {
             if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || window.WindowState == WindowState.Minimized ||
-                main.CurrentPage != main.Home || main.ChatsPage != null ||
-                main.Chats.ListRows.Count == 0 || main.ConnectionOpen || main.Search.IsOpen) return;
+                main.CurrentPage != main.Home || main.ChatsPage != null || main.ConnectionOpen || main.Search.IsOpen) return;
             main.ChatsPage = main.Chats;
             ChatsHost.ApplyTemplate();
             ChatsHost.Presenter?.UpdateChild();

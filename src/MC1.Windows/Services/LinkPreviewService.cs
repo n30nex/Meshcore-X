@@ -64,7 +64,14 @@ public sealed partial class LinkPreviewService
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !SafeWebFetcher.IsAllowedUrl(uri)) return null;
         var core = AppHost.Core;
         if (m.LinkPreviewFetched)
-            return new LinkPreview(m.LinkPreviewTitle, uri.Host, Decode(m.LinkPreviewImage, 480));
+        {
+            // Virtualized chat pages omit images. Read just the bound row on
+            // this worker, and never reuse a deleted or replaced message's image.
+            var cached = m.LinkPreviewImage == null ? core.Db.GetMessage(m.Id) : m;
+            if (cached is not { LinkPreviewFetched: true } || cached.RadioId != m.RadioId ||
+                cached.Text != m.Text || cached.LinkPreviewUrl != url) return null;
+            return new LinkPreview(cached.LinkPreviewTitle, uri.Host, Decode(cached.LinkPreviewImage, 480));
+        }
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {

@@ -442,24 +442,27 @@ public sealed partial class AppDatabase
         tx.Commit();
     }
 
-    /// <summary>On actual display, reconcile older clients' zero badges with stale unread rows.
-    /// A real unread count still goes through normal divider placement. Never call for hidden preloads.</summary>
+    /// <summary>Older clients left read messages flagged unread. Keep the newest received
+    /// rows covered by the badge, even when its count is nonzero. Only repair a displayed channel.</summary>
     public int OpenChannelForReading(string radioId, int idx)
     {
         using var c = Open();
         var slot = new { radioId, idx };
         var (count, stale) = c.QuerySingleOrDefault<(int, bool)>("""
-            SELECT UnreadCount, UnreadCount=0 AND EXISTS (
-                SELECT 1 FROM Messages WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0)
+            SELECT UnreadCount, (SELECT COUNT(*) FROM Messages
+                WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0) > UnreadCount
             FROM Channels WHERE RadioId=@radioId AND Idx=@idx
             """, slot);
         // Recheck the badge in case an unseen packet arrived between the read and the repair.
         if (stale)
             c.Execute("""
                 UPDATE Messages SET IsRead=1, MentionSeen=1
-                WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0
-                  AND EXISTS (SELECT 1 FROM Channels WHERE RadioId=@radioId AND Idx=@idx AND UnreadCount=0)
-                """, slot);
+                WHERE rowid IN (
+                    SELECT rowid FROM Messages
+                    WHERE RadioId=@radioId AND ChannelIndex=@idx AND IsRead=0
+                    ORDER BY Direction, CreatedAt DESC, rowid DESC LIMIT -1 OFFSET @count)
+                  AND EXISTS (SELECT 1 FROM Channels WHERE RadioId=@radioId AND Idx=@idx AND UnreadCount=@count)
+                """, new { radioId, idx, count });
         return count;
     }
 
