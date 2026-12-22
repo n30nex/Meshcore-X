@@ -149,6 +149,15 @@ public partial class ShellView : UserControl
         {
             if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible) return;
             ChatsHost.PropertyChanged -= OnFirstShow;
+            // Finish navigation (including an unread divider or search target)
+            // before the first layout can realize an intermediate viewport.
+            var active = main.Chats.Active;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ChatsHost.IsEffectivelyVisible && DataContext == main && main.Chats.Active == active &&
+                    !main.Search.IsOpen && !main.ConnectionOpen)
+                    ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.PositionLatestPage();
+            }, DispatcherPriority.Send);
             Dispatcher.UIThread.Post(() =>
             {
                 if (ChatsHost.IsEffectivelyVisible && DataContext == main && !main.Search.IsOpen && !main.ConnectionOpen)

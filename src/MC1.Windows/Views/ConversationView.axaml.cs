@@ -201,9 +201,15 @@ public partial class ConversationView : UserControl
         // When switching from a short thread to a much longer one, the old
         // scroll offset lands in the middle. Start the virtual panel at the
         // destination instead of laying out and then recycling a whole screen.
-        if (_stickToBottom && !_placingMessage && IsEffectivelyVisible &&
-            Scroller is { Viewport.Height: > 0 } && MessageList is { } list &&
-            list.ItemCount > _previousRows + 40 &&
+        if (MessageList?.ItemCount > _previousRows + 40) PositionLatestPage();
+    }
+
+    // A hidden, restored list only has an estimated height. On first show that
+    // estimate can land halfway up the thread. Avoid binding a throwaway page.
+    internal void PositionLatestPage()
+    {
+        if (_stickToBottom && !_placingMessage && _readingAnchor == null && IsEffectivelyVisible &&
+            Scroller is { Viewport.Height: > 0 } && MessageList is { ItemCount: > 40 } list &&
             _vm is { HasNewDivider: false, SearchMatch: null } && list.ItemsSource == _vm.Messages &&
             _vm.ReadingPosition is not { Id: not null } && list.ContainerFromIndex(list.ItemCount - 1) == null)
             list.ScrollIntoView(list.ItemCount - 1);

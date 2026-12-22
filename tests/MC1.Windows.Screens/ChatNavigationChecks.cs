@@ -253,6 +253,30 @@ internal static class ChatNavigationChecks
             "The first Chats click reuses the saved #ykf viewport and shows the unread divider");
         Check(core.Messages.IsSeenOnArrival("ch:2") == (warmed.Extent.Height - warmed.Offset.Y - warmed.Viewport.Height <= 1),
             "New packets follow the visible viewport after the hidden chat is shown");
+
+        main.Navigate(Page.Home);
+        main.Chats.CloseActive();
+        window.DataContext = null;
+        Paint(window);
+        main.ChatsPage = null;
+        main.Chats.ReadingPositions.Clear();
+        core.Db.ClearChannelUnread("demo", 0);
+        core.Settings.SetLastConversation("demo|ch:0");
+        main.AutoConnectOnLaunch().GetAwaiter().GetResult();
+        window.DataContext = main;
+        Paint(window);
+        for (int i = 0; i < 30 && main.ChatsPage == null; i++) pump(50);
+        Paint(window);
+        var restoredList = window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "MessageList");
+        var preparedRows = new List<int>();
+        restoredList.ContainerPrepared += (_, e) => preparedRows.Add(e.Index);
+        main.Navigate(Page.Chats);
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Send);
+        Paint(window);
+        Check(main.Chats.Active?.Key == "ch:0" && restoredList.ItemCount >= 100 &&
+              restoredList.ContainerFromIndex(restoredList.ItemCount - 1) != null &&
+              preparedRows.All(i => i >= restoredList.ItemCount - 30),
+            $"Restoring a caught-up Public thread skips intermediate rows ({string.Join(",", preparedRows)})");
     }
 
     private static void CheckChatMenu(MainWindow win, ChatsView prepared)
