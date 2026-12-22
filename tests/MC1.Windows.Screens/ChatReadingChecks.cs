@@ -47,7 +47,14 @@ internal static class ChatReadingChecks
         var before = FirstVisible();
         var offset = view.Offset.Y;
         check(offset > 300 && chat.InspectionOpen, "Long channel opens with selected message");
+        var list = view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+        var prepared = 0;
+        void CountRow(object? sender, ContainerPreparedEventArgs e) => prepared++;
+        list.ContainerPrepared += CountRow;
         Open("ch:2");
+        list.ContainerPrepared -= CountRow;
+        check(list.ItemCount >= 150 && prepared is > 0 and < 60,
+            $"Leaving a short chat with the packet panel open prepares only visible pages ({prepared}/{list.ItemCount})");
         var saved = chat.ReadingPosition;
         Open("ch:3");
         var restored = main.Chats.Active?.InspectedMessage;

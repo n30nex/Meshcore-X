@@ -187,13 +187,10 @@ public partial class ConversationView : UserControl
         AdvancedStatus.Margin = new Thickness(6, 0, 6, 5);
     }
 
-    private int _previousRows;
-
     // Bindings can supply the next draft after the parent's DataContextChanged.
     // Suppress undo snapshots throughout the entire transition between chats.
     protected override void OnDataContextBeginUpdate()
     {
-        _previousRows = _vm?.Messages.Count ?? 0;
         base.OnDataContextBeginUpdate();
         if (Composer is { } editor) editor.IsUndoEnabled = false;
     }
@@ -202,31 +199,28 @@ public partial class ConversationView : UserControl
     {
         base.OnDataContextEndUpdate();
         if (Composer is { } editor) editor.IsUndoEnabled = true;
-        // When switching from a short thread to a much longer one, the old
-        // scroll offset lands in the middle. Start the virtual panel at the
-        // destination instead of laying out and then recycling a whole screen.
-        // A new source still has the previous extent here. Jumping to a
-        // divider inside it can realize every row back to the old offset.
-        // Let ScrollToDivider handle that after the new extent is measured.
-        if (MessageList?.ItemCount > _previousRows + 40) PositionLatestPage();
+        // On a channel change the previous scroll extent can still be in use,
+        // especially when closing the docked packet panel changes the width.
+        // RestoreReading already queues placement after layout. A synchronous
+        // ScrollIntoView here can materialize an entire 200-message window.
     }
 
     // A hidden, restored list only has an estimated height. On first show that
     // estimate can land halfway up the thread. Avoid binding a throwaway page.
-    internal void PositionLatestPage(bool firstShow = false)
+    internal void PositionLatestPage()
     {
         if (!IsEffectivelyVisible || _readingAnchor != null || Scroller is not { Viewport.Height: > 0 } ||
             MessageList is not { ItemCount: > 0 } list || _vm is not { SearchMatch: null } chat ||
             list.ItemsSource != chat.Messages || chat.ReadingPosition is { Id: not null }) return;
         var index = list.ItemCount - 1;
-        if (firstShow && chat.HasNewDivider)
+        if (chat.HasNewDivider)
         {
             // Prime the correct page even in short threads. ScrollToDivider
             // still owns the precise inset and the final following/read state.
             if (chat.Messages.FirstOrDefault(m => m.ShowNewDivider) is not { } divider) return;
             index = chat.Messages.IndexOf(divider);
         }
-        else if (!_stickToBottom || _placingMessage || chat.HasNewDivider) return;
+        else if (!_stickToBottom || _placingMessage) return;
         if (list.ContainerFromIndex(index) == null) list.ScrollIntoView(index);
     }
 

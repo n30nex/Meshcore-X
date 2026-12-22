@@ -168,7 +168,7 @@ public partial class ShellView : UserControl
             {
                 if (ChatsHost.IsEffectivelyVisible && DataContext == main && main.Chats.Active == active &&
                     !main.Search.IsOpen && !main.ConnectionOpen)
-                    ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.PositionLatestPage(firstShow: true);
+                    ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.PositionLatestPage();
             }, DispatcherPriority.Send);
             Dispatcher.UIThread.Post(() =>
             {

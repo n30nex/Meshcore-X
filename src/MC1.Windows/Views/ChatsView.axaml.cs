@@ -164,7 +164,7 @@ public partial class ChatsView : UserControl
             host.IsHitTestVisible = false;
             host.Opacity = 0;
             host.SetCurrentValue(IsVisibleProperty, true);
-            thread.PositionLatestPage(firstShow: true);
+            thread.PositionLatestPage();
             host.UpdateLayout();
         }
         finally
