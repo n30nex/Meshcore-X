@@ -208,7 +208,7 @@ internal static class ChatNavigationChecks
         Paint(window);
         Check(!window.GetVisualDescendants().OfType<TextBox>().Any(c => c.Name == "Composer" && c.IsEffectivelyVisible),
             "Closing the conversation hides the composer");
-        ChatReadingChecks.Run(window, main, Check);
+        ChatReadingChecks.Run(window, main, Check, minimumRows: 150);
         CheckFollowingLatest(window, main, pump);
         CheckChatMenu(window, prepared);
 

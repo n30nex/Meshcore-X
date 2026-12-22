@@ -9,7 +9,7 @@ using MeshCore;
 
 internal static class ChatReadingChecks
 {
-    public static void Run(MainWindow window, MainWindowViewModel main, Action<bool, string> check)
+    public static void Run(MainWindow window, MainWindowViewModel main, Action<bool, string> check, int minimumRows)
     {
         var db = AppHost.Core.Db;
         db.UpsertChannel(new() { RadioId = "demo", Name = "#reading", Idx = 3, Secret = ChannelSecrets.HashSecret("#reading") });
@@ -53,7 +53,9 @@ internal static class ChatReadingChecks
         list.ContainerPrepared += CountRow;
         Open("ch:2");
         list.ContainerPrepared -= CountRow;
-        check(list.ItemCount >= 150 && prepared is > 0 and < 60,
+        // The workspace demo has a short #ykf thread. The navigation fixture
+        // uses a long one to catch accidental realization of the entire page.
+        check(list.ItemCount >= minimumRows && prepared is > 0 and < 60,
             $"Leaving a short chat with the packet panel open prepares only visible pages ({prepared}/{list.ItemCount})");
         var saved = chat.ReadingPosition;
         Open("ch:3");

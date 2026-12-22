@@ -267,7 +267,7 @@ internal static class WorkspaceChecks
         map.FitLayersCommand.Execute(null);
         capture("map");
         MapPresetChecks.Run(main, pump, Check);
-        ChatReadingChecks.Run(window, main, Check);
+        ChatReadingChecks.Run(window, main, Check, minimumRows: 1);
         Press(Key.D0, RawInputModifiers.Control);
         Check(main.CurrentPage == main.Home, "Keyboard Home navigation");
         window.SavePlacement();
