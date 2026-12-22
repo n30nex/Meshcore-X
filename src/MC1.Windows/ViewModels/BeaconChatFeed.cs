@@ -4,7 +4,7 @@ namespace MC1.Windows.ViewModels;
 
 public sealed partial class ChatsViewModel
 {
-    // Switching chats shares only the public regional index. The selected radio,
+    // Only public reports and the regional index can be shared. The selected radio,
     // message, RX evidence and packet inspector stay with their conversation.
     private BeaconChatFeed? _regionalFeed;
     internal BeaconChatFeed FeedFor(string region)
@@ -24,8 +24,26 @@ internal sealed class BeaconChatFeed(BeaconService service)
     internal string? Error { get; private set; }
     private static readonly TimeSpan Normal = TimeSpan.FromSeconds(90);
 
+    // Only auto-restore can reuse a recent public report. The caller re-reads
+    // the radio evidence and matches the current index before looking here.
+    private readonly Dictionary<(string, byte), (BeaconChannelSummary Summary, BeaconPacket Packet, long At)> _recent = [];
+
+    internal BeaconPacket? RecentPacket(BeaconChannelSummary summary, byte channel) =>
+        _recent.TryGetValue((summary.PacketHash, channel), out var hit) && hit.Summary == summary &&
+        Environment.TickCount64 - hit.At < 30_000 ? hit.Packet : null;
+
+    internal void RememberPacket(BeaconChannelSummary summary, byte channel, BeaconPacket packet)
+    {
+        if (packet.Receptions.Count == 0 || !summary.PacketHash.Equals(packet.PacketHash, StringComparison.OrdinalIgnoreCase)) return;
+        var key = (summary.PacketHash, channel);
+        if (_recent.Count >= 8 && !_recent.ContainsKey(key))
+            _recent.Remove(_recent.MinBy(pair => pair.Value.At).Key);
+        _recent[key] = (summary, packet, Environment.TickCount64);
+    }
+
     internal async Task RefreshAsync(bool force, CancellationToken ct)
     {
+        if (force) _recent.Clear();
         // Use the start of the query. Receptions during a slow fetch still need a follow-up.
         var started = DateTimeOffset.UtcNow;
         try

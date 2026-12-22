@@ -1,6 +1,6 @@
-# MeshCore-XCAN 1.8 Preview 3 for Android
+# MeshCore-XCAN 1.8 Preview 4 for Android
 
-This development build uses `org.canadaverse.meshcore.xcan.preview18` and the label **XCAN 1.8 Preview**. It runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Leave 1.7 installed. A signed Preview 3 APK from the same developer updates earlier 1.8 previews in place. Keep the preview installed to preserve its storage. See [the preview guide](../../XCAN.md).
+This development build uses `org.canadaverse.meshcore.xcan.preview18` and the label **XCAN 1.8 Preview**. It runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Leave 1.7 installed. A signed Preview 4 APK from the same developer updates earlier 1.8 previews in place. Keep the preview installed to preserve its storage. See [the preview guide](../../XCAN.md).
 
 ## Install alongside 1.7
 

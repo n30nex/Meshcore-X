@@ -18,12 +18,12 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         DetachedFromVisualTree += (_, _) => _dismissCarto?.Invoke();
-        // Hidden threads skip clock ticks. Refresh only realized timestamps
-        // when the cached page returns, even if the viewport hasn't changed.
+        // A prepared viewport can already have all its rows. Resume deferred
+        // media and refresh timestamps on real navigation only.
         ChatsHost.PropertyChanged += (_, e) =>
         {
-            if (e.Property == IsVisibleProperty && ChatsHost.IsVisible)
-                ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.RefreshVisibleTimes();
+            if (e.Property == IsVisibleProperty && ChatsHost.IsVisible && DataContext is MainWindowViewModel { IsChatsShown: true })
+                ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.RefreshVisibleTimes(prepareMedia: true);
         };
         if (mobile) ConfigurePhone();
         else
@@ -140,14 +140,26 @@ public partial class ShellView : UserControl
                 list.Arrange(new Rect(size));
                 // The normal focus request from a restored thread occurs while
                 // the host is hidden. Repeat it once on the first actual visit.
-                if (main.Chats.Active != null && !ChatsHost.IsVisible)
+                if (main.Chats.Active is { } active && !ChatsHost.IsVisible)
+                {
                     ChatsHost.PropertyChanged += OnFirstShow;
+                    // Yield between preparing the shell and its one viewport.
+                    // Input, notification navigation and overlays take priority.
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || main.CurrentPage != main.Home ||
+                            main.Chats.Active != active || ChatsHost.IsVisible || ChatsHost.Presenter?.Child != list ||
+                            window.WindowState == WindowState.Minimized || main.ConnectionOpen || main.Search.IsOpen || main.Carto.Expanded)
+                            return;
+                        list.PrepareViewport(ChatsHost);
+                    }, DispatcherPriority.ApplicationIdle);
+                }
             }
         }, TimeSpan.FromMilliseconds(150), DispatcherPriority.ApplicationIdle);
 
         void OnFirstShow(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible) return;
+            if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible || !main.IsChatsShown) return;
             ChatsHost.PropertyChanged -= OnFirstShow;
             // Finish navigation (including an unread divider or search target)
             // before the first layout can realize an intermediate viewport.
@@ -156,7 +168,7 @@ public partial class ShellView : UserControl
             {
                 if (ChatsHost.IsEffectivelyVisible && DataContext == main && main.Chats.Active == active &&
                     !main.Search.IsOpen && !main.ConnectionOpen)
-                    ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.PositionLatestPage();
+                    ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.PositionLatestPage(firstShow: true);
             }, DispatcherPriority.Send);
             Dispatcher.UIThread.Post(() =>
             {

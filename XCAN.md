@@ -1,6 +1,12 @@
-# MeshCore-XCAN 1.8 Preview 3
+# MeshCore-XCAN 1.8 Preview 4
 
 This test build uses a separate desktop profile, activation channel and installation name. Leave 1.7 and earlier desktop previews installed. Only one app can hold a Bluetooth link at a time. Disconnect the other companion app before you choose Connect. A live connection can sync the radio clock and retrieve queued messages.
+
+## Changes in Preview 4
+
+- Desktop Chats prepares the first screen of the last conversation while Home is idle. Reading starts when you open the chat.
+- Switching back to a packet reuses the reception panel and its timeline controls. Each conversation keeps its own message selection and reading position.
+- XCAN checks your radio log again on every return. For up to 30 seconds it can reuse a matching Beacon report. Opening a packet directly or using Refresh Beacon requests the current report.
 
 ## Changes in Preview 3
 
@@ -8,7 +14,7 @@ This test build uses a separate desktop profile, activation channel and installa
 - Chats prepares the list after startup panels close. Text formatting and cached link images load as rows appear.
 - Windows accessibility tools can read conversation summaries, tab badges and reception buttons without traversing each decorative element. Home draws the 24-hour packet chart as a single graph.
 
-## Testing Preview 3
+## Testing Preview 4
 
 - Leave Home and Chats open for several minutes each with CartoMini live. Compare CPU use before and after packet replay.
 - Switch between Public and a hashtag channel. Check the time to the first visible message and whether each chat remembers its position and selected packet.

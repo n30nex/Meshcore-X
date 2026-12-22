@@ -769,7 +769,7 @@
             <Button Content="Refresh Beacon" Command="{Binding RefreshBeaconCommand}" IsEnabled="{Binding !BeaconBusy}"/>
           </StackPanel>
         </ScrollViewer>
-        <ContentControl Content="{Binding Reception}" IsVisible="{Binding Reception, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <Border x:Name="ReceptionHost" IsVisible="{Binding Reception, Converter={x:Static ObjectConverters.IsNotNull}}"/>
       </Panel>
     </DockPanel>
   </Border>

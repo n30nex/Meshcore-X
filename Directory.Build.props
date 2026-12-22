@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>1.8.0-xcan.preview.3</Version>
+    <Version>1.8.0-xcan.preview.4</Version>
     <DefineConstants>$(DefineConstants);XCAN_18_PREVIEW</DefineConstants>
     <Authors>MeshCore contributors</Authors>
     <Product>MeshCore-XCAN</Product>

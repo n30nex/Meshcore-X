@@ -238,6 +238,11 @@ internal static class ChatNavigationChecks
             restored is { IsEffectivelyVisible: false } && restored.DataContext == main.Chats.Active &&
             !core.Messages.IsConversationOpen("ch:2") && core.Messages.UnreadCount("ch:2") == 12,
             "Home prepares the saved #ykf thread without reading its messages");
+        pump(100);
+        var preparedList = restored!.GetVisualDescendants().OfType<ItemsControl>().Single(v => v.Name == "MessageList");
+        var readyRows = preparedList.GetRealizedContainers().Select(preparedList.IndexFromContainer).ToArray();
+        Check(readyRows.Length is > 1 and < 30 && !restored!.IsEffectivelyVisible && core.Messages.UnreadCount("ch:2") == 12,
+            $"Home prepares one viewport and leaves #ykf unread (rows {string.Join(",", readyRows)}, divider {main.Chats.Active!.Messages.ToList().FindIndex(m => m.ShowNewDivider)})");
         var warmed = restored!.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "Scroller");
         var tab = Named<ListBox>("TabBar").GetVisualDescendants().OfType<ListBoxItem>()
             .Single(i => i.DataContext is NavItem { Page: Page.Chats });

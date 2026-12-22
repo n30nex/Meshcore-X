@@ -95,6 +95,15 @@ internal static class ChatInspectorChecks
         feed.RefreshAsync(false, default).GetAwaiter().GetResult();
         Check(feed.FindSummary(fresh)?.ObserverCount == 7 && feed.FindSummary(local) == null,
             "A delayed summary matches only with nearby authenticated evidence");
+        var summary = feed.FindSummary(fresh)!;
+        var report = new BeaconPacket(summary.PacketHash, "",
+            [new BeaconReception("observer", "Station", "YKF", handler.Heard, null, null, 1, "", [])]);
+        feed.RememberPacket(summary, fresh.ChannelHash, report);
+        Check(feed.RecentPacket(summary, fresh.ChannelHash) == report &&
+              feed.RecentPacket(summary with { ObserverCount = 8 }, fresh.ChannelHash) == null &&
+              feed.RecentPacket(summary, (byte)(fresh.ChannelHash ^ 1)) == null &&
+              new BeaconChatFeed(new BeaconService("YYZ", client)).RecentPacket(summary, fresh.ChannelHash) == null,
+            "Restoring a packet requires the same regional feed, channel and unchanged Beacon summary");
         Check(feed.Delay([fresh], DateTimeOffset.UtcNow) > TimeSpan.FromSeconds(80),
             "A settled match returns to ordinary cadence");
         feed.RefreshAsync(false, default).GetAwaiter().GetResult();
@@ -102,6 +111,8 @@ internal static class ChatInspectorChecks
               feed.Notice(local, false, now) == "Beacon unavailable" &&
               feed.Delay([fresh], DateTimeOffset.UtcNow) > TimeSpan.FromSeconds(80),
             "Rate limits keep prior matches, mark failures and stop rapid retries");
+        feed.RefreshAsync(true, default).GetAwaiter().GetResult();
+        Check(feed.RecentPacket(summary, fresh.ChannelHash) == null, "Explicit refresh discards saved packet details");
     }
 
     private sealed class Reports(string hash) : HttpMessageHandler

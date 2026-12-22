@@ -270,7 +270,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {
             if (saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
-                _ = OpenReception(selected);
+                _ = LoadReception(selected, restoring: true);
             ReadingRestored?.Invoke();
         }
     }

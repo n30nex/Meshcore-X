@@ -279,7 +279,9 @@ public sealed partial class ConversationViewModel
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task OpenReception(MessageItemViewModel? item) => Guard(async () =>
+    private Task OpenReception(MessageItemViewModel? item) => LoadReception(item, restoring: false);
+
+    private Task LoadReception(MessageItemViewModel? item, bool restoring) => Guard(async () =>
     {
         if (item?.Record is not { ContactId: null } message || item.Conversation != this) return;
         bool Current() => CanScanBeacon && message.RadioId == Core.RadioId && message.ChannelIndex == Channel?.Idx &&
@@ -312,14 +314,14 @@ public sealed partial class ConversationViewModel
             var summary = Feed.FindSummary(local);
             var vm = new MessageReceptionViewModel(item, local, summary, Feed.Service);
             vm.UpdateIndexNotice(Feed.Notice(local, summary != null, DateTimeOffset.UtcNow));
-            if (previous == null) Reception = vm;
-            await vm.LoadAsync(ct);
+            // On a warm return, publish one complete map and timeline. Cold opens
+            // still expose local copies immediately, even on a slow connection.
+            var cached = restoring && summary != null ? Feed.RecentPacket(summary, local.ChannelHash) : null;
+            if (previous == null && cached == null) Reception = vm;
+            await vm.LoadAsync(ct, Feed, cached);
             if (ct.IsCancellationRequested || !Current()) return;
-            if (previous != null)
-            {
-                vm.RestoreState(previous);
-                Reception = vm;
-            }
+            if (previous != null) vm.RestoreState(previous);
+            Reception = vm;
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {

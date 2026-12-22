@@ -164,11 +164,13 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private bool _localOnly;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFocus))]
     private bool _beaconOnly;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRoutes)), NotifyPropertyChangedFor(nameof(RouteCaption))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRoutes)), NotifyPropertyChangedFor(nameof(RouteCaption)),
+        NotifyPropertyChangedFor(nameof(RouteChoices))]
     private IReadOnlyList<ReceptionPath> _paths = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(RouteCaption)), NotifyPropertyChangedFor(nameof(HasFocus))]
     private ReceptionPath? _focusedPath;
-    [ObservableProperty] private bool _choosingRoute;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RouteChoices))] private bool _choosingRoute;
+    public IReadOnlyList<ReceptionPath> RouteChoices => ChoosingRoute ? Paths : [];
     public bool HasRoutes => Paths.Count != 0;
     public string RouteCaption => FocusedPath?.Summary ?? (Paths.Count == 1 ? "1 Beacon route" : $"{Paths.Count} Beacon routes");
     public bool HasFocus => Selected != null || LocalOnly || BeaconOnly || FocusedPath != null;
@@ -269,7 +271,9 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         ScrollOffset = previous.ScrollOffset;
     }
 
-    public async Task LoadAsync(CancellationToken ct)
+    public Task LoadAsync(CancellationToken ct) => LoadAsync(ct, null, null);
+
+    internal async Task LoadAsync(CancellationToken ct, BeaconChatFeed? feed, BeaconPacket? restored)
     {
         Busy = true;
         try
@@ -278,12 +282,12 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
                 _repeaters = await Task.Run(() => LocalRelay.Snapshot(Core.Db.GetContacts(_radio), Core.Db.GetDiscoveredNodes(_radio))
                     .Where(c => c.Type == ContactType.Repeater).ToArray(), ct);
             ct.ThrowIfCancellationRequested();
-            if (_repeaters.Length > 0) Present([]);
+            if (_repeaters.Length > 0 && restored == null) Present([]);
             if (_service.Region.Length == 0 || _summary is null ||
                 !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase)) return;
 
             Status = "Checking…";
-            var packet = await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);
+            var packet = restored ?? await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);
             ct.ThrowIfCancellationRequested();
             if (packet?.Receptions is not { Count: > 0 } receipts)
             {
@@ -291,6 +295,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
                 return;
             }
             Present(receipts);
+            if (restored == null) feed?.RememberPacket(_summary, _local.ChannelHash, packet);
             Status = "";
             try { _locations = await _service.GetObserverLocationsAsync(receipts.Select(r => r.Iata), ct); }
             catch (BeaconException) { Status = "Locations unavailable"; }

@@ -104,11 +104,15 @@ public partial class ConversationView : UserControl
         Scroller.SizeChanged += (_, _) => { if (_stickToBottom && !_placingMessage) ScrollToEnd(); };
     }
 
-    internal void RefreshVisibleTimes()
+    internal void RefreshVisibleTimes(bool prepareMedia = false)
     {
         if (_vm == null || MessageList == null) return;
         foreach (var row in MessageList.GetRealizedContainers())
-            if (row.DataContext is MessageItemViewModel message) message.RefreshTime();
+        {
+            if (row.DataContext is not MessageItemViewModel message) continue;
+            if (prepareMedia) message.PrepareForDisplay();
+            else message.RefreshTime();
+        }
     }
 
     private void StartUserScroll(bool towardsHistory = false)
@@ -201,18 +205,29 @@ public partial class ConversationView : UserControl
         // When switching from a short thread to a much longer one, the old
         // scroll offset lands in the middle. Start the virtual panel at the
         // destination instead of laying out and then recycling a whole screen.
+        // A new source still has the previous extent here. Jumping to a
+        // divider inside it can realize every row back to the old offset.
+        // Let ScrollToDivider handle that after the new extent is measured.
         if (MessageList?.ItemCount > _previousRows + 40) PositionLatestPage();
     }
 
     // A hidden, restored list only has an estimated height. On first show that
     // estimate can land halfway up the thread. Avoid binding a throwaway page.
-    internal void PositionLatestPage()
+    internal void PositionLatestPage(bool firstShow = false)
     {
-        if (_stickToBottom && !_placingMessage && _readingAnchor == null && IsEffectivelyVisible &&
-            Scroller is { Viewport.Height: > 0 } && MessageList is { ItemCount: > 40 } list &&
-            _vm is { HasNewDivider: false, SearchMatch: null } && list.ItemsSource == _vm.Messages &&
-            _vm.ReadingPosition is not { Id: not null } && list.ContainerFromIndex(list.ItemCount - 1) == null)
-            list.ScrollIntoView(list.ItemCount - 1);
+        if (!IsEffectivelyVisible || _readingAnchor != null || Scroller is not { Viewport.Height: > 0 } ||
+            MessageList is not { ItemCount: > 0 } list || _vm is not { SearchMatch: null } chat ||
+            list.ItemsSource != chat.Messages || chat.ReadingPosition is { Id: not null }) return;
+        var index = list.ItemCount - 1;
+        if (firstShow && chat.HasNewDivider)
+        {
+            // Prime the correct page even in short threads. ScrollToDivider
+            // still owns the precise inset and the final following/read state.
+            if (chat.Messages.FirstOrDefault(m => m.ShowNewDivider) is not { } divider) return;
+            index = chat.Messages.IndexOf(divider);
+        }
+        else if (!_stickToBottom || _placingMessage || chat.HasNewDivider) return;
+        if (list.ContainerFromIndex(index) == null) list.ScrollIntoView(index);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -244,6 +259,7 @@ public partial class ConversationView : UserControl
         _vm = DataContext as ConversationViewModel;
         _newMessages = 0;
         _anchor = null;
+        BindReception();
         ArrangeInspector();
         UpdateJump(0);
         ApplyAppearance();
@@ -291,10 +307,22 @@ public partial class ConversationView : UserControl
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs pe)
     {
+        if (pe.PropertyName == nameof(ConversationViewModel.Reception)) BindReception();
         if (pe.PropertyName == nameof(ConversationViewModel.Finding)) ToggleFindBar();
         if (pe.PropertyName == nameof(ConversationViewModel.Appearance)) ApplyAppearance();
         if (pe.PropertyName is nameof(ConversationViewModel.InspectedMessage) or nameof(ConversationViewModel.ReceptionPanelWidth))
             ArrangeInspector();
+    }
+
+    // Keep one set of controls for this workspace, never a cache of conversations.
+    // A null local context also prevents inheriting the next chat while it loads.
+    private void BindReception()
+    {
+        if (ReceptionHost == null) return;
+        if (ReceptionHost.Child is MessageReceptionView panel)
+            panel.DataContext = _vm?.Reception;
+        else if (_vm?.Reception is { } reception)
+            ReceptionHost.Child = new MessageReceptionView { DataContext = reception };
     }
 
     private void RememberPanelWidth()
@@ -932,7 +960,10 @@ public partial class ConversationView : UserControl
     // Recycling can replace a message without detaching its controls.
     private void MessageOwner_OnChanged(object? sender, EventArgs e)
     {
-        if (e is not VisualTreeAttachmentEventArgs && sender is Grid { DataContext: MessageItemViewModel row })
+        // Desktop can lay out the saved chat on Home. Defer external links and
+        // inline media until the user actually opens the thread.
+        if (e is not VisualTreeAttachmentEventArgs && AppHost.Main?.IsChatsShown != false &&
+            sender is Grid { DataContext: MessageItemViewModel row })
             row.PrepareForDisplay();
         if (sender is Grid { ContextMenu: { IsOpen: true } menu }) menu.Close();
         if (sender is Button { Flyout: { IsOpen: true } flyout }) flyout.Hide();

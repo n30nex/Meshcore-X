@@ -163,7 +163,7 @@
             <PathIcon Grid.Column="1" Width="15" Height="15" Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding ChoosingRoute}"/>
           </Grid>
         </ToggleButton>
-        <ItemsControl IsVisible="{Binding ChoosingRoute}" ItemsSource="{Binding Paths}">
+        <ItemsControl IsVisible="{Binding ChoosingRoute}" ItemsSource="{Binding RouteChoices}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ReceptionPath">
               <Button Classes="row" AutomationProperties.Name="{Binding Summary}"
@@ -188,9 +188,9 @@
                       Classes="chip" FontSize="12" Content="Radio details" ToolTip.Tip="Show exact times, signal levels and the packet hash"/>
       </Grid>
       <TextBlock Text="?  Unconfirmed repeater" Margin="4,0" Classes="caption" IsVisible="{Binding ShowUncertainty}" Foreground="{DynamicResource App.StatusAlert}"/>
-      <ItemsControl ItemsSource="{Binding DisplayRows}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:ReceptionRow">
+      <StackPanel x:Name="TimelineRows">
+        <StackPanel.Resources>
+          <DataTemplate x:Key="ArrivalTemplate" x:DataType="vm:ReceptionRow">
             <StackPanel Margin="0,0,0,1">
               <Button Classes="row" Classes.active="{Binding Highlighted}" ToolTip.Tip="{Binding TimeHint}"
                       AutomationProperties.Name="{Binding ArrivalLabel}" AutomationProperties.HelpText="Show or hide this route"
@@ -282,8 +282,8 @@
               </ContentControl>
             </StackPanel>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+        </StackPanel.Resources>
+      </StackPanel>
       <SelectableTextBlock Text="{Binding PacketHash}" FontSize="12" FontFamily="{StaticResource App.MonoFont}" TextWrapping="Wrap"
                            ToolTip.Tip="Verified packet hash">
         <SelectableTextBlock.IsVisible>
