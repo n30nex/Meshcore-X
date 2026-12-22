@@ -233,7 +233,8 @@ public sealed class InAppNotifier : INotifier
     public void ShowMessage(string title, string body, string conversationKey, bool allowReply) =>
         ShowMessage(title, body, conversationKey, allowReply, MessageAlertKind.Normal);
 
-    public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind)
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind,
+        string? channelId = null)
     {
         Dispatcher.UIThread.Post(() =>
         {
@@ -247,7 +248,7 @@ public sealed class InAppNotifier : INotifier
                 };
                 AppHost.Main?.ShowToast(label, body, () => AppHost.Main?.OpenConversation(conversationKey));
             }
-            else System.ShowMessage(title, body, conversationKey, allowReply);
+            else System.ShowMessage(title, body, conversationKey, allowReply, kind, channelId);
         });
     }
 

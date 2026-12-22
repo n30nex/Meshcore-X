@@ -9,13 +9,19 @@
   <Border Classes="glass" Margin="12" Padding="16" VerticalAlignment="Top">
   <StackPanel Spacing="10">
     <TextBlock Text="{Binding Title}" Classes="h2" TextWrapping="Wrap" />
-    <TextBlock Text="{Binding Hint}" Classes="hint" />
+    <TextBlock Text="{Binding Hint}" Classes="hint" TextWrapping="Wrap" />
     <TextBox x:Name="PasswordBox" Text="{Binding Password}" PasswordChar="•" Watermark="{l:T 'Password'}" RevealPassword="False"
-             MinHeight="44" Background="{DynamicResource Glass.Field}" />
-    <CheckBox Content="{Binding RememberLabel}" IsChecked="{Binding Remember}" />
+             MinHeight="44" Background="{DynamicResource Glass.Field}" IsReadOnly="{Binding Busy}" />
+    <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding !Busy}">
+      <CheckBox IsChecked="{Binding Remember}">
+        <TextBlock Text="{Binding RememberLabel}" TextWrapping="Wrap" />
+      </CheckBox>
+      <Button Grid.Column="1" Content="{l:T 'Forget'}" IsVisible="{Binding HasSavedPassword}"
+              AutomationProperties.Name="{l:T 'Forget saved password'}" Command="{Binding ForgetPasswordCommand}" />
+    </Grid>
     <TextBlock Text="{Binding Progress}" Classes="caption" IsVisible="{Binding Busy}" />
     <ProgressBar IsIndeterminate="{Binding Busy}" IsVisible="{Binding Busy}" Height="4" />
-    <TextBlock Text="{Binding Error}" Classes="error" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Classes="topControl" Content="{l:T 'Cancel'}" Click="Cancel_OnClick" />
       <Button Classes="accent" MinHeight="42" Content="{l:T 'Sign in'}" IsDefault="True" Command="{Binding SignInCommand}" IsEnabled="{Binding !Busy}" />

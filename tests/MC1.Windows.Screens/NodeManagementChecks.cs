@@ -108,17 +108,38 @@ internal static class NodeManagementChecks
                 window.Close();
             }
         }
-        var login = new Window { Width = 440, Height = 360, Content = new ContentControl { Content = new LoginViewModel(relay) } };
+        var fresh = new LoginViewModel(relay);
+        var host = new ContentControl { Content = fresh };
+        var login = new Window { Width = 440, Height = 360, Content = host };
         login.Show();
         try
         {
-            pump(150);
+            void WaitForLogin(LoginViewModel vm)
+            {
+                for (int i = 0; i < 100 && vm.Busy; ++i) pump(20);
+                if (vm.Busy) throw new InvalidOperationException("Password lookup did not finish");
+                pump(100);
+            }
+            WaitForLogin(fresh);
             var field = login.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "PasswordBox");
-            if (!field.IsEffectivelyVisible || field.PasswordChar == '\0' || field.RevealPassword)
+            if (!field.IsEffectivelyVisible || field.PasswordChar == '\0' || field.RevealPassword || fresh.Remember || fresh.HasSavedPassword)
                 throw new InvalidOperationException("Expected a masked password field");
             using var frame = login.CaptureRenderedFrame() ?? throw new InvalidOperationException("Missing sign-in frame");
             frame.Save(Path.Combine(outDir, $"repeater-login-{theme.ToLowerInvariant()}.png"));
-            Console.WriteLine($"PASS Repeater sign-in ({theme})");
+            AppHost.Core.Secrets.SetPassword(relay.PublicKey, "synthetic");
+            var saved = new LoginViewModel(relay);
+            host.Content = saved;
+            login.Width = 320;
+            WaitForLogin(saved);
+            field = login.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "PasswordBox");
+            if (!saved.Remember || !saved.HasSavedPassword || field.Text != "synthetic" || field.RevealPassword || field.PasswordChar == '\0')
+                throw new InvalidOperationException("Saved repeater login was not restored masked");
+            saved.ForgetPasswordCommand.Execute(null);
+            WaitForLogin(saved);
+            if (saved.Remember || saved.HasSavedPassword || !string.IsNullOrEmpty(field.Text) ||
+                AppHost.Core.Secrets.GetPassword(relay.PublicKey) != null)
+                throw new InvalidOperationException("Forgetting a repeater login left a password behind");
+            Console.WriteLine($"PASS Repeater sign-in, masked restore and forget ({theme})");
         }
         finally { login.Close(); }
     }

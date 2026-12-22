@@ -93,12 +93,70 @@ public class ChatsPortTests
         app.Channels.SetPinned(priv, true);
         app.Db.SetChannelDraft(app.RadioId!, priv.Idx, "half-written");
         await app.Channels.RenameAsync(app.Db.GetChannel(app.RadioId!, priv.Idx)!, "Family 2"); // same key: keeps its state
+        Assert.Equal(priv.Id, app.Db.GetChannel(app.RadioId!, priv.Idx)!.Id);
         Assert.True(app.Db.GetChannel(app.RadioId!, priv.Idx)!.IsPinned);
         Assert.Equal("half-written", app.Db.GetChannel(app.RadioId!, priv.Idx)!.DraftText);
         await app.Channels.SetAsync(priv.Idx, "Other", ChannelSecrets.HashSecret("#other")); // another channel in the slot
         var other = app.Db.GetChannel(app.RadioId!, priv.Idx)!;
+        Assert.NotEqual(priv.Id, other.Id);
         Assert.False(other.IsPinned);
         Assert.Null(other.DraftText);
+    }
+
+    [Fact]
+    public async Task SyncKeepsRenamesButRejectsNotificationRepliesWhenTheSlotChanges()
+    {
+        await using var f = new AppFixture();
+        await f.ConnectAsync();
+        var app = f.App;
+        var radio = app.RadioId!;
+        var original = app.Channels.GetAll().Single(c => c.Name == "#test");
+        var slot = (byte)original.Idx;
+        var key = MessageService.ChannelKey(slot);
+        app.Messages.MarkRead(key);
+        app.Channels.SetPinned(original, true);
+        app.Channels.SetNotificationLevel(original, NotificationLevel.MentionsOnly);
+        app.Channels.SetFloodScope(original, "region:ykf");
+        app.Db.SetChannelDraft(radio, slot, "private draft");
+        app.Messages.IngestChannel(new ChannelMessage(slot, 1, 0, DateTimeOffset.UtcNow,
+            "Alice: @[Demo Radio] old channel", 8), false);
+        var alertId = f.Notifier.LastChannelId;
+        Assert.Equal(original.Id, alertId);
+
+        // Change the simulated radio directly, as if it had been edited in another app.
+        await app.RequireSession().SetChannelAsync(slot, "Renamed", original.Secret);
+        await app.Channels.RefreshAsync();
+        var renamed = app.Db.GetChannel(radio, slot)!;
+        Assert.Equal("Renamed", renamed.Name);
+        Assert.Equal(original.Id, renamed.Id);
+        Assert.Equal("private draft", renamed.DraftText);
+        Assert.Equal(1, renamed.UnreadCount);
+        Assert.Equal(1, renamed.UnreadMentions);
+        Assert.True(renamed.IsPinned);
+        Assert.Equal("region:ykf", renamed.FloodScope);
+        Assert.Equal((int)NotificationLevel.MentionsOnly, renamed.NotificationLevel);
+
+        await app.RequireSession().SetChannelAsync(slot, "Renamed", ChannelSecrets.HashSecret("#replacement"));
+        await app.Channels.RefreshAsync();
+        var replacement = app.Db.GetChannel(radio, slot)!;
+        Assert.NotEqual(original.Id, replacement.Id);
+        Assert.Null(replacement.DraftText);
+        Assert.Null(replacement.FloodScope);
+        Assert.False(replacement.IsPinned);
+        Assert.Equal((int)NotificationLevel.All, replacement.NotificationLevel);
+        Assert.Equal(0, replacement.UnreadCount);
+        Assert.Equal(0, replacement.UnreadMentions);
+        Assert.Equal(0, replacement.LastMessageAt);
+        Assert.Contains(app.Db.GetChannelMessages(radio, slot), m => m.Text == "@[Demo Radio] old channel");
+
+        app.Messages.IngestChannel(new ChannelMessage(slot, 1, 0, DateTimeOffset.UtcNow, "Alice: New message", 8), false);
+        var before = app.Db.GetChannelMessages(radio, slot).Count;
+        Assert.Throws<MessageServiceException>(() => app.Messages.SendQuickReply(radio, key, "Stale", alertId));
+        Assert.Throws<MessageServiceException>(() => app.Messages.SendQuickReply(radio, key, "Legacy"));
+        Assert.Throws<MessageServiceException>(() => app.Messages.QueueChannelMessage(slot, "Stale composer", original.Id));
+        Assert.Equal(before, app.Db.GetChannelMessages(radio, slot).Count);
+        Assert.True(app.Messages.IsUnread(key));
+        Assert.Equal(replacement.Id, f.Notifier.LastChannelId);
     }
 
     [Fact]
@@ -308,6 +366,33 @@ public class ChatsPortTests
     private static readonly byte SetFloodScopeCode = (byte)CommandCode.SetFloodScope;
     private static readonly byte SendChannelCode = (byte)CommandCode.SendChannelMessage;
 
+    [Fact]
+    public async Task QueuedChannelSendChecksSlotAgainAfterWaitingForTheScopeLock()
+    {
+        await using var f = new AppFixture();
+        var recorder = new RecordingTransport(f.Radio);
+        f.App.SimulatorFactory = () => recorder;
+        await f.ConnectAsync();
+        var app = f.App;
+        var session = app.RequireSession();
+        var channel = app.Channels.GetAll().Single(c => c.Name == "#test");
+        var slot = (byte)channel.Idx;
+        var pending = await app.Channels.SendChannelScopedAsync(session, slot, async () =>
+        {
+            var message = app.Messages.QueueChannelMessage(slot, "Original slot only", channel.Id);
+            Assert.True(await AppFixture.Eventually(() => app.Db.GetMessage(message.Id)?.MessageStatus == MessageStatus.Sending));
+            await session.SetChannelAsync(slot, channel.Name, ChannelSecrets.HashSecret("#replacement"));
+            await app.Channels.RefreshAsync();
+            return message;
+        });
+        Assert.True(await AppFixture.Eventually(() => app.Db.GetMessage(pending.Id)?.MessageStatus == MessageStatus.Failed));
+        Assert.DoesNotContain(recorder.Sent, cmd => cmd.Length > 0 && cmd[0] == SendChannelCode);
+
+        var placeholder = new ChannelRecord { Idx = slot, RadioId = channel.RadioId, Name = "History only" };
+        app.Db.UpsertChannel(placeholder);
+        Assert.Throws<MessageServiceException>(() => app.Messages.QueueChannelMessage(slot, "Missing key", placeholder.Id));
+    }
+
     /// <summary>For each channel message sent: the flood scope command that came last before it.</summary>
     private static List<(byte Channel, byte[]? Scope)> ScopesBeforeChannelSends(IReadOnlyList<byte[]> sent)
     {
@@ -330,7 +415,8 @@ public class ChatsPortTests
         f.App.SimulatorFactory = () => recorder;
         await f.ConnectAsync();
         var app = f.App;
-        app.Channels.SetFloodScope(app.Db.GetChannel(app.RadioId!, 1)!, "region:europe");
+        var channel = app.Db.GetChannel(app.RadioId!, 1)!;
+        app.Channels.SetFloodScope(channel, "region:europe");
         var region = PacketBuilder.SetFloodScope(new FloodScope.Region("europe").ScopeKey());
         var alice = Contact(app, "Alice");
 
@@ -349,7 +435,7 @@ public class ChatsPortTests
         app.Messages.QueueDirectMessage(alice, "In between");
         await Task.Delay(300);
         app.Messages.ResendChannel(channelMessages[0].Id);
-        app.Messages.SendQuickReply(app.RadioId, MessageService.ChannelKey(1), "From the toast");
+        app.Messages.SendQuickReply(app.RadioId, MessageService.ChannelKey(1), "From the toast", channel.Id);
         Assert.True(await AppFixture.Eventually(() => ScopesBeforeChannelSends(recorder.Sent).Count(s => s.Channel == 1) == 6, 10000));
 
         var sends = ScopesBeforeChannelSends(recorder.Sent);

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -359,57 +357,6 @@ public sealed class SettingsStore
     {
         Current = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
         Save();
-    }
-}
-
-/// <summary>Keeps passwords in memory. Only Windows persists them, encrypted with per-user DPAPI.</summary>
-public sealed class SecretStore
-{
-    private readonly string _path;
-    private readonly object _lock = new();
-    private Dictionary<string, string> _entries;
-
-    public SecretStore(string path)
-    {
-        _path = path;
-        _entries = Load();
-    }
-
-    private Dictionary<string, string> Load()
-    {
-        try
-        {
-            if (!OperatingSystem.IsWindows() || !File.Exists(_path)) return new();
-            var raw = File.ReadAllBytes(_path);
-            var json = Encoding.UTF8.GetString(ProtectedData.Unprotect(raw, Entropy, DataProtectionScope.CurrentUser));
-            return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new();
-        }
-        catch { return new(); }
-    }
-
-    private void Persist()
-    {
-        if (!OperatingSystem.IsWindows()) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var data = JsonSerializer.SerializeToUtf8Bytes(_entries);
-        File.WriteAllBytes(_path, ProtectedData.Protect(data, Entropy, DataProtectionScope.CurrentUser));
-    }
-
-    private static readonly byte[] Entropy = "MeshCore.XCAN.Windows.v1"u8.ToArray();
-
-    public string? GetPassword(byte[] nodeKey)
-    {
-        lock (_lock) return _entries.GetValueOrDefault(Convert.ToHexString(nodeKey));
-    }
-
-    public void SetPassword(byte[] nodeKey, string password)
-    {
-        lock (_lock) { _entries[Convert.ToHexString(nodeKey)] = password; Persist(); }
-    }
-
-    public void DeletePassword(byte[] nodeKey)
-    {
-        lock (_lock) { if (_entries.Remove(Convert.ToHexString(nodeKey))) Persist(); }
     }
 }
 

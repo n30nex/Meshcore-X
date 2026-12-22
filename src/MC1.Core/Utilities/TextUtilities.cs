@@ -12,9 +12,6 @@ public static partial class MentionUtilities
     [GeneratedRegex(@"@\[([^\]]+)\]")]
     private static partial Regex MentionRegex();
 
-    [GeneratedRegex(@"^@\[[^\]]+\]\s*")]
-    private static partial Regex LeadingMentionRegex();
-
     public static string CreateMention(string name) => $"@[{name}]";
 
     public static string AppendMention(string name, string draft)
@@ -61,14 +58,13 @@ public static partial class MentionUtilities
         return null;
     }
 
-    public static string BuildReplyText(string mentionName, string messageText)
+    /// <summary>Address a reply without retransmitting any of the original message.</summary>
+    public static string WithReplyMention(string name, string reply)
     {
-        var m = LeadingMentionRegex().Match(messageText);
-        var source = m.Success ? messageText[m.Length..] : messageText;
-        var info = new StringInfo(source);
-        var preview = info.LengthInTextElements > 10 ? info.SubstringByTextElements(0, 10) : source;
-        var suffix = info.LengthInTextElements > 10 ? ".." : "";
-        return $"{CreateMention(mentionName)}\n>{preview}{suffix}\n";
+        if (string.IsNullOrWhiteSpace(name) || reply.Length == 0) return reply;
+        var mention = CreateMention(name);
+        // A recalled reply or a manually inserted mention may already address this sender.
+        return reply.StartsWith(mention, StringComparison.OrdinalIgnoreCase) ? reply : mention + " " + reply;
     }
 }
 

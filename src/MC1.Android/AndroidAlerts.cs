@@ -77,9 +77,10 @@ internal sealed class AndroidAlerts : INotifier
     public void ShowMessage(string title, string body, string conversationKey, bool allowReply) =>
         ShowMessage(title, body, conversationKey, allowReply, MessageAlertKind.Normal);
 
-    public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind)
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind,
+        string? channelId = null)
     {
-        if (_core.Messages.AppIsForeground) _inApp.ShowMessage(title, body, conversationKey, allowReply, kind);
+        if (_core.Messages.AppIsForeground) _inApp.ShowMessage(title, body, conversationKey, allowReply, kind, channelId);
         else Post(title, body, conversationKey, ChatId);
     }
 

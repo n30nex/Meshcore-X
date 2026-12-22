@@ -14,7 +14,14 @@ public sealed class TestNotifier : INotifier
 {
     public List<(string Title, string Body, string Key)> Messages { get; } = new();
     public List<(string Title, string Body)> Infos { get; } = new();
+    public string? LastChannelId { get; private set; }
     public void ShowMessage(string title, string body, string conversationKey, bool allowReply) { lock (Messages) Messages.Add((title, body, conversationKey)); }
+    public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind,
+        string? channelId = null)
+    {
+        if (channelId != null) LastChannelId = channelId;
+        ShowMessage(title, body, conversationKey, allowReply);
+    }
     public void ShowInfo(string title, string body, string? actionKey = null) { lock (Infos) Infos.Add((title, body)); }
     public void UpdateBadge(int unread) { }
 }

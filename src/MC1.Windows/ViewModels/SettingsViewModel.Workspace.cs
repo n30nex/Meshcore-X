@@ -111,7 +111,7 @@ public sealed partial class SettingsViewModel
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/n30nex/Meshcore-X/releases/latest");
-            request.Headers.UserAgent.ParseAdd("MeshCore-XCAN/1.8");
+            request.Headers.UserAgent.ParseAdd($"MeshCore-XCAN/{AppHost.BuildVersion}");
             using var response = await ReleaseClient.SendAsync(request);
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());

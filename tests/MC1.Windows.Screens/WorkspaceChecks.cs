@@ -334,6 +334,7 @@ internal static class WorkspaceChecks
         var connect = core.ConnectAsync(target);
         Until(() => connect.IsCompletedSuccessfully && main.IsConnected && core.LastSyncRadioId == core.RadioId,
             "Simulated radio connected and synced", seconds: 20);
+        ChatNavigationChecks.CheckComposerSend(window, main, Check);
         var disconnect = core.DisconnectAsync();
         Until(() => disconnect.IsCompletedSuccessfully && main.CanReconnect, "Reconnect button ready");
         Check(core.ReconnectTarget == target, "Reconnect target matches selected radio");

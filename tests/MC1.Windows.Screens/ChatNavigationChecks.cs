@@ -304,6 +304,53 @@ internal static class ChatNavigationChecks
         Console.WriteLine("PASS On-demand chat menu targets the requested row and releases it on close");
     }
 
+    public static void CheckComposerSend(MainWindow window, MainWindowViewModel main, Action<bool, string> check)
+    {
+        var core = AppHost.Core;
+        var radio = core.RadioId!;
+        var now = DateTimeOffset.UtcNow;
+        // An incoming packet with a slightly fast clock will still sort after
+        // our pending reply. The final row cannot tell us who pressed Send.
+        for (int i = 0; i < 48; i++)
+        {
+            var time = now.AddSeconds(i == 47 ? 60 : i - 48);
+            core.Db.SaveMessage(new() { RadioId = radio, ChannelIndex = 0, Id = $"composer-{i}",
+                SenderName = "Lake Station", Text = $"Trail report {i}", Timestamp = (uint)time.ToUnixTimeSeconds(),
+                SortDate = time.ToUnixTimeMilliseconds(), IsRead = true });
+        }
+        main.Chats.OpenByKeyForce("ch:0");
+        Paint(window);
+        var chat = main.Chats.Active!;
+        T Named<T>(string name) where T : Control => window.GetVisualDescendants()
+            .OfType<T>().Single(c => c.Name == name && c.IsEffectivelyVisible);
+        var viewer = Named<ScrollViewer>("Scroller");
+        var point = viewer.TranslatePoint(new Point(100, viewer.Viewport.Height / 2), window)!.Value;
+        window.MouseMove(point);
+        window.MouseWheel(point, new Vector(0, 10));
+        Paint(window);
+        chat.ReplyCommand.Execute(chat.Messages.Single(m => m.Id == "composer-40"));
+        var composer = Named<TextBox>("Composer");
+        composer.Focus();
+        composer.Text = "On our way";
+        Paint(window);
+        double Remaining() => viewer.Extent.Height - viewer.Viewport.Height - viewer.Offset.Y;
+        check(Remaining() > 120 && chat.ReplyingTo != null, "Reply starts while reading earlier messages");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+        Paint(window);
+
+        var sent = chat.Messages.Single(m => m.IsOutgoing && m.Text == "@[Lake Station] On our way");
+        check(chat.ReplyingTo == null && string.IsNullOrEmpty(composer.Text) && chat.Messages[^1].Id == "composer-47",
+            "Enter sends only the mention and reply with a later incoming row");
+        var row = Named<ItemsControl>("MessageList").ContainerFromIndex(chat.Messages.IndexOf(sent));
+        check(Remaining() <= 1 && row?.TranslatePoint(default, viewer) is { } top &&
+              top.Y >= -1 && top.Y + row.Bounds.Height <= viewer.Viewport.Height + 1 &&
+              !window.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "JumpButton" && b.IsEffectivelyVisible),
+            "Sending from history follows the latest row and keeps the reply visible after the composer shrinks");
+        main.Navigate(Page.Home);
+        main.Chats.CloseActive();
+    }
+
     private static void CheckFollowingLatest(MainWindow window, MainWindowViewModel main, Action<int> pump)
     {
         // Reuse the sandbox channels after the long-history checks. Different message

@@ -403,6 +403,7 @@ public sealed partial class AppDatabase
             INSERT INTO Channels(Id,RadioId,Idx,Name,Secret,LastMessageAt,UnreadCount,UnreadMentions,NotificationLevel,FloodScope,DraftText,IsPinned)
             VALUES(@Id,@RadioId,@Idx,@Name,@Secret,@LastMessageAt,@UnreadCount,@UnreadMentions,@NotificationLevel,@FloodScope,@DraftText,@IsPinned)
             ON CONFLICT(RadioId, Idx) DO UPDATE SET Name=excluded.Name, Secret=excluded.Secret,
+                Id=CASE WHEN Secret IS excluded.Secret THEN Id ELSE excluded.Id END,
                 LastMessageAt=CASE WHEN Secret IS excluded.Secret THEN MAX(LastMessageAt, excluded.LastMessageAt) ELSE excluded.LastMessageAt END,
                 UnreadCount=CASE WHEN Secret IS excluded.Secret THEN UnreadCount ELSE excluded.UnreadCount END,
                 UnreadMentions=CASE WHEN Secret IS excluded.Secret THEN UnreadMentions ELSE excluded.UnreadMentions END,

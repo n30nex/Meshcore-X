@@ -22,7 +22,8 @@ public sealed record ReceptionBadge(string Label, string Hint, bool Matched = fa
 
 public sealed partial class MessageItemViewModel : ObservableObject
 {
-    private static readonly Regex ReplyRegex = new(@"^@\[([^\]]+)\]\n>(.*)\n", RegexOptions.Compiled);
+    // Older XCAN builds and other clients can still send a quoted line.
+    private static readonly Regex ReplyRegex = new(@"^@\[([^\]\r\n]+)\]\r?\n>([^\r\n]*)\r?\n", RegexOptions.Compiled);
 
     public required string Id { get; init; }
     public required ConversationViewModel Conversation { get; init; }

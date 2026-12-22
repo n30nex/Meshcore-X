@@ -39,6 +39,8 @@ public partial class App : Application
             Name = "MeshCore-XCAN · Performance Preview 5";
 #endif
             _core = new MeshApp();
+            if (UnixPasswordProtection.IsAvailable)
+                _core.Secrets.UseProtection(new UnixPasswordProtection(AppPaths.Root));
             AppHost.Core = _core;
             _core.Log.DebugEnabled = _core.Settings.Current.DebugLogging;
             _core.Log.PruneOldFiles();
