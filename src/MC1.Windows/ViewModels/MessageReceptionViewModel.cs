@@ -273,7 +273,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
 
     public Task LoadAsync(CancellationToken ct) => LoadAsync(ct, null, null);
 
-    internal async Task LoadAsync(CancellationToken ct, BeaconChatFeed? feed, BeaconPacket? restored)
+    internal async Task LoadAsync(CancellationToken ct, BeaconChatFeed? feed, BeaconPacket? restored,
+        Action? timelineReady = null)
     {
         Busy = true;
         try
@@ -297,7 +298,12 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             Present(receipts);
             if (restored == null) feed?.RememberPacket(_summary, _local.ChannelHash, packet);
             Status = "";
-            try { _locations = await _service.GetObserverLocationsAsync(receipts.Select(r => r.Iata), ct); }
+            try
+            {
+                var locations = _service.GetObserverLocationsAsync(receipts.Select(r => r.Iata), ct);
+                if (!locations.IsCompleted) timelineReady?.Invoke();
+                _locations = await locations;
+            }
             catch (BeaconException) { Status = "Locations unavailable"; }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }

@@ -99,6 +99,16 @@ internal static class ChatInspectorChecks
         var report = new BeaconPacket(summary.PacketHash, "",
             [new BeaconReception("observer", "Station", "YKF", handler.Heard, null, null, 1, "", [])]);
         feed.RememberPacket(summary, fresh.ChannelHash, report);
+        var warm = new MessageReceptionViewModel(message, fresh, summary, feed.Service);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        bool early = false;
+        warm.LoadAsync(timeout.Token, feed, report, () =>
+        {
+            early = warm.Busy && warm.HasBeacon && warm.Timeline.Count == 2;
+            handler.Locations.TrySetResult(new HttpResponseMessage { Content = new StringContent("""{"items":[]}""") });
+        }).GetAwaiter().GetResult();
+        Check(early && !warm.Busy && !timeout.IsCancellationRequested,
+            "A cached timeline is readable while observer coordinates are still pending");
         Check(feed.RecentPacket(summary, fresh.ChannelHash) == report &&
               feed.RecentPacket(summary with { ObserverCount = 8 }, fresh.ChannelHash) == null &&
               feed.RecentPacket(summary, (byte)(fresh.ChannelHash ^ 1)) == null &&
@@ -118,10 +128,12 @@ internal static class ChatInspectorChecks
     private sealed class Reports(string hash) : HttpMessageHandler
     {
         internal DateTimeOffset Heard;
+        internal readonly TaskCompletionSource<HttpResponseMessage> Locations = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _count;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            if (request.RequestUri!.Query.Contains("iatas=YKF")) return Locations.Task.WaitAsync(ct);
             Check(request.RequestUri!.Query.Contains("iata=YKF&payloadType=5") &&
                   !request.RequestUri.Query.Contains(hash), "Refresh only the regional index");
             var ms = Heard.ToUnixTimeMilliseconds();

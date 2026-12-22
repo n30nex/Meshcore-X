@@ -12,7 +12,7 @@ import tarfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "MeshCore-XCAN-18Preview4"
+NAME = "MeshCore-XCAN-18Preview5"
 PACKAGE = NAME.lower()
 ICON = ROOT / "src/MC1.Windows/Assets/Xcan.png"
 HERE = Path(__file__).resolve().parent

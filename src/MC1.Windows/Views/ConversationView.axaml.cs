@@ -187,6 +187,8 @@ public partial class ConversationView : UserControl
         AdvancedStatus.Margin = new Thickness(6, 0, 6, 5);
     }
 
+    private int _previousRows;
+
     // Bindings can supply the next draft after the parent's DataContextChanged.
     // Suppress undo snapshots throughout the entire transition between chats.
     protected override void OnDataContextBeginUpdate()
@@ -199,10 +201,21 @@ public partial class ConversationView : UserControl
     {
         base.OnDataContextEndUpdate();
         if (Composer is { } editor) editor.IsUndoEnabled = true;
-        // On a channel change the previous scroll extent can still be in use,
-        // especially when closing the docked packet panel changes the width.
-        // RestoreReading already queues placement after layout. A synchronous
-        // ScrollIntoView here can materialize an entire 200-message window.
+        if (_vm is { ReadingPosition: null, HasNewDivider: false }) PrimeLongThread();
+    }
+
+    // Resetting the list otherwise binds the old channel's viewport before the
+    // correct one. Give the scroller an extent before the first row is bound.
+    private void PrimeLongThread()
+    {
+        var previous = _previousRows;
+        _previousRows = 0;
+        if (previous <= 0 || MessageList.ItemCount <= previous + 40 ||
+            MessageList.ItemsPanelRoot is not Controls.MessageStackPanel panel ||
+            _vm is not { SearchMatch: null, HasNewDivider: false } chat ||
+            Scroller.Viewport.Height <= 0 || !IsEffectivelyVisible || MessageList.ItemsSource != chat.Messages) return;
+        var target = _readingAnchor is { } saved ? chat.Messages.IndexOf(saved.Message) : -1;
+        panel.Prime(Scroller, MessageList.ItemCount, target);
     }
 
     // A hidden, restored list only has an estimated height. On first show that
@@ -242,7 +255,7 @@ public partial class ConversationView : UserControl
             ContactList.ItemsSource = null;
             _vm.LeavingChat -= RememberPosition;
             _vm.MessagesAppended -= OnMessagesAppended;
-            _vm.ReadingRestored -= RestoreReading;
+            _vm.ReadingRestored -= RestoreSavedReading;
             _vm.FocusComposerRequested -= FocusComposer;
             _vm.DividerPlaced -= OnDividerPlaced;
             _vm.HistoryReplacing -= PreserveReading;
@@ -260,7 +273,7 @@ public partial class ConversationView : UserControl
         if (_vm is null) return;
         if (this.IsAttachedToVisualTree()) _vm.LeavingChat += RememberPosition;
         _vm.PropertyChanged += OnVmPropertyChanged;
-        _vm.ReadingRestored += RestoreReading;
+        _vm.ReadingRestored += RestoreSavedReading;
         _vm.MessagesAppended += OnMessagesAppended;
         _vm.FocusComposerRequested += FocusComposer;
         _vm.DividerPlaced += OnDividerPlaced;
@@ -269,6 +282,12 @@ public partial class ConversationView : UserControl
         RestoreReading();
         // A touch user opens a chat to read it. Bring up the keyboard only on explicit input.
         if (!OperatingSystem.IsAndroid()) Dispatcher.UIThread.Post(FocusComposer, DispatcherPriority.Background);
+    }
+
+    private void RestoreSavedReading()
+    {
+        RestoreReading();
+        PrimeLongThread();
     }
 
     private void RestoreReading()
@@ -411,6 +430,7 @@ public partial class ConversationView : UserControl
 
     private void RememberPosition()
     {
+        _previousRows = MessageList.ItemCount;
         if (_vm == null || _placingMessage || Scroller.Viewport.Height <= 0 || _vm.Finding && !_savingFindOrigin) return;
         if (_vm.Messages.Count == 0) { _vm.RememberPosition(null); return; }
         var selected = _vm.InspectedMessage;

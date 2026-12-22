@@ -318,7 +318,13 @@ public sealed partial class ConversationViewModel
             // still expose local copies immediately, even on a slow connection.
             var cached = restoring && summary != null ? Feed.RecentPacket(summary, local.ChannelHash) : null;
             if (previous == null && cached == null) Reception = vm;
-            await vm.LoadAsync(ct, Feed, cached);
+            // A cached report is ready to read even if observer coordinates
+            // need a network refresh. The map follows when Busy clears.
+            void PublishTimeline()
+            {
+                if (!ct.IsCancellationRequested && Current()) Reception = vm;
+            }
+            await vm.LoadAsync(ct, Feed, cached, cached != null && previous == null ? PublishTimeline : null);
             if (ct.IsCancellationRequested || !Current()) return;
             if (previous != null) vm.RestoreState(previous);
             Reception = vm;

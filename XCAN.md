@@ -1,6 +1,12 @@
-# MeshCore-XCAN 1.8 Preview 4
+# MeshCore-XCAN 1.8 Preview 5
 
 This test build uses a separate desktop profile, activation channel and installation name. Leave 1.7 and earlier desktop previews installed. Only one app can hold a Bluetooth link at a time. Disconnect the other companion app before you choose Connect. A live connection can sync the radio clock and retrieve queued messages.
+
+## Changes in Preview 5
+
+- When switching from a short chat to a much longer one, XCAN starts near the latest messages or your saved reading position. It skips the extra page of messages that used to load at the old scroll position.
+- The packet timeline builds signal readings only when Radio details or Advanced mode is on. Select any arrival to see its route.
+- When you reopen a packet with a recent Beacon report, you can read its timeline while the map looks up station locations.
 
 ## Changes in Preview 4
 
@@ -14,10 +20,11 @@ This test build uses a separate desktop profile, activation channel and installa
 - Chats prepares the list after startup panels close. Text formatting and cached link images load as rows appear.
 - Windows accessibility tools can read conversation summaries, tab badges and reception buttons without traversing each decorative element. Home draws the 24-hour packet chart as a single graph.
 
-## Testing Preview 4
+## Testing Preview 5
 
 - Leave Home and Chats open for several minutes each with CartoMini live. Compare CPU use before and after packet replay.
 - Switch between Public and a hashtag channel. Check the time to the first visible message and whether each chat remembers its position and selected packet.
+- Try the same switch with both panels closed. Then select an older packet in Public, scroll a little further and return from the hashtag channel. Check that the same message stays at the top and the right packet reopens.
 - Scroll up in a busy channel. When a new message arrives, check its unread count before and after switching away. Jump to the latest message to catch up. Other channels should keep their unread counts.
 
 ## Also in this preview

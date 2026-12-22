@@ -84,7 +84,10 @@ public partial class MessageReceptionView : UserControl
 
     private void OnArrivalClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: ReceptionRow row, Parent: StackPanel entry }) return;
+        if (sender is not Button { DataContext: ReceptionRow row, Parent: StackPanel entry } || _packet == null) return;
+        // Keyboard, pointer and accessibility activation all raise Click. Resolve
+        // the current command here instead of rebinding every pooled row.
+        _packet.FocusArrivalCommand.Execute(row);
         // Reveal the opened route, keeping the selected row visible for a long path.
         Dispatcher.UIThread.Post(() =>
         {

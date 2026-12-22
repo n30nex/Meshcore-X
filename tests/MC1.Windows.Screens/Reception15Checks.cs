@@ -44,6 +44,13 @@ internal static class Reception15Checks
         if (Viewer(refresh) != viewer || firstButton.DataContext != refresh.DisplayRows[0] ||
             viewer.GetVisualDescendants().OfType<Button>().Any(b => b.DataContext is ReceptionRow r && !refresh.DisplayRows.Contains(r)))
             throw new InvalidOperationException("Panel must reuse controls and release rows from the previous report");
+        IEnumerable<ContentControl> Readings() => viewer.GetVisualDescendants().OfType<ContentControl>()
+            .Where(c => c.Classes.Contains("readings"));
+        if (!Readings().Where(c => c.IsEffectivelyVisible).Select(c => c.Content).SequenceEqual(refresh.DisplayRows))
+            throw new InvalidOperationException("Radio details must follow the filtered arrivals after a refresh");
+        firstButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        if (refresh.Selected != refresh.DisplayRows[0] || !refresh.Selected.Highlighted)
+            throw new InvalidOperationException("A recycled arrival button must select the current route");
         refresh.ShowAllCommand.Execute(null);
         if (refresh.HasFocus || refresh.DisplayRows.Count != 5 || refresh.Timeline.Any(r => r.Highlighted))
             throw new InvalidOperationException("Show all should restore every local and Beacon path");
@@ -62,6 +69,8 @@ internal static class Reception15Checks
         original.ScrollOffset = 0;
         chat.Reception = original;
         pump(100);
+        if (!chat.AdvancedMode && Readings().Any(c => c.Content != null || c.IsEffectivelyVisible))
+            throw new InvalidOperationException("Collapsed radio details must release earlier arrivals");
         Console.WriteLine("PASS Beacon refresh restores receiver focus, source, details and scroll position");
     }
 

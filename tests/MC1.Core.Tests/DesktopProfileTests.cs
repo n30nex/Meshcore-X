@@ -9,7 +9,7 @@ public sealed class DesktopProfileTests
     [Fact]
     public void Preview18IsolatesDatabaseSettingsCacheAndActivation()
     {
-        const string preview = "MeshCore-XCAN-18Preview4";
+        const string preview = "MeshCore-XCAN-18Preview5";
         Assert.Equal(preview, AppPaths.ProfileName);
         Assert.Equal(preview, Path.GetFileName(AppPaths.LocalRoot));
         Assert.False(new AppSettings().ConnectOnLaunch);

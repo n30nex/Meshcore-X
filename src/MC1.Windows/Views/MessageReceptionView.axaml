@@ -57,7 +57,18 @@
       <Setter Property="Fill" Value="{DynamicResource App.Beacon}"/>
     </Style>
     <Style Selector="Ellipse.source.local"><Setter Property="Fill" Value="{DynamicResource App.Local}"/></Style>
+    <Style Selector="ContentControl.route, ContentControl.readings">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
     <Style Selector="ContentControl.route.expanded" x:DataType="vm:ReceptionRow">
+      <Setter Property="IsVisible" Value="True"/>
+      <Setter Property="Content" Value="{Binding}"/>
+    </Style>
+    <!-- Bind the detail switches once on the timeline. A collapsed row needs
+         no clock, signal labels or subscriptions to the previous chat. -->
+    <Style Selector="StackPanel.withReadings ContentControl.readings, StackPanel.advanced ContentControl.readings"
+           x:DataType="vm:ReceptionRow">
+      <Setter Property="IsVisible" Value="True"/>
       <Setter Property="Content" Value="{Binding}"/>
     </Style>
     <Style Selector="StackPanel.receptionBody">
@@ -188,14 +199,13 @@
                       Classes="chip" FontSize="12" Content="Radio details" ToolTip.Tip="Show exact times, signal levels and the packet hash"/>
       </Grid>
       <TextBlock Text="?  Unconfirmed repeater" Margin="4,0" Classes="caption" IsVisible="{Binding ShowUncertainty}" Foreground="{DynamicResource App.StatusAlert}"/>
-      <StackPanel x:Name="TimelineRows">
+      <StackPanel x:Name="TimelineRows" Classes.withReadings="{Binding RadioDetails}" Classes.advanced="{Binding Conversation.AdvancedMode}">
         <StackPanel.Resources>
           <DataTemplate x:Key="ArrivalTemplate" x:DataType="vm:ReceptionRow">
             <StackPanel Margin="0,0,0,1">
               <Button Classes="row" Classes.active="{Binding Highlighted}" ToolTip.Tip="{Binding TimeHint}"
                       AutomationProperties.Name="{Binding ArrivalLabel}" AutomationProperties.HelpText="Show or hide this route"
-                      Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).FocusArrivalCommand}"
-                      CommandParameter="{Binding}" Click="OnArrivalClick">
+                      Click="OnArrivalClick">
                 <Grid ColumnDefinitions="11,*,Auto,14" RowDefinitions="Auto,Auto" ColumnSpacing="7" RowSpacing="2">
                   <Border Grid.RowSpan="2" Background="{DynamicResource Glass.Hairline}" Width="2" Margin="0,-7"/>
                   <Ellipse Classes="source" Classes.local="{Binding Local}"/>
@@ -212,21 +222,19 @@
                   <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Delay}" Classes="caption" HorizontalAlignment="Right"/>
                 </Grid>
               </Button>
-              <StackPanel Margin="26,2,6,5" Spacing="2">
-                <StackPanel.IsVisible>
-                  <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                    <Binding Path="$parent[UserControl].((vm:MessageReceptionViewModel)DataContext).RadioDetails"/>
-                    <Binding Path="$parent[UserControl].((vm:MessageReceptionViewModel)DataContext).Conversation.AdvancedMode"/>
-                  </MultiBinding>
-                </StackPanel.IsVisible>
-                <WrapPanel>
-                  <TextBlock Text="{Binding Clock}" FontSize="12" Margin="0,0,9,0" FontFamily="{StaticResource App.MonoFont}"/>
-                  <TextBlock Text="{Binding Signal}" Classes="caption" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding SignalTag}" IsVisible="{Binding HasTag}" Margin="6,0,0,0" FontSize="12"
-                             Foreground="{DynamicResource App.Local}" ToolTip.Tip="Among the arrivals at this receiver"/>
-                </WrapPanel>
-              </StackPanel>
-              <ContentControl Classes="route" Classes.expanded="{Binding Highlighted}" IsVisible="{Binding Highlighted}"
+              <ContentControl Classes="readings" HorizontalContentAlignment="Stretch">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:ReceptionRow">
+                    <WrapPanel Margin="26,2,6,5">
+                      <TextBlock Text="{Binding Clock}" FontSize="12" Margin="0,0,9,0" FontFamily="{StaticResource App.MonoFont}"/>
+                      <TextBlock Text="{Binding Signal}" Classes="caption" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding SignalTag}" IsVisible="{Binding HasTag}" Margin="6,0,0,0" FontSize="12"
+                                 Foreground="{DynamicResource App.Local}" ToolTip.Tip="Among the arrivals at this receiver"/>
+                    </WrapPanel>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+              <ContentControl Classes="route" Classes.expanded="{Binding Highlighted}"
                               HorizontalContentAlignment="Stretch">
                 <ContentControl.ContentTemplate>
                   <DataTemplate x:DataType="vm:ReceptionRow">
