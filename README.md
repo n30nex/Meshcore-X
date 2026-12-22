@@ -1,6 +1,6 @@
 # MeshCore-XCAN
 
-[![MeshCore-XCAN 1.6 showing the desktop reception map and Android Home screen](docs/images/xcan-1.6.png)](https://canadaverse.org/meshcore-xcan/)
+[![MeshCore-XCAN 1.8.1 showing #ykf chat on desktop and Android, with a reception map and timeline on desktop](docs/images/xcan-1.8.1.png)](https://canadaverse.org/meshcore-xcan/)
 
 A Canadian community edition of MeshCore-X for Windows, macOS, Linux and Android. Choose a local IATA region, browse repeaters without a radio and compare receptions in Public and standard hashtag channels with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
