@@ -220,9 +220,6 @@
       <Setter Property="Margin" Value="0,3,0,0"/>
       <Setter Property="Grid.Row" Value="2"/>
     </Style>
-    <Style Selector="Border.delivery:not(.outgoing), Border.delivery:not(.failed):not(.pending):not(.advanced):not(.unheard)">
-      <Setter Property="IsVisible" Value="False"/>
-    </Style>
     <Style Selector="TextBlock.sender, TextBlock.chatName">
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
       <Setter Property="MaxLines" Value="1"/>
@@ -658,16 +655,23 @@
                               Classes.advanced="{Binding DetailsExpanded}" Classes.withSender="{Binding ShowSender}"
                               CornerRadius="9" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                           <WrapPanel>
-                            <ctl:SummaryButton Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
-                                    Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}"
-                                    IsVisible="{Binding ShowReceptionBadge}" Margin="0,0,6,0"
-                                    ToolTip.Tip="{Binding ReceptionBadge.AccessibleName}" AutomationProperties.Name="{Binding ReceptionBadge.AccessibleName}">
-                              <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Text="{Binding ReceptionBadge.Count}" Classes="messageStamp receiptNumber" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}" />
-                                <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanBeacon}" IsVisible="{Binding !ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
-                                <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
-                              </StackPanel>
-                            </ctl:SummaryButton>
+                            <!-- A fresh row has no reception data yet. Build this button only
+                                 for a real local capture or Beacon match. -->
+                            <ContentControl Content="{Binding ReceptionContent}" IsVisible="{Binding ShowReceptionBadge}" VerticalAlignment="Center">
+                              <ContentControl.DataTemplates>
+                                <DataTemplate DataType="vm:MessageItemViewModel">
+                                  <ctl:SummaryButton Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
+                                          Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}" Margin="0,0,6,0"
+                                          ToolTip.Tip="{Binding ReceptionBadge.AccessibleName}" AutomationProperties.Name="{Binding ReceptionBadge.AccessibleName}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                      <TextBlock Text="{Binding ReceptionBadge.Count}" Classes="messageStamp receiptNumber" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}" />
+                                      <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanBeacon}" IsVisible="{Binding !ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
+                                      <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
+                                    </StackPanel>
+                                  </ctl:SummaryButton>
+                                </DataTemplate>
+                              </ContentControl.DataTemplates>
+                            </ContentControl>
                             <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding DetailsExpanded}" VerticalAlignment="Center">
                               <ContentControl.DataTemplates>
                                 <DataTemplate DataType="vm:MessageItemViewModel">
@@ -707,7 +711,7 @@
                           </WrapPanel>
                       </Border>
                       <!-- Reactions -->
-                      <ItemsControl Grid.Row="3" Grid.ColumnSpan="2" ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}" Margin="6,4,6,0"
+                      <ItemsControl Grid.Row="3" Grid.ColumnSpan="2" ItemsSource="{Binding VisibleReactions}" IsVisible="{Binding HasReactions}" Margin="6,4,6,0"
                                     HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -720,8 +724,7 @@
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
                       <!-- Delivery status -->
-                      <Border Grid.Row="4" Grid.ColumnSpan="2" Classes="underpill delivery" Classes.failed="{Binding IsFailed}" Classes.pending="{Binding IsPending}"
-                              Classes.outgoing="{Binding IsOutgoing}" Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.unheard="{Binding NoRepeat}"
+                      <Border Grid.Row="4" Grid.ColumnSpan="2" Classes="underpill delivery" IsVisible="{Binding ShowDelivery}"
                               HorizontalAlignment="Right" Margin="0,4,6,2" CornerRadius="8">
                         <ContentControl Content="{Binding}" HorizontalContentAlignment="Right"
                                         ContentTemplate="{StaticResource DeliveryActions}" />

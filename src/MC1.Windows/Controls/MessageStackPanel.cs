@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace MC1.Windows.Controls;
 
@@ -7,6 +8,9 @@ namespace MC1.Windows.Controls;
 // of each realized bubble too. No off-screen conversation is retained.
 public sealed class MessageRows : ItemsControl
 {
+    private readonly HashSet<Control> _recycled = [];
+    private bool _clearQueued;
+
     protected override Type StyleKeyOverride => typeof(ItemsControl);
 
     protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
@@ -16,11 +20,36 @@ public sealed class MessageRows : ItemsControl
     {
         var row = (Border)container;
         row.DataContext = item;
-        row.Child ??= ItemTemplate!.Build(item);
+        if (row.Child is not { } content)
+        {
+            content = ItemTemplate!.Build(item)!;
+            content.DataContext = item;
+            row.Child = content;
+            return;
+        }
+        _recycled.Remove(content);
+        content.DataContext = item;
     }
 
-    protected override void ClearContainerForItemOverride(Control container) =>
+    protected override void ClearContainerForItemOverride(Control container)
+    {
         container.DataContext = null;
+        if (container is not Border { Child: { } content }) return;
+        // On a source change the virtualizer clears a whole viewport, then
+        // immediately reuses most of it. Rebind those templates directly to
+        // the next message, avoiding a full intermediate bind through null.
+        // Release unused templates after layout and before the next input,
+        // even if the list was hidden or emptied during the switch.
+        _recycled.Add(content);
+        if (_clearQueued) return;
+        _clearQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _clearQueued = false;
+            foreach (var unused in _recycled) unused.DataContext = null;
+            _recycled.Clear();
+        }, DispatcherPriority.Loaded);
+    }
 }
 
 // Jump from a short channel to a long one without first preparing messages

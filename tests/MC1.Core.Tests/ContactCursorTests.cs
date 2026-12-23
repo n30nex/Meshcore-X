@@ -21,6 +21,20 @@ public class ContactCursorTests
         new(contacts, contacts.Length, Now.AddSeconds(end));
 
     [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(4, 5)]
+    [InlineData(17, 18)]
+    [InlineData(60, 61)]
+    public void ClockWaitUsesNewestBootTimestampAndOneFirmwareSecond(int newest, int wait)
+    {
+        var contacts = Snapshot(1000, Frame(1, newest), Frame(2, -30));
+        Assert.Equal(wait, MeshApp.BootDelaySeconds(contacts, Now));
+        Assert.Equal(0, MeshApp.BootDelaySeconds(Snapshot(0), Now));
+        Assert.Throws<InvalidOperationException>(() => MeshApp.BootDelaySeconds(Snapshot(61, Frame(1, 61)), Now));
+    }
+
+    [Theory]
     [InlineData(long.MinValue)]
     [InlineData(-1L)]
     [InlineData(0L)]
@@ -35,6 +49,49 @@ public class ContactCursorTests
         var next = cursor.Finish(result, Now.AddSeconds(2), false);
         Assert.Equal((Epoch - 120, false, false), next);
         Assert.Equal(Now.AddSeconds(-121), Start(next.Watermark).Since);
+    }
+
+    [Fact]
+    public void RecentSnapshotNeverOverridesForcedRecoveryOrAllowsDeltaPruning()
+    {
+        ContactCursor Read(long stored = Epoch - 30, bool force = false, bool repair = false) =>
+            ContactCursor.Begin(stored, 361, Epoch + 17, Now, 350, force, true, repair, recentSnapshot: true);
+        Assert.Null(Read(0).Since);
+        Assert.Null(Read(Epoch + 1).Since);
+        Assert.Null(Read(force: true).Since);
+        Assert.Null(Read(repair: true).Since);
+        var cursor = Read();
+        Assert.Equal(Now.AddSeconds(-31), cursor.Since);
+        Assert.False(cursor.Finish(Snapshot(-8, Frame(1, -8)), Now, false).Prune);
+    }
+
+    [Fact]
+    public async Task BackgroundRefreshAtCapacityUsesDeltaOnlyAfterFullSyncInCurrentSession()
+    {
+        await using var f = new AppFixture();
+        f.Radio.SeedClockForTest(350, 0, 0);
+        f.Radio.UpdateContactForTest("Alice", favorite: true);
+        await f.ConnectAsync();
+        var app = f.App;
+        Assert.Equal(350, app.Radio!.MaxContacts);
+        Assert.Equal(0u, f.Radio.LastContactSince);
+        await app.Session!.SetTimeAsync(DateTimeOffset.UtcNow.AddSeconds(17));
+        await app.Device.SyncClockAsync();
+        Assert.True(app.IsRadioClockAhead);
+        var cursor = app.Radio.LastContactSync;
+        Assert.True(cursor > 0);
+        var bob = app.Contacts.GetAll().Single(c => c.Name == "Bob");
+        f.Radio.UpdateContactForTest("Bob", favorite: !bob.IsFavorite);
+        app.ScheduleDeltaContactSync(TimeSpan.FromSeconds(20));
+        app.ScheduleDeltaContactSync(TimeSpan.Zero);
+        Assert.True(await AppFixture.Eventually(() => app.Db.GetContact(bob.Id)?.IsFavorite == !bob.IsFavorite));
+        Assert.Equal(cursor - 1, (long)f.Radio.LastContactSince);
+        Assert.Equal(350, app.Contacts.GetAll().Count);
+        await app.SyncContactsAsync(force: true);
+        Assert.Equal(0u, f.Radio.LastContactSince);
+        await app.DisconnectAsync();
+        await f.ConnectAsync();
+        Assert.Equal(0u, f.Radio.LastContactSince);
     }
 
     [Fact]

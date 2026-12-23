@@ -48,6 +48,12 @@ internal static partial class PerformanceChecks
         CheckHashtagChat(app, radio);
         var first = chat.Messages[0];
         var last = chat.Messages[^1];
+        Check(first.VisibleReactions == first.Reactions && last.VisibleReactions == null && last.ReceptionContent == null,
+            "Rows without reactions or receptions leave optional content empty");
+        last.ReceptionBadge = new("Local", "Path", LocalOnly: true, Count: 1);
+        Check(last.ReceptionContent == last, "A local match binds the original message");
+        last.ReceptionBadge = ReceptionBadge.Checking;
+        Check(last.ReceptionContent == null, "An invalidated match releases its receipt");
         Check(!chat.Messages.Any(m => m.HasParsedBody), "Opening a channel leaves unbound message bodies unparsed");
         var tokens = last.Tokens;
         Check(chat.Messages.Count(m => m.HasParsedBody) == 1 && last.Body == last.Text,
@@ -86,7 +92,8 @@ internal static partial class PerformanceChecks
         update.HeardRepeats = 7;
         db.SaveMessage(update);
         chat.LoadMessages();
-        Check(first.Reactions.Count == 0 && first.HeardCount == 8, "Reaction and repeat changes");
+        Check(first.Reactions.Count == 0 && first.VisibleReactions == null && first.HeardCount == 8,
+            "Removing the last reaction clears its chip while repeat counts update");
         var next = new MessageRecord { RadioId = radio, ChannelIndex = slot, Text = "Later", SenderName = "Alice",
             Timestamp = 1700000200, SortDate = 1700000200000L, IsRead = true };
         db.SaveMessage(next);
@@ -104,10 +111,19 @@ internal static partial class PerformanceChecks
         var dm = ConversationViewModel.Create("dm:contact", null!)!;
         Check(!dm.IsBeaconChannel, "Direct messages stay out of Beacon");
         var outgoing = dm.Messages.Single();
+        Check(outgoing.ShowDelivery, "A pending send shows its delivery status");
         direct.Status = (int)MessageStatus.Failed;
         db.SaveMessage(direct);
         dm.LoadMessages();
-        Check(dm.Messages.Single() == outgoing && outgoing.CanResend && !outgoing.IsPending, "Direct delivery update");
+        Check(dm.Messages.Single() == outgoing && outgoing.CanResend && outgoing.ShowDelivery && !outgoing.IsPending,
+            "A failed send keeps the retry action visible");
+        dm.AdvancedMode = false;
+        direct.Status = (int)MessageStatus.Delivered;
+        db.SaveMessage(direct);
+        dm.LoadMessages();
+        Check(outgoing.IsDelivered && !outgoing.ShowDelivery, "Compact mode hides completed delivery controls");
+        dm.AdvancedMode = true;
+        Check(outgoing.ShowDelivery && !first.ShowDelivery, "Advanced mode shows outgoing delivery controls");
 
         db.UpsertRemoteSession(new() { Id = "room", RadioId = radio, Name = "Test", IsRoom = true });
         db.SaveRoomMessage(new() { SessionId = "room", Timestamp = 1700000200, AuthorName = "Alice", Text = "Room" });
