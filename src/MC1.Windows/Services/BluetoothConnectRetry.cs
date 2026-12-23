@@ -60,6 +60,25 @@ internal sealed class BluetoothNotificationLink
     // invalidates this attempt even if the next status immediately says connected.
     internal bool Drop() => Volatile.Read(ref _state) != Discovering && Close();
 
+    // Device status and the service session are reported independently. Only the
+    // original, live subscription may survive. Never initiate a read while offline.
+    internal Task<BluetoothStatusCheck> CheckDisconnectAsync(Func<bool> sameActiveSession,
+        Func<bool> connected, Func<CancellationToken, Task<bool>> subscribed,
+        Func<TimeSpan, CancellationToken, Task>? delay = null) =>
+        VerifyAsync(async ct =>
+        {
+            delay ??= Task.Delay;
+            for (var i = 0; i < 6; i++)
+            {
+                if (!IsActive || !sameActiveSession()) return false;
+                await delay(TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
+                if (!IsActive || !sameActiveSession()) return false;
+                if (connected())
+                    return await subscribed(ct).ConfigureAwait(false) && IsActive && sameActiveSession() && connected();
+            }
+            return false;
+        });
+
     // An ambiguous device-level disconnect gets one bounded check on this subscription.
     // A real loss or local shutdown wins over a late positive result. Never replay a write.
     internal async Task<BluetoothStatusCheck> VerifyAsync(Func<CancellationToken, Task<bool>> probe,

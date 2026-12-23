@@ -9,6 +9,38 @@ public sealed class BluetoothStartupTests
 {
     private static readonly ConnectionTarget Ble = new(ConnectionKind.Bluetooth, "AABBCCDDEEFF", "Demo BLE");
 
+    [Theory]
+    [InlineData(ConnectionKind.Bluetooth, 1, true, true, 1)]
+    [InlineData(ConnectionKind.Bluetooth, 1, false, true, 2)]
+    [InlineData(ConnectionKind.Bluetooth, 1, true, false, 2)]
+    [InlineData(ConnectionKind.Bluetooth, 2, true, true, 4)]
+    [InlineData(ConnectionKind.Bluetooth, 8, true, true, 30)]
+    [InlineData(ConnectionKind.Serial, 1, false, false, 1)]
+    [InlineData(ConnectionKind.Tcp, 1, true, true, 1)]
+    public void OnlyUnexpectedWindowsBluetoothLossGetsAnEarlierFirstAttempt(
+        ConnectionKind kind, int attempt, bool windows, bool unexpected, int seconds) =>
+        Assert.Equal(seconds, MeshApp.ReconnectDelaySeconds(kind, attempt, windows, unexpected));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReconnectDelayIsCancellableAndHonoursRequestedBootGrace(bool reboot)
+    {
+        await using var f = new AppFixture();
+        var attempts = Prepare(f, 0);
+        f.App.Settings.Update(s => s.AutoReconnect = true);
+        await f.App.ConnectAsync(Ble);
+        if (reboot) await f.App.Device.RebootAsync();
+        else f.Radio.SimulateDisconnect();
+        Assert.True(await AppFixture.Eventually(() => f.App.CanRetryNow));
+        Assert.Contains(!reboot && OperatingSystem.IsWindows() ? "1s" : "2s", f.App.StatusDetail);
+        f.App.CancelReconnect();
+        f.App.RetryConnectionNow();
+        Assert.False(f.App.CanRetryNow);
+        Assert.Equal(LinkStatus.Disconnected, f.App.Status);
+        Assert.Single(attempts);
+    }
+
     private static List<ConnectionTarget> Prepare(AppFixture f, int drops, SimulatedRadio? replacement = null)
     {
         var app = f.App;

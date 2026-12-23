@@ -17,10 +17,12 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
     public static readonly Guid WriteUuid = Guid.Parse("6E400002-B5A3-F393-E0A9-E50E24DCCA9E");
     public static readonly Guid NotifyUuid = Guid.Parse("6E400003-B5A3-F393-E0A9-E50E24DCCA9E");
 
+    private static int _nextAttempt;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private volatile BluetoothNotificationLink _link = new();
     private BluetoothLEDevice? _device;
     private GattSession? _session;
+    private GattSession? _discoverySession;
     private GattDeviceService? _service;
     private GattCharacteristic? _write;
     private GattCharacteristic? _notify;
@@ -70,9 +72,10 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
     {
         stage("Device lookup");
         _device = await OpenDeviceAsync(ct).ConfigureAwait(false);
+        var id = Interlocked.Increment(ref _nextAttempt);
         var paired = _device.DeviceInformation.Pairing.IsPaired;
         var (discovery, sessionFirst) = BluetoothConnectRetry.Plan(attempt, paired);
-        log.Info("BLE", $"Opening radio, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, discovery={discovery}, session first={sessionFirst}");
+        log.Info("BLE", $"Opening radio, link={id}, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, discovery={discovery}, session first={sessionFirst}");
         if (!paired)
         {
             stage("Pairing");
@@ -88,33 +91,35 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         // A link can come up and drop again between two status polls, even before discovery.
         stage("Link setup");
         var link = _link = new BluetoothNotificationLink();
-        int linked = _device.ConnectionStatus == BluetoothConnectionStatus.Connected ? 1 : 0;
-        _onStatus = (sender, _) =>
+        var device = _device;
+        var bonded = paired || device.DeviceInformation.Pairing.IsPaired;
+        GattSession? monitored = null;
+        GattCharacteristic? subscription = null;
+        int linked = device.ConnectionStatus == BluetoothConnectionStatus.Connected ? 1 : 0;
+        _onStatus = (_, _) =>
         {
             try
             {
-                if (sender.ConnectionStatus == BluetoothConnectionStatus.Connected)
+                if (!ReferenceEquals(link, _link)) return;
+                if (device.ConnectionStatus == BluetoothConnectionStatus.Connected)
                 {
                     Interlocked.Exchange(ref linked, 1);
                     return;
                 }
-                if (paired && Interlocked.Exchange(ref linked, 0) == 1) noteDrop();
-                // A device status change alone can contradict a still active maintained
-                // GATT session. Check that exact subscription, never a replacement link.
-                if (paired && link.IsActive && ReferenceEquals(link, _link) &&
-                    _onSessionStatus != null && _session is { MaintainConnection: true, SessionStatus: GattSessionStatus.Active } session &&
-                    _notify is { } notify)
+                if (bonded && Interlocked.Exchange(ref linked, 0) == 1) noteDrop();
+                // Maintenance requests automatic connections. SessionStatus tracks the live link.
+                // Capture only this attempt's handles. Setup drops must invalidate it.
+                if (link.IsActive && monitored is { } session && subscription is { } notify)
                 {
-                    _ = VerifySubscriptionAsync(link, sender, session, notify);
+                    _ = VerifySubscriptionAsync(id, link, device, session, notify);
                     return;
                 }
+                DropLink(link, $"device disconnected (link={id}, bonded={bonded}, monitored={monitored != null}, notify={subscription != null})");
             }
             catch (Exception ex)
             {
-                DropLink(link, $"device status unavailable ({BluetoothFailure.Diagnostic(ex)})");
-                return;
+                DropLink(link, $"device status unavailable (link={id}, {BluetoothFailure.Diagnostic(ex)})");
             }
-            DropLink(link, "device disconnected");
         };
         _device.ConnectionStatusChanged += _onStatus;
         if (sessionFirst) await StartSessionAsync(ct, waitForEncryption: paired).ConfigureAwait(false);
@@ -147,16 +152,43 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         }
         stage("Link verification");
         ct.ThrowIfCancellationRequested();
+        // Prefer the session that owns the UART. A session opened for discovery
+        // may be a separate WinRT handle and can report a different lifecycle.
+        GattSession? uart = null;
+        try { uart = _service.Session; }
+        catch (Exception ex) { log.Info("BLE", $"UART session unavailable (link={id}, {BluetoothFailure.Diagnostic(ex)})."); }
+        if (uart != null && !ReferenceEquals(_session, uart))
+        {
+            _discoverySession = _session;
+            _session = uart;
+            try { if (uart.CanMaintainConnection) uart.MaintainConnection = true; }
+            catch (Exception ex) { log.Info("BLE", $"Maintenance unavailable (link={id}, {BluetoothFailure.Diagnostic(ex)})."); }
+        }
         if (_session is null) await StartSessionAsync(ct).ConfigureAwait(false);
-        if (paired && _session is { MaintainConnection: true } monitoredSession)
+        if (bonded && _session is { } observed)
         {
             _onSessionStatus = (_, args) =>
             {
-                if (args.Status == GattSessionStatus.Closed)
-                    DropLink(link, $"GATT session closed ({args.Error})");
+                if (!ReferenceEquals(link, _link)) return;
+                try
+                {
+                    var status = args.Status;
+                    var error = args.Error;
+                    if (status == GattSessionStatus.Closed)
+                        DropLink(link, $"GATT session closed (link={id}, error={error})");
+                    log.Info("BLE", $"GATT event link={id}, state={status}, error={error}");
+                }
+                catch (Exception ex)
+                {
+                    DropLink(link, $"GATT status unavailable (link={id}, {BluetoothFailure.Diagnostic(ex)})");
+                }
             };
-            monitoredSession.SessionStatusChanged += _onSessionStatus;
+            observed.SessionStatusChanged += _onSessionStatus;
+            monitored = observed;
+            subscription = _notify;
+            log.Info("BLE", $"GATT watch link={id}, service={uart != null}, state={observed.SessionStatus}, maintained={observed.CanMaintainConnection && observed.MaintainConnection}");
         }
+        ct.ThrowIfCancellationRequested();
         if (_device.ConnectionStatus == BluetoothConnectionStatus.Disconnected || !link.TryActivate())
             throw new BluetoothUnavailableException(L.T("Bluetooth connection lost"));
         log.Info("BLE", $"Connected (write {(_writeWithoutResponse ? "without" : "with")} response, max PDU {_session?.MaxPduSize})");
@@ -172,7 +204,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            log.Debug("BLE", $"GattSession unavailable ({BluetoothFailure.Diagnostic(ex)}).");
+            log.Info("BLE", $"GattSession unavailable ({BluetoothFailure.Diagnostic(ex)}).");
             return;
         }
         if (!waitForEncryption) return;
@@ -281,29 +313,55 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         throw new TransportException(L.F("The radio's Bluetooth characteristic {0} is missing.", uuid));
     }
 
-    private async Task VerifySubscriptionAsync(BluetoothNotificationLink link, BluetoothLEDevice device,
+    private async Task VerifySubscriptionAsync(int id, BluetoothNotificationLink link, BluetoothLEDevice device,
         GattSession session, GattCharacteristic notify)
     {
-        bool StillConnected() => link.IsActive && ReferenceEquals(link, _link) &&
-            ReferenceEquals(session, _session) && ReferenceEquals(notify, _notify) &&
-            session.SessionStatus == GattSessionStatus.Active && device.ConnectionStatus == BluetoothConnectionStatus.Connected;
-
-        var result = await link.VerifyAsync(async ct =>
+        var first = true;
+        var reason = "GATT status unavailable";
+        bool SameSession()
         {
-            await Task.Delay(350, ct).ConfigureAwait(false);
-            if (!StillConnected()) return false;
+            if (!ReferenceEquals(link, _link) || !ReferenceEquals(session, _session) ||
+                !ReferenceEquals(device, _device) || !ReferenceEquals(notify, _notify))
+            {
+                reason = "subscription replaced";
+                return false;
+            }
+            var state = session.SessionStatus;
+            if (first)
+            {
+                first = false;
+                log.Info("BLE", $"Device reported disconnect link={id}, GATT={state}");
+            }
+            if (state == GattSessionStatus.Active) return true;
+            reason = "GATT session closed";
+            return false;
+        }
+        bool Connected()
+        {
+            reason = "device status unavailable";
+            if (device.ConnectionStatus == BluetoothConnectionStatus.Connected) return true;
+            reason = "device offline";
+            return false;
+        }
+        var result = await link.CheckDisconnectAsync(SameSession, Connected, async ct =>
+        {
             // Read only. Never re-enable notifications on a potentially stale handle.
+            reason = "notification subscription unreadable";
             var descriptor = await notify.ReadClientCharacteristicConfigurationDescriptorAsync().AsTask(ct).ConfigureAwait(false);
-            return descriptor.Status == GattCommunicationStatus.Success &&
-                descriptor.ClientCharacteristicConfigurationDescriptor == GattClientCharacteristicConfigurationDescriptorValue.Notify &&
-                StillConnected();
+            if (descriptor.Status != GattCommunicationStatus.Success ||
+                descriptor.ClientCharacteristicConfigurationDescriptor != GattClientCharacteristicConfigurationDescriptorValue.Notify)
+            {
+                reason = $"notifications unavailable ({descriptor.Status})";
+                return false;
+            }
+            return true;
         }).ConfigureAwait(false);
         if (result == BluetoothStatusCheck.Confirmed)
-            log.Info("BLE", "Transient device status. Active notification subscription verified.");
+            log.Info("BLE", $"Transient device status. Active notification subscription verified (link={id}).");
         else if (result == BluetoothStatusCheck.TimedOut)
-            log.Warn("BLE", "Link lost: notification check timed out.");
+            log.Warn("BLE", $"Link lost: notification check timed out (link={id}).");
         else if (result == BluetoothStatusCheck.Lost)
-            log.Warn("BLE", "Link lost: device disconnected or notification subscription unavailable.");
+            log.Warn("BLE", $"Link lost: {reason} (link={id}).");
     }
 
     private void DropLink(BluetoothNotificationLink link, string reason)
@@ -366,8 +424,11 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         _onSessionStatus = null;
         _writeWithoutResponse = false;
         try { if (_session is { MaintainConnection: true }) _session.MaintainConnection = false; } catch { /* handle already closed */ }
+        try { if (_discoverySession is { MaintainConnection: true }) _discoverySession.MaintainConnection = false; } catch { /* handle already closed */ }
         try { _service?.Dispose(); } catch { /* ignore */ }
         try { _session?.Dispose(); } catch { /* ignore */ }
+        try { _discoverySession?.Dispose(); } catch { /* ignore */ }
+        _discoverySession = null;
         try { _device?.Dispose(); } catch { /* ignore */ }
         _service = null;
         _session = null;
