@@ -11,12 +11,12 @@ internal readonly record struct ContactCursor(DateTimeOffset? Prior, bool HasLoc
     public DateTimeOffset? Since => Prior?.AddSeconds(-1);
 
     public static ContactCursor Begin(long stored, int count, long latestLocal, DateTimeOffset now,
-        int capacity, bool force, bool clockAhead, bool repairPending)
+        int capacity, bool force, bool clockAhead, bool repairPending, bool recentSnapshot = false)
     {
         var seconds = now.ToUnixTimeSeconds();
         // Check raw database values before converting them to a DateTimeOffset or a protocol uint.
         var valid = stored is > 0 and <= uint.MaxValue && stored <= seconds;
-        var full = force || repairPending || !valid || (capacity > 0 && count >= capacity);
+        var full = force || repairPending || !valid || (!recentSnapshot && capacity > 0 && count >= capacity);
         var safe = valid && !clockAhead && !repairPending && latestLocal <= seconds + RadioClock.ToleranceSeconds;
         return new(full ? null : DateTimeOffset.FromUnixTimeSeconds(stored), count > 0, full && safe);
     }
@@ -39,6 +39,8 @@ internal readonly record struct ContactCursor(DateTimeOffset? Prior, bool HasLoc
 public sealed partial class MeshApp
 {
     private readonly SemaphoreSlim _contactSyncLock = new(1, 1);
+    private (CancellationToken Session, long At) _lastFullRead;
+    private readonly object _deltaSyncGate = new();
     private CancellationTokenSource? _deltaSyncCts;
     private volatile bool _initialSyncRunning;
 
@@ -123,9 +125,13 @@ public sealed partial class MeshApp
 
     /// <summary>Synchronises the local contact list with the radio's contact table.</summary>
     /// <param name="force">Full re-fetch. Only a complete, trusted snapshot may prune local contacts.</param>
-    public async Task SyncContactsAsync(bool force, CancellationToken ct = default)
+    public Task SyncContactsAsync(bool force, CancellationToken ct = default) =>
+        SyncContactsAsync(force, ct, backgroundSession: null);
+
+    private async Task SyncContactsAsync(bool force, CancellationToken ct, CancellationToken? backgroundSession)
     {
         var session = RequireSession();
+        var lifetime = _sessionCts!.Token;
         var radioId = RequireRadioId();
         void CheckSession()
         {
@@ -138,6 +144,14 @@ public sealed partial class MeshApp
         try
         {
             CheckSession();
+            // A new advert can supersede a scheduled refresh while waiting for this
+            // lock. Once a stream starts, only session teardown should interrupt it.
+            // Abandoning an active stream leaves replies for the next command.
+            if (backgroundSession is { } active)
+            {
+                if (active != lifetime || active.IsCancellationRequested) return;
+                ct = active;
+            }
             // Get the cursor, capacity and highest local modification in one read, without
             // loading or sorting every contact and public key for each incremental refresh.
             (long Stored, int Capacity, int Count, long Latest) local;
@@ -147,9 +161,14 @@ public sealed partial class MeshApp
                     FROM Radios r LEFT JOIN Contacts c ON c.RadioId = r.Id
                     WHERE r.Id = @radioId GROUP BY r.Id
                     """, new { radioId });
+            // At capacity a full read detects silent evictions. Keep this on connect,
+            // manual sync and periodically, without rereading every row per advert.
+            var recent = backgroundSession.HasValue && backgroundSession == _lastFullRead.Session &&
+                Environment.TickCount64 - _lastFullRead.At < 300_000;
             var cursor = ContactCursor.Begin(local.Stored, local.Count, local.Latest, DateTimeOffset.UtcNow,
-                local.Capacity, force, IsRadioClockAhead, ClockRepairPending);
+                local.Capacity, force, IsRadioClockAhead, ClockRepairPending, recent);
             var since = cursor.Since;
+            if (since is null) _lastFullRead = default;
             var result = await session.GetContactsAsync(since, ct).ConfigureAwait(false);
             CheckSession();
             var now = DateTimeOffset.UtcNow;
@@ -171,6 +190,8 @@ public sealed partial class MeshApp
             if (decision.Watermark != local.Stored) Db.SetContactWatermark(radioId, decision.Watermark);
             if (Radio is { } current && current.Id == radioId && Session == session)
                 current.LastContactSync = decision.Watermark;
+            if (since is null && !decision.Incomplete && decision.Watermark > 0)
+                _lastFullRead = (lifetime, Environment.TickCount64);
             if (ClockRepairPending && since is null) VerifyClockRepair(radioId, result);
             Log.Info("Sync", $"Contacts synced: {result.Contacts.Count} {(since is null ? "(full)" : "(incremental)")}");
             RxLog.RefreshContactKeys();
@@ -194,21 +215,33 @@ public sealed partial class MeshApp
     /// <summary>Debounced incremental contact sync triggered by adverts and path updates.</summary>
     internal void ScheduleDeltaContactSync(TimeSpan? delay = null)
     {
-        if (_initialSyncRunning) return;
-        _deltaSyncCts?.Cancel();
-        var cts = new CancellationTokenSource();
-        _deltaSyncCts = cts;
+        if (_initialSyncRunning || _sessionCts is not { } life) return;
+        CancellationTokenSource cts;
+        lock (_deltaSyncGate)
+        {
+            if (_sessionCts != life || life.IsCancellationRequested) return;
+            _deltaSyncCts?.Cancel();
+            _deltaSyncCts = cts = new CancellationTokenSource();
+        }
         var wait = delay ?? TimeSpan.FromSeconds(5);
         _ = Task.Run(async () =>
         {
             try
             {
                 await Task.Delay(wait, cts.Token).ConfigureAwait(false);
-                if (!IsConnected) return;
-                await SyncContactsAsync(force: false, cts.Token).ConfigureAwait(false);
+                if (!IsConnected || _sessionCts != life) return;
+                await SyncContactsAsync(force: false, cts.Token, life.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Log.Warn("Sync", "Delta contact sync failed: " + ex.Message); }
+            finally
+            {
+                lock (_deltaSyncGate)
+                {
+                    if (_deltaSyncCts == cts) _deltaSyncCts = null;
+                }
+                cts.Dispose();
+            }
         });
     }
 

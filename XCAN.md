@@ -166,7 +166,11 @@ The companion clock can only move forward. When the radio is more than five seco
 
 XCAN checks the radio clock each time you connect. It works with a fresh installation and requires no chat history. A radio running behind gets the usual forward time update. Future contact dates cannot move the PC's sync cursor ahead.
 
-On the Seeed Tracker T1000-E with **v1.19.0-a292187** or **v1.19.0-a292187-bz**, check your computer’s time, then open **Radio → Review clock fix**. A review only reads the radio. For a small lead, **Restart and sync** leaves contact dates alone. If a recent contact would put the clock ahead again, wait for a quiet interval and review again. The buzzer build only supports this restart-only repair.
+When the contact list is full, XCAN checks the entire table on connection. For five minutes after a complete read, background updates can fetch only changed contacts. **Re-sync** still requests a full check.
+
+On the Seeed Tracker T1000-E with **v1.19.0-a292187** or **v1.19.0-a292187-bz**, check your local time, then open **Radio → Review clock fix**. The review only reads the radio. For a small lead, **Restart and sync** keeps all contact dates unchanged. The buzzer build supports only this option.
+
+After you confirm, XCAN may wait up to 61 seconds for the latest contact time to pass. You can cancel during the countdown. XCAN checks the radio and contacts again before restarting. If a new timestamp would put the clock ahead again, try another review when the radio is quiet.
 
 On the stock build, a larger lead with future dates may offer **Fix and restart**. This saves a contacts-only backup under `ClockBackups` in the app profile, corrects the affected dates and verifies them before restart. Keep the backup private. If an interruption leaves the list partially corrected, review again.
 

@@ -89,8 +89,12 @@
                   IsVisible="{Binding CanReviewClock}" IsEnabled="{Binding !ClockWork}" Classes="accent" />
         </Grid>
       </Border>
-      <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding ClockProgress}"
-                 IsVisible="{Binding ClockProgress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"
+            IsVisible="{Binding ClockProgress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <TextBlock Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding ClockProgress}" />
+        <Button Grid.Column="1" Classes="link" Content="{l:T 'Cancel'}"
+                Command="{Binding CancelClockWaitCommand}" IsVisible="{Binding ClockWaiting}" />
+      </Grid>
       <Border Classes="banner" Margin="0,8,0,0" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
           <ProgressBar IsIndeterminate="{Binding Busy}" Width="40" IsVisible="{Binding Busy}" VerticalAlignment="Center" />

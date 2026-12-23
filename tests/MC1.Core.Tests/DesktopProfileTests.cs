@@ -9,7 +9,7 @@ public sealed class DesktopProfileTests
     [Fact]
     public void SeparateProfileAndManualConnection()
     {
-        const string name = "MeshCore-XCAN-19Preview2";
+        const string name = "MeshCore-XCAN-19Preview3";
         Assert.Equal(name, AppPaths.ProfileName);
         Assert.Equal(name, Path.GetFileName(AppPaths.LocalRoot));
         Assert.False(new AppSettings().ConnectOnLaunch);

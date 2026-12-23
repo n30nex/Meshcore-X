@@ -13,9 +13,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Tracked build inputs changed after checkout.' 
 $name = 'MeshCore-XCAN'
 $product = $name
 $version = ([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-if ($version -eq '1.9.0-xcan.preview.2') {
-    $name = 'MeshCore-XCAN-1.9-Preview-2'
-    $product = 'MeshCore-XCAN 1.9 Preview 2'
+if ($version -eq '1.9.0-xcan.preview.3') {
+    $name = 'MeshCore-XCAN-1.9-Preview-3'
+    $product = 'MeshCore-XCAN 1.9 Preview 3'
 }
 if ($version -like '1.5.0-xcan.preview.*') {
     if ($env:GITHUB_EVENT_NAME -ne 'pull_request') { throw 'Preview packages are for pull request validation only.' }

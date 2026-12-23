@@ -1,8 +1,15 @@
-# MeshCore-XCAN 1.9 Preview 2
+# MeshCore-XCAN 1.9 Preview 3
 
 Install this test build alongside the stable app. Extract Windows and Linux archives into a new directory. On macOS, copy the separately named preview app into Applications. Android uses a separate app ID and needs a signed preview APK. The CI Android artifact is unsigned. Keep the stable app installed.
 
-Desktop uses the **MeshCore-XCAN-19Preview2** data folder. Android uses **org.canadaverse.meshcore.xcan.preview19**. The desktop profile is separate from Preview 1. The signed Android APK updates the 1.9 preview in place. Both keep stable app data separate. A Bluetooth companion can usually serve only one client at a time. Disconnect the other client before connecting here.
+Desktop uses the **MeshCore-XCAN-19Preview3** data folder. Android uses **org.canadaverse.meshcore.xcan.preview19**. The desktop profile is separate from Preview 1 and Preview 2. The signed Android APK updates the 1.9 preview in place. Both keep stable app data separate. A Bluetooth companion can usually serve only one client at a time. Disconnect the other client before connecting here.
+
+## Changes in Preview 3
+
+- **Bluetooth on Windows** checks a brief disconnect signal against the same active notification subscription. Writes wait during the check. If the subscription is gone, XCAN follows the normal reconnect process. The log now distinguishes lost sessions, failed writes and failed notification checks.
+- **Clock repair** checks the current offset before offering a restart on supported T1000-E firmware. For a small lead, choose **Radio → Review clock fix → Restart and sync**. If a recent contact time is ahead, XCAN can wait up to 61 seconds after confirmation. You can cancel the countdown. The app checks the radio and contacts again before restarting and verifies the result after reconnecting.
+- **Contact updates** can request just the changes after a complete read of a full contact list. Reconnecting or choosing **Re-sync** still checks the full list at capacity.
+- **Chats** prepares the saved conversation when a radio finishes syncing on Home, without marking it read. Switching channels reuses message rows and skips controls for absent reception data.
 
 ## Changes in Preview 2
 

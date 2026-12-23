@@ -180,11 +180,16 @@ public partial class ShellView : UserControl
             {
                 list.Measure(size);
                 list.Arrange(new Rect(size));
-                // The normal focus request from a restored thread occurs while
-                // the host is hidden. Repeat it once on the first actual visit.
-                if (main.Chats.Active is { } active && !ChatsHost.IsVisible)
+                // Radio sync can restore the selected thread well after this
+                // first idle pass. Warm only that thread, never select one.
+                if (ChatsHost.IsVisible) return;
+                list.ActiveThreadChanged += PrepareThread;
+                ChatsHost.PropertyChanged += OnFirstShow;
+                PrepareThread();
+
+                void PrepareThread()
                 {
-                    ChatsHost.PropertyChanged += OnFirstShow;
+                    if (main.Chats.Active is not { } active) return;
                     // Yield between preparing the shell and its one viewport.
                     // Input, notification navigation and overlays take priority.
                     Dispatcher.UIThread.Post(() =>
@@ -193,19 +198,30 @@ public partial class ShellView : UserControl
                             main.Chats.Active != active || ChatsHost.IsVisible || ChatsHost.Presenter?.Child != list ||
                             window.WindowState == WindowState.Minimized || main.ConnectionOpen || main.Search.IsOpen || main.Carto.Expanded)
                             return;
+                        // A late selection can still have an unmeasured template.
+                        list.Measure(ActivePage.Bounds.Size);
+                        list.Arrange(new Rect(ActivePage.Bounds.Size));
                         list.PrepareViewport(ChatsHost);
                     }, DispatcherPriority.ApplicationIdle);
+                }
+
+                void OnFirstShow(object? sender, AvaloniaPropertyChangedEventArgs e)
+                {
+                    var replaced = e.Property == ContentControl.ContentProperty && ChatsHost.Content != main.Chats;
+                    if (!replaced && (e.Property != IsVisibleProperty || !ChatsHost.IsVisible || !main.IsChatsShown)) return;
+                    ChatsHost.PropertyChanged -= OnFirstShow;
+                    list.ActiveThreadChanged -= PrepareThread;
+                    if (!replaced) FocusFirstThread();
                 }
             }
         }, TimeSpan.FromMilliseconds(150), DispatcherPriority.ApplicationIdle);
 
-        void OnFirstShow(object? sender, AvaloniaPropertyChangedEventArgs e)
+        void FocusFirstThread()
         {
-            if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible || !main.IsChatsShown) return;
-            ChatsHost.PropertyChanged -= OnFirstShow;
             // Finish navigation (including an unread divider or search target)
             // before the first layout can realize an intermediate viewport.
             var active = main.Chats.Active;
+            if (active == null) return;
             Dispatcher.UIThread.Post(() =>
             {
                 if (ChatsHost.IsEffectivelyVisible && DataContext == main && main.Chats.Active == active &&

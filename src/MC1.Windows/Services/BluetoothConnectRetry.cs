@@ -41,12 +41,15 @@ internal static class BluetoothFailure
     }
 }
 
+internal enum BluetoothStatusCheck { Ignored, Confirmed, Lost, TimedOut }
+
 /// <summary>One notification stream per GATT attempt. A dropped subscription cannot be reactivated
 /// by Windows reconnecting the underlying device before discovery finishes.</summary>
 internal sealed class BluetoothNotificationLink
 {
     private const int Discovering = 0, Subscribing = 1, Active = 2, Closed = 3;
     private int _state;
+    private TaskCompletionSource? _checking;
     internal Channel<byte[]> Frames { get; } = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     internal bool IsActive => Volatile.Read(ref _state) == Active;
 
@@ -57,9 +60,48 @@ internal sealed class BluetoothNotificationLink
     // invalidates this attempt even if the next status immediately says connected.
     internal bool Drop() => Volatile.Read(ref _state) != Discovering && Close();
 
+    // An ambiguous device-level disconnect gets one bounded check on this subscription.
+    // A real loss or local shutdown wins over a late positive result. Never replay a write.
+    internal async Task<BluetoothStatusCheck> VerifyAsync(Func<CancellationToken, Task<bool>> probe,
+        TimeSpan? timeout = null)
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!IsActive || Interlocked.CompareExchange(ref _checking, gate, null) is not null)
+            return BluetoothStatusCheck.Ignored;
+        try
+        {
+            if (!IsActive) return BluetoothStatusCheck.Ignored;
+            using var deadline = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(1));
+            try
+            {
+                if (await probe(deadline.Token).WaitAsync(deadline.Token).ConfigureAwait(false))
+                    return IsActive ? BluetoothStatusCheck.Confirmed : BluetoothStatusCheck.Ignored;
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+            {
+                return Drop() ? BluetoothStatusCheck.TimedOut : BluetoothStatusCheck.Ignored;
+            }
+            catch (Exception) { /* An unreadable subscription is unsafe to reuse. */ }
+            return Drop() ? BluetoothStatusCheck.Lost : BluetoothStatusCheck.Ignored;
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _checking, null, gate);
+            gate.TrySetResult();
+        }
+    }
+
+    internal async ValueTask<bool> CanWriteAsync(CancellationToken ct)
+    {
+        while (IsActive && Volatile.Read(ref _checking) is { } gate)
+            await gate.Task.WaitAsync(ct).ConfigureAwait(false);
+        return IsActive;
+    }
+
     internal bool Close()
     {
         var previous = Interlocked.Exchange(ref _state, Closed);
+        Volatile.Read(ref _checking)?.TrySetResult();
         if (previous != Closed) Frames.Writer.TryComplete();
         return previous == Active;
     }

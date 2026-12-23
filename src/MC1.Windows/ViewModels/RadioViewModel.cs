@@ -111,6 +111,9 @@ public sealed partial class RadioViewModel : ViewModelBase
     [ObservableProperty] private bool _canReviewClock;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRadio))] private bool _clockWork;
     [ObservableProperty] private string? _clockProgress;
+    [ObservableProperty] private bool _clockWaiting;
+    private CancellationTokenSource? _clockWait;
+    [RelayCommand] private void CancelClockWait() => _clockWait?.Cancel();
 
     // identity & position
     [ObservableProperty] private string _editName = "";
@@ -640,7 +643,7 @@ public sealed partial class RadioViewModel : ViewModelBase
             var plan = await Core.ReviewClockRepairAsync();
             ClockProgress = null;
             var detail = plan.Affected == 0
-                ? L.F("Restart once, reconnect and verify the clock and {0} contacts? Reception will pause briefly. No contact dates will be edited.", plan.Total)
+                ? L.F("Restart once, reconnect and verify the clock and {0} contacts? XCAN may wait about a minute for recent timestamps. Reception pauses during restart. Contact dates stay unchanged.", plan.Total)
                 : !OperatingSystem.IsWindows()
                     ? L.F("Check your computer’s clock. Save a local copy of {0} contacts, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected)
                     : L.F("Check that Windows shows the right time. Save a copy of {0} contacts on this PC, correct {1} future dates and restart the radio? This keeps the same radio identity.", plan.Total, plan.Affected);
@@ -651,15 +654,29 @@ public sealed partial class RadioViewModel : ViewModelBase
             {
                 if (ClockWork) ClockProgress = L.F("Verified {0} of {1} corrections", n, plan.Affected);
             });
-            await Core.RepairClockAsync(plan, progress);
+            using var stop = new CancellationTokenSource();
+            _clockWait = stop;
+            var waiting = new Progress<int>(seconds =>
+            {
+                if (_clockWait != stop) return;
+                ClockWaiting = seconds > 0;
+                ClockProgress = ClockWaiting ? L.F("Waiting {0} s for recent contact times…", seconds)
+                    : L.T("Verifying radio and contacts…");
+            });
+            await Core.RepairClockAsync(plan, progress, stop.Token, waiting);
             ClockProgress = L.T("Restart requested. Waiting to reconnect and verify…");
+        }
+        catch (OperationCanceledException) when (_clockWait?.IsCancellationRequested == true)
+        {
+            ClockProgress = null;
+            Message = L.T("Clock repair cancelled.");
         }
         catch (Exception ex)
         {
             ClockProgress = null;
             Message = L.F("Clock repair stopped. {0}", ex.Message);
         }
-        finally { ClockWork = false; Reload(); }
+        finally { _clockWait = null; ClockWaiting = false; ClockWork = false; Reload(); }
     }
 
     [RelayCommand]

@@ -557,7 +557,7 @@ public sealed partial class MeshApp : IAsyncDisposable
         _batteryTimer?.Dispose();
         _batteryTimer = null;
         _sessionCts?.Cancel();
-        _deltaSyncCts?.Cancel();
+        lock (_deltaSyncGate) _deltaSyncCts?.Cancel();
         Remote.OnDisconnected();
         Messages.OnDisconnected();
         Tools.OnDisconnected();
