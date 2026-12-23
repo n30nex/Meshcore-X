@@ -104,6 +104,43 @@ internal static class BluetoothChecks
         }
 
         var current = Open();
+        static Task Tick(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
+        int samples = 0, reads = 0;
+        Task<bool> ReadNotify(CancellationToken _) { reads++; return Task.FromResult(true); }
+        var flicker = Open();
+        var observed = await flicker.CheckDisconnectAsync(() => true, () => ++samples >= 5, ReadNotify, Tick)
+            .ConfigureAwait(false);
+        check(observed == BluetoothStatusCheck.Confirmed && samples == 6 && reads == 1 && flicker.IsActive,
+            "A late Windows device recovery with an active UART session reads Notify exactly once");
+        var offline = Open();
+        check(await offline.CheckDisconnectAsync(() => true, () => false, ReadNotify, Tick).ConfigureAwait(false)
+            == BluetoothStatusCheck.Lost && !offline.IsActive && reads == 1,
+            "A persistent device disconnect fails closed without reading a disconnected radio");
+        var closed = Open();
+        check(await closed.CheckDisconnectAsync(() => false, () => true, ReadNotify, Tick).ConfigureAwait(false)
+            == BluetoothStatusCheck.Lost && reads == 1, "A closed UART session is never probed");
+        var missingNotify = Open();
+        check(await missingNotify.CheckDisconnectAsync(() => true, () => true, _ => Task.FromResult(false), Tick)
+            .ConfigureAwait(false) == BluetoothStatusCheck.Lost && !missingNotify.IsActive,
+            "A reconnected device with a missing notification subscription needs a new session");
+        var switched = Open();
+        bool same = true;
+        check(await switched.CheckDisconnectAsync(() => same, () => true, _ =>
+        {
+            same = false;
+            return Task.FromResult(true);
+        }, Tick).ConfigureAwait(false) == BluetoothStatusCheck.Lost && !switched.IsActive,
+            "A positive Notify read cannot admit writes to a replacement subscription");
+        var shutdown = Open();
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var checking = shutdown.CheckDisconnectAsync(() => true, () => true, ReadNotify, (_, _) => resume.Task);
+        var blocked = shutdown.CanWriteAsync(default).AsTask();
+        check(!blocked.IsCompleted, "Writes pause while device and GATT state disagree");
+        shutdown.Close();
+        resume.SetResult();
+        check(!await blocked.ConfigureAwait(false) && await checking.ConfigureAwait(false) == BluetoothStatusCheck.Ignored &&
+            reads == 1, "Closing during the device grace period cancels writes without probing a stale handle");
+
         var probe = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var verification = current.VerifyAsync(_ => probe.Task);
         var waiting = current.CanWriteAsync(default).AsTask();

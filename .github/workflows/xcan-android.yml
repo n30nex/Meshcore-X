@@ -51,7 +51,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $meta = (& "$tools/aapt.exe" dump badging $apk) -join "`n"
           if ($LASTEXITCODE -or !$meta.Contains("name='org.canadaverse.meshcore.xcan.preview19'") -or
-              !$meta.Contains("versionCode='1090003'") -or !$meta.Contains("versionName='1.9.0-preview.3'") -or
+              !$meta.Contains("versionCode='1090004'") -or !$meta.Contains("versionName='1.9.0-preview.4'") -or
               !$meta.Contains("sdkVersion:'26'") -or !$meta.Contains("targetSdkVersion:'36'") -or
               !$meta.Contains("'arm64-v8a'") -or !$meta.Contains("'x86_64'") -or
               $meta.Contains("application-debuggable")) { throw "Unexpected APK metadata" }

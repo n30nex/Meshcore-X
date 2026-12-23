@@ -225,9 +225,14 @@ public sealed partial class MeshApp : IAsyncDisposable
             throw;
         }
         var session = new MeshCoreSession(transport, SessionConfiguration.Default with { ClientIdentifier = "MC1W" });
+        // Keep boot grace local to this session. Mark the actual outgoing command,
+        // including CLI-triggered restarts, before the transport can drop.
+        long rebootGraceUntil = 0;
         session.FrameTraced += (outgoing, frame) =>
         {
             if (!outgoing) Interlocked.Exchange(ref _lastInbound, Environment.TickCount64);
+            else if (frame.Length > 0 && (CommandCode)frame[0] is CommandCode.Reboot or CommandCode.FactoryReset)
+                Interlocked.Exchange(ref rebootGraceUntil, Environment.TickCount64 + 30_000);
             if (!Log.DebugEnabled) return;
             // Phone diagnostic logs can be shared with another app. A raw protocol
             // frame can contain channel credentials, message text or an exported key.
@@ -266,7 +271,8 @@ public sealed partial class MeshApp : IAsyncDisposable
         ContactsFull = false;
         _sessionCts = new CancellationTokenSource();
         var sessionToken = _sessionCts.Token;
-        session.ConnectionStateChanged += s => OnSessionStateChanged(session, s);
+        session.ConnectionStateChanged += s => OnSessionStateChanged(session, s,
+            unexpectedDrop: Environment.TickCount64 >= Interlocked.Read(ref rebootGraceUntil));
 
         SetStatus(LinkStatus.Syncing, L.T("Reading radio info…"));
         try
@@ -453,14 +459,14 @@ public sealed partial class MeshApp : IAsyncDisposable
 
     public int? BatteryPercent => Battery is { Level: > 0 } b ? Utilities.OcvPresets.Percent(b.Level, OcvCurve) : null;
 
-    private void OnSessionStateChanged(MeshCoreSession session, ConnectionState state)
+    private void OnSessionStateChanged(MeshCoreSession session, ConnectionState state, bool unexpectedDrop = false)
     {
         // A power off that owns this link handles its loss itself (no reconnect).
         if (state.Kind != ConnectionStateKind.Disconnected || !ReferenceEquals(session, Session) || _userDisconnect || PowerOffOwns(session)) return;
-        _ = Task.Run(() => RecoverLostSessionAsync(session));
+        _ = Task.Run(() => RecoverLostSessionAsync(session, unexpectedDrop: unexpectedDrop));
     }
 
-    private async Task RecoverLostSessionAsync(MeshCoreSession session, long? silentSince = null)
+    private async Task RecoverLostSessionAsync(MeshCoreSession session, long? silentSince = null, bool unexpectedDrop = false)
     {
         await _connectLock.WaitAsync().ConfigureAwait(false);
         try
@@ -472,15 +478,22 @@ public sealed partial class MeshApp : IAsyncDisposable
             var restart = AwaitingClockRestart(session);
             // A network lease or serial port may now point at a different companion.
             var expected = RadioId;
+            var unexpected = unexpectedDrop && !restart && Status == LinkStatus.Ready && expected != null;
             await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true,
                 restart ? L.T("Radio restarting…") : L.T("Connection lost")).ConfigureAwait(false);
             if (target is not null && !_userDisconnect && (Settings.Current.AutoReconnect || restart))
-                StartReconnectLoop(target, expected);
+                StartReconnectLoop(target, expected, unexpected);
         }
         finally { _connectLock.Release(); }
     }
 
-    private void StartReconnectLoop(ConnectionTarget target, string? verifyRadio)
+    internal static int ReconnectDelaySeconds(ConnectionKind kind, int attempt, bool windows, bool unexpected)
+    {
+        if (attempt == 1 && (kind != ConnectionKind.Bluetooth || (windows && unexpected))) return 1;
+        return Math.Min(30, 1 << Math.Min(attempt, 5));
+    }
+
+    private void StartReconnectLoop(ConnectionTarget target, string? verifyRadio, bool unexpected)
     {
         // A confirmed repair includes reconnecting to verify it, even when the
         // general auto-reconnect preference is off. Never change that preference.
@@ -495,8 +508,8 @@ public sealed partial class MeshApp : IAsyncDisposable
             {
                 if (cts != _reconnectCts || cts.IsCancellationRequested) return;
                 attempt++;
-                var delay = TimeSpan.FromSeconds(attempt == 1 && target.Kind != ConnectionKind.Bluetooth
-                    ? 1 : Math.Min(30, Math.Pow(2, Math.Min(attempt, 5))));
+                var delay = TimeSpan.FromSeconds(ReconnectDelaySeconds(target.Kind, attempt,
+                    OperatingSystem.IsWindows(), unexpected));
                 var hint = attempt >= 3 && target.Kind == ConnectionKind.Bluetooth
                     ? L.T(" Another device may be using the radio. Check other phones or apps.") : "";
                 try

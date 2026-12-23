@@ -1,8 +1,14 @@
-# MeshCore-XCAN 1.9 Preview 3
+# MeshCore-XCAN 1.9 Preview 4
 
 Install this test build alongside the stable app. Extract Windows and Linux archives into a new directory. On macOS, copy the separately named preview app into Applications. Android uses a separate app ID and needs a signed preview APK. The CI Android artifact is unsigned. Keep the stable app installed.
 
-Desktop uses the **MeshCore-XCAN-19Preview3** data folder. Android uses **org.canadaverse.meshcore.xcan.preview19**. The desktop profile is separate from Preview 1 and Preview 2. The signed Android APK updates the 1.9 preview in place. Both keep stable app data separate. A Bluetooth companion can usually serve only one client at a time. Disconnect the other client before connecting here.
+Desktop uses the **MeshCore-XCAN-19Preview4** data folder. Android uses **org.canadaverse.meshcore.xcan.preview19**. The desktop profile is separate from earlier desktop previews. The signed Android APK updates the 1.9 preview in place. Both keep stable app data separate. A Bluetooth companion can usually serve only one client at a time. Disconnect the other client before connecting here.
+
+## Changes in Preview 4
+
+- **Windows Bluetooth** follows the session for the radio’s serial service. If Windows briefly shows the device as disconnected while that session is still active, XCAN pauses new writes and checks that the same subscription is receiving notifications. A closed session or failed check triggers normal recovery. XCAN never resends an interrupted command.
+- **Recovery** starts one second after an unexpected Bluetooth loss on Windows. XCAN still verifies the device identity before syncing and checks a full contact list for removals. The log distinguishes device, session and subscription failures using a local connection number.
+- **Retest** with your saved pairing. Leave the app listening for at least 30 minutes. Open previously received Public and hashtag messages, verify the reception map and timeline, and play their recorded arrivals. Check for unexpected interruptions separately from deliberate restarts. Report elapsed times and the failure category without sharing raw logs.
 
 ## Changes in Preview 3
 
