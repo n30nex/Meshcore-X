@@ -222,6 +222,25 @@ internal static class CartoChecks
         check(radio.Add(rx, true).Length == 0, "Live log overlap cannot duplicate a saved reception");
         var link = radio.Add(new RxLogRecord { PathLength = 2, PathNodes = [1, 2], PayloadType = 5, ChannelName = "#ykf" }, true).Single();
         check(link.Link.Kind == "Text" && link.Link.Channel == "#ykf" && link.From != link.To, "Typed channel link");
+        foreach (var route in Enum.GetValues<RouteType>())
+        {
+            var local = new CartoRadio([Relay("01"), Relay("02")]);
+            var input = new RxLogRecord
+            {
+                RouteType = (int)route, PathLength = 2, PathNodes = [1, 2],
+                ChannelName = "#ykf", RawPayload = [42], DecodedText = "test"
+            };
+            var copy = CartoRadio.RouteOnly(input);
+            int expected = route.IsFlood() ? 1 : 0;
+            check(copy.Route == route && copy.RawPayload.Length == 0 && copy.DecodedText == null &&
+                local.Add(copy, true).Length == expected && local.Count == 1 && local.Channels.Contains("#ykf"),
+                $"Live {route} preserves the count but only draws traversed hops");
+            var history = new CartoRadio([Relay("01"), Relay("02")]);
+            history.Add(input, false);
+            check(history.World.Links.Count == expected, $"Replay {route} draws only traversed hops");
+        }
+        check(radio.Add(new RxLogRecord { PathLength = 258, PathNodes = [1, 2] }, true).Length == 0,
+            "An invalid path length cannot wrap into a mapped route");
         var snapshot = Enumerable.Range(0, 48000).Select(i =>
             new CartoFeed.Link(i % 2 == 0 ? "a" : "b", "x", 48000 - i, "Text", "#ykf")).ToArray();
         var matches = CartoSurface.InWindow(snapshot, ["a"], 101, 301, "a", "Text", "#YKF", CancellationToken.None);

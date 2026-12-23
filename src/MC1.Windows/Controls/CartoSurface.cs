@@ -358,7 +358,12 @@ public sealed partial class CartoSurface : Control
 
     private void Schedule()
     {
-        var interval = TimeSpan.FromMilliseconds(_trails.Count == 0 ? Playing ? 140 : ReplayHours > 0 && _dirty ? 80 : 900 : Wallpaper ? 84 : 40);
+        // Small maps cover fewer pixels per hop. Sample their wall-clock trails
+        // less often without changing travel time, full-map playback or sounds.
+        var frame = Wallpaper ? 84 : _monitor || OperatingSystem.IsAndroid() ? 40 : 67;
+        var interval = TimeSpan.FromMilliseconds(_trails.Count == 0
+            ? Playing ? 140 : ReplayHours > 0 && _dirty ? 80 : 900
+            : frame);
         if (_timer.Interval != interval) _timer.Interval = interval;
     }
 
@@ -371,12 +376,23 @@ public sealed partial class CartoSurface : Control
             UpdateActivity();
             if (!_running) return;
             if (Follow && AppHost.Core.RadioId != _radioId) _ = LoadRadioAsync();
-            if (_monitor && !Playing) MonitorChanged?.Invoke();
+            // An idle full map only needs the toolbar when its readout changes.
+            if (_monitor && !Playing)
+            {
+                var summary = (Caption, Status, LinkCount);
+                if (_lastSummary != summary)
+                {
+                    _lastSummary = summary;
+                    MonitorChanged?.Invoke();
+                }
+            }
+            if (!Follow) World.TrimHistory();
         }
         Advance(now);
         if ((_dirty && now - _refresh >= (Playing ? 450 : ReplayHours > 0 ? 75 : 900)) ||
             (Playing && ShowNight && now - _refresh >= 900) ||
-            (ReplayHours == 0 && now - _refresh >= 30000)) RefreshHistory();
+            (ReplayHours == 0 && now - _refresh >= 30000 &&
+                (Hours != 0 || Follow || HasFilters || ShowNight))) RefreshHistory();
         if (_trails.Count == 0) { Schedule(); return; }
         for (int i = _trails.Count - 1; i >= 0; i--)
             if (now - _trails[i].Start >= TrailLife) _trails.RemoveAt(i);
@@ -393,7 +409,6 @@ public sealed partial class CartoSurface : Control
         _dirty = false;
         _refresh = Environment.TickCount64;
         var world = World;
-        if (!Follow) world.TrimHistory();
         long now = Clock;
         _lit.Clear();
         _pairs.Clear();

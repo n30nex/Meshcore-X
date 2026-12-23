@@ -109,7 +109,7 @@ internal sealed class CommandHistory
             or "privkey" or "apikey" or "passphrase" || (verb is "get" or "set" or "wifi" && Sensitive(text));
     }
 
-    private static bool Sensitive(string command)
+    internal static bool Sensitive(string command)
     {
         // Include firmware names such as wifi.pwd and guest.password as well as direct login commands.
         var tokens = command.Split([' ', '\t', '\r', '\n', '.', '=', ':', '_', '-'], StringSplitOptions.RemoveEmptyEntries);

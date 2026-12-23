@@ -47,6 +47,13 @@ internal sealed class CartoRadio
         return map;
     }
 
+    // Match the history query and keep payloads and sender details off the UI queue.
+    internal static RxLogRecord RouteOnly(RxLogRecord row) => new()
+    {
+        Id = row.Id, RadioId = row.RadioId, ReceivedAt = row.ReceivedAt, RouteType = row.RouteType,
+        PathLength = row.PathLength, PathNodes = row.PathNodes, PayloadType = row.PayloadType, ChannelName = row.ChannelName
+    };
+
     internal Hop[] Add(RxLogRecord row, bool live)
     {
         if (!_seen.Add(row.Id)) return [];
@@ -61,20 +68,25 @@ internal sealed class CartoRadio
             _ => "Other"
         };
         string? last = null;
-        var hops = live ? new List<Hop>() : null;
-        int width = row.HashSize, n = row.HopCount, start = 0, count = 0;
+        List<Hop>? hops = null;
+        int count = 0;
         // A single located hop gets a pulse. Never join across an unresolved hop.
         void Record(string a, string b)
         {
             var link = new Link(a, b, row.ReceivedAt, kind, channel);
             World.Links[row.Id + "/" + count++] = link;
-            hops?.Add(new(World.Nodes[a], World.Nodes[b], link));
+            if (live) (hops ??= []).Add(new(World.Nodes[a], World.Nodes[b], link));
         }
-        if (n > 0 && width is >= 1 and <= 3 && row.PathNodes.Length == n * width)
+        // Directed packets carry their remaining route. Count the reception but
+        // only use traversed flood paths as evidence of links or station pulses.
+        if (row.RouteType is ((int)RouteType.Flood or (int)RouteType.TcFlood) &&
+            row.PathLength is >= 1 and <= 255 && row.PathNodes is { Length: > 0 and <= PathEncoding.MaxPathBytes } bytes &&
+            PathEncoding.Decode((byte)row.PathLength) is { } path && path.ByteLength == bytes.Length)
         {
+            int width = path.HashSize, n = path.HopCount, start = 0;
             for (var i = 0; i <= n; i++)
             {
-                string? key = i == n ? null : _relay.GetValueOrDefault(Convert.ToHexString(row.PathNodes, i * width, width));
+                string? key = i == n ? null : _relay.GetValueOrDefault(Convert.ToHexString(bytes, i * width, width));
                 if (key == null || !World.Nodes.ContainsKey(key))
                 {
                     if (last != null && i == start + 1) Record(last, last);

@@ -84,7 +84,9 @@ internal static class ChatInspectorChecks
         feed.RefreshAsync(false, default).GetAwaiter().GetResult();
         var now = DateTimeOffset.UtcNow;
         inspector.UpdateIndexNotice(feed.Notice(local, false, now));
-        Check(inspector.Status == "No match in YKF", "An old capture with an empty index is a confirmed miss");
+        Check(inspector.Status == "Outside the recent Beacon window",
+            "An old capture cannot be ruled out by the rolling index");
+        CheckHistory(message, local);
         var fresh = local with { Receptions = [local.Receptions[0] with { ReceivedAt = now.AddSeconds(-2) }] };
         Check(feed.Notice(fresh, false, now) == "Checking Beacon…" &&
               feed.Delay([fresh], now) > TimeSpan.FromSeconds(5) &&
@@ -123,6 +125,76 @@ internal static class ChatInspectorChecks
             "Rate limits keep prior matches, mark failures and stop rapid retries");
         feed.RefreshAsync(true, default).GetAwaiter().GetResult();
         Check(feed.RecentPacket(summary, fresh.ChannelHash) == null, "Explicit refresh discards saved packet details");
+    }
+
+    private static void CheckHistory(MessageItemViewModel message, BeaconChatLocal local)
+    {
+        using var handler = new Archive(local);
+        using var client = new HttpClient(handler);
+        var feed = new BeaconChatFeed(new BeaconService("YKF", client));
+        var time = local.Receptions[0].ReceivedAt;
+        BeaconChatLocal At(DateTimeOffset at) => local with { Receptions = [local.Receptions[0] with { ReceivedAt = at }] };
+        MessageReceptionViewModel Inspect(BeaconChatLocal capture)
+        {
+            var panel = new MessageReceptionViewModel(message, capture, feed.FindSummary(capture), feed.Service);
+            panel.LoadAsync(default, feed, null).GetAwaiter().GetResult();
+            return panel;
+        }
+        Check(!Inspect(At(DateTimeOffset.UtcNow.AddMinutes(-3))).HistoryChecked && handler.Indexes == 0,
+            "Do not query the archive for an ordinary recent miss");
+        var miss = Inspect(At(time.AddSeconds(-121)));
+        Check(miss.Status == "No match in YKF history" && handler.Indexes == 1 && handler.Details == 0,
+            "Never request a packet by hash alone");
+        var other = local with { ChannelHash = (byte)(local.ChannelHash ^ 1) };
+        Check(!Inspect(other).HasBeacon && feed.FindSummary(other) == null && handler.Details == 1,
+            "A different channel cannot borrow the result");
+        var panel = Inspect(local);
+        Check(panel.HasBeacon && panel.LocalCount == 2 && panel.Status.Length == 0 &&
+            panel.CreateReplay().Entries.Count == 3 && handler.Indexes == 1 && handler.Details == 2,
+            "One cached history slice supports exact lookup, channel validation and replay");
+        Check(feed.FindSummary(local)?.ObserverCount == 1 && feed.FindSummary(other) == null &&
+            feed.FindSummary(At(time.AddSeconds(-121))) == null,
+            "Only the verified channel, hash and time count toward restored badges");
+        feed.RefreshAsync(true, default).GetAwaiter().GetResult();
+        Check(feed.FindSummary(local) == null, "A successful manual refresh clears archived matches");
+    }
+
+    private sealed class Archive(BeaconChatLocal local) : HttpMessageHandler
+    {
+        internal int Indexes, Details;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            var hash = local.PacketHash;
+            var ms = local.Receptions[0].ReceivedAt.ToUnixTimeMilliseconds();
+            string json;
+            if (uri.AbsolutePath == "/api/v1/packets")
+            {
+                Indexes++;
+                Check(uri.Query.StartsWith("?iata=YKF&payloadType=5&limit=200&since=") && !uri.Query.Contains(hash),
+                    "A regional archive query must not contain a local packet ID");
+                json = $$"""
+                    {"items":[{"packetHash":"{{hash}}","payloadType":5,"observationCount":1,
+                               "firstHeardAt":{{ms}},"lastHeardAt":{{ms}}}]}
+                    """;
+            }
+            else if (uri.AbsolutePath == "/api/v1/packets/" + hash.ToLowerInvariant())
+            {
+                Details++;
+                string channel = local.ChannelHash.ToString("X2");
+                json = $$"""
+                    {"packetHash":"{{hash}}","header":{"payloadType":5},"channelHash":"{{channel}}",
+                     "observations":[{"observerId":"station","iata":"YKF","heardAt":{{ms}},
+                     "pathLength":{"hashSize":1,"hopCount":0},"pathBytes":""}]}
+                    """;
+            }
+            else
+            {
+                Check(uri.AbsolutePath == "/api/v1/nodes", "Only observer locations remain to request");
+                json = """{"items":[]}""";
+            }
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(json) });
+        }
     }
 
     private sealed class Reports(string hash) : HttpMessageHandler

@@ -171,9 +171,11 @@ public sealed partial class MessageReceptionViewModel
         var rows=DisplayRows;
         var snr=rows.Where(x=>x.Snr.HasValue).Select(x=>x.Snr!.Value).ToArray();
         string levels=snr.Length==0?"":$"    ·    Best final-hop SNR {snr.Max():0.#} dB";
-        var stats=$"{rows.Count} arrivals    ·    {rows.MaxBy(r=>r.Hops.Count)?.Hops.Count??0} hops max{levels}";
+        var hops=rows.MaxBy(r=>r.Hops.Count)?.Hops.Count??0;
+        var stats=$"{rows.Count} {(rows.Count==1?"arrival":"arrivals")}    ·    {hops} {(hops==1?"hop":"hops")} max{levels}";
+        var summary=HasBeacon ? $"{LocalLabel}    ·    {BeaconLabel} on Beacon" : LocalLabel;
         return ShareCardViewModel.Show(new("Packet reception",_service.Region,Timeline.FirstOrDefault()?.At??DateTimeOffset.Now,
-            $"{LocalLabel}    ·    {BeaconCount} Beacon stations", stats,VisibleRoutes().ToArray(),Body,Origin), _radio);
+            summary, stats,VisibleRoutes().ToArray(),Body,Origin), _radio);
     });
 }
 

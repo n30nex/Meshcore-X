@@ -1,11 +1,28 @@
 using System.Globalization;
 using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace MC1.Core.Services;
 
 public static class FieldReport
 {
+    // Preserve Unicode (including supplementary characters) and remove only
+    // code units that cannot appear in XML 1.0, before XElement serialization.
+    private static string GpxName(string value)
+    {
+        StringBuilder? cleaned = null;
+        int start = 0;
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (XmlConvert.IsXmlChar(value[i])) continue;
+            if (char.IsSurrogatePair(value, i)) { i++; continue; }
+            (cleaned ??= new StringBuilder(value.Length)).Append(value, start, i - start);
+            start = i + 1;
+        }
+        return cleaned?.Append(value, start, value.Length - start).ToString() ?? value;
+    }
+
     public static string Export(IEnumerable<SurveyReading> readings, bool gpx)
     {
         static string Safe(string s)
@@ -26,7 +43,7 @@ public static class FieldReport
             {
                 // Waypoints, not a fabricated continuous track across radio gaps.
                 root.Add(new XElement(ns+"wpt",new XAttribute("lat",r.Position.Latitude),new XAttribute("lon",r.Position.Longitude),
-                    new XElement(ns+"time",time), new XElement(ns+"name",r.Station.Name),
+                    new XElement(ns+"time",time), new XElement(ns+"name",GpxName(r.Station.Name)),
                     new XElement(ns+"desc",r.Result+(snr.Length>0?" · "+snr+" dB":""))));
             }
             else rows.Append(FormattableString.Invariant($"{time},{r.Position.Latitude},{r.Position.Longitude},{Safe(r.Station.Name)},{r.Result},{snr}\r\n"));

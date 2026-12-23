@@ -12,6 +12,7 @@ namespace MC1.Windows.Controls;
 public sealed partial class CartoSurface
 {
     private bool _monitor;
+    private (string Caption, string Status, int Links)? _lastSummary;
     private CartoMiniViewport? _visit;
     internal CartoMiniViewport CurrentView => new(CenterLatitude, CenterLongitude, Zoom - _fitZoom);
 
@@ -171,6 +172,7 @@ public sealed partial class CartoSurface
         _waiting.Clear();
         _radio = null;
         _radioId = null;
+        _lastSummary = null;
         _recording = [];
         _cursor = ReplayHours = 0;
         Playing = false;
@@ -181,9 +183,7 @@ public sealed partial class CartoSurface
 
     private void Received(RxLogRecord row)
     {
-        // Copy only route metadata across the dispatcher boundary.
-        var record = new RxLogRecord { Id = row.Id, RadioId = row.RadioId, ReceivedAt = row.ReceivedAt,
-            PathLength = row.PathLength, PathNodes = row.PathNodes, PayloadType = row.PayloadType, ChannelName = row.ChannelName };
+        var record = CartoRadio.RouteOnly(row);
         Dispatcher.UIThread.Post(() =>
         {
             if (!_running || !Follow || record.RadioId != _radioId || record.RadioId != AppHost.Core.RadioId) return;
@@ -193,8 +193,11 @@ public sealed partial class CartoSurface
                 return;
             }
             int channels = _radio.Channels.Count;
+            int links = _radio.World.Links.Count;
             var hops = _radio.Add(record, true);
-            if (ReplayHours == 0) Changed(hops);
+            // Unmapped packets still count as RX. Redraw only if the route
+            // layer gained observations or an old entry was evicted.
+            if (ReplayHours == 0 && (hops.Length != 0 || links != _radio.World.Links.Count)) Changed(hops);
             if (channels != _radio.Channels.Count) MonitorChanged?.Invoke();
         }, DispatcherPriority.Background);
     }

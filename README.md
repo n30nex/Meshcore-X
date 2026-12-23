@@ -1,6 +1,6 @@
 # MeshCore-XCAN
 
-> **1.9 Preview 1** · [Preview guide and testing notes](XCAN-1.9-PREVIEW.md). Builds from this branch have a separate app profile. The release links below still point to the stable version.
+> **1.9 Preview 2** · [Preview guide and testing notes](XCAN-1.9-PREVIEW.md). Builds from this branch have a separate app profile. The release links below still point to the stable version.
 
 [![MeshCore-XCAN 1.8.1 showing #ykf chat on desktop and Android, with a reception map and timeline on desktop](docs/images/xcan-1.8.1.png)](https://canadaverse.org/meshcore-xcan/)
 

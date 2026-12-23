@@ -436,5 +436,5 @@ public sealed partial class RemoteNodeService(MeshApp app)
         ["ver", "get name", "get radio", "get tx", "get repeat", "get advert.interval", "get flood.advert.interval", "get flood.max", "get lat", "get lon", "get owner.info", "clock"];
 
     public static readonly string[] RoomSettingQueries =
-        ["ver", "get name", "get radio", "get tx", "get advert.interval", "get flood.advert.interval", "get lat", "get lon", "get owner.info", "get guest.password", "get allow.read.only", "clock"];
+        ["ver", "get name", "get radio", "get tx", "get advert.interval", "get flood.advert.interval", "get lat", "get lon", "get owner.info", "get allow.read.only", "clock"];
 }

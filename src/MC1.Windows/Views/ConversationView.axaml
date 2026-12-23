@@ -585,7 +585,7 @@
       <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Focusable="True">
         <StackPanel Margin="0,6,0,12">
           <Button Classes="link" HorizontalAlignment="Center" Margin="0,8" Content="{l:T 'Load earlier messages'}" IsVisible="{Binding CanLoadOlder}" Command="{Binding LoadOlderCommand}" />
-          <ItemsControl x:Name="MessageList" ItemsSource="{Binding Messages}" Margin="16,0">
+          <ctl:MessageRows x:Name="MessageList" ItemsSource="{Binding Messages}" Margin="16,0">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><ctl:MessageStackPanel /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
@@ -734,7 +734,7 @@
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          </ctl:MessageRows>
         </StackPanel>
       </ScrollViewer>
       <StackPanel Classes="emptystate" IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">

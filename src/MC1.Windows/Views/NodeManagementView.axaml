@@ -346,8 +346,8 @@
                   <StackPanel>
                     <ctl:SettingRow Title="{l:T 'Guest password'}" ShowDivider="False">
                       <Grid ColumnDefinitions="*,Auto">
-                        <TextBox Grid.Column="0" AutomationProperties.Name="{l:T 'Guest password'}" Text="{Binding SetGuestPassword}" PasswordChar="●" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyGuestPasswordCommand}" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="0" AutomationProperties.Name="{l:T 'Guest password'}" Text="{Binding SetGuestPassword}" PasswordChar="●" IsUndoEnabled="False" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyGuestPasswordCommand}" IsEnabled="{Binding SetGuestPassword, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
                       </Grid>
                     </ctl:SettingRow>
                     <ctl:SettingRow Title="{l:T 'Allow read-only guests'}">
@@ -446,7 +446,7 @@
                     Command="{Binding ToggleFavouriteCommand}" IsEnabled="{Binding CanFavourite}"/>
           </Grid>
           <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,8,0,0">
-            <TextBox x:Name="CliBox" Text="{Binding CliInput}" Classes="mono" Watermark="{l:T 'Command, e.g. get radio'}" />
+            <TextBox x:Name="CliBox" Text="{Binding CliInput}" IsUndoEnabled="False" Classes="mono" Watermark="{l:T 'Command, e.g. get radio'}" />
             <Button Grid.Column="1" Classes="accent" Content="{l:T 'Send'}" Margin="8,0,0,0" Command="{Binding SendCliCommand}" IsEnabled="{Binding !Busy}"/>
             <Button x:Name="Terminal" Grid.Column="2" Content="{l:T 'Open full terminal'}" Margin="8,0,0,0" Command="{Binding OpenFullCliCommand}" />
           </Grid>

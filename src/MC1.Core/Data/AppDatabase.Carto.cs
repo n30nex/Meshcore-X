@@ -10,7 +10,7 @@ public sealed partial class AppDatabase
     {
         using var connection = Open();
         return connection.Query<RxLogRecord>("""
-            SELECT Id, RadioId, ReceivedAt, PathLength, PathNodes, PayloadType, ChannelName
+            SELECT Id, RadioId, ReceivedAt, RouteType, PathLength, PathNodes, PayloadType, ChannelName
             FROM RxLog WHERE RadioId=@radioId AND ReceivedAt BETWEEN @since AND @through
             ORDER BY ReceivedAt DESC, rowid DESC LIMIT 12000
             """, new { radioId, since, through }).AsList();
