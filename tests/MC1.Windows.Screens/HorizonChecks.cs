@@ -23,6 +23,9 @@ internal static class HorizonChecks
               "Desktop scenery must settle to its low-power cadence");
         Check(CanadaverseHorizon.FrameInterval(true, false) == CanadaverseHorizon.FrameInterval(true, true),
               "Desktop power saving should leave the phone clock alone");
+        Check(CanadaverseHorizon.FrameInterval(false, true, true) > CanadaverseHorizon.FrameInterval(false, true) &&
+              CanadaverseHorizon.FrameInterval(true, true, true) == CanadaverseHorizon.FrameInterval(true, true),
+              "Chat reading cadence is limited only on desktop");
         Check(!Draw(0, width: 0), "Empty bounds must skip rasterization");
         Check(Draw(2), "The first visible frame needs a particle layer");
         var first = bitmap.GetPixelSpan().ToArray();

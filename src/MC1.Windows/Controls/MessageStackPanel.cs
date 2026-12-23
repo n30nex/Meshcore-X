@@ -3,6 +3,26 @@ using Avalonia.Controls;
 
 namespace MC1.Windows.Controls;
 
+// Avalonia recycles containers when a channel changes. Keep the visual tree
+// of each realized bubble too. No off-screen conversation is retained.
+public sealed class MessageRows : ItemsControl
+{
+    protected override Type StyleKeyOverride => typeof(ItemsControl);
+
+    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
+        new Border();
+
+    protected override void PrepareContainerForItemOverride(Control container, object? item, int index)
+    {
+        var row = (Border)container;
+        row.DataContext = item;
+        row.Child ??= ItemTemplate!.Build(item);
+    }
+
+    protected override void ClearContainerForItemOverride(Control container) =>
+        container.DataContext = null;
+}
+
 // Jump from a short channel to a long one without first preparing messages
 // under the old scroll offset. Normal virtualization handles the actual rows.
 public sealed class MessageStackPanel : VirtualizingStackPanel

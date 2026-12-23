@@ -33,11 +33,37 @@ public sealed partial class BeaconService
                 if (item.FirstHeard >= cutoff) index[item.PacketHash] = item;
         }
         var until = now.ToUnixTimeMilliseconds();
+        await ReadSummariesAsync(index, since, until, 8, ct).ConfigureAwait(false);
+        if (index.Count > 1600)
+            index = index.Values.OrderByDescending(p => p.FirstHeard).Take(1600)
+                .ToDictionary(p => p.PacketHash, StringComparer.OrdinalIgnoreCase);
+        _snapshot = new(now, index);
+        return index;
+    }
+
+    /// <summary>One small regional slice for a selected older packet. Keep this independent of
+    /// the rolling channel index so looking back never advances the live refresh cursor.</summary>
+    public async Task<IReadOnlyDictionary<string, BeaconChannelSummary>> GetChannelHistoryAsync(
+        DateTimeOffset at, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        // Round to a five-minute UTC block, padded for the matcher's two minutes of
+        // clock skew on both sides. Never send the local packet ID or exact arrival time.
+        const long block = 300_000;
+        var start = at.ToUnixTimeMilliseconds() / block * block;
+        var index = new Dictionary<string, BeaconChannelSummary>(StringComparer.OrdinalIgnoreCase);
+        await ReadSummariesAsync(index, start - 120_000, start + block + 120_000, 2, ct).ConfigureAwait(false);
+        return index;
+    }
+
+    private async Task ReadSummariesAsync(Dictionary<string, BeaconChannelSummary> index,
+        long since, long until, int pages, CancellationToken ct)
+    {
         var route = $"packets?iata={Region}&payloadType={ChannelTextType}&limit=200&since={since}&until={until}";
-        await foreach (var row in ReadPagesAsync<PacketSummary>(route, 8, ct).ConfigureAwait(false))
+        await foreach (var row in ReadPagesAsync<PacketSummary>(route, pages, ct).ConfigureAwait(false))
         {
             if (row.PayloadType != ChannelTextType || !Hex(row.PacketHash, 16) || row.ObservationCount < 1 ||
-                row.FirstHeardAt < since || row.FirstHeardAt > until || !ValidTime(row.LastHeardAt)) continue;
+                !ValidTime(row.FirstHeardAt) || row.FirstHeardAt < since || row.FirstHeardAt > until || !ValidTime(row.LastHeardAt)) continue;
 
             // Beacon counts one retained observation per (packet hash, observer ID). A repeated
             // row on a moving page is another snapshot of the same count and must never be summed.
@@ -56,11 +82,6 @@ public sealed partial class BeaconService
             index[hash] = new BeaconChannelSummary(hash, count, first, last);
         }
         ct.ThrowIfCancellationRequested();
-        if (index.Count > 1600)
-            index = index.Values.OrderByDescending(p => p.FirstHeard).Take(1600)
-                .ToDictionary(p => p.PacketHash, StringComparer.OrdinalIgnoreCase);
-        _snapshot = new(now, index);
-        return index;
     }
 
     public Task<IReadOnlyDictionary<string, BeaconObserverLocation>> GetObserverLocationsAsync(CancellationToken ct = default)

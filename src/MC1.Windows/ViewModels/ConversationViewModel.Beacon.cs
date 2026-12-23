@@ -221,7 +221,11 @@ public sealed partial class ConversationViewModel
         {
             var evidence = local.GetValueOrDefault(selected.Id);
             var summary = evidence == null ? null : Feed.FindSummary(evidence);
-            if (_resumeInspection || force || (evidence is null ? Reception != null :
+            // A cold selection can precede the first index. Only then do we know
+            // whether the 1,600-entry limit shortened the recent window.
+            var needsHistory = evidence != null && summary == null && Reception is { HistoryChecked: false } &&
+                Feed.Service.Region.Length > 0 && Feed.Error == null && Feed.OutsideRecentIndex(evidence, now);
+            if (_resumeInspection || force || needsHistory || (evidence is null ? Reception != null :
                     Reception?.Matches(evidence, summary) != true))
             {
                 if (summary != null && Reception is { HasBeacon: false } waiting)
@@ -326,6 +330,8 @@ public sealed partial class ConversationViewModel
             }
             await vm.LoadAsync(ct, Feed, cached, cached != null && previous == null ? PublishTimeline : null);
             if (ct.IsCancellationRequested || !Current()) return;
+            // Recount badges from the verified history cache without reloading this panel.
+            if (vm.HistoryChecked && vm.HasBeacon) _inspectionChanged = true;
             if (previous != null) vm.RestoreState(previous);
             Reception = vm;
         }

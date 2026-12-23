@@ -50,6 +50,7 @@ public sealed class NodeManagementViewModel : ViewModelBase
     /// <summary>The dialog closed: the requests keep going, but nobody is watching the periodic refresh any more.</summary>
     public void Detached()
     {
+        Admin.ClearSensitiveDrafts();
         Admin.AutoRefresh = false;
         Admin.Close = null;
     }
@@ -99,6 +100,10 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         LoadHistory();
         Action<string, bool> onSession = (_, _) => Ui(RefreshSession);
         Core.Remote.SessionStateChanged += onSession;
+        OnStatus(() =>
+        {
+            if (!IsCurrentRadio || !Core.IsConnected) Ui(ClearSensitiveDrafts);
+        });
         // Rebuilding the UI (a language change) retires the workspaces with the other view-models.
         Track(() =>
         {
@@ -108,9 +113,17 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         });
     }
 
+    // The workspace survives the dialog. Keep ordinary drafts, never the password fields.
+    internal void ClearSensitiveDrafts()
+    {
+        SetGuestPassword = "";
+        if (CommandHistory.Sensitive(CliInput)) CliInput = "";
+    }
+
     /// <summary>The dialog was opened (again): show the node's current name, route, sign-in and history.</summary>
     public void Reattach()
     {
+        ClearSensitiveDrafts();
         RefreshSession();
         LoadHistory();
     }
@@ -446,7 +459,6 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
             SetOwnerInfo = Raw("get owner.info");
             if (IsRoom)
             {
-                SetGuestPassword = Raw("get guest.password");
                 SetAllowReadOnly = Raw("get allow.read.only").Contains("on", StringComparison.OrdinalIgnoreCase);
             }
             SettingsLoaded = true;
@@ -504,7 +516,15 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     [RelayCommand] private Task ApplyFloodAdvertInterval() => Apply($"set flood.advert.interval {SetFloodAdvertInterval.Trim()}", L.T("Flood advert interval"));
     [RelayCommand] private Task ApplyFloodMax() => Apply($"set flood.max {SetFloodMax.Trim()}", L.T("Max flood hops"));
     [RelayCommand] private Task ApplyOwnerInfo() => Apply($"set owner.info {SetOwnerInfo.Trim().ReplaceLineEndings("|")}", L.T("Owner info"));
-    [RelayCommand] private Task ApplyGuestPassword() => Apply($"set guest.password {SetGuestPassword.Trim()}", L.T("Guest password"));
+    [RelayCommand]
+    private Task ApplyGuestPassword()
+    {
+        var password = SetGuestPassword.Trim();
+        SetGuestPassword = "";
+        if (password.Length == 0) return Task.CompletedTask;
+        return Apply($"set guest.password {password}", L.T("Guest password"));
+    }
+
     [RelayCommand] private Task ApplyAllowReadOnly() => Apply($"set allow.read.only {(SetAllowReadOnly ? "on" : "off")}", L.T("Read-only access"));
 
     [RelayCommand]
@@ -571,6 +591,8 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     private async Task SendCli()
     {
         var cmd = CliInput.Trim();
+        // Clear before validation or a confirmation await, including decline and disconnect.
+        if (CommandHistory.Sensitive(cmd)) CliInput = "";
         if (cmd.Length == 0 || !CanSend()) return;
         if (cmd.Any(char.IsControl)) { Message = L.T("Enter one command at a time."); return; }
         if (IsRepeater && !RepeaterCommands.IsQuery(cmd) &&

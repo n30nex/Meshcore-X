@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
+using MC1.Core.Services;
 using MC1.Windows;
 using MC1.Windows.Services;
 using MC1.Windows.ViewModels;
@@ -108,6 +109,23 @@ internal static class NodeManagementChecks
                 window.Close();
             }
         }
+        // Submission is deliberately blocked by the offline fixture.
+        admin.CliInput = "password test-only";
+        admin.SendCliCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        if (admin.CliInput.Length != 0 || admin.CliLines.Any(l => l.Text.Contains("test-only")))
+            throw new InvalidOperationException("Rejected credential remained in the console");
+        admin.CliInput = "set wifi.pwd test-only";
+        admin.SetGuestPassword = "test-only";
+        model.Detached();
+        if (admin.CliInput.Length != 0 || admin.SetGuestPassword.Length != 0 ||
+            RemoteNodeService.RoomSettingQueries.Contains("get guest.password"))
+            throw new InvalidOperationException("A closed settings panel retained or requested credentials");
+        admin.CliInput = "get radio";
+        model.Detached();
+        if (admin.CliInput != "get radio") throw new InvalidOperationException("Lost an ordinary CLI draft");
+        Console.WriteLine("PASS Sensitive drafts cleared while ordinary commands survive");
+
+        CheckCompactConnection(pump);
         var fresh = new LoginViewModel(relay);
         var host = new ContentControl { Content = fresh };
         var login = new Window { Width = 440, Height = 360, Content = host };
@@ -142,5 +160,42 @@ internal static class NodeManagementChecks
             Console.WriteLine($"PASS Repeater sign-in, masked restore and forget ({theme})");
         }
         finally { login.Close(); }
+    }
+
+    private static void CheckCompactConnection(Action<int> pump)
+    {
+        var ble = new ConnectionTarget(ConnectionKind.Bluetooth, "112233445566", "Test companion");
+        var tcp = new ConnectionTarget(ConnectionKind.Tcp, "192.0.2.10");
+        var model = new ConnectViewModel { BluetoothSupported = true, HasRecent = true };
+        model.BleDevices.Add(new BleDeviceRow { Address = ble.Address, Name = "Test companion" });
+        model.Recent.Add(new(ble, tcp));
+        model.Recent.Add(new(tcp, ble));
+        model.TabIndex = 0;
+        model.BleStatus = "Found 1 radio.";
+        model.Error = "Could not connect. Check the PIN on the radio and retry.";
+        model.ShowPairingHelp = true;
+        var view = new ConnectView { DataContext = model };
+        var window = new Window { Width = 560, Height = 515, Content = view };
+        window.Show();
+        try
+        {
+            pump(100);
+            view.GetVisualDescendants().OfType<Expander>().Single().IsExpanded = true;
+            pump(300);
+            var buttons = view.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToArray();
+            var scan = buttons.Single(b => b.Command == model.ScanCommand);
+            var connect = buttons.Single(b => b.Command == model.ConnectBluetoothCommand);
+            var error = view.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == model.Error);
+            double Top(Control c) => c.TranslatePoint(default, window)!.Value.Y;
+            if (Top(scan) + scan.Bounds.Height > Top(connect) || Top(connect) + connect.Bounds.Height > Top(error))
+                throw new InvalidOperationException("Expanded recents or pairing help overlap the Bluetooth controls");
+            window.Width = 320;
+            model.TabIndex = 2;
+            pump(150);
+            var row = view.GetVisualDescendants().OfType<Button>().First(b => b.Command == model.ConnectRecentCommand);
+            if (row.Bounds.Width < 140) throw new InvalidOperationException("Compact recent connection title was squeezed out");
+            Console.WriteLine("PASS Expanded recents, pairing help and compact alternate links");
+        }
+        finally { window.Close(); }
     }
 }

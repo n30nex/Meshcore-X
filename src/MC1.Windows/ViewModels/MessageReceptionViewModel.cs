@@ -105,7 +105,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
 {
     private readonly BeaconService _service;
     private readonly BeaconChatLocal _local;
-    private readonly BeaconChannelSummary? _summary;
+    private BeaconChannelSummary? _summary;
     private readonly string _radio;
     private readonly bool _outgoing;
     private LocalRelay[] _repeaters = [];
@@ -177,6 +177,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     public bool HasFocus => Selected != null || LocalOnly || BeaconOnly || FocusedPath != null;
     public bool HasBeacon => BeaconCount > 0;
     internal bool MissingPacket => !Busy && _summary != null && !HasBeacon;
+    internal bool HistoryChecked { get; private set; }
     public bool ShowUncertainty => DisplayRows.Any(r => r.Uncertain);
 
     partial void OnSelectedChanged(ReceptionRow? oldValue, ReceptionRow? newValue)
@@ -286,8 +287,22 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
                     .Where(c => c.Type == ContactType.Repeater).ToArray(), ct);
             ct.ThrowIfCancellationRequested();
             if (_repeaters.Length > 0 && restored == null) Present([]);
-            if (_service.Region.Length == 0 || _summary is null ||
-                !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase)) return;
+            if (_service.Region.Length == 0) return;
+            if (_summary is null && feed?.Service == _service && feed.Error == null &&
+                feed.OutsideRecentIndex(_local, DateTimeOffset.UtcNow))
+            {
+                HistoryChecked = true;
+                Status = "Checking Beacon history…";
+                (_summary, restored) = await feed.LookupHistoryAsync(_local, ct);
+                ct.ThrowIfCancellationRequested();
+                if (_summary == null)
+                {
+                    Status = $"No match in {_service.Region} history";
+                    return;
+                }
+                UpdateIndexNotice("");
+            }
+            if (_summary is null || !_summary.PacketHash.Equals(_local.PacketHash, StringComparison.OrdinalIgnoreCase)) return;
 
             Status = "Checking…";
             var packet = restored ?? await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);

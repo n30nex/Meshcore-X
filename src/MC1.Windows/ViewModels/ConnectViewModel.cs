@@ -26,6 +26,7 @@ public sealed record RecentConnectionRow(ConnectionTarget Target, ConnectionTarg
 {
     public bool HasAlternate => Alternate is not null;
     public string AlternateText => Alternate?.Kind == ConnectionKind.Bluetooth ? L.T("Connect over Bluetooth") : L.T("Connect over WiFi");
+    public string AlternateIcon => Alternate?.Kind == ConnectionKind.Bluetooth ? "Icon.Bluetooth" : "Icon.Wifi";
     public string AlternateTip => Alternate?.Describe() ?? "";
     // The demo radio's stored display name stays English ("Demo radio"); it's shown in the app's language.
     public string Title => Target.Kind == ConnectionKind.Simulator && Target.DisplayName is null or "Demo radio" ? L.T("Demo radio") : Target.DisplayName ?? Target.Address;
@@ -85,6 +86,11 @@ public sealed partial class ConnectViewModel : ViewModelBase
 
     [ObservableProperty] private int _tabIndex;
     [ObservableProperty] private bool _hasRecent;
+    [ObservableProperty] private bool _recentExpanded;
+    partial void OnHasRecentChanged(bool value)
+    {
+        if (!value) RecentExpanded = false;
+    }
     [ObservableProperty] private SerialPortRow? _selectedPort;
     [ObservableProperty] private BleDeviceRow? _selectedBle;
     [ObservableProperty] private string _host = "";

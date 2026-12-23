@@ -1,8 +1,15 @@
-# MeshCore-XCAN 1.9 Preview 1
+# MeshCore-XCAN 1.9 Preview 2
 
 Install this test build alongside the stable app. Extract Windows and Linux archives into a new directory. On macOS, copy the separately named preview app into Applications. Android uses a separate app ID and needs a signed preview APK. The CI Android artifact is unsigned. Keep the stable app installed.
 
-Desktop uses the **MeshCore-XCAN-19Preview1** data folder. Android uses **org.canadaverse.meshcore.xcan.preview19**. Both start with independent storage. A Bluetooth companion can usually serve only one client at a time. Disconnect the other client before connecting here.
+Desktop uses the **MeshCore-XCAN-19Preview2** data folder. Android uses **org.canadaverse.meshcore.xcan.preview19**. The desktop profile is separate from Preview 1. The signed Android APK updates the 1.9 preview in place. Both keep stable app data separate. A Bluetooth companion can usually serve only one client at a time. Disconnect the other client before connecting here.
+
+## Changes in Preview 2
+
+- Select a Public or hashtag message that has local packet evidence. For older messages the reception panel can request a short interval from the regional Beacon archive. The app checks packet identity, time and channel before accepting a route. Some observers and older data may be unavailable.
+- Chat lists reuse visible message layouts. Desktop backgrounds reuse the static artwork and reduce redraws while reading. Full-map trail timing remains unchanged.
+- Repeater Studio clears password drafts after cancellation or dismissal. Compact Bluetooth and Wi-Fi controls fit smaller windows.
+- CartoMini draws observed hops from flood paths. Directed packets can include planned hops, so those no longer appear as observed links. GPX export handles invalid control characters in names.
 
 ## What to try
 

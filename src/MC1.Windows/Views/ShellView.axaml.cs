@@ -14,6 +14,40 @@ public partial class ShellView : UserControl
 {
     public ShellView() : this(false) { }
 
+    // Rasterize the static vector background once per theme at its design size.
+    // The animated sky, text and controls stay independent at device resolution.
+    private bool _skyQueued;
+
+    private void QueueSky()
+    {
+        if (!IsLoaded || _skyQueued) return;
+        _skyQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _skyQueued = false;
+            if (!IsLoaded) return;
+            var old = SkyBitmap.Source as IDisposable;
+            SkyBitmap.Source = null;
+            old?.Dispose();
+            SkyArtwork.IsVisible = true;
+            SkyArtwork.Measure(new Size(1440, 900));
+            SkyArtwork.Arrange(new Rect(0, 0, 1440, 900));
+            Avalonia.Media.Imaging.RenderTargetBitmap? image = null;
+            try
+            {
+                image = new(new PixelSize(1440, 900));
+                image.Render(SkyArtwork);
+                SkyBitmap.Source = image;
+                SkyArtwork.IsVisible = false;
+            }
+            catch (Exception e) when (e is NotSupportedException or InvalidOperationException)
+            {
+                // The original vector artwork still works on a backend without offscreen rendering.
+                image?.Dispose();
+            }
+        }, DispatcherPriority.Background);
+    }
+
     internal ShellView(bool mobile)
     {
         InitializeComponent();
@@ -31,7 +65,15 @@ public partial class ShellView : UserControl
             AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
             AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
             AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
-            Loaded += (_, _) => QueueChats();
+            Loaded += (_, _) => { QueueChats(); QueueSky(); };
+            ActualThemeVariantChanged += (_, _) => QueueSky();
+            Unloaded += (_, _) =>
+            {
+                var old = SkyBitmap.Source as IDisposable;
+                SkyBitmap.Source = null;
+                SkyArtwork.IsVisible = true;
+                old?.Dispose();
+            };
             DataContextChanged += (_, _) => QueueChats();
         }
         // Re-read the motion preference on interaction, including after a settings change.

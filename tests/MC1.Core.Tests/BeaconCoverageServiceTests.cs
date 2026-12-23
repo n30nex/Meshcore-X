@@ -136,6 +136,36 @@ public class BeaconCoverageServiceTests
     }
 
     [Fact]
+    public async Task HistoryIsRoundedAndBoundedWithoutReplacingTheLiveIndex()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var old = DateTimeOffset.FromUnixTimeMilliseconds(1_700_000_000_123);
+        var block = old.ToUnixTimeMilliseconds() / 300_000 * 300_000;
+        object Row(string packetHash, long firstHeardAt) =>
+            new { packetHash, payloadType = 5, observationCount = 2, firstHeardAt, lastHeardAt = firstHeardAt };
+        var handler = new Handler(
+            new { items = new[] { Row(Hash, now.AddMinutes(-60).ToUnixTimeMilliseconds()) } },
+            new { items = new[] { Row("AAAAAAAAAAAAAAAA", block - 120_001), Row(Hash, old.ToUnixTimeMilliseconds()) },
+                hasMore = true, nextCursor = 123 },
+            new { items = new[] { Row("BBBBBBBBBBBBBBBB", block + 420_001) }, hasMore = true, nextCursor = 124 },
+            new { items = Array.Empty<object>() });
+        using var client = new HttpClient(handler);
+        var service = new BeaconService("YKF", client);
+        var live = await service.GetChannelIndexAsync();
+        var history = await service.GetChannelHistoryAsync(old);
+        Assert.Equal(old, Assert.Single(history).Value.FirstHeard);
+        Assert.Equal(3, handler.Routes.Count);
+        var query = $"/api/v1/packets?iata=YKF&payloadType=5&limit=200&since={block - 120_000}&until={block + 420_000}";
+        Assert.Equal(query, handler.Routes[1]);
+        Assert.Equal(query + "&cursor=123", handler.Routes[2]);
+        var current = await service.GetChannelIndexAsync(incremental: true);
+        Assert.Equal(live[Hash], current[Hash]);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.GetChannelHistoryAsync(old, new CancellationToken(true)));
+        Assert.Equal(4, handler.Routes.Count);
+    }
+
+    [Fact]
     public async Task AutoRefreshOverlapsRecentPacketsWithinOneRegionAndManualRefreshResets()
     {
         var now = DateTimeOffset.UtcNow;
