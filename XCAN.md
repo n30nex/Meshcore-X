@@ -1,8 +1,23 @@
-# MeshCore-XCAN 1.8.1
+# MeshCore-XCAN 1.9
 
-**Windows x64 · macOS on Apple silicon and Intel · Linux x64 and ARM64 · Android**
+**Windows x64 · Linux x64 and ARM64 · Android** · [Mac downloads remain on 1.8.1](https://github.com/n30nex/Meshcore-X/releases/tag/1.8.1)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.9
+
+1. **Home** shows unread conversations, mentions, quick replies, local activity, regional changes and radio status. The battery estimate needs at least 30 minutes of readings and a drop of three percentage points. Charging or switching radios resets the estimate.
+2. **Chats** adds saved messages, mentions, thread navigation, quick replies and emoji. A local thread can infer replies from mentions when the radio protocol has no reply ID. Check the sender and context. Bookmarks and reply associations stay on this device unless exported.
+3. **Mesh insights** explains local signal rankings, relay activity, the busiest hour and changes between two 24-hour periods. A relayed signal measures the final hop. Recording gaps and movement can change the results.
+4. **CartoMini** can follow the regional feed or your radio. Try named views, trails, terrain and satellite backgrounds, day/night shading, filters and a replay scrubber. Regional history depends on feed availability. Channel filters and seven-day playback use local RX data. Save offline map areas before leaving coverage. Live feeds and uncached maps need internet access.
+5. **Repeater Studio** brings managed repeaters, notes, configuration snapshots and maintenance tools together. Review proposed changes before applying them. Remote commands still need the appropriate access on the repeater.
+6. **Field mode** lives in Coverage. Choose a fixed position or device GPS, record readings and optionally enable signal tones. Android can keep the GPS survey active with a visible notification when permission is granted. Stop recording when finished. Save a survey to compare it later. Export temporary note pins before switching radios or closing the app. CSV and GPX contain real positions.
+7. **Share cards** save a PNG from a reception, station or coverage survey. Names, message content and locations start hidden. Review the preview, region and time before sharing.
+8. **Radio profiles** support distinct labels, connection choices and an encrypted transfer file in Settings. Disconnect first. Choose a unique passphrase of at least 12 characters. The file includes private messages, channel keys, contacts, sender blocks, saved replies, bookmarks, RX history and selected appearance preferences for one radio. Keep the file private. Only open your own trusted exports. The limit is 64 MiB. Importing over an existing profile replaces its local history. Export that profile first. Pairings, login credentials, device identity keys, maps, surveys and maintenance records stay on the original device. Import does not write to a companion.
+
+**Chats and radio connections.** Chats prepares the saved conversation while you’re on Home without marking it read. Opening an older Public or standard hashtag message can retrieve a short interval from the regional Beacon archive. A match needs local packet evidence. Missing captures or unknown relay positions can leave gaps.
+
+Windows checks the active Bluetooth notification subscription if the device briefly reports a disconnect. A confirmed loss of a ready session starts a retry after one second when automatic reconnection is enabled. Interrupted commands are never automatically resent. On supported T1000-E firmware, **Radio → Review clock fix** can offer a restart for a small clock lead. Review the proposed action first. XCAN checks identity and contacts after a confirmed restart.
 
 ## Changes in 1.8.1
 
@@ -25,7 +40,7 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 - **Mesh health** compares local traffic with the prior hour and shows your reception quality. Beacon counts reflect available reports. Select **Discover** to browse regional channels, repeaters and services. Channel activity requires matching public or hashtag captures. A suggested channel does not prove it is active.
 - Select a message in Public or a hashtag channel, then **Reception → Replay**. Play, pause, scrub, change speed and switch to full screen. Arrival times are recorded. Travel between hops is animated using estimated timing. Missing locations stay unplaced. Use Back or Escape to return to the thread.
 - Select a message time to expand or collapse just that message’s signal details. Click a map marker, contact or resolved packet hop for a **node profile**. Explore the **Signal history** chart with touch, mouse or arrow keys. Switch between SNR and RSSI, adjust the time range or filter for direct reception. A relayed signal measures the last hop.
-- **Map → Coverage → Heard & Reach** can plot a stationary survey, record foreground GPS observations on Windows or Android with permission, or match a timestamped GPX track to RX logs on desktop. Save only when you want local history. Saved surveys include location, observation times and signal data. Review or delete them on the same device. Each radio can keep up to 20 surveys with up to 2,000 points each.
+- **Map → Coverage → Heard & Reach** can plot a stationary survey, record GPS observations on Windows or Android with permission, or match a timestamped GPX track to RX logs on desktop. Save only when you want local history. Saved surveys include location, observation times and signal data. Review or delete them on the same device. Each radio can keep up to 20 surveys with up to 2,000 points each.
 - In **Settings → Notifications**, choose alerts for mentions, favourites, watched repeaters and coverage changes. Coverage changes compare successive windows of five signals, with a six-decibel threshold and a fifteen-minute cooldown. Quiet hours still apply.
 - In **Settings → Workspace**, choose Compact or Comfortable spacing and pin tools. Look for the shortcuts in the wide desktop header, the radio menu or More on Android.
 - **Settings → About** has a quick tour, release notes and an optional daily GitHub check when the app opens. It never downloads or installs an update automatically. The check sends no radio or location data.
@@ -43,7 +58,7 @@ MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com
 
 Choose **Home → Repeater watch**. Passive monitoring uses the RX log. To check both directions, choose a two-way test and confirm one or three direct traces. This sends test traffic. Leave at least 15 seconds between probes. Stop cancels remaining tests. An unanswered trace may reflect interference or a busy repeater.
 
-Choose **Map → Coverage → Heard & Reach**. Enter a fixed position or choose the map centre while stationary. For a walk or drive, enable phone GPS on Android or Windows location on a supported PC before starting. XCAN accepts fresh fixes with an accuracy of 75 m or better. Android GPS stops when you leave the app. Restart recording after a disconnect.
+Choose **Map → Coverage → Heard & Reach**. Enter a fixed position or choose the map centre while stationary. For a walk or drive, enable phone GPS on Android or Windows location on a supported PC before starting. XCAN accepts fresh fixes with an accuracy of 75 m or better. On Android, start GPS recording with the app open. A visible location service can keep recording while the app is in the background. Stop the survey when finished. Restart recording after a disconnect.
 
 **Match GPX** works on every platform. Choose a timestamped GPX track covering up to three days. XCAN matches the most recent position at or before each known repeater reception in this radio’s RX log, within 15 seconds. Track times must include a time zone. Only matched samples appear on the map. Gaps can mean missing positions or ambiguous relays. For a return measurement while recording, confirm a two-way test from **Home → Repeater watch**. Reach means a confirmed reply. A timeout is recorded separately from an interruption.
 

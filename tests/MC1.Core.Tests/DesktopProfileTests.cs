@@ -5,11 +5,11 @@ namespace MC1.Core.Tests;
 
 public sealed class DesktopProfileTests
 {
-#if XCAN_19_PREVIEW
+#if !(XCAN_CARTO_PREVIEW || XCAN_16_PREVIEW || XCAN_15_PREVIEW || XCAN_MAP_LAB || XCAN_WORKSPACE_PREVIEW || XCAN_PERFORMANCE_PREVIEW)
     [Fact]
-    public void SeparateProfileAndManualConnection()
+    public void PublicUpgradeReusesTheExistingProfile()
     {
-        const string name = "MeshCore-XCAN-19Preview4";
+        const string name = "MeshCore-XCAN";
         Assert.Equal(name, AppPaths.ProfileName);
         Assert.Equal(name, Path.GetFileName(AppPaths.LocalRoot));
         Assert.False(new AppSettings().ConnectOnLaunch);

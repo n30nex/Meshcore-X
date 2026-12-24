@@ -368,9 +368,7 @@ public sealed class SettingsStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_19_PREVIEW
-    public const string ProfileName = "MeshCore-XCAN-19Preview4";
-#elif XCAN_CARTO_PREVIEW
+#if XCAN_CARTO_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-165Preview2";
 #elif XCAN_16_PREVIEW
     // Preview 3 updates Preview 2 in place. Keep the existing 1.6 data and paired radio selection.

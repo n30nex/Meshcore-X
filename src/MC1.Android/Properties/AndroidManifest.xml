@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application android:label="XCAN 1.9 Preview" android:icon="@drawable/xcan" android:allowBackup="false"
+  <application android:label="MeshCore-XCAN" android:icon="@drawable/xcan" android:allowBackup="false"
                android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:supportsRtl="true" />
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
   <uses-permission android:name="android.permission.INTERNET" />
