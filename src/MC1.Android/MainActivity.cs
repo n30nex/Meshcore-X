@@ -36,6 +36,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     {
         _current = this;
         SurveyLocation.Phone = _surveyGps = new SurveyGps(this);
+        FieldChime.PlayMobilePcm = AndroidFieldChime.Play;
         // A notification can create a fresh process. Resolve it only after the
         // saved radio is available, before restoring the previously open chat.
         var token = state == null ? Intent?.Action : null;
@@ -146,8 +147,8 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     {
         base.OnResume();
         _resumed = true;
-        _surveyGps?.Visibility(true);
         RadioService.OnVisibilityChanged(true);
+        _surveyGps?.Visibility(true);
         if (Avalonia.Application.Current is App app) app.SetMobileForeground(true);
     }
 
@@ -169,7 +170,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
 
     protected override void OnDestroy()
     {
-        _surveyGps?.Stop();
+        _surveyGps?.Interrupt("GPS stopped when XCAN closed.");
         if (SurveyLocation.Phone == _surveyGps) SurveyLocation.Phone = null;
         _permission?.TrySetResult(false);
         _permission = null;

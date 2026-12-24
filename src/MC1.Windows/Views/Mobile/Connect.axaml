@@ -69,7 +69,8 @@
         </ItemsControl>
       </StackPanel>
     </ScrollViewer>
-    <TabControl Grid.Row="1" SelectedIndex="{Binding TabIndex, Mode=TwoWay}" IsEnabled="{Binding !IsConnecting}">
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+    <TabControl SelectedIndex="{Binding TabIndex, Mode=TwoWay}" IsEnabled="{Binding !IsConnecting}">
       <TabItem Header="Bluetooth">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="5" Margin="0,2,0,0">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -88,7 +89,7 @@
                          TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
               <ProgressBar IsIndeterminate="{Binding IsScanning}" IsVisible="{Binding IsScanning}" Width="128" MinWidth="0"/>
             </StackPanel>
-            <ListBox Classes="radios" Background="Transparent" ItemsSource="{Binding BleDevices}" IsVisible="{Binding HasBluetoothDevices}"
+            <ListBox Classes="radios" MinHeight="58" MaxHeight="352" Background="Transparent" ItemsSource="{Binding BleDevices}" IsVisible="{Binding HasBluetoothDevices}"
                      AutomationProperties.Name="Bluetooth radios"
                      SelectedItem="{Binding SelectedBle, Mode=TwoWay}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.ItemTemplate>
@@ -118,9 +119,9 @@
           <StackPanel Margin="0,8" Spacing="6">
             <TextBlock Classes="h3" Text="On your local network"/>
             <Grid ColumnDefinitions="*,74" ColumnSpacing="6">
-              <TextBox Watermark="{l:T 'IP address or host name'}" Text="{Binding Host}" MinHeight="48"
+              <TextBox Watermark="{l:T 'IP address or host name'}" Text="{Binding Host}" MinWidth="0" MinHeight="48"
                        ime:TextInputOptions.ContentType="Url" AutomationProperties.Name="{l:T 'IP address or host name'}"/>
-              <TextBox Grid.Column="1" Watermark="5000" Text="{Binding Port}" MinHeight="48" AutomationProperties.Name="Port"
+              <TextBox Grid.Column="1" Watermark="5000" Text="{Binding Port}" MinWidth="0" MinHeight="48" AutomationProperties.Name="Port"
                        ime:TextInputOptions.ContentType="Digits"/>
             </Grid>
             <Button Classes="accent" Content="{l:T 'Connect'}" Command="{Binding ConnectTcpCommand}" HorizontalAlignment="Stretch"/>
@@ -136,12 +137,16 @@
         </ScrollViewer>
       </TabItem>
     </TabControl>
+    </ScrollViewer>
     <StackPanel Grid.Row="2" Spacing="4">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding IsConnecting}">
         <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap"/>
         <Button Grid.Column="1" Classes="link" Content="{l:T 'Cancel'}" Command="{Binding CancelConnectCommand}"/>
       </Grid>
-      <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <ScrollViewer MaxHeight="90" HorizontalScrollBarVisibility="Disabled"
+                    IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap"/>
+      </ScrollViewer>
       <Button x:Name="Browse" Content="Browse regional repeaters" HorizontalAlignment="Center" Classes="link"
               Command="{Binding BrowseBeaconCommand}" IsEnabled="{Binding !IsConnecting}"/>
     </StackPanel>

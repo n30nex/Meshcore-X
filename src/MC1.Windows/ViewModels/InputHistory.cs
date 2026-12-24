@@ -71,6 +71,8 @@ internal sealed class CommandHistory
 
     public void Edited(string text) => _cursor.Edited(text);
 
+    public IReadOnlyList<string> Recent => _targets.GetValueOrDefault(_target) ?? [];
+
     public InputEntry? Move(bool older, string current, int caret) =>
         Sensitive(current) ? null : _cursor.Move(older, current, caret, _targets.GetValueOrDefault(_target) ?? []);
 
@@ -107,7 +109,7 @@ internal sealed class CommandHistory
             or "privkey" or "apikey" or "passphrase" || (verb is "get" or "set" or "wifi" && Sensitive(text));
     }
 
-    private static bool Sensitive(string command)
+    internal static bool Sensitive(string command)
     {
         // Include firmware names such as wifi.pwd and guest.password as well as direct login commands.
         var tokens = command.Split([' ', '\t', '\r', '\n', '.', '=', ':', '_', '-'], StringSplitOptions.RemoveEmptyEntries);

@@ -166,6 +166,11 @@ public partial class ChatsView : UserControl
             host.SetCurrentValue(IsVisibleProperty, true);
             thread.PositionLatestPage();
             host.UpdateLayout();
+            // On a late restore the scroller can start without an extent.
+            // Once measured, prime the actual target instead of leaving the
+            // first real visit to replace a viewport of unrelated rows.
+            thread.PositionLatestPage();
+            host.UpdateLayout();
         }
         finally
         {
@@ -188,9 +193,13 @@ public partial class ChatsView : UserControl
             space >= ChatMini.Height + 12 + Math.Max(2, _vm.ListRows.Count) * 57;
     }
 
+    internal event Action? ActiveThreadChanged;
+
     private void OnChatChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (IsNarrow && e.PropertyName == nameof(ChatsViewModel.Active)) ApplyLayout();
+        if (e.PropertyName != nameof(ChatsViewModel.Active)) return;
+        if (IsNarrow) ApplyLayout();
+        ActiveThreadChanged?.Invoke();
     }
 
     private void ApplyLayout()

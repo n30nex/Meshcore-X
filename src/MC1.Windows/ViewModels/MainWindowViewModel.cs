@@ -300,6 +300,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         ConnectButtonText = c.Status is LinkStatus.Ready or LinkStatus.Syncing or LinkStatus.Connecting or LinkStatus.Reconnecting ? L.T("Disconnect") : L.T("Connect");
         var pct = c.BatteryPercent;
         HasBattery = pct is not null && c.IsConnected;
+        Home.SampleBattery(c.IsConnected ? c.RadioId : null, pct);
         if (pct is { } p && c.Battery is { } b)
         {
             UpdateBatteryText();
@@ -381,7 +382,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private async Task Reconnect()
     {
         if (Core.Status is LinkStatus.Disconnected or LinkStatus.Failed && Core.ReconnectTarget is { } target)
-            await Guard(() => BluetoothRepair.ConnectAsync(target), L.T("Reconnect"));
+            await Guard(() => BluetoothRepair.ConnectAsync(target, expectedRadio:
+                target.Kind == ConnectionKind.Simulator ? null : Core.RadioId), L.T("Reconnect"));
     }
     private static readonly TimeSpan ReadyShown = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan SyncFailedShown = TimeSpan.FromSeconds(7);

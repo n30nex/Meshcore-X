@@ -38,7 +38,7 @@ public sealed partial class CliViewModel : ToolPage
     private List<string> _matches = [];
     private bool _contactRadioTargets;
 
-    private static readonly string[] RemoteCommands =
+    internal static readonly string[] RemoteCommands =
     [
         "ver", "board", "clock", "clock sync", "time ", "reboot", "advert", "neighbors", "stats-core", "stats-radio", "stats-packets",
         "get name", "set name ", "get radio", "set radio ", "get freq", "set freq ", "get tx", "set tx ", "get repeat", "set repeat on", "set repeat off",
@@ -337,6 +337,26 @@ public sealed partial class CliViewModel : ToolPage
     private async Task ExecuteRemote(ContactRecord contact, string command, bool confirmed, bool contactRadio)
     {
         var lower = command.Trim().ToLowerInvariant();
+        if (contact.ContactType == ContactType.Repeater)
+        {
+            var session = Core.Session;
+            if (command.Any(char.IsControl)) { Append(L.T("Enter one command at a time."), CliLineKind.Error); return; }
+            if (!RepeaterCommands.IsQuery(command))
+            {
+                var action = CommandHistory.Transcript(command, command);
+                var description = $"{contact.DisplayName} · {contact.PublicKeyHex[..10]}\n\n{action}";
+                if (lower is "reboot" or "erase" || lower.StartsWith("set radio") || lower.StartsWith("set freq"))
+                    description += "\n\n" + L.T("This command can take the repeater off the air.");
+                if (!await AppHost.Dialogs.Confirm(L.T("Send repeater command?"), description, L.T("Send"), true)) return;
+                confirmed = true;
+            }
+            if (Core.Session != session || Core.RadioId != contact.RadioId || Target?.Contact?.Id != contact.Id ||
+                Core.Db.GetContactByKey(contact.RadioId, contact.PublicKey) is not { ContactType: ContactType.Repeater, IsBlocked: false })
+            {
+                Append(L.T("Repeater or connection changed. Command cancelled."), CliLineKind.Error);
+                return;
+            }
+        }
         if (!confirmed && (lower == "reboot" || lower.StartsWith("set radio") || lower.StartsWith("set freq") || lower == "erase"
                            || (contactRadio && lower is "poweroff" or "shutdown")))
         {

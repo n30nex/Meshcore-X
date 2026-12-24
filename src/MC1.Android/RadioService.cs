@@ -8,11 +8,12 @@ using MC1.Windows.ViewModels;
 namespace Xcan.Mobile;
 
 /// <summary>Keep the existing MeshApp session alive. Only MeshApp opens GATT or retries a link.</summary>
-[Service(Exported = false, ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
+[Service(Exported = false, ForegroundServiceType = ForegroundService.TypeConnectedDevice | ForegroundService.TypeLocation)]
 public sealed class RadioService : Service
 {
     private const int StatusId = 100;
     private const string Disconnect = "org.canadaverse.xcan.DISCONNECT";
+    private const string StopSurvey = "org.canadaverse.xcan.STOP_SURVEY";
     private static readonly Handler Main = new(Looper.MainLooper!);
     private static MeshApp? _core;
     private static RadioService? _running;
@@ -20,6 +21,48 @@ public sealed class RadioService : Service
     private static int _generation, _refreshQueued;
     private string? _displayed;
     private bool _postedWithPermission;
+    private SurveyGps? _survey;
+    private long _surveyId;
+
+    // Called synchronously from the visible activity, after precise location
+    // has been granted. Normal listening never runs with the location type.
+    internal static bool StartSurvey(SurveyGps owner)
+    {
+        if (!_resumed || _running is not { } service || service._survey != null ||
+            _core?.Status != LinkStatus.Ready || StatusText() is not { } text) return false;
+        service._survey = owner;
+        service._surveyId = SystemClock.ElapsedRealtimeNanos();
+        service.Present(text);
+        if (service._survey != owner) return false;
+        service.CheckSurveyNotification(service._surveyId);
+        return service._survey == owner;
+    }
+
+    internal static void EndSurvey(SurveyGps owner)
+    {
+        if (_running is not { } service || service._survey != owner) return;
+        service._survey = null;
+        Refresh();
+    }
+
+    private void CheckSurveyNotification(long id)
+    {
+        if (_running != this || _survey == null || _surveyId != id) return;
+        if (!AndroidAlerts.RadioCardEnabled)
+        {
+            InterruptSurvey("Bluetooth notifications disabled. GPS stopped.");
+            Refresh();
+            return;
+        }
+        Main.PostDelayed(() => CheckSurveyNotification(id), 10_000);
+    }
+
+    private void InterruptSurvey(string reason)
+    {
+        var owner = _survey;
+        _survey = null;
+        owner?.Interrupt(reason);
+    }
 
     internal static void Attach(MeshApp core)
     {
@@ -112,7 +155,16 @@ public sealed class RadioService : Service
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         _starting = false;
-        if (intent?.Action == Disconnect)
+        if (intent?.Action == StopSurvey)
+        {
+            if (_running != this) StopSelf(startId);
+            else if (_survey != null && intent?.GetLongExtra("survey_id", 0) == _surveyId)
+            {
+                InterruptSurvey("GPS survey stopped from notification.");
+                Refresh();
+            }
+        }
+        else if (intent?.Action == Disconnect)
         {
             if (_running == this && StatusText() != null) _ = EndLinkAsync();
             else StopSelf(startId);
@@ -130,6 +182,9 @@ public sealed class RadioService : Service
 
     private void Present(string status)
     {
+        if (_survey != null && _core?.Status != LinkStatus.Ready)
+            InterruptSurvey("Bluetooth disconnected. GPS stopped.");
+        if (_survey != null) status = "Recording GPS survey · " + status;
         var name = _core?.SelfName;
         var title = string.IsNullOrWhiteSpace(name) ? "MeshCore-XCAN" : name;
         if (_displayed == title + status) return;
@@ -145,17 +200,37 @@ public sealed class RadioService : Service
                 .SetOngoing(true)!.SetShowWhen(false)!.SetOnlyAlertOnce(true)!
                 .SetCategory(Notification.CategoryService)!.SetContentIntent(AndroidAlerts.OpenApp())!
                 .AddAction(action.Build())!;
+            if (_survey != null)
+            {
+                // A stale card must not cancel a later survey. Dismissing a
+                // dismissible service card also ends location access.
+                var stopGps = PendingIntent.GetService(this, unchecked((int)_surveyId),
+                    new Intent(this, typeof(RadioService)).SetAction(StopSurvey)!.PutExtra("survey_id", _surveyId),
+                    PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+                builder.AddAction(new Notification.Action.Builder(
+                    Android.Graphics.Drawables.Icon.CreateWithResource(this, Resource.Drawable.ic_xcan_radio),
+                    "Stop survey", stopGps).Build());
+                builder.SetDeleteIntent(stopGps);
+            }
             if (OperatingSystem.IsAndroidVersionAtLeast(31))
                 builder.SetForegroundServiceBehavior((int)NotificationForegroundService.Immediate);
             var card = builder.Build();
             _postedWithPermission = AndroidAlerts.Enabled;
             if (OperatingSystem.IsAndroidVersionAtLeast(29))
-                StartForeground(StatusId, card, ForegroundService.TypeConnectedDevice);
+                StartForeground(StatusId, card, _survey == null ? ForegroundService.TypeConnectedDevice
+                    : ForegroundService.TypeConnectedDevice | ForegroundService.TypeLocation);
             else StartForeground(StatusId, card);
             _displayed = title + status;
         }
         catch (Java.Lang.RuntimeException ex)
         {
+            if (_survey != null)
+            {
+                InterruptSurvey("Android could not start GPS. Start again with XCAN open.");
+                _displayed = null;
+                Refresh();
+                return;
+            }
             StartFailed(ex);
             Finish();
         }
@@ -172,6 +247,7 @@ public sealed class RadioService : Service
     private void Finish()
     {
         if (_running != this) return;
+        InterruptSurvey("Bluetooth stopped. GPS recording ended.");
         _running = null;
         _displayed = null;
         StopForeground(StopForegroundFlags.Remove);
@@ -180,6 +256,7 @@ public sealed class RadioService : Service
 
     public override void OnTaskRemoved(Intent? rootIntent)
     {
+        InterruptSurvey("GPS survey stopped when XCAN closed.");
         // Removing the app from Recents is an explicit end to this listening session.
         if (_running == this && StatusText() != null) _ = EndLinkAsync();
         base.OnTaskRemoved(rootIntent);
@@ -187,6 +264,7 @@ public sealed class RadioService : Service
 
     public override void OnDestroy()
     {
+        InterruptSurvey("Bluetooth service stopped. GPS recording ended.");
         if (_running == this) _running = null;
         base.OnDestroy();
     }

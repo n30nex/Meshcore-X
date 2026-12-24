@@ -1,14 +1,23 @@
 # MeshCore-XCAN
 
-[![MeshCore-XCAN 1.8.1 showing #ykf chat on desktop and Android, with a reception map and timeline on desktop](docs/images/xcan-1.8.1.png)](https://canadaverse.org/meshcore-xcan/)
+A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
-A Canadian community edition of MeshCore-X for Windows, macOS, Linux and Android. Choose a local IATA region, browse repeaters without a radio and compare receptions in Public and standard hashtag channels with [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
+[**See 1.9 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.9) · [Setup and privacy](XCAN.md)
 
-[Download Windows x64](https://github.com/n30nex/Meshcore-X/releases/latest/download/MeshCore-XCAN-x64.zip) · [Release and SHA-256](https://github.com/n30nex/Meshcore-X/releases/latest) · [Getting started and privacy](XCAN.md) · [Canadaverse](https://canadaverse.org/meshcore-xcan/)
+| Platform | Download | Setup |
+| --- | --- | --- |
+| Windows x64 | [1.9 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.9/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
+| Linux x64 and ARM64 | [1.9 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.9) | [Linux instructions](packaging/unix/README.md#linux) |
+| Android 8+ | [1.9 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.9/MeshCore-XCAN-1.9-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
+| macOS 14+ | [1.8.1 Apple silicon and Intel downloads](https://github.com/n30nex/Meshcore-X/releases/tag/1.8.1) | [Mac instructions](packaging/unix/README.md#mac) |
 
-[Mac and Linux downloads](https://github.com/n30nex/Meshcore-X/releases/latest) · [Install on Apple silicon, Intel Mac, x64 or ARM64 Linux](packaging/unix/README.md)
+## What's new in 1.9
 
-[Android download](https://github.com/n30nex/Meshcore-X/releases/latest) · [Setup and background listening](src/MC1.Android/README.md) · Android 8 or later, ARM64 and x86-64
+Catch up on mentions from Home, save messages and follow replies. Explore signal trends in Mesh insights, scrub through recent traffic in CartoMini and record a coverage survey in Field mode. Repeater Studio brings maintenance tools together. Share cards help you show a reception without including personal details by default. Transfer your local radio profile in an encrypted file.
+
+[Explore all eight additions and the Windows Bluetooth changes](XCAN.md#whats-new-in-19)
+
+## Earlier releases
 
 **1.8.1 changes** · [Remember repeater logins, send shorter replies and follow your sent messages](XCAN.md#changes-in-181).
 

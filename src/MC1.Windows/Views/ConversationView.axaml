@@ -18,6 +18,12 @@
         <MenuItem Header="{l:T 'React'}" Tag="react" IsVisible="{Binding RoomRecord, Converter={x:Static ObjectConverters.IsNull}}">
           <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.EmoticonOutline}" /></MenuItem.Icon>
         </MenuItem>
+        <MenuItem Header="{Binding BookmarkAction}" Command="{Binding Conversation.ToggleSavedCommand}" CommandParameter="{Binding}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{Binding BookmarkGlyph, Converter={x:Static conv:IconConverter.Instance}}"/></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="View thread" Command="{Binding Conversation.OpenThreadCommand}" CommandParameter="{Binding}">
+          <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.ChatProcessingOutline}"/></MenuItem.Icon>
+        </MenuItem>
         <MenuItem Header="{l:T 'Copy text'}" Command="{Binding Conversation.CopyCommand}" CommandParameter="{Binding}">
           <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.ContentCopy}" /></MenuItem.Icon>
         </MenuItem>
@@ -119,6 +125,9 @@
             </Flyout>
           </Button.Flyout>
         </Button>
+        <Button Classes="icon" ToolTip.Tip="{Binding BookmarkAction}" AutomationProperties.Name="{Binding BookmarkAction}" Command="{Binding Conversation.ToggleSavedCommand}" CommandParameter="{Binding}">
+          <PathIcon Classes="small" Data="{Binding BookmarkGlyph, Converter={x:Static conv:IconConverter.Instance}}"/>
+        </Button>
         <Button Classes="icon" ToolTip.Tip="{l:T 'Reply'}" AutomationProperties.Name="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}">
           <PathIcon Classes="small" Data="{StaticResource Icon.Reply}" />
         </Button>
@@ -144,8 +153,8 @@
       <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="14" />
-      <Setter Property="Padding" Value="7,1" />
-      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="MinHeight" Value="22" />
       <Setter Property="MinWidth" Value="36" />
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -198,7 +207,7 @@
     <!-- Keep the timestamp line at reception button height while local RX and
          Beacon resolve. Thousands of off-screen estimates depend on this row. -->
     <Style Selector="Border.messageMeta.channel">
-      <Setter Property="MinHeight" Value="24"/>
+      <Setter Property="MinHeight" Value="22"/>
     </Style>
     <Style Selector="views|MobileShell Border.messageMeta.channel">
       <Setter Property="MinHeight" Value="20"/>
@@ -210,9 +219,6 @@
     <Style Selector="Border.messageMeta.advanced">
       <Setter Property="Margin" Value="0,3,0,0"/>
       <Setter Property="Grid.Row" Value="2"/>
-    </Style>
-    <Style Selector="Border.delivery:not(.outgoing), Border.delivery:not(.failed):not(.pending):not(.advanced):not(.unheard)">
-      <Setter Property="IsVisible" Value="False"/>
     </Style>
     <Style Selector="TextBlock.sender, TextBlock.chatName">
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -541,14 +547,25 @@
             </Button.Flyout>
           </Button>
           <Border Grid.Column="1" Classes="glassChrome" CornerRadius="26" Padding="4">
-            <Grid ColumnDefinitions="*,Auto,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
               <TextBox x:Name="Composer" Classes="composer" Text="{Binding Draft}" FontSize="{Binding ChatFontSize}"
                        AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="132" MinHeight="42" Padding="12,7,8,7"
                        Background="Transparent" BorderThickness="0" Watermark="{l:T 'Message'}"
                        AutomationProperties.Name="{l:T 'Message'}" IsEnabled="{Binding CanPost}" VerticalContentAlignment="Center" />
               <TextBlock Grid.Column="1" Text="{Binding ByteCounter}" Classes="tertiary" Margin="0,0,8,13" VerticalAlignment="Bottom"
                          IsVisible="{Binding ByteCounter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Classes.error="{Binding OverLimit}" />
-              <Button Grid.Column="2" x:Name="SendButton" Classes="accent sendbutton" Width="42" Height="42" CornerRadius="21"
+              <Button Grid.Column="2" x:Name="QuickButton" Classes="icon" Width="42" Height="42" CornerRadius="21" VerticalAlignment="Bottom"
+                      AutomationProperties.Name="Emoji and quick replies" ToolTip.Tip="Emoji and quick replies" IsEnabled="{Binding CanPost}">
+                <PathIcon Data="{StaticResource Icon.EmoticonOutline}"/>
+                <Button.Flyout>
+                  <Flyout Placement="Top" Opening="QuickFlyout_OnOpening">
+                    <ScrollViewer MaxHeight="315" HorizontalScrollBarVisibility="Disabled">
+                      <StackPanel x:Name="QuickMenu" Width="244" Spacing="3"/>
+                    </ScrollViewer>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Button Grid.Column="3" x:Name="SendButton" Classes="accent sendbutton" Width="42" Height="42" CornerRadius="21"
                       Background="{DynamicResource Glass.Blue}" BorderThickness="0" VerticalAlignment="Bottom"
                       Command="{Binding SendCommand}" IsEnabled="{Binding CanPost}" ToolTip.Tip="{l:T 'Send (Enter)'}"
                       AutomationProperties.Name="{l:T 'Send'}">
@@ -565,7 +582,7 @@
       <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Focusable="True">
         <StackPanel Margin="0,6,0,12">
           <Button Classes="link" HorizontalAlignment="Center" Margin="0,8" Content="{l:T 'Load earlier messages'}" IsVisible="{Binding CanLoadOlder}" Command="{Binding LoadOlderCommand}" />
-          <ItemsControl x:Name="MessageList" ItemsSource="{Binding Messages}" Margin="16,0">
+          <ctl:MessageRows x:Name="MessageList" ItemsSource="{Binding Messages}" Margin="16,0">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><ctl:MessageStackPanel /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
@@ -638,16 +655,23 @@
                               Classes.advanced="{Binding DetailsExpanded}" Classes.withSender="{Binding ShowSender}"
                               CornerRadius="9" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                           <WrapPanel>
-                            <ctl:SummaryButton Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
-                                    Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}"
-                                    IsVisible="{Binding ShowReceptionBadge}" Margin="0,0,6,0"
-                                    ToolTip.Tip="{Binding ReceptionBadge.AccessibleName}" AutomationProperties.Name="{Binding ReceptionBadge.AccessibleName}">
-                              <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Text="{Binding ReceptionBadge.Count}" Classes="messageStamp receiptNumber" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}" />
-                                <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanBeacon}" IsVisible="{Binding !ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
-                                <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
-                              </StackPanel>
-                            </ctl:SummaryButton>
+                            <!-- A fresh row has no reception data yet. Build this button only
+                                 for a real local capture or Beacon match. -->
+                            <ContentControl Content="{Binding ReceptionContent}" IsVisible="{Binding ShowReceptionBadge}" VerticalAlignment="Center">
+                              <ContentControl.DataTemplates>
+                                <DataTemplate DataType="vm:MessageItemViewModel">
+                                  <ctl:SummaryButton Classes="reception" Classes.matched="{Binding ReceptionBadge.Matched}" Classes.local="{Binding ReceptionBadge.LocalOnly}"
+                                          Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}" Margin="0,0,6,0"
+                                          ToolTip.Tip="{Binding ReceptionBadge.AccessibleName}" AutomationProperties.Name="{Binding ReceptionBadge.AccessibleName}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                      <TextBlock Text="{Binding ReceptionBadge.Count}" Classes="messageStamp receiptNumber" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}" />
+                                      <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanBeacon}" IsVisible="{Binding !ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
+                                      <PathIcon Width="13" Height="13" Data="{StaticResource Icon.XcanRadio}" IsVisible="{Binding ReceptionBadge.LocalOnly}" Foreground="{Binding $parent[Button].Foreground}" />
+                                    </StackPanel>
+                                  </ctl:SummaryButton>
+                                </DataTemplate>
+                              </ContentControl.DataTemplates>
+                            </ContentControl>
                             <ContentControl Content="{Binding AdvancedContent}" IsVisible="{Binding DetailsExpanded}" VerticalAlignment="Center">
                               <ContentControl.DataTemplates>
                                 <DataTemplate DataType="vm:MessageItemViewModel">
@@ -676,6 +700,7 @@
                                 </DataTemplate>
                               </ContentControl.DataTemplates>
                             </ContentControl>
+                            <PathIcon Classes="tiny" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Beacon}" IsVisible="{Binding IsSaved}" AutomationProperties.Name="Saved" />
                             <ctl:SummaryButton AutomationProperties.ItemStatus="{Binding TimeText}" Classes="detailStamp" Click="ToggleStamp" Background="Transparent" Padding="4,0" BorderThickness="0"
                                     MinHeight="0" MinWidth="0" VerticalAlignment="Center"
                                     ToolTip.Tip="{Binding DetailAction}" AutomationProperties.Name="{Binding DetailAction}">
@@ -686,7 +711,7 @@
                           </WrapPanel>
                       </Border>
                       <!-- Reactions -->
-                      <ItemsControl Grid.Row="3" Grid.ColumnSpan="2" ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}" Margin="6,4,6,0"
+                      <ItemsControl Grid.Row="3" Grid.ColumnSpan="2" ItemsSource="{Binding VisibleReactions}" IsVisible="{Binding HasReactions}" Margin="6,4,6,0"
                                     HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -699,8 +724,7 @@
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
                       <!-- Delivery status -->
-                      <Border Grid.Row="4" Grid.ColumnSpan="2" Classes="underpill delivery" Classes.failed="{Binding IsFailed}" Classes.pending="{Binding IsPending}"
-                              Classes.outgoing="{Binding IsOutgoing}" Classes.advanced="{Binding Conversation.AdvancedMode}" Classes.unheard="{Binding NoRepeat}"
+                      <Border Grid.Row="4" Grid.ColumnSpan="2" Classes="underpill delivery" IsVisible="{Binding ShowDelivery}"
                               HorizontalAlignment="Right" Margin="0,4,6,2" CornerRadius="8">
                         <ContentControl Content="{Binding}" HorizontalContentAlignment="Right"
                                         ContentTemplate="{StaticResource DeliveryActions}" />
@@ -713,7 +737,7 @@
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          </ctl:MessageRows>
         </StackPanel>
       </ScrollViewer>
       <StackPanel Classes="emptystate" IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">

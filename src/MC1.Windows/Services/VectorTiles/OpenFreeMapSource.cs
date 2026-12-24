@@ -175,7 +175,7 @@ public sealed class OpenFreeMapSource
         return await Task.Run(() => MvtReader.Read(Ungzip(bytes)), ct).ConfigureAwait(false);
     }
 
-    private static string PbfPath(int z, int x, int y) => Path.Combine(Folder, "pbf", z.ToString(), x.ToString(), y + ".pbf");
+    internal static string PbfPath(int z, int x, int y) => Path.Combine(Folder, "pbf", z.ToString(), x.ToString(), y + ".pbf");
 
     /// <summary>Fetches the style and the tile address list now, so an offline download can be drawn without internet.</summary>
     public async Task PrepareOfflineAsync(CancellationToken ct)

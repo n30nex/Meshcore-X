@@ -51,6 +51,10 @@ public sealed class AppSettings
     public bool CartoChats { get; set; } = true;
     public int CartoRouteHours { get; set; }
     public Dictionary<string, CartoMiniViewport>? CartoMiniViews { get; set; }
+    public Dictionary<string, CartoMiniViewport>? CartoPlaces { get; set; }
+    public string[]? CartoFavourites { get; set; }
+    public int CartoTrailSeconds { get; set; } = 2;
+    public bool CartoNight { get; set; }
     public Dictionary<string, RepeaterWatchPreference>? RepeaterWatches { get; set; }
 
     // Connection

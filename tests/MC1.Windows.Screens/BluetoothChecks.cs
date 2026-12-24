@@ -56,6 +56,7 @@ internal static class BluetoothChecks
             "Cancelling Bluetooth backoff prevents another connection attempt");
 
         CheckSubscriptionLifetime(check);
+        CheckActiveStatusAsync(check).GetAwaiter().GetResult();
         CheckBlankErrors(check);
         CheckRepair(check);
     }
@@ -90,6 +91,91 @@ internal static class BluetoothChecks
             !BluetoothFailure.HandleLost(new UnauthorizedAccessException()) &&
             !BluetoothFailure.HandleLost(new OperationCanceledException()),
             "Only known dead handles close the receive stream on a failed write");
+    }
+
+    private static async Task CheckActiveStatusAsync(Action<bool, string> check)
+    {
+        static BluetoothNotificationLink Open()
+        {
+            var link = new BluetoothNotificationLink();
+            link.BeginSubscription();
+            if (!link.TryActivate()) throw new InvalidOperationException();
+            return link;
+        }
+
+        var current = Open();
+        static Task Tick(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
+        int samples = 0, reads = 0;
+        Task<bool> ReadNotify(CancellationToken _) { reads++; return Task.FromResult(true); }
+        var flicker = Open();
+        var observed = await flicker.CheckDisconnectAsync(() => true, () => ++samples >= 5, ReadNotify, Tick)
+            .ConfigureAwait(false);
+        check(observed == BluetoothStatusCheck.Confirmed && samples == 6 && reads == 1 && flicker.IsActive,
+            "A late Windows device recovery with an active UART session reads Notify exactly once");
+        var offline = Open();
+        check(await offline.CheckDisconnectAsync(() => true, () => false, ReadNotify, Tick).ConfigureAwait(false)
+            == BluetoothStatusCheck.Lost && !offline.IsActive && reads == 1,
+            "A persistent device disconnect fails closed without reading a disconnected radio");
+        var closed = Open();
+        check(await closed.CheckDisconnectAsync(() => false, () => true, ReadNotify, Tick).ConfigureAwait(false)
+            == BluetoothStatusCheck.Lost && reads == 1, "A closed UART session is never probed");
+        var missingNotify = Open();
+        check(await missingNotify.CheckDisconnectAsync(() => true, () => true, _ => Task.FromResult(false), Tick)
+            .ConfigureAwait(false) == BluetoothStatusCheck.Lost && !missingNotify.IsActive,
+            "A reconnected device with a missing notification subscription needs a new session");
+        var switched = Open();
+        bool same = true;
+        check(await switched.CheckDisconnectAsync(() => same, () => true, _ =>
+        {
+            same = false;
+            return Task.FromResult(true);
+        }, Tick).ConfigureAwait(false) == BluetoothStatusCheck.Lost && !switched.IsActive,
+            "A positive Notify read cannot admit writes to a replacement subscription");
+        var shutdown = Open();
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var checking = shutdown.CheckDisconnectAsync(() => true, () => true, ReadNotify, (_, _) => resume.Task);
+        var blocked = shutdown.CanWriteAsync(default).AsTask();
+        check(!blocked.IsCompleted, "Writes pause while device and GATT state disagree");
+        shutdown.Close();
+        resume.SetResult();
+        check(!await blocked.ConfigureAwait(false) && await checking.ConfigureAwait(false) == BluetoothStatusCheck.Ignored &&
+            reads == 1, "Closing during the device grace period cancels writes without probing a stale handle");
+
+        var probe = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var verification = current.VerifyAsync(_ => probe.Task);
+        var waiting = current.CanWriteAsync(default).AsTask();
+        check(!waiting.IsCompleted && await current.VerifyAsync(_ => Task.FromResult(false)).ConfigureAwait(false) == BluetoothStatusCheck.Ignored,
+            "Duplicate status callbacks share one verification and new writes wait");
+        using var cancellation = new CancellationTokenSource();
+        var cancelled = current.CanWriteAsync(cancellation.Token).AsTask();
+        cancellation.Cancel();
+        try { await cancelled.ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        check(cancelled.IsCanceled && !waiting.IsCompleted, "Cancelling one writer does not release the other writers");
+        probe.SetResult(true);
+        check(await verification.ConfigureAwait(false) == BluetoothStatusCheck.Confirmed && await waiting.ConfigureAwait(false) &&
+            current.IsActive && !current.Frames.Reader.Completion.IsCompleted,
+            "A verified transient device status retains the original notification stream");
+
+        probe = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        verification = current.VerifyAsync(_ => probe.Task);
+        waiting = current.CanWriteAsync(default).AsTask();
+        current.Drop();
+        check(!await waiting.ConfigureAwait(false), "A hard loss releases blocked writes immediately as failed");
+        probe.SetResult(true);
+        check(await verification.ConfigureAwait(false) == BluetoothStatusCheck.Ignored && !current.IsActive,
+            "A late descriptor result cannot reactivate a closed GATT session");
+
+        var missing = Open();
+        check(await missing.VerifyAsync(_ => Task.FromResult(false)).ConfigureAwait(false) == BluetoothStatusCheck.Lost &&
+            missing.Frames.Reader.Completion.IsCompleted, "Missing notifications trigger normal recovery");
+        var stale = Open();
+        check(await stale.VerifyAsync(_ => throw new ObjectDisposedException("GATT")).ConfigureAwait(false) == BluetoothStatusCheck.Lost &&
+            !stale.IsActive, "A closed handle during verification triggers normal recovery");
+        var stalled = Open();
+        var hung = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        check(await stalled.VerifyAsync(_ => hung.Task, TimeSpan.FromMilliseconds(10)).ConfigureAwait(false) == BluetoothStatusCheck.TimedOut &&
+            !await stalled.CanWriteAsync(default).ConfigureAwait(false), "Even an unresponsive Windows check cannot leave the link stuck");
     }
 
     private static void CheckBlankErrors(Action<bool, string> check)

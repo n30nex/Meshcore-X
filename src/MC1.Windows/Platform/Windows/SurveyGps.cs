@@ -15,7 +15,7 @@ internal sealed class SurveyGps : ISurveyGps
     private Action<SurveyPosition, long, double>? _fix;
     private Action<string>? _error;
 
-    public async void Start(Action<SurveyPosition, long, double> fix, Action<string> interrupted)
+    public async void Start(Action<SurveyPosition, long, double> fix, Action<string> interrupted, bool screenOff = false)
     {
         Stop();
         int request = _generation;

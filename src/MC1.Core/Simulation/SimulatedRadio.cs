@@ -88,6 +88,7 @@ public sealed class SimulatedRadio : IMeshTransport
     public int BuzzerWrites { get; private set; }
     internal int ClockUpdates { get; private set; }
     internal int ClockRestarts { get; private set; }
+    internal uint LastContactSince { get; private set; }
     internal bool IgnoreClockUpdate { get; set; }
     internal string ClockFirmware { get; set; } = "v1.19.0-a292187";
 
@@ -325,6 +326,7 @@ public sealed class SimulatedRadio : IMeshTransport
                 break;
             case CommandCode.GetContacts:
                 var since = c.Length >= 5 ? c.ReadUInt32LE(1) : 0;
+                LastContactSince = since;
                 var list = _nodes.Where(n => n.InContacts && n.LastModified > since).ToList();
                 Push(new ByteWriter(0x02).U32((uint)list.Count).ToArray());
                 foreach (var n in list) Push(new byte[] { 0x03 }.Concat(ContactFrame(n)).ToArray());

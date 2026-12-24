@@ -47,9 +47,10 @@ public sealed class CanadaverseHorizon : Control
     // and input at the native refresh rate even on high-density phone displays.
     private static readonly bool Mobile = OperatingSystem.IsAndroid();
     // Invalidating a translucent backdrop composites every card above it. Keep the
-    // phone cadence, then ease the slower desktop scenery to five frames/second.
+    // phone cadence. Desktop chat gets a lower idle cadence for long reading sessions.
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / 12);
-    private static readonly TimeSpan Ambient = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan Ambient = TimeSpan.FromMilliseconds(320);
+    private static readonly TimeSpan Reading = TimeSpan.FromMilliseconds(700);
     private long _ambientAfter;
     private long _yieldUntil;
     internal void YieldForInput()
@@ -58,8 +59,8 @@ public sealed class CanadaverseHorizon : Control
         if (!Mobile) _yieldUntil = Environment.TickCount64 + 250;
     }
 
-    internal static TimeSpan FrameInterval(bool mobile, bool ambient) =>
-        !mobile && ambient ? Ambient : Frame;
+    internal static TimeSpan FrameInterval(bool mobile, bool ambient, bool reading = false) =>
+        mobile || !ambient ? Frame : reading ? Reading : Ambient;
     private static readonly TimeSpan CheckMotion = TimeSpan.FromSeconds(2);
 
     public CanadaverseHorizon()
@@ -141,7 +142,7 @@ public sealed class CanadaverseHorizon : Control
             _elapsed.Start();
         }
         else _elapsed.Stop();
-        var interval = motion ? FrameInterval(Mobile, Environment.TickCount64 >= _ambientAfter) : CheckMotion;
+        var interval = motion ? FrameInterval(Mobile, Environment.TickCount64 >= _ambientAfter, Tab == Page.Chats) : CheckMotion;
         if (_timer.Interval != interval) _timer.Interval = interval;
         _checkAfter = Environment.TickCount64 + 1900;
         if (!_timer.IsEnabled) _timer.Start();

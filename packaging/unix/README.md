@@ -1,16 +1,20 @@
-# MeshCore-XCAN 1.8.1 for Mac and Linux
+# MeshCore-XCAN 1.9 for Linux and 1.8.1 for Mac
 
 These community builds include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, reception map and route timeline as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.
 
-Upgrading from 1.7 uses the existing public profile. Quit the app before replacing it. Test previews keep separate profiles. In 1.8, select a message and choose **Replay** to follow its recorded arrivals. Use **Map → Coverage → Heard & Reach** to save a survey on this device or match a timestamped GPX file to your RX log.
+Upgrading from earlier public versions uses the existing public profile. Quit the app before replacing it. Test previews keep separate profiles. Select a message and choose **Replay** to follow its recorded arrivals. Use **Map → Coverage → Heard & Reach** to save a survey on this device or match a timestamped GPX file to your RX log.
 
 ## Mac
+
+Use the [1.8.1 Mac downloads](https://github.com/n30nex/Meshcore-X/releases/tag/1.8.1). The new 1.9 features are available on Windows, Linux and Android.
 
 Choose **osx-arm64** for Apple silicon or **osx-x64** for an Intel Mac. Use macOS 14 or newer. Extract the ZIP, then drag **MeshCore-XCAN.app** to Applications. Keep the app bundle intact.
 
 These builds have a local ad hoc signature only. Apple has not notarized them. Check the ZIP against its SHA-256 file before opening it. If Gatekeeper blocks the app, follow [Apple’s guidance on opening apps](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). Keep system security enabled.
 
 ## Linux
+
+[Download Linux 1.9](https://github.com/n30nex/Meshcore-X/releases/tag/1.9).
 
 Choose **linux-x64** for an Intel or AMD desktop or **linux-arm64** for 64-bit ARM. Use a glibc desktop with X11 or XWayland. The test environment is Ubuntu 24.04.
 

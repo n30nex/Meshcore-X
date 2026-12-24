@@ -569,6 +569,16 @@
         <!-- Backup & storage -->
         <StackPanel Classes="page" IsVisible="{Binding IsData}">
           <TextBlock Classes="h2" Text="{l:T 'Backup &amp; storage'}" />
+          <Border Classes="group" Padding="14,10" x:Name="Setting_ProfileTransfer">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="h3" Text="Move a profile"/>
+              <TextBlock Classes="hint" TextWrapping="Wrap" Text="Transfer the selected radio’s history and bookmarks between your devices in a passphrase-protected file. Saved logins, survey history and pairing stay here."/>
+              <WrapPanel IsEnabled="{Binding CanTransfer}">
+                <Button Content="Export profile" MinHeight="44" Margin="0,0,6,4" Command="{Binding ExportProfileCommand}"/>
+                <Button Content="Import" MinHeight="44" Margin="0,0,6,4" Command="{Binding ImportProfileCommand}"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
           <!-- Backups need the radio disconnected -->
           <Border Classes="banner" Margin="0,4,0,8" IsVisible="{Binding IsRadioConnected}">
             <Grid ColumnDefinitions="Auto,*,Auto">
@@ -613,6 +623,12 @@
 
         <!-- Diagnostics -->
         <StackPanel Classes="page" IsVisible="{Binding IsDiagnostics}">
+          <Border Classes="group" Padding="12">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="hint" TextWrapping="Wrap" Text="Share app version, platform, connection status and memory usage without logs, names or location."/>
+              <Button x:Name="Setting_Health" Content="Save diagnostic summary" MinHeight="44" Command="{Binding ExportHealthCommand}"/>
+            </StackPanel>
+          </Border>
           <TextBlock Classes="h2" Text="{l:T 'Diagnostics'}" />
           <Border Classes="group">
             <StackPanel>

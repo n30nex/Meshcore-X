@@ -17,6 +17,7 @@ public partial class ConversationView
     private Grid? _touchBody;
     private MessageItemViewModel? _touchItem;
     private TranslateTransform? _slide;
+    private PathIcon? _swipeHint;
     private long _pressedAt;
 
     private void InitializeChatInput()
@@ -114,6 +115,23 @@ public partial class ConversationView
             _touchBody.RenderTransform = _slide = new TranslateTransform();
         }
         _slide.X = Math.Clamp(delta.X * .55, -44, 44);
+        // Add feedback only while dragging, without a second control in every virtualized row.
+        if (_touchBody.Parent is Grid row)
+        {
+            if (_swipeHint == null)
+            {
+                _swipeHint = new PathIcon { Width = 18, Height = 18, Margin = new Thickness(5, 0), IsHitTestVisible = false };
+                row.Children.Insert(0, _swipeHint);
+            }
+            var side = delta.X > 0 ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Right;
+            if (_swipeHint.HorizontalAlignment != side)
+            {
+                _swipeHint.HorizontalAlignment = side;
+                if (this.TryFindResource(delta.X > 0 ? "Icon.Reply" : "Icon.InformationOutline", ActualThemeVariant, out var icon))
+                    _swipeHint.Data = icon as Geometry;
+            }
+            _swipeHint.Opacity = CompletedSwipe(delta) ? 1 : Math.Clamp((Math.Abs(_slide.X) - 14) / 40, 0, .5);
+        }
         e.Handled = true;
     }
 
@@ -135,6 +153,8 @@ public partial class ConversationView
     private void ResetTouch()
     {
         if (_touchBody != null && _slide != null) _touchBody.RenderTransform = null;
+        if (_swipeHint?.Parent is Grid row) row.Children.Remove(_swipeHint);
+        _swipeHint = null;
         _slide = null;
         _touch = null;
         _touchItem = null;

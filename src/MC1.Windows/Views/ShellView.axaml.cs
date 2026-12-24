@@ -14,6 +14,40 @@ public partial class ShellView : UserControl
 {
     public ShellView() : this(false) { }
 
+    // Rasterize the static vector background once per theme at its design size.
+    // The animated sky, text and controls stay independent at device resolution.
+    private bool _skyQueued;
+
+    private void QueueSky()
+    {
+        if (!IsLoaded || _skyQueued) return;
+        _skyQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _skyQueued = false;
+            if (!IsLoaded) return;
+            var old = SkyBitmap.Source as IDisposable;
+            SkyBitmap.Source = null;
+            old?.Dispose();
+            SkyArtwork.IsVisible = true;
+            SkyArtwork.Measure(new Size(1440, 900));
+            SkyArtwork.Arrange(new Rect(0, 0, 1440, 900));
+            Avalonia.Media.Imaging.RenderTargetBitmap? image = null;
+            try
+            {
+                image = new(new PixelSize(1440, 900));
+                image.Render(SkyArtwork);
+                SkyBitmap.Source = image;
+                SkyArtwork.IsVisible = false;
+            }
+            catch (Exception e) when (e is NotSupportedException or InvalidOperationException)
+            {
+                // The original vector artwork still works on a backend without offscreen rendering.
+                image?.Dispose();
+            }
+        }, DispatcherPriority.Background);
+    }
+
     internal ShellView(bool mobile)
     {
         InitializeComponent();
@@ -31,7 +65,15 @@ public partial class ShellView : UserControl
             AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
             AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
             AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
-            Loaded += (_, _) => QueueChats();
+            Loaded += (_, _) => { QueueChats(); QueueSky(); };
+            ActualThemeVariantChanged += (_, _) => QueueSky();
+            Unloaded += (_, _) =>
+            {
+                var old = SkyBitmap.Source as IDisposable;
+                SkyBitmap.Source = null;
+                SkyArtwork.IsVisible = true;
+                old?.Dispose();
+            };
             DataContextChanged += (_, _) => QueueChats();
         }
         // Re-read the motion preference on interaction, including after a settings change.
@@ -138,11 +180,16 @@ public partial class ShellView : UserControl
             {
                 list.Measure(size);
                 list.Arrange(new Rect(size));
-                // The normal focus request from a restored thread occurs while
-                // the host is hidden. Repeat it once on the first actual visit.
-                if (main.Chats.Active is { } active && !ChatsHost.IsVisible)
+                // Radio sync can restore the selected thread well after this
+                // first idle pass. Warm only that thread, never select one.
+                if (ChatsHost.IsVisible) return;
+                list.ActiveThreadChanged += PrepareThread;
+                ChatsHost.PropertyChanged += OnFirstShow;
+                PrepareThread();
+
+                void PrepareThread()
                 {
-                    ChatsHost.PropertyChanged += OnFirstShow;
+                    if (main.Chats.Active is not { } active) return;
                     // Yield between preparing the shell and its one viewport.
                     // Input, notification navigation and overlays take priority.
                     Dispatcher.UIThread.Post(() =>
@@ -151,19 +198,30 @@ public partial class ShellView : UserControl
                             main.Chats.Active != active || ChatsHost.IsVisible || ChatsHost.Presenter?.Child != list ||
                             window.WindowState == WindowState.Minimized || main.ConnectionOpen || main.Search.IsOpen || main.Carto.Expanded)
                             return;
+                        // A late selection can still have an unmeasured template.
+                        list.Measure(ActivePage.Bounds.Size);
+                        list.Arrange(new Rect(ActivePage.Bounds.Size));
                         list.PrepareViewport(ChatsHost);
                     }, DispatcherPriority.ApplicationIdle);
+                }
+
+                void OnFirstShow(object? sender, AvaloniaPropertyChangedEventArgs e)
+                {
+                    var replaced = e.Property == ContentControl.ContentProperty && ChatsHost.Content != main.Chats;
+                    if (!replaced && (e.Property != IsVisibleProperty || !ChatsHost.IsVisible || !main.IsChatsShown)) return;
+                    ChatsHost.PropertyChanged -= OnFirstShow;
+                    list.ActiveThreadChanged -= PrepareThread;
+                    if (!replaced) FocusFirstThread();
                 }
             }
         }, TimeSpan.FromMilliseconds(150), DispatcherPriority.ApplicationIdle);
 
-        void OnFirstShow(object? sender, AvaloniaPropertyChangedEventArgs e)
+        void FocusFirstThread()
         {
-            if (e.Property != IsVisibleProperty || !ChatsHost.IsVisible || !main.IsChatsShown) return;
-            ChatsHost.PropertyChanged -= OnFirstShow;
             // Finish navigation (including an unread divider or search target)
             // before the first layout can realize an intermediate viewport.
             var active = main.Chats.Active;
+            if (active == null) return;
             Dispatcher.UIThread.Post(() =>
             {
                 if (ChatsHost.IsEffectivelyVisible && DataContext == main && main.Chats.Active == active &&
@@ -212,11 +270,7 @@ public partial class ShellView : UserControl
             if (!await BeaconViewModel.EnsureRegionAsync() || !IsLoaded || DataContext != main) return;
             var state = main.Carto;
             state.Refresh();
-#if WINDOWS
-            var live = new CartoLiveView();
-#else
             var live = new CartoExpandedView { DataContext = state };
-#endif
             var focus = top.FocusManager?.GetFocusedElement() as Control;
             void Fullscreen()
             {
@@ -235,9 +289,6 @@ public partial class ShellView : UserControl
                 state.CloseRequested -= Dismiss;
                 live.BackRequested -= Dismiss;
                 live.FullscreenRequested -= Fullscreen;
-#if WINDOWS
-                live.Close();
-#endif
                 CartoHost.Content = null;
                 if (_restoreState != null) CartoEscape();
                 state.Expanded = false;
@@ -253,11 +304,7 @@ public partial class ShellView : UserControl
             CartoHost.Content = live;
             CartoHost.ApplyTemplate();
             CartoHost.Presenter?.UpdateChild();
-#if WINDOWS
-            live.Open(state.Region, state.Latitude, state.Longitude, state.Hours);
-#else
             live.Open(state, top is Window);
-#endif
         }
         finally { _openingCarto = false; }
     }

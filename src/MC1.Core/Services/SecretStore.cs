@@ -79,6 +79,16 @@ public sealed class SecretStore(string path)
         }
     }
 
+    /// <summary>Inspect saved login availability without exposing any credential to the list view.</summary>
+    public bool HasPassword(byte[] nodeKey)
+    {
+        lock (_gate)
+        {
+            Load();
+            return _entries.ContainsKey(Convert.ToHexString(nodeKey));
+        }
+    }
+
     public string? GetPassword(byte[] nodeKey)
     {
         lock (_gate)

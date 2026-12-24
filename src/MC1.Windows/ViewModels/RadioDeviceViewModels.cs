@@ -17,12 +17,12 @@ public sealed class RadioLinkItem(RadioLinkRow row, bool connected, ConnectionKi
     public RadioLinkRow Row { get; } = row;
     public bool IsLive => Row.IsLive;
     public bool IsBluetooth => Row.Kind == ConnectionKind.Bluetooth;
-    public string Title => IsBluetooth ? L.T("Bluetooth") : L.T("WiFi");
-    public string IconKey => IsBluetooth ? "Icon.Bluetooth" : "Icon.Wifi";
+    public string Title => Row.Kind == ConnectionKind.Serial ? "USB" : IsBluetooth ? L.T("Bluetooth") : L.T("WiFi");
+    public string IconKey => Row.Kind == ConnectionKind.Serial ? "Icon.Usb" : IsBluetooth ? "Icon.Bluetooth" : "Icon.Wifi";
     public string Subtitle => Row.Address ?? (IsBluetooth ? "" : L.T("No address yet"));
     public bool IsSwitching => switchingTo == Row.Kind;
     /// <summary>"Switch to WiFi" while connected over the other link; "Connect over WiFi" while disconnected.</summary>
-    public string ActionText => connected
+    public string ActionText => Row.Kind == ConnectionKind.Serial ? (connected ? L.T("Switch to USB") : L.T("Connect over USB")) : connected
         ? (IsBluetooth ? L.T("Switch to Bluetooth") : L.T("Switch to WiFi"))
         : (IsBluetooth ? L.T("Connect over Bluetooth") : L.T("Connect over WiFi"));
     public bool ShowAction => !IsLive && !IsSwitching;
@@ -68,12 +68,14 @@ public sealed partial class RadioLinksViewModel : ViewModelBase
         Hint = null;
         // The demo radio has no real links.
         if (live is { Kind: ConnectionKind.Simulator } || Core.Radio is null) { HasRows = false; return; }
-        var rows = RadioLinkRules.Rows(live, Core.RadioLinksFor(Core.RadioId), live is null ? null : Core.Device.LastRadioWifiState);
+        var rows = RadioLinkRules.Rows(live, Core.RadioLinksFor(Core.RadioId), live is null ? null : Core.Device.LastRadioWifiState)
+            .Where(r => (r.Kind != ConnectionKind.Serial || !OperatingSystem.IsAndroid()) &&
+                        (r.Kind != ConnectionKind.Bluetooth || AppHost.Bluetooth != null)).ToList();
         // Worth showing only when there is a choice.
         if (rows.Count > 1 || rows.Any(r => !r.IsLive))
             foreach (var r in rows) Rows.Add(new RadioLinkItem(r, connected, Core.SwitchingTo));
         HasRows = Rows.Count > 0;
-        if (connected && Rows.FirstOrDefault(r => !r.IsBluetooth && !r.IsLive && !r.Row.CanSwitch) is not null)
+        if (connected && Rows.FirstOrDefault(r => r.Row.Kind == ConnectionKind.Tcp && !r.IsLive && !r.Row.CanSwitch) is not null)
             Hint = L.T("To switch to WiFi, the radio must be on a WiFi network (Radio page ▸ Radio WiFi, then reboot).");
     }
 
@@ -82,35 +84,34 @@ public sealed partial class RadioLinksViewModel : ViewModelBase
     {
         if (item.Row.Target is not { } target || !item.Row.CanSwitch || Core.SwitchingTo is not null) return;
         var wasConnected = Core.IsConnected;
-        var links = Core.RadioLinksFor(Core.RadioId);
+        if (Core.RadioId is not { } radio) return;
         // What to offer if it fails: the link in use, or (offline) the other saved link.
-        var fallback = wasConnected ? Core.CurrentTarget : target.Kind == ConnectionKind.Bluetooth ? links?.Wifi : links?.Bluetooth;
+        var fallback = wasConnected ? Core.CurrentTarget : Rows.FirstOrDefault(r => r.Row.Kind != target.Kind && r.CanAct)?.Row.Target;
         try
         {
             if (wasConnected) await Core.SwitchLinkAsync(target);
-            else await Core.ConnectAsync(target);
+            else await Core.ConnectProfileAsync(radio, target);
             AppHost.Main?.ShowToast(L.T("Connected"), target.Describe());
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            var title = target.Kind == ConnectionKind.Bluetooth
+            var title = target.Kind == ConnectionKind.Serial
+                ? L.T("Couldn’t connect over USB") : target.Kind == ConnectionKind.Bluetooth
                 ? (wasConnected ? L.T("Couldn't switch to Bluetooth") : L.T("Couldn't connect over Bluetooth"))
                 : (wasConnected ? L.T("Couldn't switch to WiFi") : L.T("Couldn't connect over WiFi"));
             var message = LinkError(target, ex);
             if (fallback is not null && !RadioLinkRules.SameEndpoint(fallback, target))
             {
                 if (await AppHost.Dialogs.Confirm(title, message + "\n\n" + L.F("Connect again over {0}?", fallback.Describe()), L.T("Reconnect")))
-                    await Guard(() => Core.ConnectAsync(fallback), L.T("Connection problem"));
+                    await Guard(() => Core.ConnectProfileAsync(radio, fallback), L.T("Connection problem"));
             }
             else await AppHost.Dialogs.ShowError(title, message);
         }
         finally { Refresh(); }
     }
 
-    internal static string LinkError(ConnectionTarget t, Exception ex) => t.Kind == ConnectionKind.Tcp && ex is System.Net.Sockets.SocketException
-        ? L.F("Couldn't reach {0}:{1}. Check the radio is on the same network and runs companion WiFi firmware.", t.Address, t.Port)
-        : ex.Message;
+    internal static string LinkError(ConnectionTarget t, Exception ex) => ConnectViewModel.Friendly(t, ex);
 }
 
 // MARK: Radio page sections for firmware 1.18 (WiFi, remote CLI grants, power off) and the links

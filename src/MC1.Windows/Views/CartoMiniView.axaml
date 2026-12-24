@@ -41,7 +41,7 @@
     </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,*,Auto" RowSpacing="3">
-    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="4,0" MinHeight="20">
+    <Grid x:Name="MiniHeader" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="4,0" MinHeight="20">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
         <TextBlock x:Name="MiniTitle" Text="CartoMini" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <TextBlock Text="{Binding Region}" Foreground="{DynamicResource Glass.Ink}" FontSize="12"

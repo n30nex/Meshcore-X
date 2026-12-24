@@ -77,11 +77,12 @@
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
     </Style>
   </UserControl.Styles>
-  <Grid Background="{DynamicResource Glass.Sky}" ClipToBounds="True">
+  <Grid ClipToBounds="True">
   <Grid IsVisible="{Binding !Carto.Expanded}">
     <!-- Fixed vector light field. No backdrop captures or per-frame blur on chat/map scroll. -->
     <Viewbox Stretch="Fill" IsHitTestVisible="False">
-      <Canvas Width="1440" Height="900">
+      <Grid Width="1440" Height="900">
+      <Canvas x:Name="SkyArtwork" Width="1440" Height="900" Background="{DynamicResource Glass.Sky}">
         <Ellipse Canvas.Left="-370" Canvas.Top="-670" Width="1180" Height="1100" Fill="{DynamicResource Glass.Light}"/>
         <Path Data="M 430,-6 C 990,112 892,532 1460,520 L 1460,-6 Z"
               Fill="{DynamicResource Glass.Tide}" Opacity=".62"/>
@@ -93,6 +94,8 @@
               Fill="{DynamicResource Glass.Tide}" Stroke="{DynamicResource Glass.Rim}" Opacity=".42"/>
         <Path Data="M 469,912 C 881,719 1017,922 1450,533 L 1450,911 Z" Fill="{DynamicResource Glass.Swell}"/>
       </Canvas>
+      <Image x:Name="SkyBitmap" Stretch="Fill" />
+      </Grid>
     </Viewbox>
     <ctl:CanadaverseHorizon x:Name="Horizon" Mode="{Binding Settings.BackgroundStyle}" Tab="{Binding SelectedNav.Page}"/>
     <ctl:CartoSurface x:Name="CartoBackground" IsHitTestVisible="False" Opacity="0.38" Wallpaper="True"
@@ -277,6 +280,8 @@
           <WrapPanel>
             <Button Content="Reconnect" Classes="accent" IsVisible="{Binding CanReconnect}" Command="{Binding ReconnectCommand}" Margin="0,0,8,0"
                     ToolTip.Tip="{Binding ReconnectHint}" Click="ConnectionAction"/>
+            <Button Content="Radio profiles" Command="{Binding ShowConnectDialogCommand}" IsVisible="{Binding RadioReady}" Click="ConnectionAction" Margin="0,0,8,0"/>
+            <Button Content="Retry now" Command="{Binding RetryConnectionCommand}" IsVisible="{Binding CanRetryConnection}" Margin="0,0,8,0"/>
             <Button Content="{Binding ConnectButtonText}" Command="{Binding ConnectOrDisconnectCommand}" Click="ConnectionAction"/>
           </WrapPanel>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding RadioReady}">

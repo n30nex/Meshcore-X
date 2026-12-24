@@ -8,10 +8,10 @@
     <!-- Development installs must never claim the public app's update identity. -->
     <ApplicationId Condition="'$(XcanPublicPreview)' == 'true'">org.canadaverse.meshcore.xcan</ApplicationId>
     <ApplicationTitle>MeshCore-XCAN</ApplicationTitle>
-    <ApplicationDisplayVersion>1.8.1</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>1.9.0</ApplicationDisplayVersion>
     <ApplicationDisplayVersion Condition="'$(Preview16)' == 'true'">1.6.0-android-preview.3</ApplicationDisplayVersion>
     <Version>$(ApplicationDisplayVersion)</Version>
-    <ApplicationVersion>1080101</ApplicationVersion>
+    <ApplicationVersion>1090001</ApplicationVersion>
     <ApplicationVersion Condition="'$(Preview16)' == 'true'">1060003</ApplicationVersion>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>

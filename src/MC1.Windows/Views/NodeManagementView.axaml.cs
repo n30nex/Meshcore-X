@@ -25,12 +25,28 @@ public partial class NodeManagementView : UserControl
                 WorkspaceScale.LayoutTransform = new Avalonia.Media.ScaleTransform(scale, scale);
         };
         Layout.SizeChanged += (_, e) => ArrangeSections(e.NewSize.Width);
+        CliPicker.SelectionChanged += (_, _) =>
+        {
+            if (DataContext is not NodeManagementViewModel vm || CliPicker.SelectedItem is not string command) return;
+            CliPicker.SelectedIndex = -1;
+            vm.Admin.CliInput = command;
+            CliBox.Focus();
+            CliBox.CaretIndex = command.Length;
+        };
         CliBox.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (DataContext is not NodeManagementViewModel vm) return;
             if (e.Key == Key.Enter)
             {
                 vm.Admin.SendCliCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None &&
+                     vm.Admin.CliInput.Length > 0 && vm.Admin.CliChoices.FirstOrDefault() is { } match &&
+                     match.Length > vm.Admin.CliInput.Length)
+            {
+                vm.Admin.CliInput = match;
+                CliBox.CaretIndex = match.Length;
                 e.Handled = true;
             }
             else if (e.Key is Key.Up or Key.Down) HistoryKeys.Handle(CliBox, e, vm.Admin.Recall);

@@ -4,6 +4,10 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
+using MC1.Core.Maps;
+using MC1.Core.Models;
+using MC1.Windows.Services;
+using MeshCore;
 using MC1.Windows.Controls;
 using MC1.Windows.ViewModels;
 using MC1.Windows.Views;
@@ -36,6 +40,7 @@ internal static class CartoChecks
         var vm = main.Carto;
         var settings = AppHost.Core.Settings;
         Check(!vm.ShowHome && !vm.ShowChats && !vm.Wallpaper, "No map without a region");
+        CheckSignalAndCache(Check);
         settings.Update(s => s.BeaconRegion = "ykf");
         pump(120);
         Check(CartoViewModel.Available && main.Settings.HasCarto, "Carto available on public builds");
@@ -137,6 +142,36 @@ internal static class CartoChecks
         var surface = full.GetVisualDescendants().OfType<CartoSurface>().Single();
         var ranges = full.FindControl<StackPanel>("Ranges")!.Children.OfType<Button>().ToArray();
         Check(surface.Active && ranges.Length == 4, "Active native full map");
+        void Press(string id) => full.FindControl<Button>(id)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Press("LayersButton");
+        Check(full.FindControl<StackPanel>("LayerPanel")!.IsEffectivelyVisible, "Native tools open in the shared host");
+        var lengths = full.FindControl<StackPanel>("Lengths")!.Children.OfType<Button>().ToArray();
+        lengths[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Check(surface.Persistence == 4 && Reload().CartoTrailSeconds == 4, "Trail persistence saved");
+        full.FindControl<CheckBox>("Night")!.IsChecked = true;
+        Check(surface.ShowNight && Reload().CartoNight, "Day and night setting saved");
+        Press("PlacesButton");
+        full.FindControl<TextBox>("NewPlace")!.Text = "Field test";
+        Press("SavePlace");
+        Check(Reload().CartoPlaces?.ContainsKey("Field test") == true, "Saved a separate, named Carto camera");
+        Press("Star");
+        Check(Reload().CartoFavourites?.Contains("YKF") == true, "Saved region without changing Beacon");
+        Press("CloseInspector");
+        Press("ReplayButton");
+        var periods = full.FindControl<StackPanel>("Windows")!.Children.OfType<Button>().ToArray();
+        periods[3].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Check(surface.Follow && surface.ReplayHours == 168, "Week playback uses private RX data");
+        surface.Seek(.35);
+        Check(!surface.Playing && Near(surface.Position, .35), "A seek holds the selected playback position");
+        Press("ReturnLive");
+        Press("FilterButton");
+        full.FindControl<CheckBox>("Follow")!.IsChecked = false;
+        full.FindControl<ComboBox>("Traffic")!.SelectedIndex = 1;
+        Check(!surface.Follow && surface.HasFilters && surface.ReplayHours == 0, "Filter live regional messages");
+        Press("ClearButton");
+        Press("CloseInspector");
+        Check(!surface.HasFilters, "Clear map filters");
+        shot("carto-monitor");
         foreach (var i in new[] { 0, 3, 1, 2 })
         {
             ranges[i].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -175,5 +210,64 @@ internal static class CartoChecks
         Check(!vm.ShowChats && !wall.IsEffectivelyVisible, "Region removal");
         PacketReplayChecks.Run(shell, main, pump, shot, Check);
         Console.WriteLine($"CartoMini passed {count} checks");
+    }
+
+    private static void CheckSignalAndCache(Action<bool, string> check)
+    {
+        LocalRelay Relay(string key) => new(key.PadRight(64, '0'), key, 43.47, -80.5, ContactType.Repeater, null);
+        var radio = new CartoRadio([Relay("01"), Relay("02"), Relay("0311"), Relay("0322")]);
+        var rx = new RxLogRecord { PathLength = 3, PathNodes = [1, 3, 2], PayloadType = 5, ChannelName = "#ykf" };
+        var isolated = radio.Add(rx, true);
+        check(isolated.Length == 2 && isolated.All(h => h.From == h.To), "Never join across ambiguous radio hops");
+        check(radio.Add(rx, true).Length == 0, "Live log overlap cannot duplicate a saved reception");
+        var link = radio.Add(new RxLogRecord { PathLength = 2, PathNodes = [1, 2], PayloadType = 5, ChannelName = "#ykf" }, true).Single();
+        check(link.Link.Kind == "Text" && link.Link.Channel == "#ykf" && link.From != link.To, "Typed channel link");
+        foreach (var route in Enum.GetValues<RouteType>())
+        {
+            var local = new CartoRadio([Relay("01"), Relay("02")]);
+            var input = new RxLogRecord
+            {
+                RouteType = (int)route, PathLength = 2, PathNodes = [1, 2],
+                ChannelName = "#ykf", RawPayload = [42], DecodedText = "test"
+            };
+            var copy = CartoRadio.RouteOnly(input);
+            int expected = route.IsFlood() ? 1 : 0;
+            check(copy.Route == route && copy.RawPayload.Length == 0 && copy.DecodedText == null &&
+                local.Add(copy, true).Length == expected && local.Count == 1 && local.Channels.Contains("#ykf"),
+                $"Live {route} preserves the count but only draws traversed hops");
+            var history = new CartoRadio([Relay("01"), Relay("02")]);
+            history.Add(input, false);
+            check(history.World.Links.Count == expected, $"Replay {route} draws only traversed hops");
+        }
+        check(radio.Add(new RxLogRecord { PathLength = 258, PathNodes = [1, 2] }, true).Length == 0,
+            "An invalid path length cannot wrap into a mapped route");
+        var snapshot = Enumerable.Range(0, 48000).Select(i =>
+            new CartoFeed.Link(i % 2 == 0 ? "a" : "b", "x", 48000 - i, "Text", "#ykf")).ToArray();
+        var matches = CartoSurface.InWindow(snapshot, ["a"], 101, 301, "a", "Text", "#YKF", CancellationToken.None);
+        check(matches.Length == 100 && matches[0].Heard == 102 && matches[^1].Heard == 300 &&
+            CartoSurface.After(matches, 104) == 2 && CartoSurface.After(matches, 300) == matches.Length,
+            "Dense playback filters by viewport, time, type, repeater and channel, then seeks inclusive");
+        var sun = CartoSurface.Sun(new DateTimeOffset(2026, 6, 21, 12, 0, 0, TimeSpan.Zero));
+        check(sun.Declination > .39 && Math.Abs(sun.Noon) < 2, "June solar position");
+        var tone = FieldChime.Tone(5);
+        check(FieldChime.Pitch(-15) < FieldChime.Pitch(10) && tone.AsSpan(0, 4).SequenceEqual("RIFF"u8),
+            "SNR maps to a rising PCM field tone");
+        using var temp = new Scratch();
+        string PathFor(int z, int x, int y) => Path.Combine(temp.Root, $"{z}-{x}-{y}.pbf");
+        var store = new OfflineAreaStore(temp.Root, PathFor);
+        File.WriteAllBytes(PathFor(0, 0, 0), [1, 3, 5]);
+        var area = store.Save("Map fixture", "Dark", new GeoBounds(43.5, 43.4, -80.6, -80.5), 2, 1);
+        check(area.Tiles == 1 && area.Total == 2 && area == store.List().Single(), "Package reports partial cache coverage");
+        File.Delete(PathFor(0, 0, 0));
+        store.Restore(area);
+        check(File.ReadAllBytes(PathFor(0, 0, 0)).SequenceEqual(new byte[] { 1, 3, 5 }), "Offline restore after clearing cache");
+        store.Remove(area);
+        check(store.List().Count == 0 && File.Exists(PathFor(0, 0, 0)), "Removing an area preserves shared tiles");
+    }
+
+    private sealed class Scratch : IDisposable
+    {
+        internal string Root { get; } = Directory.CreateTempSubdirectory("carto-map-").FullName;
+        public void Dispose() => Directory.Delete(Root, recursive: true);
     }
 }

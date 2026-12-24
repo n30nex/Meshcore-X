@@ -88,6 +88,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         var next = radio != null && Main.Chats.ItemsRadioId == radio ? PickChats(Main.Chats.AllItems) : [];
         if (!RecentChats.SequenceEqual(next)) RecentChats = next;
         UpdateAwayChats();
+        RefreshBriefing();
     }
 
     [RelayCommand]
@@ -110,6 +111,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         Watch.Update(data);
         RefreshAway();
         UpdateHealth(data);
+        ResetInsights(data);
         _displayedRadio = data?.Radio;
         if (data is null)
         {
@@ -148,6 +150,11 @@ public sealed partial class HomeViewModel : ViewModelBase
         if (!Core.Settings.Current.ShowMapPreviews)
         {
             HideMap("Map previews are off in Settings.");
+            return;
+        }
+        if (Main.Carto.ShowHome)
+        {
+            HideMap("");
             return;
         }
         var live = data.LiveStations.ToArray();

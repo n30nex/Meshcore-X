@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.QuickRepliesView"
+             x:DataType="vm:QuickRepliesViewModel">
+  <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10" Margin="16,8,16,12">
+    <TextBlock Text="Up to eight replies, one per line. Tap a reply in chat to insert it into your draft."
+               Classes="hint" TextWrapping="Wrap" />
+    <TextBox Grid.Row="1" Text="{Binding Replies}" AcceptsReturn="True" TextWrapping="Wrap"
+             AutomationProperties.Name="Quick replies" VerticalContentAlignment="Top" Watermark="One reply per line"/>
+    <TextBlock Grid.Row="2" Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource App.Warning}"/>
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button MinHeight="44" Content="Cancel" Command="{Binding CancelCommand}"/>
+      <Button MinHeight="44" Content="Save" Classes="accent" Command="{Binding SaveCommand}"/>
+    </StackPanel>
+  </Grid>
+</UserControl>

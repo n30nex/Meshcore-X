@@ -8,6 +8,10 @@ namespace MC1.Core.Tests;
 public sealed class ClockRepairTests
 {
     private const uint Offset = 300380;
+    private sealed class ObserveWait(Action<int> onTick) : IProgress<int>
+    {
+        public void Report(int seconds) => onTick(seconds);
+    }
 
     [Fact]
     public async Task BuzzerBuildRestartsOnceForSmallLeadAndVerifiesWithAutoReconnectOff()
@@ -40,9 +44,8 @@ public sealed class ClockRepairTests
 
     [Theory]
     [InlineData("v1.19.0-a292187-bz", 300380, true)]
-    [InlineData("v1.19.0-a292187", 15, true)]
     [InlineData("v1.19.0-a292187-x", 7, false)]
-    public async Task ClockReviewNeverEditsDatesForSmallLeadOrCustomBuild(string version, int skew, bool supported)
+    public async Task ClockReviewBlocksLargeFutureDatesOnBuzzerAndUnknownBuilds(string version, int skew, bool supported)
     {
         await using var f = new AppFixture();
         f.Radio.ClockFirmware = version;
@@ -50,6 +53,70 @@ public sealed class ClockRepairTests
         await f.ConnectAsync();
         Assert.Equal(supported, f.App.CanRepairClock);
         await Assert.ThrowsAsync<InvalidOperationException>(() => f.App.ReviewClockRepairAsync());
+        Assert.Equal(0, f.Radio.ClockUpdates + f.Radio.ClockRestarts);
+    }
+
+    [Theory]
+    [InlineData("v1.19.0-a292187-bz", 17)]
+    [InlineData("v1.19.0-a292187", 16)]
+    public async Task RecentContactOnFastRadioOffersOnlyACancellableRestart(string version, int skew)
+    {
+        await using var f = new AppFixture();
+        f.Radio.ClockFirmware = version;
+        f.Radio.SeedClockForTest(6, 1, (uint)skew);
+        await f.ConnectAsync();
+        var plan = await f.App.ReviewClockRepairAsync();
+        Assert.Equal(0, plan.Affected);
+        Assert.Equal(0, f.Radio.ClockRestarts);
+        using var stop = new CancellationTokenSource();
+        var waiting = new ObserveWait(seconds => { if (seconds > 0) stop.Cancel(); });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            f.App.RepairClockAsync(plan, ct: stop.Token, waiting: waiting));
+        Assert.True(stop.IsCancellationRequested);
+        Assert.True(f.App.IsReady);
+        Assert.Equal(0, f.Radio.ClockUpdates + f.Radio.ClockRestarts);
+        Assert.False(Directory.Exists(Path.Combine(f.Root, "ClockBackups")));
+    }
+
+    [Fact]
+    public async Task ConfirmedRestartWaitsForRecentDateThenVerifiesWithoutEdits()
+    {
+        await using var f = new AppFixture();
+        f.Radio.ClockFirmware = "v1.19.0-a292187-bz";
+        f.Radio.SeedClockForTest(6, 0, 17);
+        await f.ConnectAsync();
+        var app = f.App;
+        var session = app.Session!;
+        var id = app.RadioId;
+        // The latest contact is two seconds in the future while the radio leads by 17.
+        f.Radio.SeedClockForTest(6, 1, 2);
+        await session.SetTimeAsync(DateTimeOffset.UtcNow.AddSeconds(17));
+        var plan = await app.ReviewClockRepairAsync();
+        Assert.Equal(0, plan.Affected);
+        var countdown = new List<int>();
+        await app.RepairClockAsync(plan, waiting: new ObserveWait(countdown.Add));
+        Assert.True(countdown.Count >= 2);
+        Assert.Equal(0, countdown[^1]);
+        Assert.Equal(countdown.OrderDescending(), countdown);
+        Assert.True(await AppFixture.Eventually(() => app.IsReady && app.Session != session, 15000));
+        Assert.True(app.ClockReading!.WithinTolerance);
+        Assert.Equal(id, app.RadioId);
+        Assert.Contains("6 contacts verified", app.ClockRepairStatus);
+        Assert.Equal(1, f.Radio.ClockRestarts);
+        Assert.Equal(0, f.Radio.ClockUpdates);
+    }
+
+    [Fact]
+    public async Task CorrectedClockClearsStaleReviewWithoutReboot()
+    {
+        await using var f = new AppFixture();
+        f.Radio.SeedClockForTest(6, 0, 17);
+        await f.ConnectAsync();
+        Assert.True(f.App.CanRepairClock);
+        await f.App.Session!.SetTimeAsync(DateTimeOffset.UtcNow);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.App.ReviewClockRepairAsync());
+        Assert.True(f.App.ClockReading!.WithinTolerance);
+        Assert.False(f.App.CanRepairClock);
         Assert.Equal(0, f.Radio.ClockUpdates + f.Radio.ClockRestarts);
     }
 

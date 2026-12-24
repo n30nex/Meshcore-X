@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MC1.Windows.Localization"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.RepeaterStudioView" x:DataType="vm:RepeaterStudioViewModel">
+  <Grid Margin="12,8" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8" MaxWidth="920">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+      <TextBlock Classes="h2" Text="{l:T 'Repeater Studio'}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Command="{Binding RefreshCommand}" Content="{l:T 'Refresh'}" MinHeight="44"/>
+    </Grid>
+    <TextBox Grid.Row="1" Text="{Binding Search}" Watermark="{l:T 'Find a repeater by name or key'}"
+             AutomationProperties.Name="{l:T 'Find a repeater by name or key'}" MinHeight="44"/>
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+      <CheckBox Content="{l:T 'Managed only'}" IsChecked="{Binding ManagedOnly}"/>
+      <TextBlock Grid.Column="1" Text="{Binding Summary}" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center"/>
+    </Grid>
+    <ListBox Grid.Row="3" ItemsSource="{Binding Rows}" Classes="plain" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:StudioRepeater">
+          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,10" CornerRadius="16"
+                  Command="{Binding $parent[UserControl].((vm:RepeaterStudioViewModel)DataContext).OpenCommand}"
+                  CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <PathIcon Data="{StaticResource Icon.RadioTower}" Foreground="{DynamicResource Glass.Ink}" Width="20" Height="20"/>
+              <StackPanel Grid.Column="1" Spacing="3">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <WrapPanel>
+                  <TextBlock Text="{Binding Key}" Classes="caption" Margin="0,0,8,0"/>
+                  <TextBlock Text="{Binding LastVisit}" Classes="caption" TextWrapping="Wrap"/>
+                </WrapPanel>
+                <TextBlock Text="{Binding Login}" Classes="caption" Foreground="{DynamicResource Glass.Ink}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <TextBlock Grid.Column="2" Text="›" VerticalAlignment="Center" FontSize="22" Foreground="{DynamicResource App.Accent}"/>
+            </Grid>
+          </Button>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </Grid>
+</UserControl>

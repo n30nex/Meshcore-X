@@ -1,58 +1,193 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:MC1.Windows.Views"
-             xmlns:l="using:MC1.Windows.Localization"
              xmlns:vm="using:MC1.Windows.ViewModels"
-             x:Class="MC1.Windows.Views.CartoExpandedView"
-             x:DataType="vm:CartoViewModel"
+             x:Class="MC1.Windows.Views.CartoExpandedView" x:DataType="vm:CartoViewModel"
              Background="{DynamicResource App.Surface}">
   <UserControl.Styles>
-    <Style Selector="Button.route">
-      <Setter Property="MinWidth" Value="44"/>
-      <Setter Property="MinHeight" Value="40"/>
-      <Setter Property="Padding" Value="5,3"/>
+    <Style Selector="Border.cartoGlass">
+      <Setter Property="CornerRadius" Value="22"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
+      <Setter Property="Background" Value="{DynamicResource App.Surface}"/>
+      <Setter Property="Padding" Value="4"/>
+    </Style>
+    <Style Selector="Button.carto">
+      <Setter Property="MinWidth" Value="40"/>
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="Padding" Value="8,4"/>
       <Setter Property="CornerRadius" Value="18"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
     </Style>
-    <Style Selector="Button.route.selected">
+    <Style Selector="Button.carto.selected">
       <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
       <Setter Property="FontWeight" Value="Bold"/>
     </Style>
+    <Style Selector="Button.carto PathIcon">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+    </Style>
+    <Style Selector="StackPanel.pane ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="MinHeight" Value="38"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
+      <Setter Property="Margin" Value="2,4,0,0"/>
+    </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="Auto,*" Margin="6,4,6,6" RowSpacing="4">
-    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="2">
-      <Button x:Name="BackButton" Classes="icon" Width="44" Height="44"
-              AutomationProperties.Name="{l:T 'Back to XCAN'}" ToolTip.Tip="{l:T 'Back to XCAN'}">
-        <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}"/>
-      </Button>
-      <TextBlock x:Name="RoutesLabel" Grid.Column="1" VerticalAlignment="Center"
-                 HorizontalAlignment="Right" Margin="2,0,10,0" Text="{l:T 'Routes'}" FontWeight="SemiBold"/>
-      <Border Grid.Column="2" CornerRadius="21" BorderThickness="1" VerticalAlignment="Center"
-              BorderBrush="{DynamicResource Glass.Hairline}" ToolTip.Tip="{l:T 'Links heard within'}">
-        <StackPanel Orientation="Horizontal" x:Name="Ranges">
-          <Button Classes="route" Content="{l:T 'Off'}" AutomationProperties.Name="{l:T 'Routes off'}"/>
-          <Button Classes="route" Content="1 h" AutomationProperties.Name="{l:T 'Routes · 1 h'}"/>
-          <Button Classes="route" Content="6 h" AutomationProperties.Name="{l:T 'Routes · 6 h'}"/>
-          <Button Classes="route" Content="24 h" AutomationProperties.Name="{l:T 'Routes · 24 h'}"/>
+  <Grid>
+    <v:CartoMiniView x:Name="Map"/>
+    <Grid x:Name="ControlsOverlay" RowDefinitions="Auto,*" Margin="8,8,8,0" RowSpacing="6">
+      <Border Classes="cartoGlass" MaxWidth="850" VerticalAlignment="Top">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
+          <Button x:Name="BackButton" Classes="carto" AutomationProperties.Name="Back to XCAN" ToolTip.Tip="Back to XCAN">
+            <PathIcon Data="{StaticResource Icon.ArrowLeft}"/>
+          </Button>
+          <TextBlock Grid.Column="1" x:Name="Title" Text="CartoMini" FontWeight="SemiBold" Margin="3,0"
+                     TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          <Button Grid.Column="2" x:Name="ReplayButton" Classes="carto" AutomationProperties.Name="Playback" ToolTip.Tip="Playback">
+            <PathIcon Data="{StaticResource Icon.History}"/>
+          </Button>
+          <Button Grid.Column="3" x:Name="FilterButton" Classes="carto" AutomationProperties.Name="Filter traffic" ToolTip.Tip="Filter traffic">
+            <PathIcon Data="{StaticResource Icon.FilterVariant}"/>
+          </Button>
+          <Button Grid.Column="4" x:Name="LayersButton" Classes="carto" AutomationProperties.Name="Map layers" ToolTip.Tip="Map layers">
+            <PathIcon Data="{StaticResource Icon.Layers}"/>
+          </Button>
+          <Button Grid.Column="5" x:Name="PlacesButton" Classes="carto" AutomationProperties.Name="Saved places" ToolTip.Tip="Saved places">
+            <PathIcon Data="{StaticResource Icon.MapMarkerOutline}"/>
+          </Button>
+          <Button Grid.Column="6" x:Name="WebButton" Classes="carto" ToolTip.Tip="CartoLite with sound and effects"
+                  AutomationProperties.Name="CartoLite with sound and effects">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock x:Name="WebLabel" Text="CartoLite" VerticalAlignment="Center"/>
+              <PathIcon Data="{StaticResource Icon.OpenInNew}"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="7" x:Name="FullscreenButton" Classes="carto"
+                  AutomationProperties.Name="Toggle presentation" ToolTip.Tip="Toggle presentation">
+            <PathIcon Data="M3,3H10V5H5V10H3Z M21,3V10H19V5H14V3Z M3,21V14H5V19H10V21Z M21,21H14V19H19V14H21Z"/>
+          </Button>
+        </Grid>
+      </Border>
+      <Border x:Name="Transport" Grid.Row="1" Classes="cartoGlass" VerticalAlignment="Bottom"
+              Margin="0,0,0,34" MaxWidth="540">
+        <StackPanel>
+          <Grid x:Name="Timeline" IsVisible="False" ColumnDefinitions="Auto,*,Auto" Margin="1,0">
+            <Button Classes="carto" x:Name="PlayButton" AutomationProperties.Name="Play or pause playback">
+              <PathIcon x:Name="PlayIcon" Data="{StaticResource Icon.Play}"/>
+            </Button>
+            <Slider Grid.Column="1" x:Name="Playhead" Minimum="0" Maximum="1000" SmallChange="5" LargeChange="50"
+                    AutomationProperties.Name="Playback position"/>
+            <Button Grid.Column="2" x:Name="ReturnLive" Classes="carto" Content="Live"/>
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+            <Button x:Name="ResetView" Classes="carto" ToolTip.Tip="Centre on region" AutomationProperties.Name="Centre on region">
+              <PathIcon Data="{StaticResource Icon.CrosshairsGps}"/>
+            </Button>
+            <StackPanel Grid.Column="1" Margin="4,0" VerticalAlignment="Center">
+              <TextBlock x:Name="Summary" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="Detail" FontSize="11" Foreground="{DynamicResource Glass.Ink}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <Button Grid.Column="2" x:Name="PauseButton" Classes="carto" AutomationProperties.Name="Pause or resume live trails"
+                    ToolTip.Tip="Pause or resume live trails">
+              <Panel>
+                <PathIcon IsVisible="{Binding !Paused}" Data="{StaticResource Icon.Pause}"/>
+                <PathIcon IsVisible="{Binding Paused}" Data="{StaticResource Icon.Play}"/>
+              </Panel>
+            </Button>
+            <Button Grid.Column="3" x:Name="Minus" Classes="carto" AutomationProperties.Name="Zoom out" Content="−"/>
+            <Button Grid.Column="4" x:Name="Plus" Classes="carto" AutomationProperties.Name="Zoom in" Content="+"/>
+          </Grid>
         </StackPanel>
       </Border>
-      <Button x:Name="WebButton" Grid.Column="3" Classes="icon" MinWidth="44" Height="44"
-              ToolTip.Tip="Open CartoLite in browser for sound and effects"
-              AutomationProperties.Name="Open CartoLite in browser for sound and effects">
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <TextBlock x:Name="WebLabel" Text="CartoLite" VerticalAlignment="Center"/>
-          <PathIcon Classes="small" Data="{StaticResource Icon.OpenInNew}"/>
-        </StackPanel>
-      </Button>
-      <Button x:Name="FullscreenButton" Grid.Column="4" Classes="icon" Width="44" Height="44"
-              AutomationProperties.Name="{l:T 'Toggle full screen'}" ToolTip.Tip="{l:T 'Toggle full screen'}">
-        <PathIcon Classes="small" Data="M3,3H10V5H5V10H3Z M21,3V10H19V5H14V3Z M3,21V14H5V19H10V21Z M21,21H14V19H19V14H21Z"/>
-      </Button>
+      <Border x:Name="Inspector" Grid.Row="1" Classes="cartoGlass" Padding="14,8,10,12" IsVisible="False"
+              MaxWidth="300" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,0,33">
+        <Grid RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="InspectorTitle" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
+            <Button Grid.Column="1" x:Name="CloseInspector" Classes="carto" AutomationProperties.Name="Close panel">
+              <PathIcon Data="{StaticResource Icon.Close}"/>
+            </Button>
+          </Grid>
+          <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,8,0">
+              <StackPanel Classes="pane" x:Name="ReplayPanel" Spacing="6">
+                <TextBlock Classes="section" Text="Play observations in this view"/>
+                <StackPanel Orientation="Horizontal" x:Name="Windows" Spacing="4">
+                  <Button Classes="carto" Content="Live"/>
+                  <Button Classes="carto" Content="1 h"/>
+                  <Button Classes="carto" Content="24 h"/>
+                  <Button Classes="carto" Content="7 d"/>
+                </StackPanel>
+                <TextBlock x:Name="Coverage" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Classes="pane" x:Name="FilterPanel" Spacing="6">
+                <CheckBox x:Name="Follow" Content="Follow my radio"/>
+                <TextBlock Classes="section" Text="Packet type"/>
+                <ComboBox x:Name="Traffic" AutomationProperties.Name="Packet type"/>
+                <StackPanel x:Name="ChannelPanel" Spacing="5">
+                  <TextBlock Classes="section" Text="Channel"/>
+                  <ComboBox x:Name="Channels" AutomationProperties.Name="Channel"/>
+                </StackPanel>
+                <TextBlock x:Name="SourceNote" FontSize="12" TextWrapping="Wrap"/>
+                <TextBlock x:Name="FocusNote" TextWrapping="Wrap" FontSize="12"/>
+                <Button x:Name="ClearButton" Content="Clear filters" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+              </StackPanel>
+              <StackPanel Classes="pane" x:Name="LayerPanel" Spacing="6">
+                <ComboBox x:Name="Basemap" AutomationProperties.Name="Basemap"/>
+                <TextBlock Text="Links heard within" Classes="section"/>
+                <StackPanel Orientation="Horizontal" x:Name="Ranges" Spacing="5">
+                  <Button Classes="carto" Content="Off" AutomationProperties.Name="Routes off"/>
+                  <Button Classes="carto" Content="1 h" AutomationProperties.Name="Routes · 1 h"/>
+                  <Button Classes="carto" Content="6 h" AutomationProperties.Name="Routes · 6 h"/>
+                  <Button Classes="carto" Content="24 h" AutomationProperties.Name="Routes · 24 h"/>
+                </StackPanel>
+                <TextBlock Classes="section" Text="Trail duration"/>
+                <StackPanel Orientation="Horizontal" x:Name="Lengths" Spacing="5">
+                  <Button Classes="carto" Content="1 s"/>
+                  <Button Classes="carto" Content="2 s"/>
+                  <Button Classes="carto" Content="4 s"/>
+                  <Button Classes="carto" Content="8 s"/>
+                </StackPanel>
+                <CheckBox x:Name="Night" Content="Day and night"/>
+              </StackPanel>
+              <StackPanel Classes="pane" x:Name="PlacesPanel" Spacing="6">
+                <TextBlock Text="Jump to region" Classes="section"/>
+                <ComboBox x:Name="Regions" AutomationProperties.Name="Region"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <Button x:Name="GoRegion" Content="Show region" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  <Button Grid.Column="1" Classes="carto" x:Name="Star" AutomationProperties.Name="Favourite region">
+                    <PathIcon x:Name="StarIcon" Data="{StaticResource Icon.StarOutline}"/>
+                  </Button>
+                </Grid>
+                <TextBlock Text="Saved places" Classes="section"/>
+                <ComboBox x:Name="Places" AutomationProperties.Name="Saved place"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <Button x:Name="GoPlace" Content="Show place" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  <Button Grid.Column="1" Classes="carto" x:Name="RemovePlace" AutomationProperties.Name="Remove saved place">
+                    <PathIcon Data="{StaticResource Icon.TrashCanOutline}"/>
+                  </Button>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <TextBox x:Name="NewPlace" MaxLength="32" Watermark="Name this view" AutomationProperties.Name="Name this view"/>
+                  <Button x:Name="SavePlace" Grid.Column="1" Content="Save"/>
+                </Grid>
+                <TextBlock x:Name="PlaceNotice" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
     </Grid>
-    <v:CartoMiniView x:Name="Map" Grid.Row="1"/>
+    <ContentControl x:Name="WebHost" IsVisible="False"/>
   </Grid>
 </UserControl>

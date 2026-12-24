@@ -26,6 +26,7 @@ public sealed record RecentConnectionRow(ConnectionTarget Target, ConnectionTarg
 {
     public bool HasAlternate => Alternate is not null;
     public string AlternateText => Alternate?.Kind == ConnectionKind.Bluetooth ? L.T("Connect over Bluetooth") : L.T("Connect over WiFi");
+    public string AlternateIcon => Alternate?.Kind == ConnectionKind.Bluetooth ? "Icon.Bluetooth" : "Icon.Wifi";
     public string AlternateTip => Alternate?.Describe() ?? "";
     // The demo radio's stored display name stays English ("Demo radio"); it's shown in the app's language.
     public string Title => Target.Kind == ConnectionKind.Simulator && Target.DisplayName is null or "Demo radio" ? L.T("Demo radio") : Target.DisplayName ?? Target.Address;
@@ -50,6 +51,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
     {
         BleDevices.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasBluetoothDevices));
         BluetoothSupported = AppHost.Bluetooth is not null;
+        RefreshProfiles();
         foreach (var r in Core.Settings.Current.RecentConnections)
         {
             if (!SerialSupported && r.Kind == ConnectionKind.Serial) continue;
@@ -84,6 +86,11 @@ public sealed partial class ConnectViewModel : ViewModelBase
 
     [ObservableProperty] private int _tabIndex;
     [ObservableProperty] private bool _hasRecent;
+    [ObservableProperty] private bool _recentExpanded;
+    partial void OnHasRecentChanged(bool value)
+    {
+        if (!value) RecentExpanded = false;
+    }
     [ObservableProperty] private SerialPortRow? _selectedPort;
     [ObservableProperty] private BleDeviceRow? _selectedBle;
     [ObservableProperty] private string _host = "";
@@ -163,7 +170,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
                 _scanCts = null;
                 IsScanning = false;
                 if (BleStatus == scanning)
-                    BleStatus = BleDevices.Count == 0 ? L.T("No MeshCore radios found. Is Bluetooth enabled on the radio?") : L.Plural(BleDevices.Count, "Found {0} radio.", "Found {0} radios.");
+                    BleStatus = BleDevices.Count == 0 ? L.T("No radios found. Check Bluetooth and disconnect other phones or apps using this companion, then scan again.") : L.Plural(BleDevices.Count, "Found {0} radio.", "Found {0} radios.");
             }
         }
     }
@@ -213,11 +220,14 @@ public sealed partial class ConnectViewModel : ViewModelBase
     private Task ConnectDemo() => Connect(new ConnectionTarget(ConnectionKind.Simulator, "demo", "Demo radio"));
 
     [RelayCommand]
-    private Task ConnectRecent(RecentConnectionRow row) => Connect(row.Target);
+    private Task ConnectRecent(RecentConnectionRow row) => Connect(row.Target, ProfileFor(row.Target));
 
     /// <summary>Connects a saved radio through its other link (Bluetooth or WiFi).</summary>
     [RelayCommand]
-    private Task ConnectAlternate(RecentConnectionRow row) => row.Alternate is { } alt ? Connect(alt) : Task.CompletedTask;
+    private Task ConnectAlternate(RecentConnectionRow row) => row.Alternate is { } alt ? Connect(alt, ProfileFor(alt)) : Task.CompletedTask;
+
+    private string? ProfileFor(ConnectionTarget target) =>
+        Profiles.FirstOrDefault(r => r.Links.Any(link => RadioLinkRules.SameEndpoint(link.Target, target)))?.Id;
 
     // MARK: Pairing keeps failing
 
@@ -251,8 +261,13 @@ public sealed partial class ConnectViewModel : ViewModelBase
         Core.Settings.Update(s => s.RecentConnections.RemoveAll(r => r == row.Target));
     }
 
-    private async Task Connect(ConnectionTarget target)
+    private async Task Connect(ConnectionTarget target, string? expectedRadio = null)
     {
+        if (IsConnecting || EditingProfile) return;
+        if (Core.IsReady && RadioLinkRules.SameEndpoint(Core.CurrentTarget, target) &&
+            (expectedRadio == null || Core.RadioId == expectedRadio)) { Close?.Invoke(); return; }
+        if (Core.IsConnected && !await AppHost.Dialogs.Confirm(L.T("Switch connection?"),
+                L.F("Disconnect {0} and connect to {1}?", Core.RadioNickname(Core.RadioId) ?? Core.SelfName, target.Describe()), L.T("Switch"))) return;
         StopScan();
         Error = null;
         ShowPairingHelp = false;
@@ -275,7 +290,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
         Core.StatusChanged += OnStatus;
         try
         {
-            if (!await BluetoothRepair.ConnectAsync(target, _connectCts.Token))
+            if (!await BluetoothRepair.ConnectAsync(target, _connectCts.Token, expectedRadio))
             {
                 Error = L.T("Your Windows pairing was kept. Check the radio and try again.");
                 return;
@@ -294,11 +309,15 @@ public sealed partial class ConnectViewModel : ViewModelBase
         {
             Core.StatusChanged -= OnStatus;
             IsConnecting = false;
-            if (!closed) Status = null;
+            if (!closed)
+            {
+                Status = null;
+                RefreshProfiles(expectedRadio);
+            }
         }
     }
 
-    private static string Friendly(ConnectionTarget t, Exception ex)
+    internal static string Friendly(ConnectionTarget t, Exception ex)
     {
         var msg = ex.Message;
         return t.Kind switch
@@ -317,6 +336,8 @@ public sealed partial class ConnectViewModel : ViewModelBase
                 L.F("Couldn't reach {0}:{1}. Check the radio is on the same network and runs companion WiFi firmware.", t.Address, t.Port),
             ConnectionKind.Bluetooth when OperatingSystem.IsWindows() && IsPairingError(ex) =>
                 L.F("{0} Check the PIN shown on the radio's screen (default 123456).", msg),
+            ConnectionKind.Bluetooth when ex is not InvalidOperationException =>
+                L.F("{0} Another phone or app may be connected. Disconnect it, keep the radio nearby and try again.", msg),
             _ => msg,
         };
     }

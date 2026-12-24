@@ -11,7 +11,7 @@ using Station = MC1.Windows.Services.CartoFeed.Station;
 namespace MC1.Windows.Controls;
 
 // Three retained layers. Only the short-lived packet trails redraw at animation speed.
-public sealed class CartoSurface : Control
+public sealed partial class CartoSurface : Control
 {
     public static readonly StyledProperty<string> RegionProperty =
         AvaloniaProperty.Register<CartoSurface, string>(nameof(Region), "");
@@ -190,7 +190,7 @@ public sealed class CartoSurface : Control
 
     private void ApplyCamera()
     {
-        var view = _owner != null && _owner.Region == _code ? _owner.MiniView : null;
+        var view = _visit ?? (_owner != null && _owner.Region == _code ? _owner.MiniView : null);
         _map.CenterLatitude = view?.Latitude ?? _defaultLat;
         _map.CenterLongitude = view?.Longitude ?? _defaultLon;
         _map.Zoom = Math.Clamp(_fitZoom + (view?.ZoomOffset ?? 0), 1, TileService.Layer(LayerId).MaxZoom);
@@ -217,7 +217,7 @@ public sealed class CartoSurface : Control
     {
         if (!CanMove || !double.IsFinite(dx) || !double.IsFinite(dy) || (dx == 0 && dy == 0)) return;
         var (lat, lon) = _map.FromScreen(new Point(Bounds.Width / 2 - dx, Bounds.Height / 2 - dy));
-        _owner!.MoveMini(new(Math.Clamp(lat, -MapMath.MaxLatitude, MapMath.MaxLatitude),
+        MoveView(new(Math.Clamp(lat, -MapMath.MaxLatitude, MapMath.MaxLatitude),
             Math.Clamp(lon, -180, 180), Zoom - _fitZoom));
     }
 
@@ -230,17 +230,22 @@ public sealed class CartoSurface : Control
         var target = Math.Clamp(Zoom + delta, 1, TileService.Layer(LayerId).MaxZoom);
         if (target == Zoom) return;
         _map.ZoomBy(target - Zoom, anchor);
-        _owner!.MoveMini(new(CenterLatitude, CenterLongitude, Zoom - _fitZoom));
+        MoveView(new(CenterLatitude, CenterLongitude, Zoom - _fitZoom));
     }
 
     public void ResetView()
     {
-        if (CanMove) _owner!.MoveMini(null);
+        if (_visit != null)
+        {
+            _visit = null;
+            CameraChanged();
+        }
+        else if (CanMove) _owner!.MoveMini(null);
     }
 
     public void SaveView()
     {
-        if (_owner != null && _owner.Region == _code) _owner.SaveMini();
+        if (_visit == null && _owner != null && _owner.Region == _code) _owner.SaveMini();
     }
 
     private void UpdateActivity()
@@ -250,7 +255,7 @@ public sealed class CartoSurface : Control
         bool visible = _host is { IsVisible: true } && window?.WindowState != WindowState.Minimized &&
             Active && IsEffectivelyVisible && !_outside && Bounds.Width > 0 && Bounds.Height > 0;
         _map.IsVisible = visible && _hasCentre;
-        if (!visible || !_hasCentre || window?.IsActive == false || TileService.Instance.OfflineOnly)
+        if (!visible || !_hasCentre || (window?.IsActive == false && (!_monitor || window.WindowState != WindowState.FullScreen)) || (!Follow && TileService.Instance.OfflineOnly))
         {
             Stop();
             if (visible) SetStatus(!_hasCentre ? (_code.Length == 0 ? "Choose region" : "Centre unavailable") :
@@ -262,7 +267,7 @@ public sealed class CartoSurface : Control
         if (!_running)
         {
             _running = true;
-            CartoFeed.Subscribe(Changed);
+            StartSource();
             RefreshHistory();
             Schedule();
             _timer.Start();
@@ -275,7 +280,7 @@ public sealed class CartoSurface : Control
         if (!_running) return;
         _running = false;
         _timer.Stop();
-        CartoFeed.Unsubscribe(Changed);
+        StopSource();
         ClearTrails();
         _projected.Clear();
         _points.Clear();
@@ -291,7 +296,17 @@ public sealed class CartoSurface : Control
 
     private void UpdateStatus()
     {
+        if (Follow)
+        {
+            SetStatus(Paused ? "Paused" : ReplayHours != 0 ? "Replay" : "Radio RX");
+            return;
+        }
         var network = CartoFeed.Current;
+        if (ReplayHours != 0)
+        {
+            SetStatus("Replay");
+            return;
+        }
         if (!network.Ready || !network.Connected) ClearTrails();
         SetStatus(Paused ? "Paused" : network.Retrying ? "Retrying" :
             !network.Ready ? "Connecting" : network.Connected ? "Live" : "Feed offline");
@@ -300,24 +315,30 @@ public sealed class CartoSurface : Control
     private void Changed(CartoFeed.Hop[] hops)
     {
         if (!_running) return;
+        if (ReplayHours != 0)
+        {
+            if (_awaitingNetwork && World.Ready) Capture(_resume);
+            return;
+        }
         if (hops.Length == 0)
         {
             _dirty = true;
             UpdateStatus();
             return;
         }
-        bool play = _animate && CartoFeed.Current.Ready && CartoFeed.Current.Connected;
-        if (!play && Hours == 0) return;
+        bool play = _animate && World.Ready && World.Connected;
+        if (!play && Hours == 0 && _focus == null && !Follow) return;
         var area = new Rect(Bounds.Size);
         var start = Environment.TickCount64;
         int count = 0;
         foreach (var hop in hops)
         {
+            if (!Matches(hop.Link)) continue;
             var a = Project(hop.From);
             var b = Project(hop.To);
             if (!area.Contains(a) && !area.Contains(b)) continue;
             // Off-screen traffic does not dirty the retained history layer.
-            if (Hours != 0 && a != b) _dirty = true;
+            if (Hours != 0 || Follow || HasFilters) _dirty = true;
             if (!play) continue;
             _trails.Add(new(hop.From, hop.To, start + count * 910));
             if (++count == 12) break;
@@ -337,7 +358,12 @@ public sealed class CartoSurface : Control
 
     private void Schedule()
     {
-        var interval = TimeSpan.FromMilliseconds(_trails.Count == 0 ? 900 : Wallpaper ? 84 : 40);
+        // Small maps cover fewer pixels per hop. Sample their wall-clock trails
+        // less often without changing travel time, full-map playback or sounds.
+        var frame = Wallpaper ? 84 : _monitor || OperatingSystem.IsAndroid() ? 40 : 67;
+        var interval = TimeSpan.FromMilliseconds(_trails.Count == 0
+            ? Playing ? 140 : ReplayHours > 0 && _dirty ? 80 : 900
+            : frame);
         if (_timer.Interval != interval) _timer.Interval = interval;
     }
 
@@ -349,15 +375,32 @@ public sealed class CartoSurface : Control
             _nextCheck = now + 900;
             UpdateActivity();
             if (!_running) return;
+            if (Follow && AppHost.Core.RadioId != _radioId) _ = LoadRadioAsync();
+            // An idle full map only needs the toolbar when its readout changes.
+            if (_monitor && !Playing)
+            {
+                var summary = (Caption, Status, LinkCount);
+                if (_lastSummary != summary)
+                {
+                    _lastSummary = summary;
+                    MonitorChanged?.Invoke();
+                }
+            }
+            if (!Follow) World.TrimHistory();
         }
-        if ((_dirty && now - _refresh >= 900) || now - _refresh >= 30000) RefreshHistory();
-        if (_trails.Count == 0) return;
+        Advance(now);
+        if ((_dirty && now - _refresh >= (Playing ? 450 : ReplayHours > 0 ? 75 : 900)) ||
+            (Playing && ShowNight && now - _refresh >= 900) ||
+            (ReplayHours == 0 && now - _refresh >= 30000 &&
+                (Hours != 0 || Follow || HasFilters || ShowNight))) RefreshHistory();
+        if (_trails.Count == 0) { Schedule(); return; }
         for (int i = _trails.Count - 1; i >= 0; i--)
-            if (now - _trails[i].Start >= 1950) _trails.RemoveAt(i);
+            if (now - _trails[i].Start >= TrailLife) _trails.RemoveAt(i);
         _motion.InvalidateVisual();
         Schedule();
     }
 
+    private int TrailLife => (_monitor ? Persistence : Math.Clamp(AppHost.Core.Settings.Current.CartoTrailSeconds, 1, 8)) * 1000;
     private Point Project(Station point) => _map.ToScreen(point.Lat, point.Lon);
 
     private void RefreshHistory()
@@ -365,9 +408,11 @@ public sealed class CartoSurface : Control
         if (!_running) return;
         _dirty = false;
         _refresh = Environment.TickCount64;
-        var world = CartoFeed.Current;
-        world.TrimHistory();
-        long now = world.Now;
+        var world = World;
+        long now = Clock;
+        _lit.Clear();
+        _pairs.Clear();
+        _focusPoint = null;
         _points.Clear();
         _links.Clear();
         var (north, south, west, east) = _map.VisibleBounds();
@@ -378,20 +423,37 @@ public sealed class CartoSurface : Control
             if (!Inside(node)) continue;
             var point = Project(node);
             _projected[id] = point;
-            _points.Add((point, node.Observer));
+            if (id == _focus) _focusPoint = point;
+            if (!Follow && !HasFilters && ReplayHours == 0) _points.Add((point, node.Observer));
         }
-        int hours = Hours;
-        if (hours is 1 or 6 or 24)
+        bool replay = ReplayHours != 0;
+        int hours = replay ? ReplayHours : Hours;
+        bool lines = hours > 0 || _focus != null;
+        if (lines || Follow || HasFilters)
         {
-            foreach (var route in world.Links.Values)
+            void Include(CartoFeed.Link route)
             {
                 long age = now - route.Heard;
-                if (age > hours * 3600000L || !world.Nodes.TryGetValue(route.From, out var a) ||
-                    !world.Nodes.TryGetValue(route.To, out var b) || (!Inside(a) && !Inside(b))) continue;
+                if (age < 0 || age > (hours > 0 ? hours : 24) * 3600000L || !Matches(route) ||
+                    !world.Nodes.TryGetValue(route.From, out var a) || !world.Nodes.TryGetValue(route.To, out var b) ||
+                    (!Inside(a) && !Inside(b))) return;
+                if (Follow || HasFilters || replay)
+                {
+                    _lit.Add(route.From);
+                    _lit.Add(route.To);
+                }
+                if (!lines || route.From == route.To || ((Follow || replay) && !_pairs.Add((route.From, route.To)))) return;
                 if (!_projected.TryGetValue(route.From, out var from)) _projected[route.From] = from = Project(a);
                 if (!_projected.TryGetValue(route.To, out var to)) _projected[route.To] = to = Project(b);
-                _links.Add((from, to, age < 3600000 ? 0 : age < 21600000 ? 1 : 2));
+                _links.Add((from, to, _focus != null ? 0 : age < 3600000 ? 0 : age < 21600000 ? 1 : 2));
             }
+            if (replay)
+            {
+                for (int i = _cursor - 1; i >= 0; i--) Include(_recording[i]);
+            }
+            else foreach (var route in world.Links.Values) Include(route);
+            foreach (var id in _lit)
+                if (_projected.TryGetValue(id, out var p)) _points.Add((p, world.Nodes[id].Observer));
         }
         SetAndRaise(LinkCountProperty, ref _linkCount, _links.Count);
         _history.InvalidateVisual();
@@ -436,9 +498,11 @@ public sealed class CartoSurface : Control
         // Keep the native map's provider attribution readable.
         using var clip = context.PushClip(new Rect(0, 0, Bounds.Width, Math.Max(0, Bounds.Height - (Bounds.Width < 340 ? 29 : 16))));
         context.FillRectangle(Sky, new Rect(Bounds.Size));
+        if (ShowNight) DrawNight(context);
         var pens = LayerId is "Dark" or "Satellite" ? History : LightHistory;
         foreach (var (from, to, age) in _links)
-            context.DrawLine(pens[age], from, to);
+            context.DrawLine(_focus == null ? pens[age] : Pulse, from, to);
+        if (_focusPoint is { } focus) context.DrawEllipse(Glow, Pulse, focus, 9, 9);
         foreach (var (point, observer) in _points)
         {
             double r = observer ? 2.9 : 2.1;
@@ -460,7 +524,8 @@ public sealed class CartoSurface : Control
         long now = Environment.TickCount64;
         foreach (var (from, to, start) in _trails)
         {
-            var t = (now - start) / 1020d;
+            var elapsed = now - start;
+            var t = elapsed <= 1000 ? elapsed / 1000d : 1 + .91 * (elapsed - 1000) / Math.Max(1, TrailLife - 1000);
             if (t < 0 || t >= 1.91) continue;
             // Reproject active hops so trails stay attached to their stations during a drag.
             var a = Project(from);

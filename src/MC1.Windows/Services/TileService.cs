@@ -279,7 +279,8 @@ public sealed class TileService
     {
         var info = Layer(layer);
         var profile = info.Offline;
-        if (!profile.AllowsDownload) throw new InvalidOperationException(L.T("This map layer can't be downloaded for offline use."));
+        if (OfflineOnly || !profile.AllowsDownload || !OfflineMapPolicy.Summary(area, layer, maxZoom).PermitsDownload)
+            throw new InvalidOperationException(L.T("This area cannot be downloaded."));
         var jobs = OfflineMapPolicy.Tiles(area, OfflineMapPolicy.DownloadZooms(profile, maxZoom)).ToList();
         var total = jobs.Count;
         var done = 0;
@@ -327,6 +328,11 @@ public sealed class TileService
             return new DirectoryInfo(AppPaths.TileCache).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
         }
         catch { return 0; }
+    }
+
+    internal void RetryRestoredTiles()
+    {
+        lock (_lock) { _failed.Clear(); _cooldowns.Clear(); }
     }
 
     public void ClearCache()

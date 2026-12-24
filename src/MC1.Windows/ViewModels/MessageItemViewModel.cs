@@ -72,8 +72,8 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [ObservableProperty] private bool _showNewDivider;
     [ObservableProperty] private string _statusIcon = "";
     [ObservableProperty] private string _statusText = "";
-    [ObservableProperty] private bool _isFailed;
-    [ObservableProperty] private bool _isPending;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowDelivery))] private bool _isFailed;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowDelivery))] private bool _isPending;
     [ObservableProperty] private bool _isDelivered;
     [ObservableProperty] private string? _metaText;
     /// <summary>Your channel message was repeated this many times (chip with the "repeat" arrows, like iOS).</summary>
@@ -83,10 +83,13 @@ public sealed partial class MessageItemViewModel : ObservableObject
     /// <summary>How many times a received channel message was heard (chip with the ear, like iOS).</summary>
     [ObservableProperty] private int _heardCount;
     [ObservableProperty] private bool _isHighlighted;
-    [ObservableProperty] private bool _noRepeat;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReceiverLabel)), NotifyPropertyChangedFor(nameof(ShowReceptionBadge))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowDelivery))] private bool _noRepeat;
+    public bool ShowDelivery => IsOutgoing && (IsFailed || IsPending || NoRepeat || Conversation.AdvancedMode);
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReceiverLabel)), NotifyPropertyChangedFor(nameof(ShowReceptionBadge)),
+     NotifyPropertyChangedFor(nameof(ReceptionContent))]
     private ReceptionBadge _receptionBadge = ReceptionBadge.Checking;
     public bool ShowReceptionBadge => Conversation.IsBeaconChannel && ReceiverLabel != null;
+    public MessageItemViewModel? ReceptionContent => ShowReceptionBadge ? this : null;
     public string? ReceiverLabel => ReceptionBadge.Matched || ReceptionBadge.LocalOnly ? ReceptionBadge.Label : null;
 
     internal void SetMissingReception(bool logging)
@@ -109,6 +112,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     private ObservableCollection<ReactionChip>? _reactions;
     public ObservableCollection<ReactionChip> Reactions => _reactions ??= new();
     public bool HasReactions => _reactions is { Count: > 0 };
+    public ObservableCollection<ReactionChip>? VisibleReactions => HasReactions ? _reactions : null;
     public bool HasDayHeader => DayHeader is not null;
     public bool CanResend => IsOutgoing && (IsFailed || Record is { Status: (int)MessageStatus.Sent });
     public bool IsChannelIncoming => Record?.ChannelIndex is not null && !IsOutgoing;
@@ -130,6 +134,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     {
         _expanded = null;
         NotifyDetails();
+        if (IsOutgoing) OnPropertyChanged(nameof(ShowDelivery));
     }
 
     private void NotifyDetails()
@@ -269,6 +274,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
             if (HasReactions) Reactions.Clear();
             foreach (var (emoji, count) in ReactionParser.ParseSummary(m.ReactionSummary)) Reactions.Add(new ReactionChip(emoji, count));
             OnPropertyChanged(nameof(HasReactions));
+            OnPropertyChanged(nameof(VisibleReactions));
         }
         if (wasResendable != CanResend) OnPropertyChanged(nameof(CanResend));
     }

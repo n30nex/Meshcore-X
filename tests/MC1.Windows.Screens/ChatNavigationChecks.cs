@@ -100,7 +100,14 @@ internal static class ChatNavigationChecks
         for (int i = 0; i < 4; i++)
         {
             var slot = i % 2 == 0 ? 2 : 0;
+            var previous = Named<ItemsControl>("MessageList").GetRealizedContainers().OfType<Border>()
+                .Select(b => b.Child!).ToArray();
             switches.Add(Measure("Switch channel", () => Select(slot), slot));
+            if (previous.Any(b => b.DataContext is MessageItemViewModel item && item.Conversation != main.Chats.Active))
+                throw new InvalidOperationException("A recycled message template retained the previous channel");
+            if (Named<ItemsControl>("MessageList").GetRealizedContainers().OfType<Border>()
+                .Any(b => b.Child?.DataContext != b.DataContext))
+                throw new InvalidOperationException("A message template is bound to the wrong row");
             main.Navigate(Page.Home);
             Paint(window);
             returns.Add(Measure("Return to Chats", () => main.Navigate(Page.Chats), slot));
@@ -115,6 +122,9 @@ internal static class ChatNavigationChecks
         SummaryChecks.Run(window, Check);
         var formatted = main.Chats.Active!.Messages.Count(m => m.HasParsedBody);
         Check(formatted is > 0 and < 60, $"Opening a 200-message channel formatted {formatted} rows");
+        Check(!Named<ItemsControl>("MessageList").GetVisualDescendants().OfType<Button>()
+            .Any(b => b.Classes.Contains("reception")),
+            "Rows without any RX data do not instantiate reception buttons");
         Check(reused && maxRows is > 0 and < 40, "Navigation reuses one viewport and bounds the number of realized rows");
         // Exercise actual context requests without invoking any message command.
         foreach (var slot in new[] { 0, 2 })
@@ -267,12 +277,16 @@ internal static class ChatNavigationChecks
         main.Chats.ReadingPositions.Clear();
         core.Db.ClearChannelUnread("demo", 0);
         core.Settings.SetLastConversation("demo|ch:0");
-        main.AutoConnectOnLaunch().GetAwaiter().GetResult();
         window.DataContext = main;
         Paint(window);
         for (int i = 0; i < 30 && main.ChatsPage == null; i++) pump(50);
+        // A connection can restore a conversation after the idle list pass.
+        main.AutoConnectOnLaunch().GetAwaiter().GetResult();
         Paint(window);
         var restoredList = window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "MessageList");
+        Check(main.CurrentPage == main.Home && !restoredList.IsEffectivelyVisible &&
+              !core.Messages.IsConversationOpen("ch:0") && restoredList.GetRealizedContainers().Count() is > 1 and < 30,
+            "A late Public selection warms one viewport without opening the channel");
         var preparedRows = new List<int>();
         restoredList.ContainerPrepared += (_, e) => preparedRows.Add(e.Index);
         main.Navigate(Page.Chats);

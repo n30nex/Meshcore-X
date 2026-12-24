@@ -155,9 +155,9 @@ public partial class ConversationView : UserControl
         MessageList.Margin = new Thickness(7, 0);
         Composer.Padding = new Thickness(9, 3, 5, 3);
         PlusButton.Margin = new Thickness(0, 0, 4, 3);
-        JumpButton.Height = SendButton.Height = SendButton.Width = PlusButton.Height = PlusButton.Width = 48;
+        QuickButton.Width = QuickButton.Height = JumpButton.Height = SendButton.Height = SendButton.Width = PlusButton.Height = PlusButton.Width = 48;
         CloseReception.MinWidth = CloseReception.MinHeight = Composer.MinHeight = 48;
-        JumpButton.CornerRadius = SendButton.CornerRadius = PlusButton.CornerRadius =
+        QuickButton.CornerRadius = JumpButton.CornerRadius = SendButton.CornerRadius = PlusButton.CornerRadius =
             CloseReception.CornerRadius = new CornerRadius(24);
         PlusMenu.MaxWidth = ContactPanel.MaxWidth = EmojiPanel.MaxWidth = 256;
 
@@ -265,6 +265,7 @@ public partial class ConversationView : UserControl
             _vm.PropertyChanged -= OnVmPropertyChanged;
         }
         ResetTouch();
+        if (QuickButton.Flyout is { IsOpen: true } quick) quick.Hide();
         _vm = DataContext as ConversationViewModel;
         _newMessages = 0;
         _anchor = null;
@@ -810,10 +811,59 @@ public partial class ConversationView : UserControl
         ContactPanel.IsVisible = false;
         PlusStatus.IsVisible = false;
         ShareMyInfoOption.IsEnabled = MyShareToken() is not null;
+        RememberCaret();
+    }
+
+    private void RememberCaret()
+    {
         var len = Composer.Text?.Length ?? 0;
         _selStart = Math.Clamp(Composer.SelectionStart, 0, len);
         _selEnd = Math.Clamp(Composer.SelectionEnd, 0, len);
         if (_selStart == _selEnd) _selStart = _selEnd = Math.Clamp(Composer.CaretIndex, 0, len);
+    }
+
+    // Build on demand, keeping quick replies out of the normal channel-switch path.
+    // A tap only edits the draft. The usual Send button still checks the wire length.
+    private void QuickFlyout_OnOpening(object? sender, EventArgs e)
+    {
+        QuickMenu.Children.Clear();
+        if (_vm is not { CanPost: true } target || AppHost.Core.RadioId is not { } radio || AppHost.Core.Messages.ScreenLocked) return;
+        RememberCaret();
+        bool Valid() => _vm == target && target.CanPost && radio == AppHost.Core.RadioId && !AppHost.Core.Messages.ScreenLocked;
+        Button InsertButton(string text, bool emoji)
+        {
+            var button = new Button
+            {
+                Content = new TextBlock { Text = text, FontSize = emoji ? 20 : 14, TextTrimming = TextTrimming.CharacterEllipsis },
+                MinHeight = 48, Padding = new Thickness(emoji ? 0 : 10, 4),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = emoji ? Avalonia.Layout.HorizontalAlignment.Center : Avalonia.Layout.HorizontalAlignment.Left
+            };
+            button.Classes.Add(emoji ? "icon" : "row");
+            button.Click += (_, _) =>
+            {
+                QuickButton.Flyout?.Hide();
+                if (Valid()) InsertAtCaret(text, spaced: !emoji);
+            };
+            return button;
+        }
+        var emojis = new Avalonia.Controls.Primitives.UniformGrid { Columns = 5 };
+        foreach (var emoji in target.QuickEmoji.Concat(new[] { "👍", "👋", "✅", "🙂", "❤️" }).Distinct().Take(5))
+            emojis.Children.Add(InsertButton(emoji, true));
+        QuickMenu.Children.Add(emojis);
+        var lines = AppHost.Core.Db.GetQuickReplies(radio);
+        foreach (var line in lines) QuickMenu.Children.Add(InsertButton(line, false));
+        var edit = new Button
+        {
+            Content = "Edit quick replies", MinHeight = 48, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center
+        };
+        edit.Click += async (_, _) =>
+        {
+            QuickButton.Flyout?.Hide();
+            if (Valid()) await AppHost.Dialogs.ShowDialog(new QuickRepliesViewModel(radio, lines), "Quick replies", 440, 410);
+        };
+        QuickMenu.Children.Add(edit);
     }
 
     private void ShowEmojiPicker_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

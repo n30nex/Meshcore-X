@@ -11,10 +11,11 @@ internal interface IBluetoothPairingRepair
 /// <summary>Only interactive Connect and Reconnect may offer to renew a failed pairing.</summary>
 internal static class BluetoothRepair
 {
-    internal static async Task<bool> ConnectAsync(ConnectionTarget target, CancellationToken ct = default)
+    internal static async Task<bool> ConnectAsync(ConnectionTarget target, CancellationToken ct = default,
+        string? expectedRadio = null)
     {
         var core = AppHost.Core;
-        Task Connect() => core.ConnectAsync(target, ct);
+        Task Connect() => expectedRadio == null ? core.ConnectAsync(target, ct) : core.ConnectProfileAsync(expectedRadio, target, ct);
         if (target.Kind != ConnectionKind.Bluetooth || AppHost.Bluetooth is not IBluetoothPairingRepair windows ||
             AppHost.Dialogs is not DialogService dialogs)
         {

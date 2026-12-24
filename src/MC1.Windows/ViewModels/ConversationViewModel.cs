@@ -66,7 +66,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
             vm._followingLatest = saved.Id is null;
             vm._limit = Math.Clamp(saved.Depth + unread + 10, PageSize, MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth);
         }
-        vm.LoadMessages(unread);
+        vm.LoadMessages(unread, initial: true);
         vm.LoadDraft();
         return vm;
     }
@@ -77,7 +77,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public ChannelRecord? Channel { get; private set; }
     public RemoteSessionRecord? Room { get; private set; }
 
-    public ObservableCollection<MessageItemViewModel> Messages { get; } = new();
+    public ObservableCollection<MessageItemViewModel> Messages { get; private set; } = new();
     public ObservableCollection<string> MentionSuggestions { get; } = new();
     public ObservableCollection<string> QuickEmoji { get; } = new();
 
@@ -152,17 +152,10 @@ public sealed partial class ConversationViewModel : ViewModelBase
             // The global search scans the last 5,000 rows. Only instantiate bubbles up to
             // the match, with a few earlier messages for context, on an explicit jump.
             const int limit = MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth;
-            IEnumerable<string> ids = Kind switch
+            var depth = Core.Db.ChatMessageDepth(_radioId, Key, id);
+            if (depth > 0)
             {
-                ConversationKind.Channel => Core.Db.GetChannelMessages(Channel!.RadioId, Channel.Idx, limit, includePreviewImages: false).Select(m => m.Id),
-                ConversationKind.Direct => Core.Db.GetDirectMessages(Contact!.Id, limit, includePreviewImages: false).Select(m => m.Id),
-                _ => Core.Db.GetRoomMessages(Room!.Id, limit).Select(m => m.Id)
-            };
-            var recent = ids.ToList();
-            var index = recent.IndexOf(id);
-            if (index >= 0)
-            {
-                _limit = Math.Max(_limit, Math.Min(limit, recent.Count - index + 10));
+                _limit = Math.Max(_limit, Math.Min(limit, depth + 10));
                 LoadHistoryPage();
             }
         }
@@ -436,7 +429,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     public void LoadMessages() => LoadMessages(null);
 
-    private void LoadMessages(int? knownUnread, bool sentHere = false)
+    private void LoadMessages(int? knownUnread, bool sentHere = false, bool initial = false)
     {
         if (_retired || (Channel is { } activeChannel && activeChannel.RadioId != Core.RadioId)) return;
         var unread = knownUnread ?? Core.Messages.UnreadCount(Key);
@@ -445,7 +438,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         // The same rows arrive on every receipt, reaction and message. Reuse their
         // bubbles so we don't tokenize text or start image/URL loads a second time.
         var shown = Messages.ToDictionary(m => m.Id);
-        var items = new List<MessageItemViewModel>(Messages.Count);
+        var items = new List<MessageItemViewModel>(Math.Max(_limit, Messages.Count));
         void AddMessages(IReadOnlyList<MessageRecord> records)
         {
             CanLoadOlder = records.Count >= _limit;
@@ -468,7 +461,10 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 break;
         }
         // Group the final window, including any earlier bubbles retained across a page boundary.
-        var appended = Merge(items);
+        // Before the first bind we can construct the full collection with a
+        // single copy. Later merges preserve existing bindings and scroll anchors.
+        if (initial) Messages = new(items);
+        var appended = !initial && Merge(items);
         DateTime? lastDay = null;
         string? lastSender = null;
         DateTimeOffset lastTime = DateTimeOffset.MinValue;
@@ -698,7 +694,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
             switch (Kind)
             {
                 case ConversationKind.Direct: Core.Messages.QueueDirectMessage(Contact!, text, ReplyingTo?.Id); break;
-                case ConversationKind.Channel: Core.Messages.QueueChannelMessage(Channel!.Idx, text, Channel.Id); break;
+                case ConversationKind.Channel: Core.Messages.QueueChannelMessage(Channel!.Idx, text, Channel.Id, ReplyingTo?.Id); break;
                 case ConversationKind.Room: Core.Rooms.Post(Room!, text); break;
             }
             Draft = "";
