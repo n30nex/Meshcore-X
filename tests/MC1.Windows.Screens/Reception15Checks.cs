@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
 using MC1.Windows.Controls;
+using MC1.Windows.Views;
 using MC1.Windows.ViewModels;
 
 internal static class Reception15Checks
@@ -74,6 +75,23 @@ internal static class Reception15Checks
         if (Viewer(refresh) != viewer || firstButton.DataContext != refresh.DisplayRows[0] ||
             viewer.GetVisualDescendants().OfType<Button>().Any(b => b.DataContext is ReceptionRow r && !refresh.DisplayRows.Contains(r)))
             throw new InvalidOperationException("Panel must reuse controls and release rows from the previous report");
+        // Exercise the real overlay and its Back button, with a scrolled,
+        // filtered view. Merely testing RestoreState misses the close/reopen path.
+        var replayButton = viewer.GetVisualDescendants().OfType<Button>().Single(b =>
+            Avalonia.Automation.AutomationProperties.GetName(b) == "Replay");
+        replayButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        pump(80);
+        var player = window.GetVisualDescendants().OfType<PropagationView>().Single();
+        if (AppHost.Core.Messages.IsConversationOpen(chat.Key))
+            throw new InvalidOperationException("Messages behind replay must not be marked read");
+        player.FindControl<Button>("Return")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        pump(120);
+        if (chat.Reception != refresh || refresh.FocusedPath?.Key != shared.Key ||
+            !refresh.TimelineExpanded || refresh.Selected != refresh.DisplayRows[^1] ||
+            !refresh.RadioDetails || Math.Abs(Viewer(refresh).Offset.Y - offset) > 1 ||
+            !AppHost.Core.Messages.IsConversationOpen(chat.Key))
+            throw new InvalidOperationException("Back from replay lost the focused path, arrival, scroll or active chat");
+        Console.WriteLine("PASS Returning from replay preserves the path, selected arrival and scroll, and resumes reading");
         IEnumerable<ContentControl> Readings() => viewer.GetVisualDescendants().OfType<ContentControl>()
             .Where(c => c.Classes.Contains("readings"));
         if (!Readings().Where(c => c.IsEffectivelyVisible).Select(c => c.Content).SequenceEqual(refresh.DisplayRows))

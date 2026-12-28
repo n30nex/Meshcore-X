@@ -184,7 +184,7 @@
                             Foreground="{DynamicResource App.Local}" IsVisible="{Binding HeardLocally}"/>
                   <PathIcon Grid.RowSpan="2" Data="{StaticResource Icon.XcanPaths}" Width="17" Height="17"
                             Foreground="{DynamicResource App.Beacon}" IsVisible="{Binding !HeardLocally}"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="13" FontWeight="SemiBold"
+                  <TextBlock Grid.Column="1" Text="{Binding CardLabel}" FontSize="13" FontWeight="SemiBold"
                              TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
                   <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Receivers}" FontSize="12"
                              Foreground="{DynamicResource App.TextSecondary}" TextTrimming="CharacterEllipsis"/>

@@ -52,7 +52,7 @@ public partial class ShellView
         shell._dismissCarto = Dismiss;
         state.CloseRequested += Dismiss;
         state.PropertyChanged += VisibilityChanged;
-        if (main.IsChatsShown) main.Chats.SetVisible(false);
+        if (main.IsChatsShown) main.Chats.SetVisible(false, forReplay: true);
         state.Expanded = true;
         shell.CartoHost.Content = view;
         shell.CartoHost.ApplyTemplate();

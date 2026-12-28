@@ -126,6 +126,7 @@ internal static class WorkspaceChecks
         HistoryChecks.Run();
         MapThemeChecks.Run(main.Map, Check);
         Reception15Checks.Run();
+        RouteLabelChecks.Run();
         Check(main.CurrentPage == main.Home, "Home startup");
         Until(() => main.Home.Received == "4", "Home reflects offline radio");
         Check(main.Home.ShowMap && main.Home.Stations.Count > 0, "Local activity preview includes heard stations");

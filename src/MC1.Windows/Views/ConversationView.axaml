@@ -252,7 +252,21 @@
       <Setter Property="MaxWidth" Value="202"/>
       <Setter Property="MaxHeight" Value="128"/>
     </Style>
-    <!-- Hover buttons shift the text under a fingertip. All actions are in the message menu. -->
+    <!-- Keep the badge and wrapped text stationary as hover actions appear.
+         The desktop slot faces the centre of the thread. Mobile uses the menu. -->
+    <Style Selector="Border.actionSlot">
+      <Setter Property="Grid.Column" Value="2"/>
+      <Setter Property="Width" Value="86"/>
+    </Style>
+    <Style Selector="Border.actionSlot.sent">
+      <Setter Property="Grid.Column" Value="0"/>
+    </Style>
+    <Style Selector="views|MobileShell Border.actionSlot">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ContentControl.hoverActions Button.icon">
+      <Setter Property="Width" Value="26"/>
+    </Style>
     <Style Selector="ContentControl.hoverActions">
       <Setter Property="IsVisible" Value="False"/>
     </Style>
@@ -596,10 +610,10 @@
                   <!-- "New Messages" line above the first message not yet seen -->
                   <ContentControl Content="{Binding}" IsVisible="{Binding ShowNewDivider}" HorizontalContentAlignment="Stretch"
                                   ContentTemplate="{StaticResource UnreadDivider}" />
-                  <Grid x:Name="Row" Background="Transparent" ColumnDefinitions="*,Auto" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}"
+                  <Grid x:Name="Row" Background="Transparent" ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}"
                         ContextRequested="MessageRow_OnContextRequested" DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
 
-                    <Grid Classes="messageBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto"
+                    <Grid Grid.Column="1" Classes="messageBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto"
                           Tapped="MessageBody_OnTapped" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                       <TextBlock Classes="sender" Text="{Binding SenderDisplay}" FontWeight="SemiBold" HorizontalAlignment="Left"
                                  IsVisible="{Binding ShowSender}" ToolTip.Tip="{Binding SenderDisplay}">
@@ -730,9 +744,10 @@
                                         ContentTemplate="{StaticResource DeliveryActions}" />
                       </Border>
                     </Grid>
-                    <!-- Hover actions -->
-                    <ContentControl Content="{Binding}" Grid.Column="1" VerticalAlignment="Center" Classes="hoverActions" Classes.hovered="{Binding #Row.IsPointerOver}"
-                                    ContentTemplate="{StaticResource MessageActions}" />
+                    <Border Classes="actionSlot" Classes.sent="{Binding IsOutgoing}">
+                      <ContentControl Content="{Binding}" VerticalAlignment="Center" Classes="hoverActions" Classes.hovered="{Binding #Row.IsPointerOver}"
+                                      ContentTemplate="{StaticResource MessageActions}" />
+                    </Border>
                   </Grid>
                 </StackPanel>
               </DataTemplate>

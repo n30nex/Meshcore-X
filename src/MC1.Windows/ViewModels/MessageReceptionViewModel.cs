@@ -90,8 +90,11 @@ public sealed record ReceptionPath(string Key, string Label, IReadOnlyList<Recep
     public int Stations { get; } = Arrivals.Select(r => r.ObserverId).Distinct(StringComparer.OrdinalIgnoreCase).Count();
     public bool HeardLocally { get; } = Arrivals.Any(r => r.Local);
     public string Receivers { get; } = Describe(Arrivals);
-    public string Summary => $"{Label} · {Receivers}";
-    public string Details => $"{Label} · {Stations} {(Stations == 1 ? "receiver" : "receivers")}";
+    private string _prefix = "";
+    private string _compact = Label;
+    public string CardLabel => _prefix + _compact;
+    public string Summary => $"{_prefix}{Label} · {Receivers}";
+    public string Details => $"{_prefix}{Label} · {Stations} {(Stations == 1 ? "receiver" : "receivers")}";
 
     private static string Describe(IReadOnlyList<ReceptionRow> arrivals)
     {
@@ -109,11 +112,65 @@ public sealed record ReceptionPath(string Key, string Label, IReadOnlyList<Recep
     {
         static string Signature(ReceptionRow row) =>
             string.Join("/", row.Hops.Select(h => h.VerifiedKey ?? "?" + h.Point.Hash?.ToUpperInvariant()));
-        return rows.GroupBy(Signature, StringComparer.Ordinal)
+        var paths = rows.GroupBy(Signature, StringComparer.Ordinal)
             .Select(g => new ReceptionPath(g.Key, g.First().Route, g.ToArray()))
             .OrderByDescending(g => g.HeardLocally).ThenByDescending(g => g.Stations)
             .ThenBy(g => g.Arrivals[0].At).ThenBy(g => g.Arrivals[0].Hops.Count)
             .ThenBy(g => g.Key, StringComparer.Ordinal).ToArray();
+        NameCards(paths);
+        return paths;
+    }
+
+    // A shared prefix can fill both lines of a card. Lead with the hop count
+    // and the most distinctive relay. Full labels remain on the tooltip, the
+    // accessible name and the opened path. Display names never group arrivals.
+    private static void NameCards(ReceptionPath[] paths)
+    {
+        const int compactAfter = 30;
+        const int visiblePrefix = 24;
+        foreach (var peers in paths.Where(p => p.Label.Length > compactAfter && p.Arrivals[0].Hops.Count > 1)
+                     .GroupBy(p => (Count: p.Arrivals[0].Hops.Count, Last: p.Arrivals[0].Hops[^1].Name)))
+        {
+            int count = peers.Key.Count;
+            if (peers.Count() == 1)
+            {
+                peers.First()._compact = $"{count} hops · … → {peers.Key.Last}";
+                continue;
+            }
+            var uses = new Dictionary<(int Index, string Name), int>();
+            foreach (var path in peers)
+                for (int i = 0; i < count - 1; i++)
+                {
+                    var key = (i, path.Arrivals[0].Hops[i].Name);
+                    uses[key] = uses.GetValueOrDefault(key) + 1;
+                }
+            foreach (var path in peers)
+            {
+                var hops = path.Arrivals[0].Hops;
+                // Prefer the final relay on ties, but show the branch when paths rejoin.
+                int branch = count - 1;
+                int best = peers.Count();
+                for (int i = branch - 1; i >= 0 && best > 1; i--)
+                {
+                    int frequency = uses[(i, hops[i].Name)];
+                    if (frequency >= best) continue;
+                    best = frequency;
+                    branch = i;
+                }
+                var start = branch == 0 ? "" : "… → ";
+                var end = branch == count - 1 ? "" :
+                    (branch == count - 2 ? " → " : " → … → ") + hops[^1].Name;
+                path._compact = $"{count} hops · {start}{hops[branch].Name}{end}";
+            }
+        }
+
+        // Distinct relay identities can share the same display name, or even
+        // the same first two lines. Put the discriminator before any clipping.
+        foreach (var collision in Enumerable.Range(0, paths.Length).GroupBy(i =>
+                     paths[i]._compact[..Math.Min(visiblePrefix, paths[i]._compact.Length)],
+                     StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            foreach (int i in collision)
+                paths[i]._prefix = $"Path {i + 1} · ";
     }
 }
 
