@@ -136,34 +136,52 @@ internal sealed class BluetoothNotificationLink
     }
 }
 
+internal enum BluetoothLinkWait { Full, First, AfterUnreachable }
+
 /// <summary>Wait for a steady Windows link before trusting saved service handles.</summary>
 internal static class BluetoothLinkCheck
 {
-    internal static async Task<(bool Stable, int Drops)> WaitAsync(Func<bool> connected, CancellationToken ct,
-        Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int>? observedDrops = null)
+    internal static async Task<(bool Stable, int Drops, bool Idle)> WaitAsync(
+        Func<(bool Device, bool Session)> sample, CancellationToken ct,
+        Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int>? observedDrops = null,
+        BluetoothLinkWait mode = BluetoothLinkWait.Full)
     {
+        // Maintenance is asynchronous. If neither side has moved, use a live service
+        // lookup to initiate the connection instead of spending six seconds idle.
+        // Once either side responds, allow time for authentication to settle.
+        var (idleLimit, maxSamples) = mode switch
+        {
+            BluetoothLinkWait.First => (20, 60),
+            BluetoothLinkWait.AfterUnreachable => (5, 20),
+            BluetoothLinkWait.Full => (0, 60),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
         delay ??= Task.Delay;
         ct.ThrowIfCancellationRequested();
         var lastDrop = observedDrops?.Invoke() ?? 0;
+        var sawActivity = lastDrop != 0;
         var active = 0;
         var drops = 0;
-        for (var i = 0; i < 60; i++)
+        for (var i = 1; i <= maxSamples; i++)
         {
             await delay(TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            var online = connected();
+            var (device, session) = sample();
+            var currentDrop = observedDrops?.Invoke() ?? 0;
+            sawActivity |= device || session || currentDrop != lastDrop;
+            if (!sawActivity && i == idleLimit) return (false, drops, true);
+
             // A disconnect and reconnect can both take place between polls.
             // Count an interrupted window once even when both sources saw it.
-            var currentDrop = observedDrops?.Invoke() ?? 0;
-            if (!online || currentDrop != lastDrop)
+            if (!device || !session || currentDrop != lastDrop)
             {
                 if (active > 0) drops++;
                 active = 0;
                 lastDrop = currentDrop;
             }
-            if (online && ++active == 10) return (true, drops);
+            if (device && session && ++active == 10) return (true, drops, false);
         }
-        return (false, drops);
+        return (false, drops, false);
     }
 }
 

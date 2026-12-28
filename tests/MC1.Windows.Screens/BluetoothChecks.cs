@@ -6,7 +6,6 @@ internal static class BluetoothChecks
 {
     public static void Run(Action<bool, string> check)
     {
-        static Task NoWait(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
         var pairedPlans = Enumerable.Range(1, 3).Select(a => BluetoothConnectRetry.Plan(a, paired: true)).ToArray();
         check(pairedPlans[0] == (BluetoothDiscovery.CachedFirst, true),
             "A saved radio starts by establishing a steady session before using the saved UART");
@@ -20,34 +19,7 @@ internal static class BluetoothChecks
             "Only a stable first attempt with a saved pairing can reuse the cached service first");
         check(Enumerable.Range(1, 3).All(a => BluetoothConnectRetry.Plan(a, paired: false) == (BluetoothDiscovery.UncachedFirst, true)),
             "An unpaired radio keeps its session-first pairing and discovery path");
-        var ticks = 0;
-        var stable = BluetoothLinkCheck.WaitAsync(() => ++ticks != 6, default, NoWait).GetAwaiter().GetResult();
-        check(stable == (true, 1) && ticks == 16, "Bluetooth waits for a continuous link after a short drop");
-        ticks = 0;
-        var transient = BluetoothLinkCheck.WaitAsync(() => { ticks++; return true; }, default, NoWait,
-            observedDrops: () => ticks >= 6 ? 1 : 0).GetAwaiter().GetResult();
-        check(transient == (true, 1) && ticks == 15, "A brief disconnect between samples restarts the stability check");
-        ticks = 0;
-        var overlap = BluetoothLinkCheck.WaitAsync(() => ++ticks != 6, default, NoWait,
-            observedDrops: () => ticks >= 6 ? 1 : 0).GetAwaiter().GetResult();
-        check(overlap == (true, 1) && ticks == 16, "Polling and a disconnect event count a single interruption once");
-        ticks = 0;
-        using (var stop = new CancellationTokenSource())
-        {
-            bool stopped = false;
-            try
-            {
-                BluetoothLinkCheck.WaitAsync(() => ++ticks > 0, stop.Token,
-                    (_, _) => { stop.Cancel(); return Task.CompletedTask; }).GetAwaiter().GetResult();
-            }
-            catch (OperationCanceledException e) when (e.CancellationToken == stop.Token) { stopped = true; }
-            check(stopped && ticks == 0, "Cancellation during setup prevents another device status read");
-        }
-        ticks = 0;
-        var flaky = BluetoothLinkCheck.WaitAsync(() => ++ticks % 2 == 1, default, NoWait).GetAwaiter().GetResult();
-        check(flaky == (false, 30) && ticks == 60, "Bluetooth recognises repeated link drops within the setup limit");
-        var offline = BluetoothLinkCheck.WaitAsync(() => false, default, NoWait).GetAwaiter().GetResult();
-        check(offline == (false, 0), "Bluetooth distinguishes an offline radio from a dropped paired link");
+        CheckLinkTiming(check);
 
         var connected = Simulate([]);
         check(connected.Error is null && connected.Trace == "open" && connected.Delays.Count == 0,
@@ -89,6 +61,61 @@ internal static class BluetoothChecks
         CheckActiveStatusAsync(check).GetAwaiter().GetResult();
         CheckBlankErrors(check);
         CheckRepair(check);
+    }
+
+    private static void CheckLinkTiming(Action<bool, string> check)
+    {
+        static (bool Stable, int Drops, bool Idle, int Ticks) Probe(BluetoothLinkWait mode,
+            Func<int, (bool Device, bool Session)> sample, Func<int, int>? drops = null)
+        {
+            var tick = 0;
+            var result = BluetoothLinkCheck.WaitAsync(() => sample(++tick), default, (_, _) => Task.CompletedTask,
+                drops is null ? null : () => drops(tick), mode).GetAwaiter().GetResult();
+            return (result.Stable, result.Drops, result.Idle, tick);
+        }
+
+        static (bool, bool) Silent(int _) => (false, false);
+        static (bool, bool) BriefDrop(int tick) => (tick != 6, tick != 6);
+        static int DroppedAtSix(int tick) => tick >= 6 ? 1 : 0;
+        check(Probe(BluetoothLinkWait.Full, BriefDrop) == (true, 1, false, 16),
+            "Bluetooth waits for a continuous link after a short drop");
+        check(Probe(BluetoothLinkWait.Full, _ => (true, true), DroppedAtSix) == (true, 1, false, 15),
+            "A brief disconnect between samples restarts the stability check");
+        check(Probe(BluetoothLinkWait.Full, BriefDrop, DroppedAtSix) == (true, 1, false, 16),
+            "Polling and a disconnect event count a single interruption once");
+        check(Probe(BluetoothLinkWait.Full, t => (true, t % 2 == 1)) == (false, 30, false, 60),
+            "Bluetooth recognises repeated link drops within the setup limit");
+        check(Probe(BluetoothLinkWait.Full, Silent) == (false, 0, false, 60),
+            "The final attempt gives an offline radio the full wait without inferring a drop");
+
+        check(Probe(BluetoothLinkWait.First, Silent) == (false, 0, true, 20),
+            "A silent first attempt switches to live discovery after twenty samples");
+        check(Probe(BluetoothLinkWait.First, t => (t >= 20, t >= 20)) == (true, 0, false, 29),
+            "A link arriving on the idle boundary still gets ten steady samples");
+        check(Probe(BluetoothLinkWait.First, t => (t == 2, false)) == (false, 0, false, 60) &&
+            Probe(BluetoothLinkWait.First, t => (false, t == 2)) == (false, 0, false, 60),
+            "Even brief activity on either side prevents the idle cutoff");
+        check(Probe(BluetoothLinkWait.First, Silent, _ => 1) == (false, 0, false, 60) &&
+            Probe(BluetoothLinkWait.First, Silent, DroppedAtSix) == (false, 0, false, 60),
+            "A disconnect before or between polls counts as activity even without an online sample");
+
+        check(Probe(BluetoothLinkWait.AfterUnreachable, Silent) == (false, 0, true, 5),
+            "An unreachable radio with no activity exits after five samples");
+        check(Probe(BluetoothLinkWait.AfterUnreachable, t => (t >= 5, t >= 11)) == (true, 0, false, 20),
+            "A device waking on the fifth sample can finish connecting on the last sample");
+        check(Probe(BluetoothLinkWait.AfterUnreachable, Silent, t => t >= 2 ? 1 : 0) == (false, 0, false, 20),
+            "A callback during recovery prevents an idle cutoff without extending the retry limit");
+
+        using var stop = new CancellationTokenSource();
+        var reads = 0;
+        var stopped = false;
+        try
+        {
+            BluetoothLinkCheck.WaitAsync(() => (++reads > 0, true), stop.Token,
+                (_, _) => { stop.Cancel(); return Task.CompletedTask; }, mode: BluetoothLinkWait.First).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException e) when (e.CancellationToken == stop.Token) { stopped = true; }
+        check(stopped && reads == 0, "Cancellation during setup prevents another device status read");
     }
 
     private static void CheckSubscriptionLifetime(Action<bool, string> check)
