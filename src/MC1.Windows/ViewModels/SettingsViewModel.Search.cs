@@ -53,7 +53,7 @@ public sealed partial class SettingsViewModel
         Add("general", "UseTwentyFourHourTime", "24-hour clock", "time format 12 24 am pm");
         Add("general", "UseMetricUnits", "Metric units", "distance miles kilometres temperature telemetry");
         Add("general", "StartOnHome", "Open Home on startup", "start dashboard chats launch");
-        if (CanAutoStart) Add("general", "StartWithWindows", "Start MeshCore when Windows starts", "startup sign in");
+        if (CanAutoStart) Add("general", "StartWithWindows", "Start with Windows", "startup sign in");
         if (CanAutoStart) Add("general", "StartMinimized", "Start in the notification area", "startup minimized tray");
         Add("general", "ConnectOnLaunch", "Connect to the last radio on start", "startup auto connect launch");
         Add("general", "StartupAnimation", "Start-up animation", "startup splash");

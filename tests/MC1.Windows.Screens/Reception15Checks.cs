@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
 using MC1.Windows.Controls;
+using MC1.Windows.Views;
 using MC1.Windows.ViewModels;
 
 internal static class Reception15Checks
@@ -17,10 +18,39 @@ internal static class Reception15Checks
             .Single(s => s.Name == "DetailsScroll" && s.DataContext == vm);
 
         var first = packet.Receptions.Min(r => r.ReceivedAt);
+        var offline = new BeaconService("", http);
+        var empty = new MessageReceptionViewModel(message, packet with { Receptions = [] }, null, offline);
+        if (empty.HasRoutes || empty.VisibleRoutes().Count != 0 || empty.ReceptionSummary != "No receptions")
+            throw new InvalidOperationException("A missing capture must leave a usable empty panel");
+        var copies = Enumerable.Range(1, 5).Select(i =>
+            new BeaconChatReception(first.AddSeconds(i), [i.ToString("X2")], null, null)).ToArray();
+        var busy = new MessageReceptionViewModel(message, packet with { Receptions = copies }, null, offline);
+        if (!busy.HasMorePaths || busy.RouteChoices.Count != 3 || busy.VisibleRoutes().Count != copies.Length)
+            throw new InvalidOperationException("Preview the first three paths without discarding older arrivals");
+        busy.TogglePathsCommand.Execute(null);
+        busy.PickRouteCommand.Execute(busy.RouteChoices[^1]);
+        if (busy.RouteChoices.Count != 0 || busy.Selected?.At != copies[^1].ReceivedAt ||
+            busy.VisibleRoutes().Count != 1)
+            throw new InvalidOperationException("Every path must be reachable beyond the preview");
+        busy.ShowTimelineCommand.Execute(null);
+        if (busy.DisplayRows.Count != copies.Length || busy.HasFocusedPath || busy.Selected != null)
+            throw new InvalidOperationException("Timeline should return to the complete report");
         var refresh = new MessageReceptionViewModel(message, packet,
             new(packet.PacketHash, 2, first, first.AddSeconds(1)), new BeaconService("YKF", http));
         var loading = refresh.LoadAsync(default);
-        original.BeaconPathsCommand.Execute(null);
+        original.ShowPathsCommand.Execute(null);
+        pump(80);
+        var summary = Viewer(original);
+        if (original.DisplayRows.Count != 5 || original.Paths.Count != 3 || original.TimelineExpanded ||
+            summary.GetVisualDescendants().OfType<Button>().Any(b => b.DataContext is ReceptionRow))
+            throw new InvalidOperationException("The grouped view should defer timeline rows");
+        var shared = original.Paths.First(p => p.HeardLocally && p.Stations == 2);
+        var pathButton = summary.GetVisualDescendants().OfType<Button>().Single(b =>
+            b.Classes.Contains("path") && ReferenceEquals(b.DataContext, shared));
+        pathButton.Command!.Execute(pathButton.CommandParameter);
+        if (!original.TimelineExpanded || original.DisplayRows.Count != 2 ||
+            !original.DisplayRows.Any(r => r.Local) || !original.DisplayRows.Any(r => !r.Local))
+            throw new InvalidOperationException("One path must include every receiver, including local copies");
         original.FocusArrivalCommand.Execute(original.DisplayRows[^1]);
         original.RadioDetails = true;
         pump(120);
@@ -37,13 +67,31 @@ internal static class Reception15Checks
         refresh.RestoreState(original);
         chat.Reception = refresh;
         pump(160);
-        if (!refresh.BeaconOnly || !refresh.RadioDetails || refresh.DisplayRows.Count != 3 ||
+        if (refresh.FocusedPath?.Key != shared.Key || !refresh.TimelineExpanded ||
+            !refresh.RadioDetails || refresh.DisplayRows.Count != 2 ||
             refresh.Selected != refresh.DisplayRows[^1] || !refresh.DisplayRows[^1].Highlighted ||
             offset < 1 || Math.Abs(Viewer(refresh).Offset.Y - offset) > 1)
             throw new InvalidOperationException("Refreshing Beacon lost focus, filter, details or scroll position");
         if (Viewer(refresh) != viewer || firstButton.DataContext != refresh.DisplayRows[0] ||
             viewer.GetVisualDescendants().OfType<Button>().Any(b => b.DataContext is ReceptionRow r && !refresh.DisplayRows.Contains(r)))
             throw new InvalidOperationException("Panel must reuse controls and release rows from the previous report");
+        // Exercise the real overlay and its Back button, with a scrolled,
+        // filtered view. Merely testing RestoreState misses the close/reopen path.
+        var replayButton = viewer.GetVisualDescendants().OfType<Button>().Single(b =>
+            Avalonia.Automation.AutomationProperties.GetName(b) == "Replay");
+        replayButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        pump(80);
+        var player = window.GetVisualDescendants().OfType<PropagationView>().Single();
+        if (AppHost.Core.Messages.IsConversationOpen(chat.Key))
+            throw new InvalidOperationException("Messages behind replay must not be marked read");
+        player.FindControl<Button>("Return")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        pump(120);
+        if (chat.Reception != refresh || refresh.FocusedPath?.Key != shared.Key ||
+            !refresh.TimelineExpanded || refresh.Selected != refresh.DisplayRows[^1] ||
+            !refresh.RadioDetails || Math.Abs(Viewer(refresh).Offset.Y - offset) > 1 ||
+            !AppHost.Core.Messages.IsConversationOpen(chat.Key))
+            throw new InvalidOperationException("Back from replay lost the focused path, arrival, scroll or active chat");
+        Console.WriteLine("PASS Returning from replay preserves the path, selected arrival and scroll, and resumes reading");
         IEnumerable<ContentControl> Readings() => viewer.GetVisualDescendants().OfType<ContentControl>()
             .Where(c => c.Classes.Contains("readings"));
         if (!Readings().Where(c => c.IsEffectivelyVisible).Select(c => c.Content).SequenceEqual(refresh.DisplayRows))
@@ -52,15 +100,22 @@ internal static class Reception15Checks
         if (refresh.Selected != refresh.DisplayRows[0] || !refresh.Selected.Highlighted)
             throw new InvalidOperationException("A recycled arrival button must select the current route");
         refresh.ShowAllCommand.Execute(null);
-        if (refresh.HasFocus || refresh.DisplayRows.Count != 5 || refresh.Timeline.Any(r => r.Highlighted))
+        if (refresh.Selected != null || refresh.HasFocusedPath || refresh.DisplayRows.Count != 5 || refresh.Timeline.Any(r => r.Highlighted))
             throw new InvalidOperationException("Show all should restore every local and Beacon path");
-        if (refresh.RouteChoices.Count != 0) throw new InvalidOperationException("Collapsed route menu should defer rows");
-        refresh.ChoosingRoute = true;
+        if (refresh.RouteChoices.Count != 0) throw new InvalidOperationException("Timeline should release the path cards");
+        refresh.ShowPathsCommand.Execute(null);
         if (refresh.RouteChoices.Count != refresh.Paths.Count) throw new InvalidOperationException("Missing route choices");
         var path = refresh.Paths.First();
         refresh.PickRouteCommand.Execute(path);
-        if (refresh.VisibleRoutes().Count != path.Arrivals.Count || refresh.DisplayRows.Any(r => r.Local))
+        if (refresh.VisibleRoutes().Count != path.Arrivals.Count || !refresh.DisplayRows.SequenceEqual(path.Arrivals))
             throw new InvalidOperationException("Selecting a route must filter the map and timeline together");
+        refresh.FocusArrivalCommand.Execute(refresh.DisplayRows[0]);
+        if (refresh.VisibleRoutes().Count != 1 || refresh.VisibleRoutes().Single().Receiver != refresh.Selected?.Receiver)
+            throw new InvalidOperationException("A single selected reception should isolate its own route");
+        var stale = original.Paths[0];
+        refresh.PickRouteCommand.Execute(stale);
+        if (!ReferenceEquals(refresh.FocusedPath, path))
+            throw new InvalidOperationException("An old path card cannot change focus after refresh");
         original.RestoreState(refresh);
         if (original.FocusedPath?.Key != path.Key || original.DisplayRows.Count != path.Arrivals.Count)
             throw new InvalidOperationException("Reload lost the grouped path");
@@ -71,7 +126,7 @@ internal static class Reception15Checks
         pump(100);
         if (!chat.AdvancedMode && Readings().Any(c => c.Content != null || c.IsEffectivelyVisible))
             throw new InvalidOperationException("Collapsed radio details must release earlier arrivals");
-        Console.WriteLine("PASS Beacon refresh restores receiver focus, source, details and scroll position");
+        Console.WriteLine("PASS Beacon refresh restores combined path, arrival focus, details and scroll position");
     }
 
     public static void Run()
@@ -91,8 +146,13 @@ internal static class Reception15Checks
         var other = new ReceptionRow("Park", "park", at, "+5 dB", [hill], "");
         var direct = new ReceptionRow("Lake", "lake", at, "+2 dB", [], "");
         var paths = ReceptionPath.Group([remote, first, best, other, direct, remote]);
-        Check(paths.Length == 2 && paths[0].Stations == 1 && paths[1].Stations == 2 &&
-            paths[1].Arrivals.Count == 3, "Keep repeat arrivals, count each Beacon station once and exclude the local radio");
+        Check(paths.Length == 3 && paths[0].Stations == 3 && paths[0].Arrivals.Count == 4 &&
+            paths[0].Receivers == "Local · Lake ×2 +1" && paths[1].HeardLocally && paths[2].Label == "Direct",
+            "Group exact local and Beacon paths together, count duplicate arrivals once per station");
+        var localOnly = ReceptionPath.Group([first, first]);
+        Check(localOnly.Length == 1 && localOnly[0].Stations == 1 && localOnly[0].Receivers == "Local ×2",
+            "Local repeats stay available when Beacon is unavailable");
+        Check(ReceptionPath.Group([]).Length == 0, "Missing observations create no paths");
         Check(direct.Signal.StartsWith("Direct") && other.Signal.StartsWith("Last hop"), "Mark the measured leg");
         var ambiguous = new ReceptionHop("test", new BeaconHop("BB", "Hill", "ambiguous"));
         var uncertain = new ReceptionRow("Park", "park", at, "", [ambiguous], "");
@@ -102,9 +162,12 @@ internal static class Reception15Checks
         var routes = rows.Select(r => new PropagationRoute(r.Receiver, r.At,
             [new("Sender", null, null), .. r.Hops.Select(h => h.Point),
                 new(r.Receiver, 45.05, r.Local ? -76.1 : -75.8)])).ToArray();
-        var plot = ReceptionMiniMap.BuildPlot(routes, rows, first);
-        Check(plot.Lines.Count(l => !l.Dashed) == 1 && plot.Lines.Count(l => l.Dashed) == 3,
-            "Highlight one route and dim alternatives");
+        var overview = ReceptionMiniMap.BuildPlot(routes, rows, overview: true);
+        Check(overview.Markers.Length == 2 && overview.Lines.Length == 0,
+            "Crowded overviews show one pin per receiver location");
+        var plot = ReceptionMiniMap.BuildPlot([routes[1]], [first]);
+        Check(plot.Markers.Length == 2 && plot.Lines.Length == 1 && !plot.Lines[0].Dashed,
+            "Isolate one arrival and fit just its route");
 
         var tie = new ReceptionRow("My radio", null, at, "", [], "First") { Rssi = -72 };
         ReceptionRow.RankSignals([tie, best]);

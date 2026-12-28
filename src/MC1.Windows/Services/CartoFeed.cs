@@ -27,7 +27,8 @@ internal static class CartoFeed
     static CartoFeed() => Client.DefaultRequestHeaders.UserAgent.ParseAdd($"MeshCore-XCAN/{ViewModels.AppHost.BuildVersion}");
 
     internal readonly record struct Station(double Lat, double Lon, bool Observer, string Name = "", bool Relay = false);
-    internal readonly record struct Link(string From, string To, long Heard, string Kind = "Other", string? Channel = null);
+    internal readonly record struct Link(string From, string To, long Heard, string Kind = "Other",
+        string? Channel = null, string? PacketHash = null, int Step = 0);
     internal readonly record struct Hop(Station From, Station To, Link Link);
     private readonly record struct Segment(string Id, Link Link);
 
@@ -185,8 +186,8 @@ internal static class CartoFeed
             if (!Has(data, "segments", JsonValueKind.Array)) throw new InvalidDataException();
             var at = Stamp(data, "at");
             var kind = Label(data, "payloadType");
-            var parts = data.GetProperty("segments").EnumerateArray().Select(s =>
-                new Segment(Text(s, "routeId"), new(Text(s, "fromId"), Text(s, "toId"), at, kind))).ToArray();
+            var parts = data.GetProperty("segments").EnumerateArray().Select((s, step) =>
+                new Segment(Text(s, "routeId"), new(Text(s, "fromId"), Text(s, "toId"), at, kind, Step: step))).ToArray();
             Publish(cancel, () =>
             {
                 List<Hop>? hops = null;

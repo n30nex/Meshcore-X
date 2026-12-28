@@ -54,7 +54,17 @@ internal sealed class BluetoothNotificationLink
     internal bool IsActive => Volatile.Read(ref _state) == Active;
 
     internal void BeginSubscription() => Interlocked.CompareExchange(ref _state, Subscribing, Discovering);
-    internal bool TryActivate() => Interlocked.CompareExchange(ref _state, Active, Subscribing) == Subscribing;
+    internal bool TryActivate(bool deviceConnected, bool sessionClosed)
+    {
+        // Device status can lag behind the UART's session, including while
+        // the status callback is being registered. Never revive that stream.
+        if (!deviceConnected || sessionClosed)
+        {
+            Close();
+            return false;
+        }
+        return Interlocked.CompareExchange(ref _state, Active, Subscribing) == Subscribing;
+    }
 
     // Discovery can start while offline. Once subscription begins, a disconnect
     // invalidates this attempt even if the next status immediately says connected.
@@ -126,48 +136,89 @@ internal sealed class BluetoothNotificationLink
     }
 }
 
-/// <summary>Wait for one continuous second of connectivity before retrying discovery.</summary>
+internal enum BluetoothLinkWait { Full, First, AfterUnreachable }
+
+/// <summary>Wait for a steady Windows link before trusting saved service handles.</summary>
 internal static class BluetoothLinkCheck
 {
-    internal static async Task<(bool Stable, int Drops)> WaitAsync(Func<bool> connected, CancellationToken ct,
-        Func<TimeSpan, CancellationToken, Task>? delay = null)
+    internal static async Task<(bool Stable, int Drops, bool Idle)> WaitAsync(
+        Func<(bool Device, bool Session)> sample, CancellationToken ct,
+        Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int>? observedDrops = null,
+        BluetoothLinkWait mode = BluetoothLinkWait.Full)
     {
+        // Maintenance is asynchronous. If neither side has moved, use a live service
+        // lookup to initiate the connection instead of spending six seconds idle.
+        // Once either side responds, allow time for authentication to settle.
+        var (idleLimit, maxSamples) = mode switch
+        {
+            BluetoothLinkWait.First => (20, 60),
+            BluetoothLinkWait.AfterUnreachable => (5, 20),
+            BluetoothLinkWait.Full => (0, 60),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
         delay ??= Task.Delay;
+        ct.ThrowIfCancellationRequested();
+        var lastDrop = observedDrops?.Invoke() ?? 0;
+        var sawActivity = lastDrop != 0;
         var active = 0;
         var drops = 0;
-        for (var i = 0; i < 60; i++)
+        for (var i = 1; i <= maxSamples; i++)
         {
             await delay(TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
-            if (connected())
+            ct.ThrowIfCancellationRequested();
+            var (device, session) = sample();
+            var currentDrop = observedDrops?.Invoke() ?? 0;
+            sawActivity |= device || session || currentDrop != lastDrop;
+            if (!sawActivity && i == idleLimit) return (false, drops, true);
+
+            // A disconnect and reconnect can both take place between polls.
+            // Count an interrupted window once even when both sources saw it.
+            if (!device || !session || currentDrop != lastDrop)
             {
-                if (++active == 10) return (true, drops);
-            }
-            else if (active > 0)
-            {
-                drops++;
+                if (active > 0) drops++;
                 active = 0;
+                lastDrop = currentDrop;
             }
+            if (device && session && ++active == 10) return (true, drops, false);
         }
-        return (false, drops);
+        return (false, drops, false);
     }
 }
 
-internal enum BluetoothDiscovery { CachedFirst, UncachedFirst, UncachedOnly }
+internal enum BluetoothDiscovery { CachedFirst, UncachedFirst, UncachedOnly, SavedService }
 
 /// <summary>Retry discovery and subscription only, before the session sends any commands.</summary>
 internal static class BluetoothConnectRetry
 {
-    // An uncached query can establish a Windows link itself. Give it a fresh
-    // handle without a competing MaintainConnection loop on the second try.
-    internal static (BluetoothDiscovery Discovery, bool SessionFirst) Plan(int attempt, bool paired) =>
-        (paired, attempt) switch
+    // On a fresh process use the paired UART as a locator, then discover both
+    // characteristics live. Keep direct discovery for a working in-app reconnect.
+    internal static async Task<(BluetoothDiscovery Discovery, bool SessionFirst)> PlanAsync(
+        int attempt, bool paired, Func<bool> disconnected, Func<CancellationToken, Task<bool>> advertising,
+        CancellationToken ct, bool connectedPreviously = false)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (attempt == 1 && paired && disconnected())
+        {
+            var seen = await advertising(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (seen && disconnected())
+                return (connectedPreviously ? BluetoothDiscovery.UncachedOnly : BluetoothDiscovery.SavedService, false);
+        }
+        return (paired, attempt) switch
         {
             (false, _) => (BluetoothDiscovery.UncachedFirst, true),
-            (true, 1) => (BluetoothDiscovery.CachedFirst, false),
+            (true, 1) => (BluetoothDiscovery.CachedFirst, true),
             (true, 2) => (BluetoothDiscovery.UncachedOnly, false),
-            (true, 3) => (BluetoothDiscovery.CachedFirst, true),
+            (true, 3) => (BluetoothDiscovery.UncachedOnly, true),
             _ => throw new ArgumentOutOfRangeException(nameof(attempt))
         };
+    }
+
+    internal static BluetoothDiscovery ForLink(BluetoothDiscovery planned, bool stable) =>
+        planned == BluetoothDiscovery.CachedFirst && !stable ? BluetoothDiscovery.UncachedOnly : planned;
+
+    internal static BluetoothDiscovery ForCharacteristics(BluetoothDiscovery discovery) =>
+        discovery == BluetoothDiscovery.SavedService ? BluetoothDiscovery.UncachedOnly : discovery;
 
     private static bool IsTransient(Exception error) =>
         error is BluetoothUnavailableException || BluetoothFailure.HandleLost(error) ||

@@ -100,7 +100,15 @@
     <ctl:CanadaverseHorizon x:Name="Horizon" Mode="{Binding Settings.BackgroundStyle}" Tab="{Binding SelectedNav.Page}"/>
     <ctl:CartoSurface x:Name="CartoBackground" IsHitTestVisible="False" Opacity="0.38" Wallpaper="True"
                       Region="{Binding Carto.Region}" Latitude="{Binding Carto.Latitude}" Longitude="{Binding Carto.Longitude}"
-                      Active="{Binding Carto.Active}" Paused="{Binding Carto.Paused}" IsVisible="{Binding Carto.Wallpaper}"/>
+                      Active="{Binding Carto.Active}" Paused="{Binding Carto.Paused}">
+      <!-- Chats has its own clipped live map. Stop the second surface behind the glass. -->
+      <ctl:CartoSurface.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="Carto.Wallpaper"/>
+          <Binding Path="!IsChatsShown"/>
+        </MultiBinding>
+      </ctl:CartoSurface.IsVisible>
+    </ctl:CartoSurface>
     <DockPanel>
       <DockPanel.IsEnabled>
         <MultiBinding Converter="{x:Static BoolConverters.And}">

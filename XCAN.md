@@ -1,8 +1,18 @@
-# MeshCore-XCAN 1.9
+# MeshCore-XCAN 1.9.1
 
 **Windows x64 · Linux x64 and ARM64 · Android** · [Mac downloads remain on 1.8.1](https://github.com/n30nex/Meshcore-X/releases/tag/1.8.1)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.9.1
+
+- **Reception** groups local and Beacon reports by path. Select a route to see its arrivals, then select an arrival to see the hops. Replay stays available from the panel.
+- **Chats** keeps the receiver count steady as reports arrive and restores your place when you return from a route. CartoMini trails stay inside the map.
+- **CartoMini** colours packets by type and groups related trails to show where recorded paths branch. The animation illustrates the available reports. It cannot show every transmission.
+- **Map** opens with four choices. **Nodes** shows stations, **Radio** shows recent activity, **Coverage** opens signal and survey tools, and **Paths** follows a route. Open Filters or Tools when you need more options.
+- **Manage Repeater** puts status, telemetry, neighbours and owner information on the first screen. Clock and advert controls depend on access. The access list requires administrator rights.
+- **Windows** adds an optional **Start with Windows** setting. To reconnect after a restart, choose **Connect → Recent connections** and select your paired radio. XCAN now checks the radio's live data channels before syncing.
+- **Radio clock** checks run on connection and on **Re-sync**. Re-sync leaves the radio running. Review any suggested repair separately.
 
 ## What's new in 1.9
 
@@ -151,11 +161,9 @@ Home and the regional map layer can fetch a regional repeater sample while open,
 
 Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hashtag channel such as **#ykf**, **#test** or **#sstv**. Click a message or its receiver count to open the reception panel. Local paths are available even when Beacon has no report.
 
-1. **Who heard it?** lists the final repeaters heard by your radio, plus the stations that reported the packet to Beacon over MQTT. A question mark marks an uncertain relay. Station counts say nothing about who read the message.
-2. **Paths** maps known positions. Green marks your radio and blue marks Beacon stations. Missing positions leave gaps. Click the map for replay.
-3. **Timeline** shows each recorded arrival in local time, with the repeaters in path order. Intermediate repeaters have no individual timestamps unless they also report a reception. Receiver clocks can differ.
-
-Select any timeline row to display the sender, ordered relays and receiver. Select it again to collapse the route. Missing locations leave gaps on the map, but the recorded hops remain available in the list. On narrow screens close Reception to return to chat.
+1. **Routes** group arrivals by the path the packet took. See local and Beacon receivers together. A question mark indicates an uncertain relay. Station counts cannot tell you who read a message.
+2. **Reception map** shows the known locations along the route. Missing positions leave gaps. Recorded hops remain available in the list.
+3. **Timeline** shows arrival times in local time. Select a row to see the sender, ordered relays and receiver. Select it again to collapse the route. Intermediate repeaters have no individual timestamps unless they also report a reception. Receiver clocks can differ.
 
 - **Replay** animates the recorded routes. Hop timing is illustrative. Switch to **Route list** for missing positions. Gaps stay unconnected on the map.
 - **View on map** distinguishes the paths in solid blue and dashed orange. Verified shared links appear in green. Local estimates are optional and never count as verified matches.
@@ -165,7 +173,7 @@ XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf
 
 ## Windows Bluetooth, history and time
 
-XCAN tries a fresh Windows service lookup when reconnecting a saved Bluetooth radio. This second attempt starts without the background connection loop. The last attempt still waits for a steady link. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
+When you select a paired radio, XCAN listens for it for up to 1.5 seconds. If it hears the radio, XCAN waits for Windows to finish scanning. On the first connection after launch, XCAN uses the saved MeshCore service to find the radio’s data channels and checks both directly with the radio. Reconnecting in the same app uses live discovery. If the radio is quiet or scanning is unavailable, XCAN checks the Windows connection first. XCAN can retry twice. Cancelling stops further attempts. Replacing a saved pairing always requires your confirmation.
 
 To read messages from a previous radio identity, open **Radio → Radios used on this PC → View history**. Check the firmware and last connection time if two entries have the same name. This read-only window shows up to 5,000 recent messages. It leaves the current radio connected and preserves unread counts. **Forget** deletes that identity's local history.
 
@@ -179,17 +187,17 @@ The companion clock can only move forward. When the radio is more than five seco
 
 ### When the radio clock is ahead
 
-XCAN checks the radio clock each time you connect. It works with a fresh installation and requires no chat history. A radio running behind gets the usual forward time update. Future contact dates cannot move the PC's sync cursor ahead.
+XCAN checks the radio clock each time you connect or select **Radio → Re-sync**. Re-sync never restarts the radio. It works with a fresh installation and requires no chat history. A radio running behind gets the usual forward time update. Future contact dates cannot move the PC's sync cursor ahead.
 
 When the contact list is full, XCAN checks the entire table on connection. For five minutes after a complete read, background updates can fetch only changed contacts. **Re-sync** still requests a full check.
 
 On the Seeed Tracker T1000-E with **v1.19.0-a292187** or **v1.19.0-a292187-bz**, check your local time, then open **Radio → Review clock fix**. The review only reads the radio. For a small lead, **Restart and sync** keeps all contact dates unchanged. The buzzer build supports only this option.
 
-After you confirm, XCAN may wait up to 61 seconds for the latest contact time to pass. You can cancel during the countdown. XCAN checks the radio and contacts again before restarting. If a new timestamp would put the clock ahead again, try another review when the radio is quiet.
+After you confirm, XCAN may wait up to 61 seconds in total for the latest contact time to pass. You can cancel during the countdown. If a known contact updates during the wait, XCAN checks again up to twice within that same limit. If the contact list changes or the radio stays busy, try again when it is quiet.
 
 On the stock build, a larger lead with future dates may offer **Fix and restart**. This saves a contacts-only backup under `ClockBackups` in the app profile, corrects the affected dates and verifies them before restart. Keep the backup private. If an interruption leaves the list partially corrected, review again.
 
-A confirmed restart briefly pauses reception. Leave XCAN open. It attempts to reconnect to the same radio and verify the clock, identity and contacts even if automatic reconnection is off. If it cannot reconnect, use the saved connection. This does not install firmware, change the identity key or clear the radio.
+A confirmed restart briefly pauses reception. Leave XCAN open. It attempts to reconnect to the same radio and verify the identity and contacts even if automatic reconnection is off. It reads the clock again after loading the contacts before reporting success. If it cannot reconnect, use the saved connection. This does not install firmware, change the identity key or clear the radio.
 
 After a power cycle the T1000-E may start behind. Let XCAN reconnect and verify the time before relying on packet timestamps.
 

@@ -25,6 +25,19 @@ public partial class NodeManagementView : UserControl
                 WorkspaceScale.LayoutTransform = new Avalonia.Media.ScaleTransform(scale, scale);
         };
         Layout.SizeChanged += (_, e) => ArrangeSections(e.NewSize.Width);
+        // Navigation alone is local. Only an explicit quick action asks the radio for fresh data.
+        QuickTelemetry.Click += (_, _) =>
+        {
+            if (DataContext is not NodeManagementViewModel vm || vm.Admin.Busy) return;
+            Sections.SelectedItem = TelemetrySection;
+            vm.Admin.RequestTelemetryCommand.Execute(null);
+        };
+        QuickNeighbours.Click += (_, _) =>
+        {
+            if (DataContext is not NodeManagementViewModel vm || vm.Admin.Busy) return;
+            Sections.SelectedItem = NeighboursSection;
+            vm.Admin.RequestNeighboursCommand.Execute(null);
+        };
         CliPicker.SelectionChanged += (_, _) =>
         {
             if (DataContext is not NodeManagementViewModel vm || CliPicker.SelectedItem is not string command) return;
@@ -55,7 +68,8 @@ public partial class NodeManagementView : UserControl
 
     private void ArrangeSections(double width)
     {
-        var compact = width < 760;
+        ReadActions.Columns = AdminActions.Columns = width < 600 ? 2 : 4;
+        var compact = width < 800;
         Layout.Classes.Set("compact", compact);
         SectionPicker.IsVisible = compact;
         Grid.SetRow(Session, compact ? 1 : 0);

@@ -51,7 +51,8 @@ internal sealed class CartoRadio
     internal static RxLogRecord RouteOnly(RxLogRecord row) => new()
     {
         Id = row.Id, RadioId = row.RadioId, ReceivedAt = row.ReceivedAt, RouteType = row.RouteType,
-        PathLength = row.PathLength, PathNodes = row.PathNodes, PayloadType = row.PayloadType, ChannelName = row.ChannelName
+        PathLength = row.PathLength, PathNodes = row.PathNodes, PayloadType = row.PayloadType,
+        ChannelName = row.ChannelName, PacketHash = row.PacketHash
     };
 
     internal Hop[] Add(RxLogRecord row, bool live)
@@ -71,9 +72,9 @@ internal sealed class CartoRadio
         List<Hop>? hops = null;
         int count = 0;
         // A single located hop gets a pulse. Never join across an unresolved hop.
-        void Record(string a, string b)
+        void Record(string a, string b, int step)
         {
-            var link = new Link(a, b, row.ReceivedAt, kind, channel);
+            var link = new Link(a, b, row.ReceivedAt, kind, channel, row.PacketHash, step);
             World.Links[row.Id + "/" + count++] = link;
             if (live) (hops ??= []).Add(new(World.Nodes[a], World.Nodes[b], link));
         }
@@ -89,12 +90,12 @@ internal sealed class CartoRadio
                 string? key = i == n ? null : _relay.GetValueOrDefault(Convert.ToHexString(bytes, i * width, width));
                 if (key == null || !World.Nodes.ContainsKey(key))
                 {
-                    if (last != null && i == start + 1) Record(last, last);
+                    if (last != null && i == start + 1) Record(last, last, start);
                     last = null;
                     start = i + 1;
                     continue;
                 }
-                if (last != null) Record(last, key);
+                if (last != null) Record(last, key, i - 1);
                 last = key;
             }
         }

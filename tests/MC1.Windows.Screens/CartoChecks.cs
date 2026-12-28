@@ -41,6 +41,7 @@ internal static class CartoChecks
         var settings = AppHost.Core.Settings;
         Check(!vm.ShowHome && !vm.ShowChats && !vm.Wallpaper, "No map without a region");
         CheckSignalAndCache(Check);
+        CheckTraffic(Check);
         settings.Update(s => s.BeaconRegion = "ykf");
         pump(120);
         Check(CartoViewModel.Available && main.Settings.HasCarto, "Carto available on public builds");
@@ -122,6 +123,9 @@ internal static class CartoChecks
         var chatMap = chatMini.GetVisualDescendants().OfType<CartoSurface>().Single();
         Check(chatMini.IsEffectivelyVisible && chatMap.Hours == 6,
             "Shared route setting in spare space");
+        Check(vm.Wallpaper && !wall.IsEffectivelyVisible && chatMap.IsEffectivelyVisible && chatMap.ClipToBounds &&
+              chatMap.FindAncestorOfType<CartoMiniView>()!.ClipToBounds,
+            "Chat hides the independent wallpaper while retaining a clipped CartoMini");
         CheckTools(chatMap, "Chats");
         Check(Centred(chatMap, saved.Latitude, saved.Longitude), "Chats inherits the Home view");
         var chatZoom = chatMap.Zoom;
@@ -165,6 +169,7 @@ internal static class CartoChecks
         Check(!surface.Playing && Near(surface.Position, .35), "A seek holds the selected playback position");
         Press("ReturnLive");
         Press("FilterButton");
+        Check(full.FindControl<WrapPanel>("ColourKey")!.Children.Count == 5, "One legend item per packet type");
         full.FindControl<CheckBox>("Follow")!.IsChecked = false;
         full.FindControl<ComboBox>("Traffic")!.SelectedIndex = 1;
         Check(!surface.Follow && surface.HasFilters && surface.ReplayHours == 0, "Filter live regional messages");
@@ -193,10 +198,11 @@ internal static class CartoChecks
         main.Settings.CartoChats = true;
         window.Width = 680;
         pump(120);
-        Check(!chatMini.IsVisible, "No card in compact mode");
+        Check(!chatMini.IsVisible && !wall.IsEffectivelyVisible, "Compact chats keep the transcript clear");
         window.Width = 1250;
         main.Navigate(Page.Map);
         pump(120);
+        Check(wall.IsEffectivelyVisible, "Wallpaper resumes outside Chats");
         Check(Find<Button>("LiveCarto").IsEffectivelyVisible, "Map option");
         var layer = main.Map.LayerId;
         shell.OpenCarto();
@@ -210,6 +216,53 @@ internal static class CartoChecks
         Check(!vm.ShowChats && !wall.IsEffectivelyVisible, "Region removal");
         PacketReplayChecks.Run(shell, main, pump, shot, Check);
         Console.WriteLine($"CartoMini passed {count} checks");
+    }
+
+    private static void CheckTraffic(Action<bool, string> check)
+    {
+        var colours = new[] { "Text", "Advert", "ACK", "Trace", "Other" }
+            .Select(k => ((Avalonia.Media.ISolidColorBrush)CartoSurface.PacketColour(k)).Color);
+        check(colours.Distinct().Count() == 5 && CartoSurface.PacketColour("unknown") == CartoSurface.PacketColour("Other"),
+            "Distinct reusable packet colours, including the fallback");
+
+        var queue = new CartoTrailQueue();
+        var active = queue.Active;
+        void Route(string path, long time, string kind = "Text", bool local = false, string? hash = null)
+        {
+            CartoTrailQueue.Trail? previous = null;
+            for (int i = 1; i < path.Length; ++i)
+            {
+                var link = new CartoFeed.Link(path[i-1].ToString(), path[i].ToString(), time,
+                    kind, PacketHash: hash, Step: i - 1);
+                queue.Append(new(default, default, link), time, local, ref previous);
+            }
+        }
+
+        Route("ABCD", 100);
+        Route("ABCE", 170);
+        Route("ABCE", 210);
+        check(active.Count == 4 && active[2].Parent == active[1].Ticket && active[3].Parent == active[1].Ticket &&
+              active[2].Start == active[3].Start && active[2].Start == 100 + 2 * CartoTrailQueue.FlightMs,
+            "Shared prefix travels once and both branches leave the repeater on arrival");
+        Route("ABCD", 250, "ACK");
+        Route("XBCD", 280);
+        Route("ABCD", 1200);
+        check(active.Count == 13, "Separate types, suffix-only matches and later bursts stay separate");
+
+        active.Clear();
+        Route("ABC", 25, local: true, hash: "1");
+        Route("ABD", 40, local: true, hash: "1");
+        Route("ABE", 50, local: true, hash: "2");
+        Route("ABC", 55, local: true);
+        Route("ABC", 75, local: true);
+        check(active.Count == 9, "Private fan-out requires the same local packet hash");
+        CartoTrailQueue.Trail? gap = active[0];
+        queue.Append(new(default, default, new("B", "C", 25, PacketHash: "1", Step: 3)), 80, true, ref gap);
+        check(active.Count == 10 && active[^1].Start == 80, "Missing hops break a trail even at a matching station");
+        queue.Trim(3);
+        check(active.Count == 3, "Bound concurrent trails");
+        queue.Expire(5000, 1000);
+        check(active.Count == 0, "Idle trail queue empties");
     }
 
     private static void CheckSignalAndCache(Action<bool, string> check)
@@ -228,11 +281,11 @@ internal static class CartoChecks
             var input = new RxLogRecord
             {
                 RouteType = (int)route, PathLength = 2, PathNodes = [1, 2],
-                ChannelName = "#ykf", RawPayload = [42], DecodedText = "test"
+                ChannelName = "#ykf", PacketHash = "1234567812345678", RawPayload = [42], DecodedText = "test"
             };
             var copy = CartoRadio.RouteOnly(input);
             int expected = route.IsFlood() ? 1 : 0;
-            check(copy.Route == route && copy.RawPayload.Length == 0 && copy.DecodedText == null &&
+            check(copy.Route == route && copy.PacketHash == input.PacketHash && copy.RawPayload.Length == 0 && copy.DecodedText == null &&
                 local.Add(copy, true).Length == expected && local.Count == 1 && local.Channels.Contains("#ykf"),
                 $"Live {route} preserves the count but only draws traversed hops");
             var history = new CartoRadio([Relay("01"), Relay("02")]);

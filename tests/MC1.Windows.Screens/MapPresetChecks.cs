@@ -6,10 +6,24 @@ internal static class MapPresetChecks
     {
         var map = main.Map;
         check(map.MixedLayers, "Advanced map layers can be combined");
+        map.ToggleToolsCommand.Execute(null);
+        check(map.ToolsOpen && !map.LayersOpen, "Map tools open separately from filters");
+        map.ToggleLayersCommand.Execute(null);
+        check(!map.ToolsOpen && map.LayersOpen, "Opening filters closes other tools");
+        var view = (map.Zoom, map.CenterLongitude, map.CenterLatitude, map.LayerId);
+        map.ShowRooms = false;
+        map.ShowLabels = false;
+        map.ResetMapOptionsCommand.Execute(null);
+        check(!map.HasMapOptions && map.ShowRooms && map.ShowLabels && map.IsCoverage && !map.ShowLive &&
+              view == (map.Zoom, map.CenterLongitude, map.CenterLatitude, map.LayerId),
+            "Reset restores visibility without moving or restyling the map");
         map.SelectPresetCommand.Execute(MapPreset.Coverage);
+        check(!map.LayersOpen && !map.ToolsOpen, "Selecting a preset clears the option sheets");
         check(map.IsCoverage && !map.MixedLayers && map.ShowHeat && map.HeatPoints.Count > 0,
             "Coverage isolates the reception heatmap");
+        map.ShowOtherNodes = true;
         map.SelectPresetCommand.Execute(MapPreset.Live);
+        check(!map.ShowOtherNodes && !map.ShowNodeFilters, "Hidden node overlays stay out of a new view");
         check(map.IsLive && !map.MixedLayers && map.ShowLive && map.HeatPoints.Count == 0,
             "Live clears the heatmap");
         map.SelectPresetCommand.Execute(MapPreset.Paths);

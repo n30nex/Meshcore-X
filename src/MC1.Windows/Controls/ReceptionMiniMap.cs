@@ -27,6 +27,7 @@ public sealed class ReceptionMiniMap : Grid
     };
     private MessageReceptionViewModel? _message;
     private bool _attached;
+    private bool _allowLabels;
 
     public ReceptionMiniMap()
     {
@@ -112,13 +113,16 @@ public sealed class ReceptionMiniMap : Grid
             return;
         }
 
-        var (markers, lines) = BuildPlot(message.VisibleRoutes(), message.DisplayRows, message.Selected);
-        _map.ShowLabels = markers.Length <= 6;
+        // In dense overviews, show where the packet was heard. Selecting a path
+        // brings back only the corresponding links and fits their endpoints.
+        bool overview = message.HasMorePaths && !message.HasFocusedPath && message.Selected == null;
+        var (markers, lines) = BuildPlot(message.VisibleRoutes(), message.VisibleArrivals, overview);
+        _allowLabels = markers.Length <= 4 && !overview;
         _map.Markers = markers;
         _map.Lines = lines;
         _map.IsVisible = markers.Length > 0;
         _empty.IsVisible = !_map.IsVisible;
-        Height = markers.Length == 0 ? 48 : 228;
+        Height = markers.Length == 0 ? 48 : 178;
         _empty.Text = L.T("No known locations");
         Fit();
     }
@@ -126,33 +130,32 @@ public sealed class ReceptionMiniMap : Grid
     // Duplicate arrivals stay separate on the timeline. On a small map, draw one marker per
     // location and one line per physical link, with the local path on top of Beacon paths.
     internal static (MapMarker[] Markers, MapPolyline[] Lines) BuildPlot(
-        IReadOnlyList<PropagationRoute> routes, IReadOnlyList<ReceptionRow> timeline, ReceptionRow? focused = null)
+        IReadOnlyList<PropagationRoute> routes, IReadOnlyList<ReceptionRow> timeline, bool overview = false)
     {
         var places = new Dictionary<Position, (MapMarkerKind Kind, string Name)>();
         var links = new Dictionary<(Position From, Position To), bool>();
-        var selectedPoints = new HashSet<Position>();
-        var selectedLinks = new HashSet<(Position, Position)>();
+        // Some offline captures have known relays but no receiver positions.
+        // Keep those relays visible rather than dropping the whole plot.
+        bool receiversOnly = overview && routes.Any(r => r.Points[^1].Located);
         for (int i = 0; i < routes.Count; i++)
         {
             var points = routes[i].Points;
             var local = timeline[i].Local;
-            for (int j = 0; j < points.Count; j++)
+            for (int j = receiversOnly ? points.Count - 1 : 0; j < points.Count; j++)
             {
                 var point = points[j];
                 if (!point.Located) continue;
-                if (timeline[i] == focused) selectedPoints.Add(point.Location);
                 var kind = j == points.Count - 1 ? (local ? MapMarkerKind.Self : MapMarkerKind.Repeater)
                     : j == 0 ? MapMarkerKind.Chat : MapMarkerKind.Hop;
                 if (!places.TryGetValue(point.Location, out var previous) || Priority(kind) > Priority(previous.Kind))
                     places[point.Location] = (kind, point.Name);
 
                 // Check the immediately preceding step. Never connect across a missing hop.
-                if (j == 0 || !points[j - 1].ConnectsTo(point)) continue;
+                if (overview || j == 0 || !points[j - 1].ConnectsTo(point)) continue;
                 var a = points[j - 1].Location;
                 var b = point.Location;
                 if (a == b) continue;
                 var edge = a.CompareTo(b) < 0 ? (a, b) : (b, a);
-                if (timeline[i] == focused) selectedLinks.Add(edge);
                 if (local) links[edge] = true;
                 else links.TryAdd(edge, false);
             }
@@ -162,19 +165,17 @@ public sealed class ReceptionMiniMap : Grid
         {
             Id = $"rx-{i}", Latitude = pair.Key.Lat, Longitude = pair.Key.Lon,
             Label = pair.Value.Name, Kind = pair.Value.Kind,
-            Color = focused != null && !selectedPoints.Contains(pair.Key) ? "#657489" : pair.Value.Kind switch
+            Color = pair.Value.Kind switch
             {
                 MapMarkerKind.Self => LocalColor, MapMarkerKind.Repeater => BeaconColor,
                 MapMarkerKind.Chat => "#B45309", _ => "#475569"
             }
         }).ToArray();
-        var lines = links.OrderBy(pair => focused == null ? pair.Value : selectedLinks.Contains(pair.Key)).Select(pair => new MapPolyline
+        var lines = links.OrderBy(pair => pair.Value).Select(pair => new MapPolyline
         {
             Points = [pair.Key.From, pair.Key.To],
-            Color = focused != null && !selectedLinks.Contains(pair.Key) ? "#657489" :
-                (focused?.Local ?? pair.Value) ? LocalColor : BeaconColor,
-            Thickness = focused != null ? (selectedLinks.Contains(pair.Key) ? 4 : 1.2) : pair.Value ? 2.8 : 2.2,
-            Dashed = focused != null && !selectedLinks.Contains(pair.Key)
+            Color = pair.Value ? LocalColor : BeaconColor,
+            Thickness = routes.Count == 1 ? 3.5 : pair.Value ? 2.8 : 2.2
         }).ToArray();
         return (markers, lines);
 
@@ -200,9 +201,10 @@ public sealed class ReceptionMiniMap : Grid
         }
         // MapControl draws labels below their markers. Leave room for both the
         // final label and the scale / attribution, which sit against the bottom.
-        bool labels = _map.ShowLabels && Bounds.Width >= 320;
-        const double topInset = 24;
-        double bottomInset = labels ? 78 : 60;
+        bool compact = Bounds.Height < 140;
+        bool labels = _map.ShowLabels = _allowLabels && !compact && Bounds.Width >= 320;
+        double topInset = compact ? 18 : 24;
+        double bottomInset = compact ? 38 : labels ? 78 : 60;
         double sideInset = labels ? Math.Clamp(markers.Max(m => m.Label.Length) * 3.5 + 8, 38, 96) : 32;
         double scaleX = right == left ? double.PositiveInfinity : Math.Max(1, Bounds.Width - 2 * sideInset) / (right - left);
         double scaleY = bottom == top ? double.PositiveInfinity : Math.Max(1, Bounds.Height - topInset - bottomInset) / (bottom - top);

@@ -67,11 +67,12 @@ public sealed class Preview19Tests
             var rx = new RxLogRecord
             {
                 RadioId = "local", RouteType = (int)route, PathLength = 2, PathNodes = [1, 2],
-                ReceivedAt = 40 + (int)route, RawPayload = [42], PacketPayload = [43], DecodedText = "test"
+                ReceivedAt = 40 + (int)route, PacketHash = "1234567812345678", RawPayload = [42], PacketPayload = [43], DecodedText = "test"
             };
             db.SaveRxLog(rx);
             var saved = Assert.Single(db.GetCartoReceptions(rx.RadioId, rx.ReceivedAt, rx.ReceivedAt));
             Assert.Equal(route, saved.Route);
+            Assert.Equal(rx.PacketHash, saved.PacketHash);
             Assert.Equal(rx.PathNodes, saved.PathNodes);
             Assert.Empty(saved.RawPayload);
             Assert.Empty(saved.PacketPayload);

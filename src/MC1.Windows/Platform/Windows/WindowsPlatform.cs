@@ -6,7 +6,7 @@ using Windows.Devices.Geolocation;
 
 namespace MC1.Windows.Platform.Windows;
 
-/// <summary>Windows services scoped to this instance. Leave meshcore://, startup, system toasts
+/// <summary>Windows services scoped to this instance. Leave meshcore://, system toasts
 /// and lock-screen integration to the regular installation.</summary>
 public static class WindowsPlatform
 {
@@ -15,6 +15,11 @@ public static class WindowsPlatform
         core.BluetoothTransportFactory = t => new WinBleTransport(WinBleTransport.ParseAddress(t.Address), t.DisplayName, () => core.Settings.Current.BluetoothPin, core.Log);
         AppHost.Bluetooth = new WinBleScanner();
         AppHost.GetPcLocation = GetLocationAsync;
+        // Only an explicit user action registers XCAN for sign-in.
+        AppHost.GetAutoStart = AutoStart.IsEnabled;
+        AppHost.SetAutoStart = enabled => AutoStart.Set(enabled, core);
+        if (core.Settings.Current.StartWithWindows && AutoStart.IsEnabled())
+            AutoStart.RefreshPath(core);
         WavPlayer.Initialize(core.Log);
         Controls.StartupSplash.PlayWav = WavPlayer.Play;
         Controls.StartupSplash.StopWav = WavPlayer.Stop;

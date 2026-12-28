@@ -38,26 +38,49 @@ internal static class WinBleEndpoint
         throw new TransportException(L.T("The Bluetooth device changed. Scan and select the radio again."));
     }
 
-    private static async Task<bool> IsAdvertisingAsync(ulong address, BluetoothAddressType type, CancellationToken ct)
+    // The UART UUID may be in the scan response. Only use this short active
+    // scan for connection setup. Confirmed pairing removal keeps its passive check.
+    internal static Task<bool> CheckReconnectAsync(ulong address, BluetoothAddressType type, CancellationToken ct) =>
+        IsAdvertisingAsync(address, type, ct, BluetoothLEScanningMode.Active, TimeSpan.FromMilliseconds(1500));
+
+    private static async Task<bool> IsAdvertisingAsync(ulong address, BluetoothAddressType type, CancellationToken ct,
+        BluetoothLEScanningMode mode = BluetoothLEScanningMode.Passive, TimeSpan? timeout = null)
     {
+        ct.ThrowIfCancellationRequested();
         var seen = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var watcher = new BluetoothLEAdvertisementWatcher();
+        var stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = mode };
+        var started = DateTimeOffset.UtcNow;
         void Received(BluetoothLEAdvertisementWatcher _, BluetoothLEAdvertisementReceivedEventArgs a)
         {
-            if (a.BluetoothAddress == address && a.BluetoothAddressType == type &&
+            if (a.BluetoothAddress == address && a.BluetoothAddressType == type && a.Timestamp >= started &&
                 a.Advertisement.ServiceUuids.Contains(WinBleTransport.ServiceUuid))
                 seen.TrySetResult(true);
         }
-        watcher.Received += Received;
+        void Stopped(BluetoothLEAdvertisementWatcher _, BluetoothLEAdvertisementWatcherStoppedEventArgs args)
+        {
+            stopped.TrySetResult(args.Error == BluetoothError.Success);
+            seen.TrySetResult(false);
+        }
         try
         {
+            watcher.Received += Received;
+            watcher.Stopped += Stopped;
             watcher.Start();
-            return await seen.Task.WaitAsync(TimeSpan.FromSeconds(12), ct).ConfigureAwait(false);
+            var found = await seen.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(12), ct).ConfigureAwait(false);
+            if (!found || mode != BluetoothLEScanningMode.Active) return found;
+
+            // Stop() starts shutdown. Keep the event handler until Windows has
+            // released this scan before handing the adapter to service discovery.
+            ct.ThrowIfCancellationRequested();
+            if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
+            return await stopped.Task.WaitAsync(TimeSpan.FromMilliseconds(750), ct).ConfigureAwait(false);
         }
         catch (TimeoutException) { return false; }
         finally
         {
             watcher.Received -= Received;
+            watcher.Stopped -= Stopped;
             if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
         }
     }

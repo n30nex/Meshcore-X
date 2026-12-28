@@ -19,6 +19,7 @@
           <SolidColorBrush x:Key="App.BeaconTint" Color="#E8EDFF"/>
           <SolidColorBrush x:Key="App.StatusAlert" Color="#875A00"/>
           <SolidColorBrush x:Key="Xcan.Cyan" Color="#006579"/>
+          <SolidColorBrush x:Key="Xcan.OnCyan" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="App.Background" Color="#F2F6FA" />
           <SolidColorBrush x:Key="App.Surface" Color="#FFFFFF" />
           <SolidColorBrush x:Key="App.SurfaceAlt" Color="#F7F8FB" />
@@ -44,6 +45,7 @@
           <SolidColorBrush x:Key="App.BeaconTint" Color="#222F4D"/>
           <SolidColorBrush x:Key="App.StatusAlert" Color="#FFCB72"/>
           <SolidColorBrush x:Key="Xcan.Cyan" Color="#53E1CE"/>
+          <SolidColorBrush x:Key="Xcan.OnCyan" Color="#062C33"/>
           <SolidColorBrush x:Key="App.Background" Color="#0B121B" />
           <SolidColorBrush x:Key="App.Surface" Color="#101A26" />
           <SolidColorBrush x:Key="App.SurfaceAlt" Color="#0E1722" />

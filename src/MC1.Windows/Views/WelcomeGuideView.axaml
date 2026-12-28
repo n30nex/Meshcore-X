@@ -49,7 +49,7 @@
         <StackPanel>
           <Grid ColumnDefinitions="*,Auto" Margin="14,10" IsVisible="{Binding CanAutoStart}">
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{l:T 'Start MeshCore when Windows starts'}" />
+              <TextBlock Text="{l:T 'Start with Windows'}" />
               <TextBlock Text="{l:T 'It waits in the notification area'}" Classes="caption" />
             </StackPanel>
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding StartWithWindows}" OnContent="" OffContent="" />

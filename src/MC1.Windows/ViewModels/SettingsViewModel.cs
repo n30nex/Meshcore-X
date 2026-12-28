@@ -385,9 +385,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         set
         {
             if (_startWithWindows == value) return;
-            _startWithWindows = value;
-            AppHost.SetAutoStart?.Invoke(value);
-            Core.Settings.Update(s => s.StartWithWindows = value);
+            _startWithWindows = AppHost.ChangeAutoStart(value);
             OnPropertyChanged(nameof(StartWithWindows));
         }
     }
@@ -568,6 +566,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public void OnShown()
     {
+        // Windows can disable startup independently while the app is running.
+        if (AppHost.GetAutoStart?.Invoke() is bool enabled && enabled != _startWithWindows)
+        {
+            _startWithWindows = enabled;
+            OnPropertyChanged(nameof(StartWithWindows));
+        }
         RefreshChannelRules();
         _ = Links.LoadWifiAsync();
         _ = Task.Run(TileService.CacheSizeBytes).ContinueWith(t => Ui(() => TileCacheSize = L.F("Using {0}", Formatters.Bytes(t.Result))));

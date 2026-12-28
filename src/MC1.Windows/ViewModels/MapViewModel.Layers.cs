@@ -20,6 +20,15 @@ public sealed partial class MapViewModel
     public MapRegionFeed Regional { get; } = new();
 
     [ObservableProperty] private bool _layersOpen;
+    [ObservableProperty] private bool _toolsOpen;
+    private bool _resettingFilters;
+
+    public bool ShowNodeFilters => IsExplore || ShowOtherNodes;
+    public bool HasMapOptions => !ShowChat || !ShowRepeaters || !ShowRooms || !ShowDiscovered ||
+        !ShowLabels || ShowRegional || (!IsExplore && ShowOtherNodes) || MixedLayers || HasFilterChips;
+
+    public string MapSummary => HasPath ? PathSummary ?? "" : IsExplore ? Summary : ActivitySummary;
+
     [ObservableProperty] private bool _showOtherNodes;
     [ObservableProperty] private bool _showReturnToChat;
     [ObservableProperty] private bool _showHeat;
@@ -28,6 +37,7 @@ public sealed partial class MapViewModel
     [ObservableProperty] private bool _showRegional;
     [ObservableProperty] private IReadOnlyList<MapRoute> _routeChoices = [];
     [ObservableProperty] private MapRoute? _selectedRoute;
+    [NotifyPropertyChangedFor(nameof(MapSummary))]
     [ObservableProperty] private string _activitySummary = "";
     [ObservableProperty] private IReadOnlyList<MapPolyline> _displayLines = [];
     [ObservableProperty] private IReadOnlyList<(double Lat, double Lon, int Weight)> _heatPoints = [];
@@ -51,9 +61,57 @@ public sealed partial class MapViewModel
     }
     partial void OnShowLiveChanged(bool value) => LayersChanged();
     partial void OnShowRecentPathsChanged(bool value) => LayersChanged();
-    partial void OnLayersOpenChanged(bool value) => PointerText = "";
-    partial void OnShowRegionalChanged(bool value) => UpdateFeeds();
-    partial void OnShowOtherNodesChanged(bool value) => ComposeLayers();
+    partial void OnLayersOpenChanged(bool value)
+    {
+        if (value) ToolsOpen = false;
+        PointerText = "";
+    }
+
+    partial void OnToolsOpenChanged(bool value)
+    {
+        if (value) LayersOpen = false;
+    }
+
+    internal bool CloseOptions()
+    {
+        if (!LayersOpen && !ToolsOpen) return false;
+        LayersOpen = ToolsOpen = false;
+        return true;
+    }
+
+    [RelayCommand] private void ToggleTools() => ToolsOpen = !ToolsOpen;
+
+    // Return to a clean version of the current mode. Preserve location, style,
+    // the selected path and saved surveys. Batch contact filtering into one reload.
+    [RelayCommand]
+    private void ResetMapOptions()
+    {
+        _resettingFilters = true;
+        try
+        {
+            ShowChat = ShowRepeaters = ShowRooms = ShowDiscovered = ShowLabels = true;
+            if (HasFilterChips) Filter = new();
+            ShowOtherNodes = ShowRegional = false;
+            if (ShowHeat) ShowLive = false;
+        }
+        finally { _resettingFilters = false; }
+        _persist.Trigger();
+        UpdateFeeds();
+        Reload();
+    }
+
+    partial void OnShowLabelsChanged(bool value) => OnPropertyChanged(nameof(HasMapOptions));
+    partial void OnShowRegionalChanged(bool value)
+    {
+        OnPropertyChanged(nameof(HasMapOptions));
+        if (!_resettingFilters && !_switchingPreset) UpdateFeeds();
+    }
+    partial void OnShowOtherNodesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowNodeFilters));
+        OnPropertyChanged(nameof(HasMapOptions));
+        if (!_resettingFilters && !_switchingPreset) ComposeLayers();
+    }
     partial void OnSelectedRouteChanged(MapRoute? value)
     {
         // Snapshot refresh keeps the selected route without moving a map the user has panned.
@@ -67,7 +125,7 @@ public sealed partial class MapViewModel
     [RelayCommand]
     private void SelectPreset(MapPreset preset)
     {
-        LayersOpen = false;
+        CloseOptions();
         SelectedMarker = null;
         var hadFocus = HasPath || _pin != null;
         ResetPath();
@@ -80,6 +138,8 @@ public sealed partial class MapViewModel
         _switchingPreset = true;
         try
         {
+            // Optional overlays belong to the view where the user enabled them.
+            ShowOtherNodes = ShowRegional = false;
             ShowLive = preset == MapPreset.Live;
             ShowHeat = preset == MapPreset.Coverage;
             ShowRecentPaths = preset == MapPreset.Paths && !HasPath;
@@ -100,7 +160,10 @@ public sealed partial class MapViewModel
         OnPropertyChanged(nameof(IsCoverage));
         OnPropertyChanged(nameof(IsPaths));
         OnPropertyChanged(nameof(MixedLayers));
-        UpdateFeeds();
+        OnPropertyChanged(nameof(MapSummary));
+        OnPropertyChanged(nameof(HasMapOptions));
+        OnPropertyChanged(nameof(ShowNodeFilters));
+        if (!_resettingFilters) UpdateFeeds();
     }
 
     [RelayCommand] private void ReturnToChat() => _main.Navigate(Page.Chats);

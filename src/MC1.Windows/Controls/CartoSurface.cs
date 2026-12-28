@@ -54,14 +54,13 @@ public sealed partial class CartoSurface : Control
         public override void Render(DrawingContext context) => draw(context);
     }
 
-    private readonly record struct Trail(Station From, Station To, long Start);
     private readonly MapControl _map = new() { IsInteractive = false, IsVisible = false };
     private readonly Layer _history, _motion;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
-    private readonly List<Trail> _trails = [];
+    private readonly CartoTrailQueue _trails = new();
     private readonly Dictionary<string, Point> _projected = [];
     private readonly List<(Point Point, bool Observer)> _points = [];
-    private readonly List<(Point From, Point To, int Age)> _links = [];
+    private readonly List<(Point From, Point To, IPen Pen)> _links = [];
     private Visual[] _ancestors = [];
     private TopLevel? _host;
     private CartoViewModel? _owner;
@@ -331,6 +330,7 @@ public sealed partial class CartoSurface : Control
         var area = new Rect(Bounds.Size);
         var start = Environment.TickCount64;
         int count = 0;
+        CartoTrailQueue.Trail? previous = null;
         foreach (var hop in hops)
         {
             if (!Matches(hop.Link)) continue;
@@ -340,18 +340,17 @@ public sealed partial class CartoSurface : Control
             // Off-screen traffic does not dirty the retained history layer.
             if (Hours != 0 || Follow || HasFilters) _dirty = true;
             if (!play) continue;
-            _trails.Add(new(hop.From, hop.To, start + count * 910));
+            _trails.Append(hop, start, Follow, ref previous);
             if (++count == 12) break;
         }
-        int capacity = Wallpaper ? 18 : 48;
-        if (_trails.Count > capacity) _trails.RemoveRange(0, _trails.Count - capacity);
+        _trails.Trim(Wallpaper ? 18 : 48);
         if (count > 0) Schedule();
     }
 
     private void ClearTrails()
     {
-        if (_trails.Count == 0) return;
-        _trails.Clear();
+        if (_trails.Active.Count == 0) return;
+        _trails.Active.Clear();
         _motion.InvalidateVisual();
         Schedule();
     }
@@ -361,7 +360,7 @@ public sealed partial class CartoSurface : Control
         // Small maps cover fewer pixels per hop. Sample their wall-clock trails
         // less often without changing travel time, full-map playback or sounds.
         var frame = Wallpaper ? 84 : _monitor || OperatingSystem.IsAndroid() ? 40 : 67;
-        var interval = TimeSpan.FromMilliseconds(_trails.Count == 0
+        var interval = TimeSpan.FromMilliseconds(_trails.Active.Count == 0
             ? Playing ? 140 : ReplayHours > 0 && _dirty ? 80 : 900
             : frame);
         if (_timer.Interval != interval) _timer.Interval = interval;
@@ -393,9 +392,8 @@ public sealed partial class CartoSurface : Control
             (Playing && ShowNight && now - _refresh >= 900) ||
             (ReplayHours == 0 && now - _refresh >= 30000 &&
                 (Hours != 0 || Follow || HasFilters || ShowNight))) RefreshHistory();
-        if (_trails.Count == 0) { Schedule(); return; }
-        for (int i = _trails.Count - 1; i >= 0; i--)
-            if (now - _trails[i].Start >= TrailLife) _trails.RemoveAt(i);
+        if (_trails.Active.Count == 0) { Schedule(); return; }
+        _trails.Expire(now, TrailLife);
         _motion.InvalidateVisual();
         Schedule();
     }
@@ -429,6 +427,7 @@ public sealed partial class CartoSurface : Control
         bool replay = ReplayHours != 0;
         int hours = replay ? ReplayHours : Hours;
         bool lines = hours > 0 || _focus != null;
+        bool dark = LayerId is "Dark" or "Satellite";
         if (lines || Follow || HasFilters)
         {
             void Include(CartoFeed.Link route)
@@ -442,10 +441,27 @@ public sealed partial class CartoSurface : Control
                     _lit.Add(route.From);
                     _lit.Add(route.To);
                 }
-                if (!lines || route.From == route.To || ((Follow || replay) && !_pairs.Add((route.From, route.To)))) return;
+                if (!lines || route.From == route.To) return;
+                // Local RX rows can arrive oldest first or reuse evicted slots.
+                // Retain the newest matching colour and age for each direction.
+                int index = _links.Count;
+                if (Follow || replay)
+                {
+                    var key = (route.From, route.To);
+                    if (_pairs.TryGetValue(key, out var existing))
+                    {
+                        if (existing.Heard >= route.Heard) return;
+                        index = existing.Index;
+                    }
+                    _pairs[key] = (index, route.Heard);
+                }
                 if (!_projected.TryGetValue(route.From, out var from)) _projected[route.From] = from = Project(a);
                 if (!_projected.TryGetValue(route.To, out var to)) _projected[route.To] = to = Project(b);
-                _links.Add((from, to, _focus != null ? 0 : age < 3600000 ? 0 : age < 21600000 ? 1 : 2));
+                int level = _focus != null ? 3 : age < 3600000 ? 0 : age < 21600000 ? 1 : 2;
+                var ink = ForKind(route.Kind);
+                var stroke = (from, to, (dark ? ink.Dark : ink.Light)[level]);
+                if (index == _links.Count) _links.Add(stroke);
+                else _links[index] = stroke;
             }
             if (replay)
             {
@@ -464,32 +480,51 @@ public sealed partial class CartoSurface : Control
     private static readonly IBrush Sky = Brush.Parse("#2807182A");
     private static readonly IBrush Glow = Brush.Parse("#39FFB939");
     private static readonly IBrush Amber = Brush.Parse("#FFC351");
-    private static readonly IBrush Head = Brush.Parse("#FFFFDC");
+    private static readonly IBrush Head = Brush.Parse("#FFFFFF");
     private static readonly IPen Outline = new Pen(Brush.Parse("#BD062C48"), 1.3);
-    private static readonly IPen[] History =
-    [
-        new Pen(Brush.Parse("#706BD9E5"), 1.1),
-        new Pen(Brush.Parse("#4458BCCD"), 1.1),
-        new Pen(Brush.Parse("#293E9AC1"), 1)
-    ];
-    private static readonly IPen[] LightHistory =
-    [
-        new Pen(Brush.Parse("#9C075C78"), 1.1),
-        new Pen(Brush.Parse("#6A096F85"), 1.1),
-        new Pen(Brush.Parse("#45095975"), 1)
-    ];
-    private static readonly IPen[] Ribbon =
-    [
-        new Pen(Brush.Parse("#3062E9DB"), 1.6),
-        new Pen(Brush.Parse("#6783E2C5"), 2.1),
-        new Pen(Brush.Parse("#9ECBD38C"), 2.4),
-        new Pen(Brush.Parse("#D9FEAA3F"), 2.6),
-        new Pen(Brush.Parse("#FFF3B149"), 2.8),
-        new Pen(Brush.Parse("#FFFFD573"), 3.0),
-        new Pen(Brush.Parse("#FFFFE799"), 3.1),
-        new Pen(Brush.Parse("#FFFFF6C4"), 3.2)
-    ];
-    private static readonly IPen Halo = new Pen(Glow, 7);
+    // Materialise each gradient once. The frame loop reuses brushes and pens
+    // for all three surface sizes, including in the light and terrain themes.
+    private sealed class Ink
+    {
+        public readonly IBrush Body, Glow;
+        public readonly IPen Halo, Pulse;
+        public readonly IPen[] Ribbon = new IPen[8];
+
+        public readonly IPen[] Dark, Light;
+
+        public Ink(string bright, string deep)
+        {
+            var rgb = Color.Parse(bright);
+            var contrast = Color.Parse(deep);
+            static IBrush Tint(Color c, byte a) => new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+            Body = Tint(rgb, 255);
+            Glow = Tint(rgb, 60);
+            Halo = new Pen(Glow, 7);
+            Pulse = new Pen(Body, 1.6);
+            for (int i = 0; i < Ribbon.Length; i++)
+                Ribbon[i] = new Pen(Tint(rgb, (byte)(38 + i * 31)), 1.5 + i * .25);
+            Dark = [new Pen(Tint(rgb, 112), 1.2), new Pen(Tint(rgb, 68), 1.1), new Pen(Tint(rgb, 41), 1), Pulse];
+            Light = [new Pen(Tint(contrast, 156), 1.2), new Pen(Tint(contrast, 106), 1.1),
+                     new Pen(Tint(contrast, 69), 1), new Pen(Tint(contrast, 255), 1.6)];
+        }
+    }
+
+    private static readonly Ink MessageInk = new("#40DCF9", "#006D8D");
+    private static readonly Ink AdvertInk = new("#FFBD45", "#995400");
+    private static readonly Ink AckInk = new("#87F071", "#166828");
+    private static readonly Ink TraceInk = new("#C193FF", "#6731AA");
+    private static readonly Ink OtherInk = new("#FF7C92", "#AA1946");
+    private static Ink ForKind(string kind) => kind switch
+    {
+        "Text" => MessageInk,
+        "Advert" => AdvertInk,
+        "ACK" => AckInk,
+        "Trace" => TraceInk,
+        _ => OtherInk
+    };
+
+    internal static IBrush PacketColour(string kind) => ForKind(kind).Body;
+
     private static readonly IPen Pulse = new Pen(Amber, 1.5);
 
     private void DrawHistory(DrawingContext context)
@@ -499,9 +534,8 @@ public sealed partial class CartoSurface : Control
         using var clip = context.PushClip(new Rect(0, 0, Bounds.Width, Math.Max(0, Bounds.Height - (Bounds.Width < 340 ? 29 : 16))));
         context.FillRectangle(Sky, new Rect(Bounds.Size));
         if (ShowNight) DrawNight(context);
-        var pens = LayerId is "Dark" or "Satellite" ? History : LightHistory;
-        foreach (var (from, to, age) in _links)
-            context.DrawLine(_focus == null ? pens[age] : Pulse, from, to);
+        foreach (var (from, to, pen) in _links)
+            context.DrawLine(pen, from, to);
         if (_focusPoint is { } focus) context.DrawEllipse(Glow, Pulse, focus, 9, 9);
         foreach (var (point, observer) in _points)
         {
@@ -522,44 +556,50 @@ public sealed partial class CartoSurface : Control
     {
         using var clip = context.PushClip(new Rect(0, 0, Bounds.Width, Math.Max(0, Bounds.Height - (Bounds.Width < 340 ? 29 : 16))));
         long now = Environment.TickCount64;
-        foreach (var (from, to, start) in _trails)
+        int life = TrailLife;
+        const int flight = CartoTrailQueue.FlightMs;
+        foreach (var trail in _trails.Active)
         {
-            var elapsed = now - start;
-            var t = elapsed <= 1000 ? elapsed / 1000d : 1 + .91 * (elapsed - 1000) / Math.Max(1, TrailLife - 1000);
-            if (t < 0 || t >= 1.91) continue;
+            long elapsed = now - trail.Start;
+            if (elapsed < 0 || elapsed >= life) continue;
+            double t = elapsed <= flight ? (double)elapsed / flight :
+                1 + .91 * (elapsed - flight) / (life - flight);
             // Reproject active hops so trails stay attached to their stations during a drag.
-            var a = Project(from);
-            var b = Project(to);
-            DrawTrail(context, a, b, t);
+            var hop = trail.Hop;
+            DrawTrail(context, Project(hop.From), Project(hop.To), t, hop.Link.Kind, trail.Parent > 0);
         }
     }
 
-    // Replay uses the live Carto renderer with a recorded playhead, never the live feed.
-    internal static void DrawTrail(DrawingContext context, Point a, Point b, double t)
+    // Single-message replay uses the same palette and renderer, with its own playhead.
+    internal static void DrawTrail(DrawingContext context, Point a, Point b, double t,
+        string kind = "Text", bool continuation = false)
     {
+        var ink = ForKind(kind);
         using var fade = context.PushOpacity(Math.Clamp((1.91 - t) * 2.3, 0, 1));
         double fraction = Math.Min(1, t), tail = Math.Max(0, t - .84);
         var tip = Arc(a, b, fraction);
         if (a != b && tail < fraction)
         {
             var previous = Arc(a, b, tail);
-            for (int i = 0; i < Ribbon.Length; i++)
+            for (int i = 0; i < ink.Ribbon.Length; i++)
             {
-                var next = Arc(a, b, tail + (fraction - tail) * (i + 1) / Ribbon.Length);
-                context.DrawLine(Halo, previous, next);
-                context.DrawLine(Ribbon[i], previous, next);
+                var next = Arc(a, b, tail + (fraction - tail) * (i + 1) / ink.Ribbon.Length);
+                context.DrawLine(ink.Halo, previous, next);
+                context.DrawLine(ink.Ribbon[i], previous, next);
                 previous = next;
             }
         }
-        context.DrawEllipse(Glow, null, tip, 8, 8);
-        context.DrawEllipse(Amber, null, tip, 4, 4);
+        context.DrawEllipse(ink.Glow, null, tip, 8, 8);
+        context.DrawEllipse(ink.Body, Outline, tip, 4.5, 4.5);
         context.DrawEllipse(Head, null, tip, 2.2, 2.2);
-        var wave = a == b ? t / 1.5 : t < .7 ? t / .7 : (t - 1) / .55;
-        if (wave is >= 0 and <= 1)
+        // A relay emits one arrival ring even when several branches depart.
+        bool departure = a != b && t < 1;
+        var wave = a == b ? t / 1.5 : departure ? t / .7 : (t - 1) / .55;
+        if ((!continuation || !departure) && wave is >= 0 and <= 1)
         {
             using var alpha = context.PushOpacity(1 - wave);
             var radius = 4 + 19 * wave;
-            context.DrawEllipse(null, Pulse, t < .7 ? a : b, radius, radius);
+            context.DrawEllipse(null, ink.Pulse, departure ? a : b, radius, radius);
         }
     }
 }

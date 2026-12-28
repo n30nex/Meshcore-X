@@ -100,7 +100,7 @@ public sealed partial class ConversationViewModel
 
     private void StopBeacon()
     {
-        if (!_active || !_open || !IsBeaconChannel || Core.Messages.ScreenLocked) CloseInspection();
+        if (!_active || (!_open && !_coveredByReplay) || !IsBeaconChannel || Core.Messages.ScreenLocked) CloseInspection();
         else if (_inspectionPending is { } pending)
         {
             _resumeInspection = true;

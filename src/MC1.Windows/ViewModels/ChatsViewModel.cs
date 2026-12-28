@@ -168,10 +168,10 @@ public sealed partial class ChatsViewModel : ViewModelBase
         else SwitchChat(null);
     }
 
-    public void SetVisible(bool visible)
+    public void SetVisible(bool visible, bool forReplay = false)
     {
         _visible = visible;
-        Active?.SetOpen(visible);
+        Active?.SetOpen(visible, forReplay);
     }
 
     // The chat list key only includes the slot number. A new radio needs a fresh conversation,

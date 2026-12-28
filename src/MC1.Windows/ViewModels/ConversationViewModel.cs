@@ -231,10 +231,13 @@ public sealed partial class ConversationViewModel : ViewModelBase
         Core.Settings.Changed -= OnDisplayChanged;
     }
 
-    public void SetOpen(bool open)
+    public void SetOpen(bool open, bool forReplay = false)
     {
         bool returning = open && !_open;
         if (_open && !open) LeavingChat?.Invoke();
+        // A full-screen replay temporarily covers this chat. Pause reads and
+        // network activity as usual but keep the mounted inspector and its scroll.
+        _coveredByReplay = !open && forReplay;
         _open = open;
         if (!open) CloseFind();
         UpdateRepeatPrompt();
@@ -262,13 +265,14 @@ public sealed partial class ConversationViewModel : ViewModelBase
         }
         if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {
-            if (saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
+            if (!InspectionOpen && saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
                 _ = LoadReception(selected, restoring: true);
             ReadingRestored?.Invoke();
         }
     }
 
     private bool _open;
+    private bool _coveredByReplay;
     private bool _unreadHeld;
     private bool _retired;
     private bool _followingLatest = true;

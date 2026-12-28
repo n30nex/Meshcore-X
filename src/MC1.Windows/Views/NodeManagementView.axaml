@@ -7,6 +7,14 @@
              x:Class="MC1.Windows.Views.NodeManagementView"
              x:DataType="vm:NodeManagementViewModel"
              Background="{DynamicResource Glass.Sky}" Foreground="{DynamicResource App.Text}">
+  <UserControl.Resources>
+    <DataTemplate x:Key="ReadingRow" x:DataType="vm:DetailRow">
+      <Grid ToolTip.Tip="{Binding Hint}" ColumnDefinitions="2*,3*" MinHeight="36">
+        <TextBlock Text="{Binding Label}" Classes="secondary" TextWrapping="Wrap" Margin="0,5,8,5" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" Text="{Binding Value}" TextAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="TabControl.pages TabItem">
       <Setter Property="FontSize" Value="14"/>
@@ -30,7 +38,9 @@
       <Setter Property="Padding" Value="12,4"/>
     </Style>
     <Style Selector="Button">
-      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="40"/>
       <Setter Property="Padding" Value="12,6"/>
       <Setter Property="CornerRadius" Value="18"/>
     </Style>
@@ -39,6 +49,30 @@
       <Setter Property="Foreground" Value="{DynamicResource App.Text}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
       <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="Button.quick">
+      <Setter Property="Margin" Value="3"/>
+      <Setter Property="Padding" Value="5,7"/>
+      <Setter Property="MinHeight" Value="44"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="VerticalAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="14"/>
+    </Style>
+    <Style Selector="Button.quick TextBlock">
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.quick PathIcon">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Expander">
+      <Setter Property="Background" Value="{DynamicResource Glass.Panel}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}"/>
+      <Setter Property="CornerRadius" Value="14"/>
     </Style>
     <Style Selector="TextBlock.caption">
       <Setter Property="TextWrapping" Value="Wrap"/>
@@ -69,7 +103,7 @@
         </StackPanel>
         <Grid x:Name="Session" Grid.Column="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
           <TextBlock Text="{Binding SessionText}" Classes="caption" VerticalAlignment="Center" MaxWidth="230" Margin="0,0,10,0"/>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !Busy}">
             <Button Classes="accent" Content="{l:T 'Sign in…'}" Command="{Binding LoginCommand}" IsVisible="{Binding !IsAdmin}" />
             <Button Content="{l:T 'Sign out'}" Command="{Binding LogoutCommand}" IsVisible="{Binding IsLoggedIn}" />
           </StackPanel>
@@ -88,7 +122,7 @@
     <!-- A narrow dialog uses one picker for the same tabs, including sensor-only controls. -->
     <ComboBox x:Name="SectionPicker" DockPanel.Dock="Top" HorizontalAlignment="Stretch" IsVisible="False"
               SelectedIndex="{Binding #Sections.SelectedIndex, Mode=TwoWay}" AutomationProperties.Name="Management section">
-      <ComboBoxItem Content="{l:T 'Status'}"/>
+      <ComboBoxItem Content="{l:T 'Overview'}"/>
       <ComboBoxItem Content="{l:T 'History'}"/>
       <ComboBoxItem Content="{l:T 'Telemetry'}"/>
       <ComboBoxItem Content="{l:T 'Neighbors'}"/>
@@ -98,47 +132,79 @@
       <ComboBoxItem Content="{l:T 'Console'}"/>
     </ComboBox>
     <TabControl x:Name="Sections" Classes="pages" Padding="0">
-      <!-- Status -->
-      <TabItem Header="{l:T 'Status'}">
-        <ScrollViewer>
-          <StackPanel Margin="6,10" Spacing="8">
-            <WrapPanel>
-              <Button Classes="accent" Content="{l:T 'Request status'}" Command="{Binding RequestStatusCommand}" IsEnabled="{Binding !Busy}" Margin="0,0,8,4"/>
-              <Button Content="{l:T 'Owner info'}" Command="{Binding RequestOwnerInfoCommand}" IsEnabled="{Binding !Busy}" Margin="0,0,8,4"/>
-              <CheckBox Content="{l:T 'Auto-refresh every minute'}" IsChecked="{Binding AutoRefresh}" Margin="0,0,8,4"/>
-              <TextBlock Text="{Binding StatusUpdated}" Classes="caption" VerticalAlignment="Center" />
-            </WrapPanel>
-            <Border Classes="group">
-              <StackPanel>
-                <TextBlock Classes="hint" Margin="0,10" Text="{l:T 'Press Request status to query the node over the mesh.'}" IsVisible="{Binding !StatusRows.Count}" />
-                <ItemsControl ItemsSource="{Binding StatusRows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:DetailRow">
-                      <Grid ToolTip.Tip="{Binding Hint}" ColumnDefinitions="2*,3*" MinHeight="36">
-                        <TextBlock Text="{Binding Label}" Classes="secondary" TextWrapping="Wrap" Margin="0,5,8,5" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+      <!-- Opening the overview never initiates a radio request. -->
+      <TabItem Header="{l:T 'Overview'}">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="6,8" Spacing="8">
+            <UniformGrid x:Name="ReadActions" Columns="2" IsEnabled="{Binding !Busy}">
+              <Button Classes="quick accent" Command="{Binding RequestStatusCommand}" AutomationProperties.Name="{l:T 'Request status'}">
+                <StackPanel Spacing="4">
+                  <PathIcon Data="{StaticResource Icon.Refresh}" Foreground="{Binding #StatusLabel.Foreground}"/>
+                  <TextBlock x:Name="StatusLabel" Text="{l:T 'Get status'}"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="QuickTelemetry" Classes="quick" AutomationProperties.Name="{l:T 'Request telemetry'}">
+                <StackPanel Spacing="4">
+                  <PathIcon Data="{StaticResource Icon.Waveform}"/>
+                  <TextBlock Text="{l:T 'Telemetry'}"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="QuickNeighbours" Classes="quick" AutomationProperties.Name="{l:T 'Request neighbors'}">
+                <StackPanel Spacing="4">
+                  <PathIcon Data="{StaticResource Icon.RadioTower}"/>
+                  <TextBlock Text="{l:T 'Neighbors'}"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="quick" Command="{Binding RequestOwnerInfoCommand}" AutomationProperties.Name="{l:T 'Owner info'}">
+                <StackPanel Spacing="4">
+                  <PathIcon Data="{StaticResource Icon.InformationOutline}"/>
+                  <TextBlock Text="{l:T 'Owner info'}"/>
+                </StackPanel>
+              </Button>
+            </UniformGrid>
+            <Border Classes="group" Padding="12,8" IsVisible="{Binding OwnerInfo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <StackPanel Spacing="3">
+                <TextBlock Classes="caption" Text="{Binding Firmware, StringFormat={l:T 'Firmware: {0}'}}"/>
+                <SelectableTextBlock Text="{Binding OwnerInfo}" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
-            <StackPanel IsVisible="{Binding IsRepeater}" Spacing="6">
-              <TextBlock Classes="section" Text="{l:T 'MAINTENANCE NOTES'}"/>
-              <TextBox Text="{Binding MaintenanceNote}" AcceptsReturn="True" MinHeight="74" MaxHeight="148"
-                       MaxLength="2000" TextWrapping="Wrap" AutomationProperties.Name="{l:T 'Maintenance notes'}"
-                       Watermark="{l:T 'Local notes only. Keep passwords out of notes.'}"/>
-              <Button Content="{l:T 'Save notes'}" HorizontalAlignment="Right" Command="{Binding SaveNoteCommand}"/>
+            <StackPanel IsVisible="{Binding IsRepeater}">
+              <StackPanel IsVisible="{Binding IsAdmin}" Spacing="4">
+                <UniformGrid x:Name="AdminActions" Columns="2" IsEnabled="{Binding !Busy}">
+                  <Button Classes="quick" Command="{Binding ReadClockCommand}" AutomationProperties.Name="{l:T 'Read clock'}">
+                    <TextBlock Text="{l:T 'Read clock'}"/>
+                  </Button>
+                  <Button Classes="quick" Command="{Binding SyncClockCommand}" AutomationProperties.Name="{l:T 'Sync node clock'}">
+                    <TextBlock Text="{l:T 'Sync clock…'}"/>
+                  </Button>
+                  <Button Classes="quick" Command="{Binding LocalAdvertCommand}" AutomationProperties.Name="{l:T 'Send local advert'}">
+                    <TextBlock Text="{l:T 'Local advert…'}"/>
+                  </Button>
+                  <Button Classes="quick" Command="{Binding SendAdvertCommand}" AutomationProperties.Name="{l:T 'Send flood advert'}">
+                    <TextBlock Text="{l:T 'Flood advert…'}"/>
+                  </Button>
+                </UniformGrid>
+                <TextBlock Text="{Binding NodeClock, StringFormat={l:T 'Last clock reading · {0}'}}" Classes="caption"
+                           IsVisible="{Binding NodeClock, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              </StackPanel>
             </StackPanel>
-            <StackPanel IsVisible="{Binding OwnerInfo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Spacing="4">
-              <TextBlock Classes="section" Text="{l:T 'OWNER INFO'}" />
-              <Border Classes="group" Padding="16,10">
-                <StackPanel>
-                  <TextBlock Text="{Binding Firmware, StringFormat={l:T 'Firmware: {0}'}}" Classes="caption" />
-                  <SelectableTextBlock Text="{Binding OwnerInfo}" TextWrapping="Wrap" />
-                </StackPanel>
-              </Border>
-            </StackPanel>
+            <TextBlock Classes="caption" Text="{l:T 'Get status to check battery, uptime and signal.'}" IsVisible="{Binding !StatusRows.Count}"/>
+            <TextBlock Text="{Binding StatusUpdated}" IsVisible="{Binding !!StatusRows.Count}" Classes="caption"/>
+            <Border Classes="group" IsVisible="{Binding !!StatusRows.Count}">
+              <ItemsControl ItemsSource="{Binding StatusRows}" ItemTemplate="{StaticResource ReadingRow}"/>
+            </Border>
+            <Expander Header="{l:T 'Packet and airtime details'}" HorizontalAlignment="Stretch" IsVisible="{Binding !!PacketRows.Count}">
+              <ItemsControl ItemsSource="{Binding PacketRows}" ItemTemplate="{StaticResource ReadingRow}"/>
+            </Expander>
+            <Expander Header="{l:T 'Maintenance notes'}" HorizontalAlignment="Stretch" IsVisible="{Binding IsRepeater}">
+              <StackPanel Spacing="6">
+                <TextBox Text="{Binding MaintenanceNote}" AcceptsReturn="True" MinHeight="74" MaxHeight="148"
+                         MaxLength="2000" TextWrapping="Wrap" AutomationProperties.Name="{l:T 'Maintenance notes'}"
+                         Watermark="{l:T 'Local notes only. Keep passwords out of notes.'}"/>
+                <Button Content="{l:T 'Save notes'}" HorizontalAlignment="Right" Command="{Binding SaveNoteCommand}"/>
+              </StackPanel>
+            </Expander>
+            <CheckBox Content="{l:T 'Auto-refresh every minute'}" IsChecked="{Binding AutoRefresh}"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -148,7 +214,7 @@
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8">
             <Grid ColumnDefinitions="*,Auto">
-              <ComboBox ItemsSource="{Binding HistoryWindows}" SelectedIndex="{Binding HistoryWindow}" HorizontalAlignment="Stretch" MaxWidth="210" Margin="0,0,8,0"/>
+              <ComboBox x:Name="HistoryRangePicker" ItemsSource="{Binding HistoryWindows}" SelectedIndex="{Binding HistoryWindow}" HorizontalAlignment="Stretch" MaxWidth="210" Margin="0,0,8,0"/>
               <Button Grid.Column="1" Content="{l:T 'Export CSV…'}" Command="{Binding ExportHistoryCommand}" />
             </Grid>
             <TextBlock Text="{Binding HistorySummary}" Classes="caption" />
@@ -181,23 +247,14 @@
       </TabItem>
 
       <!-- Telemetry -->
-      <TabItem Header="{l:T 'Telemetry'}">
+      <TabItem x:Name="TelemetrySection" Header="{l:T 'Telemetry'}">
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8">
             <Button Classes="accent" Content="{l:T 'Request telemetry'}" Command="{Binding RequestTelemetryCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left" />
             <Border Classes="group">
               <StackPanel>
                 <TextBlock Classes="hint" Margin="0,10" Text="{l:T 'Sensor readings (voltage, temperature, GPS…) reported by the node.'}" IsVisible="{Binding !TelemetryRows.Count}" />
-                <ItemsControl ItemsSource="{Binding TelemetryRows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:DetailRow">
-                      <Grid ToolTip.Tip="{Binding Hint}" ColumnDefinitions="2*,3*" MinHeight="36">
-                        <TextBlock Text="{Binding Label}" Classes="secondary" TextWrapping="Wrap" Margin="0,5,8,5" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding TelemetryRows}" ItemTemplate="{StaticResource ReadingRow}"/>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -205,7 +262,7 @@
       </TabItem>
 
       <!-- Neighbours -->
-      <TabItem Header="{l:T 'Neighbors'}">
+      <TabItem x:Name="NeighboursSection" Header="{l:T 'Neighbors'}">
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8">
             <Button Classes="accent" Content="{l:T 'Request neighbors'}" Command="{Binding RequestNeighboursCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left" />
@@ -237,9 +294,9 @@
       <TabItem Header="{l:T 'Settings'}">
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8" MaxWidth="760">
-            <TextBlock Classes="hint" Text="{l:T 'Read and change the node\'s configuration through its CLI. Requires admin sign-in.'}" />
+            <TextBlock Classes="hint" IsVisible="{Binding !IsAdmin}" Text="{l:T 'Sign in as admin to load settings.'}" />
             <Grid ColumnDefinitions="Auto,*">
-              <Button Classes="accent" Content="{l:T 'Load settings'}" Command="{Binding LoadSettingsCommand}" IsEnabled="{Binding !Busy}" />
+              <Button Classes="accent" IsVisible="{Binding IsAdmin}" Content="{l:T 'Load settings'}" Command="{Binding LoadSettingsCommand}" IsEnabled="{Binding !Busy}" />
               <TextBlock Grid.Column="1" Text="{Binding SettingsProgress}" Classes="caption" Margin="8,0,0,0" VerticalAlignment="Center" />
             </Grid>
             <Expander Header="{l:T 'Configuration snapshots'}" IsVisible="{Binding IsRepeater}" HorizontalAlignment="Stretch">
@@ -257,7 +314,7 @@
                 <TextBlock Text="{Binding Comparison}" TextWrapping="Wrap"/>
               </StackPanel>
             </Expander>
-            <StackPanel IsVisible="{Binding SettingsLoaded}" Spacing="6">
+            <StackPanel IsVisible="{Binding CanEditSettings}" Spacing="6">
               <TextBlock Text="{Binding NodeVersion, StringFormat={l:T 'Firmware: {0}'}}" Classes="caption"
                          IsVisible="{Binding NodeVersion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Text="{Binding NodeClock, StringFormat={l:T 'Node clock: {0}'}}" Classes="caption"
@@ -360,10 +417,11 @@
                 </Border>
               </StackPanel>
             </StackPanel>
-            <TextBlock Classes="section" Text="{l:T 'ACTIONS'}" />
-            <WrapPanel>
-              <Button Content="{l:T 'Sync node clock'}" Command="{Binding SyncClockCommand}" Margin="0,0,8,8" />
-              <Button Content="{l:T 'Send advert'}" Command="{Binding SendAdvertCommand}" Margin="0,0,8,8" />
+            <TextBlock Classes="section" Text="{l:T 'ACTIONS'}" IsVisible="{Binding IsAdmin}" />
+            <WrapPanel IsVisible="{Binding IsAdmin}" IsEnabled="{Binding !Busy}">
+              <Button Content="{l:T 'Sync clock…'}" Command="{Binding SyncClockCommand}" Margin="0,0,8,8" />
+              <Button Content="{l:T 'Local advert…'}" IsVisible="{Binding IsRepeater}" Command="{Binding LocalAdvertCommand}" Margin="0,0,8,8" />
+              <Button Content="{l:T 'Flood advert…'}" Command="{Binding SendAdvertCommand}" Margin="0,0,8,8" />
               <Button Content="{l:T 'Change admin password…'}" Command="{Binding ChangePasswordCommand}" Margin="0,0,8,8" />
               <Button Classes="danger" Content="{l:T 'Reboot…'}" Command="{Binding RebootCommand}" Margin="0,0,8,8" />
             </WrapPanel>
@@ -375,9 +433,11 @@
       <TabItem Header="{l:T 'Access list'}">
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8">
-            <Button Classes="accent" Content="{l:T 'Request access list'}" Command="{Binding RequestAclCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left" />
-            <TextBlock Classes="hint" Text="{l:T 'Clients the node knows and their permission level (admin only).'}" />
-            <ItemsControl ItemsSource="{Binding Acl}">
+            <Button x:Name="RequestAclButton" Classes="accent" Content="{l:T 'Request access list'}"
+                    Command="{Binding RequestAclCommand}" IsEnabled="{Binding CanRequestAcl}" HorizontalAlignment="Left" />
+            <TextBlock x:Name="AccessListSignInHint" Classes="hint" IsVisible="{Binding !HasAclAccess}" Text="{l:T 'Sign in as admin first.'}" />
+            <TextBlock Classes="hint" IsVisible="{Binding HasAclAccess}" Text="{l:T 'Clients the node knows and their permission level (admin only).'}" />
+            <ItemsControl x:Name="AccessListRows" IsVisible="{Binding HasAclAccess}" ItemsSource="{Binding Acl}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AclRow">
                   <Grid ColumnDefinitions="*,Auto" Margin="4,6">
