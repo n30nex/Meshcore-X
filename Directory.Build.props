@@ -38,7 +38,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(XcanUiPreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_UI_PREVIEW</DefineConstants>
-    <Version>1.9.1-xcan.preview.6</Version>
-    <Product>MeshCore-XCAN UI Preview 6</Product>
+    <Version>1.9.1-xcan.preview.7</Version>
+    <Product>MeshCore-XCAN UI Preview 7</Product>
   </PropertyGroup>
 </Project>

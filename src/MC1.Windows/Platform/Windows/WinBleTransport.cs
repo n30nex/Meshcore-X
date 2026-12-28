@@ -74,7 +74,10 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         _device = await OpenDeviceAsync(ct).ConfigureAwait(false);
         var id = Interlocked.Increment(ref _nextAttempt);
         var paired = _device.DeviceInformation.Pairing.IsPaired;
-        var (planned, sessionFirst) = BluetoothConnectRetry.Plan(attempt, paired);
+        var initialDevice = _device;
+        var (planned, sessionFirst) = await BluetoothConnectRetry.PlanAsync(attempt, paired,
+            () => initialDevice.ConnectionStatus == BluetoothConnectionStatus.Disconnected,
+            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct).ConfigureAwait(false);
         log.Info("BLE", $"Opening radio, link={id}, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, planned={planned}, session first={sessionFirst}");
         if (!paired)
         {
@@ -232,6 +235,23 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
                 sessionClosed: monitored?.SessionStatus == GattSessionStatus.Closed))
             throw new BluetoothUnavailableException(L.T("Bluetooth connection lost"));
         log.Info("BLE", $"Connected (write {(_writeWithoutResponse ? "without" : "with")} response, max PDU {_session?.MaxPduSize})");
+    }
+
+    private async Task<bool> CheckAdvertisementAsync(int id, BluetoothAddressType type, CancellationToken ct)
+    {
+        var start = Environment.TickCount64;
+        try
+        {
+            var seen = await WinBleEndpoint.CheckReconnectAsync(address, type, ct).ConfigureAwait(false);
+            log.Info("BLE", $"Saved radio check link={id}, advertising={seen}, elapsed={Environment.TickCount64 - start} ms");
+            return seen;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Windows can permit a paired connection even when scanning is unavailable.
+            log.Info("BLE", $"Saved radio scan unavailable (link={id}, {BluetoothFailure.Diagnostic(ex)}).");
+            return false;
+        }
     }
 
     private async Task<GattSession?> StartSessionAsync(CancellationToken ct)

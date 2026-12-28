@@ -190,11 +190,21 @@ internal enum BluetoothDiscovery { CachedFirst, UncachedFirst, UncachedOnly }
 /// <summary>Retry discovery and subscription only, before the session sends any commands.</summary>
 internal static class BluetoothConnectRetry
 {
-    // Windows can reject a live lookup while a paired link is still coming
-    // up. Let the session establish that link first. Give adapters that cannot
-    // maintain a connection an independent live lookup on a new handle.
-    internal static (BluetoothDiscovery Discovery, bool SessionFirst) Plan(int attempt, bool paired) =>
-        (paired, attempt) switch
+    // Both MaintainConnection and uncached discovery can initiate a connection.
+    // When the saved radio is advertising, let a single live lookup start it.
+    // A radio already coming online still needs the steady-session check.
+    internal static async Task<(BluetoothDiscovery Discovery, bool SessionFirst)> PlanAsync(
+        int attempt, bool paired, Func<bool> disconnected, Func<CancellationToken, Task<bool>> advertising,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (attempt == 1 && paired && disconnected())
+        {
+            var seen = await advertising(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (seen && disconnected()) return (BluetoothDiscovery.UncachedOnly, false);
+        }
+        return (paired, attempt) switch
         {
             (false, _) => (BluetoothDiscovery.UncachedFirst, true),
             (true, 1) => (BluetoothDiscovery.CachedFirst, true),
@@ -202,6 +212,7 @@ internal static class BluetoothConnectRetry
             (true, 3) => (BluetoothDiscovery.UncachedOnly, true),
             _ => throw new ArgumentOutOfRangeException(nameof(attempt))
         };
+    }
 
     internal static BluetoothDiscovery ForLink(BluetoothDiscovery planned, bool stable) =>
         planned == BluetoothDiscovery.CachedFirst && !stable ? BluetoothDiscovery.UncachedOnly : planned;

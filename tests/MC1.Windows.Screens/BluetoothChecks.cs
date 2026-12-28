@@ -6,19 +6,7 @@ internal static class BluetoothChecks
 {
     public static void Run(Action<bool, string> check)
     {
-        var pairedPlans = Enumerable.Range(1, 3).Select(a => BluetoothConnectRetry.Plan(a, paired: true)).ToArray();
-        check(pairedPlans[0] == (BluetoothDiscovery.CachedFirst, true),
-            "A saved radio starts by establishing a steady session before using the saved UART");
-        check(pairedPlans[1] == (BluetoothDiscovery.UncachedOnly, false) &&
-            pairedPlans[2] == (BluetoothDiscovery.UncachedOnly, true),
-            "Paired retries use independent live discovery and then a maintained session with fresh discovery");
-        check(BluetoothConnectRetry.ForLink(pairedPlans[0].Discovery, stable: true) == BluetoothDiscovery.CachedFirst &&
-            BluetoothConnectRetry.ForLink(pairedPlans[0].Discovery, stable: false) == BluetoothDiscovery.UncachedOnly &&
-            BluetoothConnectRetry.ForLink(pairedPlans[2].Discovery, stable: true) == BluetoothDiscovery.UncachedOnly &&
-            BluetoothConnectRetry.ForLink(BluetoothDiscovery.UncachedFirst, stable: false) == BluetoothDiscovery.UncachedFirst,
-            "Only a stable first attempt with a saved pairing can reuse the cached service first");
-        check(Enumerable.Range(1, 3).All(a => BluetoothConnectRetry.Plan(a, paired: false) == (BluetoothDiscovery.UncachedFirst, true)),
-            "An unpaired radio keeps its session-first pairing and discovery path");
+        CheckDiscoveryAsync(check).GetAwaiter().GetResult();
         CheckLinkTiming(check);
 
         var connected = Simulate([]);
@@ -30,6 +18,66 @@ internal static class BluetoothChecks
             recovered.Delays.Count == 2 && recovered.Delays[0] > TimeSpan.Zero && recovered.Delays[1] > recovered.Delays[0],
             "Bluetooth discards unreachable and stale handles before each retry and retains the working link");
 
+        CheckFailures(check);
+        CheckSubscriptionLifetime(check);
+        CheckActiveStatusAsync(check).GetAwaiter().GetResult();
+        CheckBlankErrors(check);
+        CheckRepair(check);
+    }
+
+    private static async Task CheckDiscoveryAsync(Action<bool, string> check)
+    {
+        var scans = 0;
+        var seen = false;
+        var offline = true;
+        Task<bool> Scan(CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            scans++;
+            return Task.FromResult(seen);
+        }
+        Task<(BluetoothDiscovery Discovery, bool SessionFirst)> Plan(int attempt, bool paired = true) =>
+            BluetoothConnectRetry.PlanAsync(attempt, paired, () => offline, Scan, default);
+
+        var pairedPlans = await Task.WhenAll(Enumerable.Range(1, 3).Select(a => Plan(a))).ConfigureAwait(false);
+        check(pairedPlans[0] == (BluetoothDiscovery.CachedFirst, true),
+            "A quiet saved radio starts by establishing a steady session before using the saved UART");
+        check(pairedPlans[1] == (BluetoothDiscovery.UncachedOnly, false) &&
+            pairedPlans[2] == (BluetoothDiscovery.UncachedOnly, true),
+            "Paired retries use independent live discovery and then a maintained session with fresh discovery");
+        check(BluetoothConnectRetry.ForLink(pairedPlans[0].Discovery, stable: true) == BluetoothDiscovery.CachedFirst &&
+            BluetoothConnectRetry.ForLink(pairedPlans[0].Discovery, stable: false) == BluetoothDiscovery.UncachedOnly &&
+            BluetoothConnectRetry.ForLink(pairedPlans[2].Discovery, stable: true) == BluetoothDiscovery.UncachedOnly &&
+            BluetoothConnectRetry.ForLink(BluetoothDiscovery.UncachedFirst, stable: false) == BluetoothDiscovery.UncachedFirst,
+            "Only a stable first attempt with a saved pairing can reuse the cached service first");
+        var unpaired = await Task.WhenAll(Enumerable.Range(1, 3).Select(a => Plan(a, false))).ConfigureAwait(false);
+        check(unpaired.All(p => p == (BluetoothDiscovery.UncachedFirst, true)) && scans == 1,
+            "Unpaired radios and retries skip the saved radio scan");
+
+        seen = true;
+        check(await Plan(1).ConfigureAwait(false) == (BluetoothDiscovery.UncachedOnly, false) && scans == 2,
+            "A fresh advertisement after restart starts live discovery without first requesting maintenance");
+        offline = false;
+        check(await Plan(1).ConfigureAwait(false) == pairedPlans[0] && scans == 2,
+            "An existing connection skips scanning and still requires a steady session");
+        offline = true;
+        var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var plan = BluetoothConnectRetry.PlanAsync(1, true, () => offline, _ => pending.Task, default);
+        offline = false;
+        pending.SetResult(true);
+        check(await plan.ConfigureAwait(false) == pairedPlans[0],
+            "A link established during the scan takes precedence over its last advertisement");
+
+        using var stop = new CancellationTokenSource();
+        var canceled = BluetoothConnectRetry.PlanAsync(1, true, () => true,
+            _ => { stop.Cancel(); return Task.FromResult(true); }, stop.Token);
+        try { await canceled.ConfigureAwait(false); }
+        catch (OperationCanceledException e) when (e.CancellationToken == stop.Token) { }
+        check(canceled.IsCanceled, "Cancellation wins even if the saved radio appears at the same instant");
+    }
+
+    private static void CheckFailures(Action<bool, string> check)
+    {
         var last = new BluetoothUnavailableException("Still unreachable");
         var exhausted = Simulate([new BluetoothUnavailableException("Offline"), new BluetoothUnavailableException("Offline"), last]);
         check(exhausted.Error == last && exhausted.Trace == "open cleanup retry delay open cleanup retry delay open cleanup",
@@ -56,11 +104,6 @@ internal static class BluetoothChecks
         var interrupted = Simulate([new BluetoothUnavailableException("Offline")], cancelDelay: true);
         check(interrupted.Error is OperationCanceledException && interrupted.Trace == "open cleanup retry delay",
             "Cancelling Bluetooth backoff prevents another connection attempt");
-
-        CheckSubscriptionLifetime(check);
-        CheckActiveStatusAsync(check).GetAwaiter().GetResult();
-        CheckBlankErrors(check);
-        CheckRepair(check);
     }
 
     private static void CheckLinkTiming(Action<bool, string> check)

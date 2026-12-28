@@ -14,9 +14,9 @@ $name = 'MeshCore-XCAN'
 $product = $name
 $version = ([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 if ($env:XcanUiPreview -eq 'true') {
-    $name = 'MeshCore-XCAN-UI-Preview-6'
-    $product = 'MeshCore-XCAN UI Preview 6'
-    $version = '1.9.1-xcan.preview.6'
+    $name = 'MeshCore-XCAN-UI-Preview-7'
+    $product = 'MeshCore-XCAN UI Preview 7'
+    $version = '1.9.1-xcan.preview.7'
 }
 if ($version -like '1.5.0-xcan.preview.*') {
     if ($env:GITHUB_EVENT_NAME -ne 'pull_request') { throw 'Preview packages are for pull request validation only.' }
