@@ -12,7 +12,7 @@ public sealed partial class MapViewModel
 {
     private sealed record CoverageNote(string Title, string Detail, bool Private = false);
 
-    public IReadOnlyList<string> CoverageModes { get; } = ["Last hop · 24 h", "Relay traffic", "Heard & Reach"];
+    public IReadOnlyList<string> CoverageModes { get; } = ["Last hop · 24 h", "Relay traffic", "Field survey"];
     public IReadOnlyList<string> RelayWindows { get; } = ["15 min", "1 h", "6 h", "24 h"];
     public IReadOnlyList<string> RelayWeights { get; } = ["Unique", "Repeats", "All RX"];
     public IReadOnlyList<string> SurveyFilters { get; } = ["All results", "Heard", "Reach", "No reply"];
@@ -28,6 +28,7 @@ public sealed partial class MapViewModel
 
     partial void OnCoverageModeChanged(int value)
     {
+        CloseOptions();
         UpdateCoverageMode();
         LayersChanged();
     }

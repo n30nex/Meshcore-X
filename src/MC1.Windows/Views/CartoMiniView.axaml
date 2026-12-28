@@ -3,7 +3,7 @@
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:views="using:MC1.Windows.Views"
              xmlns:ctl="using:MC1.Windows.Controls"
-             x:Class="MC1.Windows.Views.CartoMiniView" x:DataType="vm:CartoViewModel">
+             x:Class="MC1.Windows.Views.CartoMiniView" ClipToBounds="True" x:DataType="vm:CartoViewModel">
   <UserControl.Styles>
     <Style Selector="Button.miniTool">
       <Setter Property="MaxWidth" Value="30"/>
@@ -43,7 +43,9 @@
   <Grid RowDefinitions="Auto,*,Auto" RowSpacing="3">
     <Grid x:Name="MiniHeader" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="4,0" MinHeight="20">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
-        <TextBlock x:Name="MiniTitle" Text="CartoMini" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock x:Name="MiniTitle" Text="CartoMini"
+                   ToolTip.Tip="Cyan · Message   Gold · Advert   Green · ACK   Purple · Trace   Pink · Other"
+                   FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <TextBlock Text="{Binding Region}" Foreground="{DynamicResource Glass.Ink}" FontSize="12"
                    VerticalAlignment="Center" FontWeight="SemiBold"/>
       </StackPanel>

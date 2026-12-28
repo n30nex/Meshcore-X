@@ -25,8 +25,8 @@ internal static class NodeManagementChecks
         admin.StatusRows.Add(new("Uptime", "12 days 3 hours"));
         admin.StatusRows.Add(new("Noise floor", "−112 dBm"));
         admin.StatusRows.Add(new("Last RSSI / SNR", "−95 dBm · 8.5 dB"));
-        admin.StatusRows.Add(new("Packets received", "2,156 (flood 1,946 · direct 210)"));
-        admin.StatusRows.Add(new("Packets sent", "785 (flood 621 · direct 164)"));
+        admin.PacketRows.Add(new("Packets received", "2,156 (flood 1,946 · direct 210)"));
+        admin.PacketRows.Add(new("Packets sent", "785 (flood 621 · direct 164)"));
         admin.TelemetryRows.Add(new("Temperature", "18.5 °C"));
         admin.Neighbours.Add(new("Pine Ridge", "3400", "2 minutes ago", 8.5, "8.5 dB", "#22A06B"));
         admin.Acl.Add(new("Maple Base", "A90F", "Admin"));
@@ -63,6 +63,38 @@ internal static class NodeManagementChecks
                     picker.IsEffectivelyVisible != (mobile != null))
                     throw new InvalidOperationException($"Incorrect theme or section navigation at {width}");
 
+                var reads = view.FindControl<UniformGrid>("ReadActions")!;
+                var actions = view.FindControl<UniformGrid>("AdminActions")!;
+                if (reads.Columns != (mobile == null ? 4 : 2) || actions.Columns != reads.Columns ||
+                    reads.Children.Count != 4 || actions.Children.Count != 4 || !actions.IsEffectivelyVisible)
+                    throw new InvalidOperationException($"Missing overview actions at {width}");
+                var commands = actions.Children.OfType<Button>().Select(b => b.Command).ToArray();
+                if (!commands.Contains(admin.ReadClockCommand) || !commands.Contains(admin.SyncClockCommand) ||
+                    !commands.Contains(admin.LocalAdvertCommand) || !commands.Contains(admin.SendAdvertCommand))
+                    throw new InvalidOperationException("Incorrect admin shortcuts");
+                admin.IsAdmin = false;
+                pump(50);
+                if (actions.IsEffectivelyVisible || !reads.IsEffectivelyVisible || admin.CanEditSettings)
+                    throw new InvalidOperationException("Guest controls expose admin shortcuts");
+                admin.IsAdmin = true;
+                admin.Busy = true;
+                pump(50);
+                if (reads.IsEnabled || actions.IsEnabled) throw new InvalidOperationException("Busy shortcuts enabled");
+                admin.Busy = false;
+                pump(50);
+                // The offline fixture rejects the read. Still navigate to the requested panel, using the same picker.
+                if (AppHost.Core.IsConnected) throw new InvalidOperationException("Expected an offline fixture");
+                foreach (var (name, expected) in new[] { ("QuickTelemetry", 2), ("QuickNeighbours", 3) })
+                {
+                    view.FindControl<Button>(name)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    pump(50);
+                    if (tabs.SelectedIndex != expected || picker.SelectedIndex != expected || string.IsNullOrEmpty(admin.Message))
+                        throw new InvalidOperationException($"Quick read {name} failed at {width}");
+                    admin.Message = null;
+                    tabs.SelectedIndex = 0;
+                    pump(50);
+                }
+
                 // The sensor-only tab (index 6) must be hidden for a repeater.
                 if (((TabItem)tabs.Items[6]!).IsVisible || ((ComboBoxItem)picker.Items[6]!).IsVisible)
                     throw new InvalidOperationException("Sensor controls leaked into repeater management");
@@ -75,7 +107,7 @@ internal static class NodeManagementChecks
                     if (tabs.SelectedIndex != index)
                         throw new InvalidOperationException($"Cannot open section {index} at {width}");
                     var controls = view.GetVisualDescendants().OfType<Control>()
-                        .Where(c => c.IsEffectivelyVisible && c is Button { Command: not null } or TextBox).ToArray();
+                        .Where(c => c.IsEffectivelyVisible && c is Button { Command: not null } or Button { Name: "QuickTelemetry" or "QuickNeighbours" } or TextBox).ToArray();
                     if (!controls.OfType<Button>().Any() || (index is 4 or 7 && !controls.OfType<TextBox>().Any()))
                         throw new InvalidOperationException($"Missing actions or fields in section {index} at {width}");
                     foreach (var control in controls)
@@ -109,6 +141,21 @@ internal static class NodeManagementChecks
                 window.Close();
             }
         }
+        // A repeater before 1.14 interprets the zero-hop command as a regular flood.
+        foreach (var version in new[] { "v1.13.0 (Build: 2025)", "v1.14.0-beta", "ERR: unknown command", "", "1.14" })
+            if (RemoteAdminWorkspace.SupportsLocalAdvert(version))
+                throw new InvalidOperationException("Unsafe zero-hop advert on unverified firmware");
+        if (!RemoteAdminWorkspace.SupportsLocalAdvert("v1.14.0 (Build: 2026)") ||
+            !RemoteAdminWorkspace.SupportsLocalAdvert("> MeshCore v1.19.0"))
+            throw new InvalidOperationException("Supported zero-hop advert blocked");
+        var local = RemoteAdminWorkspace.QuickActionResult("advert.zerohop", "OK - zerohop advert sent");
+        if (local == RemoteAdminWorkspace.QuickActionResult("advert.zerohop", "OK - Advert sent") ||
+            local == RemoteAdminWorkspace.QuickActionResult("advert.zerohop", "ERR: unknown command") ||
+            RemoteAdminWorkspace.QuickActionResult("clock sync", "OK") ==
+            RemoteAdminWorkspace.QuickActionResult("clock sync", "(ERR: clock cannot go backwards)"))
+            throw new InvalidOperationException("Unconfirmed local advert or clock change reported as successful");
+        Console.WriteLine("PASS Quick reads, admin-only shortcuts and firmware responses");
+
         // Submission is deliberately blocked by the offline fixture.
         admin.CliInput = "password test-only";
         admin.SendCliCommand.ExecuteAsync(null).GetAwaiter().GetResult();

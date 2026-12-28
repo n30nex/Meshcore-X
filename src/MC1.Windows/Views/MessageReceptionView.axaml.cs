@@ -37,12 +37,19 @@ public partial class MessageReceptionView : UserControl
                 if (DataContext == vm) DetailsScroll.Offset = new Vector(0, offset);
             }, DispatcherPriority.Loaded);
         };
-        SizeChanged += (_, e) => Excerpt.IsVisible = e.NewSize.Height >= 340;
+        SizeChanged += (_, e) =>
+        {
+            Excerpt.IsVisible = e.NewSize.Height >= 340;
+            PathMap.Classes.Set("compact", e.NewSize.Height < 400);
+        };
     }
 
     private void PacketChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MessageReceptionViewModel.DisplayRows)) UpdateTimeline();
+        if (e.PropertyName is nameof(MessageReceptionViewModel.DisplayRows)
+            or nameof(MessageReceptionViewModel.TimelineExpanded)) UpdateTimeline();
+        if (e.PropertyName == nameof(MessageReceptionViewModel.TimelineExpanded))
+            DetailsScroll.ScrollToHome();
     }
 
     // A report progresses from local copies to resolved routes to Beacon arrivals.
@@ -51,7 +58,7 @@ public partial class MessageReceptionView : UserControl
     private void UpdateTimeline()
     {
         const int idleCapacity = 24;
-        var rows = _packet?.DisplayRows ?? [];
+        IReadOnlyList<ReceptionRow> rows = _packet is { TimelineExpanded: true } vm ? vm.DisplayRows : [];
         var controls = TimelineRows.Children;
         var template = (IDataTemplate)TimelineRows.Resources["ArrivalTemplate"]!;
         for (var i = 0; i < rows.Count; i++)

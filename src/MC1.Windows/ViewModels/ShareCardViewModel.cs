@@ -168,13 +168,15 @@ public sealed partial class MessageReceptionViewModel
     [RelayCommand]
     private Task ShareCard() => Guard(() =>
     {
-        var rows=DisplayRows;
+        var rows=VisibleArrivals;
         var snr=rows.Where(x=>x.Snr.HasValue).Select(x=>x.Snr!.Value).ToArray();
         string levels=snr.Length==0?"":$"    ·    Best final-hop SNR {snr.Max():0.#} dB";
         var hops=rows.MaxBy(r=>r.Hops.Count)?.Hops.Count??0;
         var stats=$"{rows.Count} {(rows.Count==1?"arrival":"arrivals")}    ·    {hops} {(hops==1?"hop":"hops")} max{levels}";
-        var summary=HasBeacon ? $"{LocalLabel}    ·    {BeaconLabel} on Beacon" : LocalLabel;
-        return ShareCardViewModel.Show(new("Packet reception",_service.Region,Timeline.FirstOrDefault()?.At??DateTimeOffset.Now,
+        var local=rows.Count(r=>r.Local);
+        var beacon=rows.Where(r=>!r.Local).DistinctBy(r=>r.ObserverId,StringComparer.OrdinalIgnoreCase).Count();
+        var summary=string.Join("    ·    ",new[]{local>0?$"{local} local":"",beacon>0?$"{beacon} on Beacon":""}.Where(s=>s.Length>0));
+        return ShareCardViewModel.Show(new("Packet reception",_service.Region,rows.FirstOrDefault()?.At??DateTimeOffset.Now,
             summary, stats,VisibleRoutes().ToArray(),Body,Origin), _radio);
     });
 }

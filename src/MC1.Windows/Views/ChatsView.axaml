@@ -48,7 +48,7 @@
       </Setter>
     </Style>
     <Style Selector="ListBox#FilterStrip ListBoxItem">
-      <Setter Property="Padding" Value="4,3" />
+      <Setter Property="Padding" Value="6,3" />
       <Setter Property="Margin" Value="0"/>
       <Setter Property="CornerRadius" Value="18" />
       <Setter Property="MinHeight" Value="36" />
@@ -135,7 +135,7 @@
                    Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" Classes="filterName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" VerticalAlignment="Center" TextAlignment="Center" Classes="filterName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>

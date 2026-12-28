@@ -245,10 +245,10 @@
               <ctl:SettingRow x:Name="Setting_StartOnHome" Title="Open Home on startup" Hint="Turn off to start in Chats.">
                 <ToggleSwitch IsChecked="{Binding StartOnHome}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartWithWindows" Title="{l:T 'Start MeshCore when Windows starts'}" ToolTip.Tip="{l:T 'When you sign in to Windows'}" IsVisible="{Binding CanAutoStart}">
+              <ctl:SettingRow x:Name="Setting_StartWithWindows" Title="{l:T 'Start with Windows'}" Hint="Open XCAN when you sign in." IsVisible="{Binding CanAutoStart}">
                 <ToggleSwitch IsChecked="{Binding StartWithWindows}" AutomationProperties.HelpText="{l:T 'When you sign in to Windows'}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_StartMinimized" Title="{l:T 'Start in the notification area'}" Hint="{l:T 'Stays out of the way; messages still arrive'}" IsVisible="{Binding CanAutoStart}" IsEnabled="{Binding StartWithWindows}">
+              <ctl:SettingRow x:Name="Setting_StartMinimized" Title="{l:T 'Start in the notification area'}" Hint="Open in the system tray at sign-in." IsVisible="{Binding CanAutoStart}" IsEnabled="{Binding StartWithWindows}">
                 <ToggleSwitch IsChecked="{Binding StartMinimized}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ConnectOnLaunch" Title="{l:T 'Connect to the last radio on start'}"><ToggleSwitch IsChecked="{Binding ConnectOnLaunch}" /></ctl:SettingRow>

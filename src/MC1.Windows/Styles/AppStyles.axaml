@@ -21,7 +21,7 @@
     <Setter Property="Foreground" Value="#0E1D15"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="CornerRadius" Value="18"/>
     <Setter Property="Padding" Value="16,8"/>
   </Style>
   <Style Selector="Button.xcan:pointerover /template/ ContentPresenter">
@@ -314,7 +314,20 @@
 
   <!-- Buttons -->
   <Style Selector="Button">
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="CornerRadius" Value="14"/>
+  </Style>
+  <!-- Centre compact actions without changing the alignment of list rows or cards. -->
+  <Style Selector="Button.icon, Button.link, Button.accent, Button.xcan, ToggleButton.chip">
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.icon PathIcon, Button.link PathIcon, Button.accent PathIcon, Button.topControl PathIcon">
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.link StackPanel > TextBlock, Button.accent StackPanel > TextBlock, Button.topControl StackPanel > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
   <Style Selector="Button.accent">
     <Setter Property="CornerRadius" Value="18"/>
@@ -341,6 +354,7 @@
   </Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}" />
   </Style>
   <Style Selector="Button.danger">
     <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />

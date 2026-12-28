@@ -145,9 +145,9 @@ public sealed partial class WelcomeGuideViewModel : ViewModelBase
         get => _startWithWindows;
         set
         {
-            if (!SetProperty(ref _startWithWindows, value)) return;
-            AppHost.SetAutoStart?.Invoke(value);
-            Core.Settings.Update(s => s.StartWithWindows = value);
+            if (_startWithWindows == value) return;
+            _startWithWindows = AppHost.ChangeAutoStart(value);
+            OnPropertyChanged(nameof(StartWithWindows));
         }
     }
 

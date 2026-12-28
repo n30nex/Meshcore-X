@@ -85,15 +85,7 @@ public partial class MapView : UserControl
         ToolCard.Padding = new Thickness(5);
         // History and antenna experiments currently require a desktop window.
         ActivityTools.IsVisible = false;
-        if (SearchRow.RowDefinitions.Count == 0)
-        {
-            SearchRow.RowDefinitions = new RowDefinitions("Auto,Auto");
-            SearchRow.RowSpacing = 4;
-            SearchBox.MinHeight = LayersButton.MinHeight = 48;
-            Grid.SetColumn(LayersButton, 0);
-            Grid.SetColumnSpan(LayersButton, 3);
-            Grid.SetRow(LayersButton, 1);
-        }
+        SearchBox.MinHeight = LayersButton.MinHeight = 48;
         ToolCard.Width = Math.Clamp(size.Width - MapTools.Margin.Left - MapTools.Margin.Right, 1, 342);
         SelectionCard.Width = Math.Clamp(size.Width - 16, 1, 340);
         SelectionCard.Margin = new Thickness(8);
@@ -155,6 +147,11 @@ public partial class MapView : UserControl
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && ShowTools.IsChecked == true && _bound?.CloseOptions() == true)
+        {
+            e.Handled = true;
+            return;
+        }
         base.OnKeyDown(e);
     }
 
@@ -163,6 +160,7 @@ public partial class MapView : UserControl
         if (SurveyPicker.IsVisible) { FinishPositionChoice(false); return true; }
         if (_bound is { FieldMode: true } vm) { vm.FieldCommand.Execute(null); return true; }
         if (ShowTools.IsChecked != true) return false;
+        if (_bound?.CloseOptions() == true) return true;
         ShowTools.IsChecked = false;
         return true;
     }

@@ -148,6 +148,19 @@ public static class AppHost
     /// <summary>Reads / changes "start with Windows" (null where not supported).</summary>
     public static Func<bool>? GetAutoStart { get; set; }
     public static Action<bool>? SetAutoStart { get; set; }
+
+    internal static bool ChangeAutoStart(bool requested)
+    {
+        if (GetAutoStart is not { } read || SetAutoStart is not { } write) return false;
+        write(requested);
+        bool actual = read();
+        if (actual != requested)
+            Main?.ShowToast("Start with Windows", "Check Settings → Apps → Startup in Windows.");
+        if (Core.Settings.Current.StartWithWindows != actual)
+            Core.Settings.Update(s => s.StartWithWindows = actual);
+        return actual;
+    }
+
     /// <summary>The lock-screen status setting changed (Windows).</summary>
     public static Action<bool>? LockScreenStatusChanged { get; set; }
     /// <summary>Opens this app's notification settings in Android.</summary>

@@ -134,6 +134,7 @@
                 <CheckBox x:Name="Follow" Content="Follow my radio"/>
                 <TextBlock Classes="section" Text="Packet type"/>
                 <ComboBox x:Name="Traffic" AutomationProperties.Name="Packet type"/>
+                <WrapPanel x:Name="ColourKey" AutomationProperties.Name="Packet colours"/>
                 <StackPanel x:Name="ChannelPanel" Spacing="5">
                   <TextBlock Classes="section" Text="Channel"/>
                   <ComboBox x:Name="Channels" AutomationProperties.Name="Channel"/>

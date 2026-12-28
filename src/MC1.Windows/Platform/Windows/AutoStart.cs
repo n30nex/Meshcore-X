@@ -5,17 +5,14 @@ namespace MC1.Windows.Platform.Windows;
 
 /// <summary>
 /// "Start with Windows": a per-user Run entry (no admin rights needed). Windows' own Startup-apps switch
-/// (Task Manager / Settings ▸ Apps ▸ Startup) is respected and reset when the user turns the option on here.
+/// (Task Manager / Settings ▸ Apps ▸ Startup) takes precedence over the XCAN preference.
 /// </summary>
 public static class AutoStart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-#if XCAN_15_PREVIEW || XCAN_16_PREVIEW || XCAN_CARTO_PREVIEW
+    // Never read or replace another companion's "MeshCore" startup entry.
     private const string ValueName = AppPaths.ProfileName;
-#else
-    private const string ValueName = "MeshCore";
-#endif
     public const string Argument = "--autostart";
 
     private static string? Command => Environment.ProcessPath is { } exe ? $"\"{exe}\" {Argument}" : null;
@@ -38,17 +35,14 @@ public static class AutoStart
         try
         {
             using var run = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (enabled && Command is { } cmd)
+            if (enabled)
             {
+                if (Command is not { } cmd) return;
                 run.SetValue(ValueName, cmd, RegistryValueKind.String);
-                using var approved = Registry.CurrentUser.CreateSubKey(ApprovedKey);
-                approved.SetValue(ValueName, new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
             }
             else
             {
                 run.DeleteValue(ValueName, false);
-                using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey, true);
-                approved?.DeleteValue(ValueName, false);
             }
             core.Log.Info("App", enabled ? "Start with Windows: on" : "Start with Windows: off");
         }

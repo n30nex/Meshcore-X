@@ -186,6 +186,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     }
 
     public ObservableCollection<DetailRow> StatusRows { get; } = new();
+    public ObservableCollection<DetailRow> PacketRows { get; } = new();
     public ObservableCollection<DetailRow> TelemetryRows { get; } = new();
     public ObservableCollection<NeighbourRow> Neighbours { get; } = new();
     public ObservableCollection<AclRow> Acl { get; } = new();
@@ -197,7 +198,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
 
     [ObservableProperty] private string _sessionText = "";
     [ObservableProperty] private bool _isLoggedIn;
-    [ObservableProperty] private bool _isAdmin;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditSettings))] private bool _isAdmin;
     [ObservableProperty] private string _routeText = "";
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private string? _message;
@@ -211,7 +212,8 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     [ObservableProperty] private int _revision;
 
     // Settings (read via CLI)
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HiddenFromDiscovery))] private bool _settingsLoaded;
+    public bool CanEditSettings => IsAdmin && SettingsLoaded;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HiddenFromDiscovery), nameof(CanEditSettings))] private bool _settingsLoaded;
     [ObservableProperty] private string? _settingsProgress;
     [ObservableProperty] private string _setName = "";
     [ObservableProperty] private string _setFrequency = "";
@@ -250,7 +252,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
             while (!cts.IsCancellationRequested)
             {
                 try { await Task.Delay(TimeSpan.FromSeconds(60), cts.Token); } catch { return; }
-                Ui(() => { if (!Busy) _ = RequestStatus(); });
+                Ui(() => { if (_autoCts == cts && !cts.IsCancellationRequested && !Busy) _ = RequestStatus(); });
             }
         });
     }
@@ -273,7 +275,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
             { IsConnected: true } => s.PermissionLevel == RoomPermission.ReadWrite
                 ? L.F("Signed in as member · {0}", Formatters.AgoMs(s.LastLogin))
                 : L.F("Signed in as guest · {0}", Formatters.AgoMs(s.LastLogin)),
-            _ => L.T("Not signed in — status and telemetry may still work if the node allows guests."),
+            _ => L.T("Guest access depends on this node."),
         };
         RouteText = _contact.IsFloodRouted ? L.T("Flood routed") : _contact.HopCount == 0 ? L.T("Direct neighbour")
             : L.Plural(_contact.HopCount, "{0} hop · {1}", "{0} hops · {1}", Formatters.PathText(_contact.OutPath, _contact.HashSize));
@@ -316,20 +318,21 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     {
         var s = await Core.Remote.RequestStatusAsync(_contact);
         StatusRows.Clear();
+        PacketRows.Clear();
         var pct = OcvPresets.LinearPercent(s.Battery);
         StatusRows.Add(new(L.T("Battery"), $"{s.Battery / 1000.0:0.00} V (~{pct}%)", RadioHints.Battery));
         StatusRows.Add(new(L.T("Uptime"), Formatters.Duration(s.Uptime), "Time since this node last started."));
         StatusRows.Add(new(L.T("Noise floor"), $"{s.NoiseFloor} dBm ({ToolsService.NoiseQuality((short)s.NoiseFloor)})", RadioHints.Noise));
         StatusRows.Add(new(L.T("Last RSSI / SNR"), $"{s.LastRssi} dBm · {s.LastSnr:0.#} dB", RadioHints.Signal));
-        StatusRows.Add(new(L.T("Packets received"), L.F("{0:N0} (flood {1:N0} · direct {2:N0})", s.PacketsReceived, s.ReceivedFlood, s.ReceivedDirect), "Packets received by the remote node, split by routing method."));
-        StatusRows.Add(new(L.T("Packets sent"), L.F("{0:N0} (flood {1:N0} · direct {2:N0})", s.PacketsSent, s.SentFlood, s.SentDirect), "Packets transmitted by the remote node, split by routing method."));
-        StatusRows.Add(new(L.T("Air time TX / RX"), $"{Formatters.Duration(s.Airtime)} · {Formatters.Duration(s.RxAirtime)}", RadioHints.Airtime));
-        if (s.Uptime > 0) StatusRows.Add(new(L.T("Duty cycle (TX)"), $"{100.0 * s.Airtime / s.Uptime:0.00}%", "Percentage of uptime spent transmitting packets."));
-        StatusRows.Add(new(L.T("TX queue"), s.TxQueueLength.ToString(), "Packets waiting for the node to transmit."));
-        StatusRows.Add(new(L.T("Duplicates"), L.F("flood {0:N0} · direct {1:N0}", s.FloodDuplicates, s.DirectDuplicates), "Additional copies of packets the node has already seen, grouped by route type."));
-        StatusRows.Add(new(L.T("Queue full events"), s.FullEvents.ToString(), "Times the node ran out of space for pending packets."));
-        if (s.ReceiveErrors > 0) StatusRows.Add(new(L.T("Receive errors"), s.ReceiveErrors.ToString("N0"), "Reception failures reported by this node."));
-        if (s.RoomServerPostedCount is { } posted) StatusRows.Add(new(L.T("Posts stored / pushed"), $"{posted} / {s.RoomServerPostPushCount}"));
+        PacketRows.Add(new(L.T("Packets received"), L.F("{0:N0} (flood {1:N0} · direct {2:N0})", s.PacketsReceived, s.ReceivedFlood, s.ReceivedDirect), "Packets received by the remote node, split by routing method."));
+        PacketRows.Add(new(L.T("Packets sent"), L.F("{0:N0} (flood {1:N0} · direct {2:N0})", s.PacketsSent, s.SentFlood, s.SentDirect), "Packets transmitted by the remote node, split by routing method."));
+        PacketRows.Add(new(L.T("Air time TX / RX"), $"{Formatters.Duration(s.Airtime)} · {Formatters.Duration(s.RxAirtime)}", RadioHints.Airtime));
+        if (s.Uptime > 0) PacketRows.Add(new(L.T("Duty cycle (TX)"), $"{100.0 * s.Airtime / s.Uptime:0.00}%", "Percentage of uptime spent transmitting packets."));
+        PacketRows.Add(new(L.T("TX queue"), s.TxQueueLength.ToString(), "Packets waiting for the node to transmit."));
+        PacketRows.Add(new(L.T("Duplicates"), L.F("flood {0:N0} · direct {1:N0}", s.FloodDuplicates, s.DirectDuplicates), "Additional copies of packets the node has already seen, grouped by route type."));
+        PacketRows.Add(new(L.T("Queue full events"), s.FullEvents.ToString(), "Times the node ran out of space for pending packets."));
+        if (s.ReceiveErrors > 0) PacketRows.Add(new(L.T("Receive errors"), s.ReceiveErrors.ToString("N0"), "Reception failures reported by this node."));
+        if (s.RoomServerPostedCount is { } posted) PacketRows.Add(new(L.T("Posts stored / pushed"), $"{posted} / {s.RoomServerPostPushCount}"));
         StatusUpdated = L.F("Updated {0}", DateTime.Now.ToString("T"));
         LoadHistory();
         RefreshSession();
@@ -480,21 +483,48 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
                 return;
             }
         }
-        var details = label + "\n" + string.Join("\n", commands.Select(ChangeText));
-        if (!alreadyConfirmed && !await ConfirmChange(L.T("Apply changes?"), details, WarningFor(command))) return;
+        var prompt = command switch
+        {
+            "advert.zerohop" => (L.T("Send a local advert?"), L.T("Check the repeater firmware, then announce to direct neighbors only. Requires MeshCore 1.14 or later.")),
+            "advert" => (L.T("Send a flood advert?"), L.T("Other repeaters can relay this announcement across the mesh.")),
+            "clock sync" => (L.T("Sync node clock?"), L.T("Set the remote clock from this device’s current time.")),
+            _ => (L.T("Apply changes?"), label + "\n" + string.Join("\n", commands.Select(ChangeText)))
+        };
+        if (!alreadyConfirmed && !await ConfirmChange(prompt.Item1, prompt.Item2, WarningFor(command))) return;
+        if (!IsAdmin) { Message = L.T("Sign in as admin first."); return; }
         var session = Core.Session;
         var acknowledged = 0;
         await Run(async () =>
         {
             foreach (var line in commands)
             {
-                if (!IsAdmin || Core.Session != session || !IsCurrentRadio)
+                // Older firmware matches the "advert" prefix and would flood even an explicit
+                // zero-hop request. Check this target after confirmation on the same connection.
+                if (line == "advert.zerohop")
+                {
+                    Message = L.T("Checking local advert support…");
+                    var version = await Core.Remote.SendCliAsync(_contact, "ver");
+                    if (!SupportsLocalAdvert(version))
+                    {
+                        Message = L.T("Advert skipped. Couldn’t verify MeshCore 1.14 or later.");
+                        return;
+                    }
+                    Message = L.T("Sending local advert…");
+                }
+                if (!IsAdmin || Core.Session != session || !CanTarget())
                 {
                     Message = L.T("Session changed. Reload settings to verify the node.");
                     return;
                 }
                 var reply = await Core.Remote.SendCliAsync(_contact, line);
                 if (RemoteCliNoReply.ForNode(line) != null) { Message = reply; return; }
+                if (line is "clock sync" or "advert" or "advert.zerohop")
+                {
+                    Message = QuickActionResult(line, reply);
+                    if (line == "clock sync" && CliResponse.Parse(reply) is CliResponse.Ok)
+                        NodeClock = CliResponse.ParseClock(reply)?.ToString("u") ?? "";
+                    return;
+                }
                 if (CliResponse.Parse(reply) is not CliResponse.Ok &&
                     !(line.StartsWith("password ") && reply.Trim().StartsWith("password now:", StringComparison.OrdinalIgnoreCase)))
                 {
@@ -559,8 +589,50 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         await Apply($"password {pwd}", L.T("Admin password"));
     }
 
+    [RelayCommand]
+    private async Task ReadClock()
+    {
+        if (!IsRepeater || !IsAdmin) { Message = L.T("Sign in as admin first."); return; }
+        await Run(async () =>
+        {
+            NodeClock = "";
+            var reply = await Core.Remote.SendCliAsync(_contact, "clock");
+            if (!IsCurrentRadio || !IsAdmin) return;
+            if (CliResponse.Parse(reply, "clock") is CliResponse.DeviceTime time)
+                NodeClock = time.Value;
+            else Message = L.T("This node didn’t return a clock reading.");
+        }, L.T("Reading clock…"), e => L.F("Clock request failed: {0}", e));
+    }
+
+    internal static bool SupportsLocalAdvert(string reply)
+    {
+        if (CliResponse.Parse(reply, "ver") is not CliResponse.Version firmware) return false;
+        var value = firmware.Value;
+        const string prefix = "MeshCore ";
+        if (value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) value = value[prefix.Length..];
+        var number = value.Split(' ', 2)[0].TrimStart('v', 'V');
+        return Version.TryParse(number, out var version) && version.Build >= 0 && version >= new Version(1, 14, 0);
+    }
+
+    // A generic OK for an advert is not evidence that the radio honoured a zero-hop request.
+    internal static string QuickActionResult(string command, string reply)
+    {
+        if (command == "clock sync" && reply.Contains("cannot go backwards", StringComparison.OrdinalIgnoreCase))
+            return L.T("The node refused to move its clock backwards.");
+        if (CliResponse.Parse(reply) is not CliResponse.Ok)
+            return L.T("Command not confirmed. Check access and firmware support.");
+        return command switch
+        {
+            "clock sync" => L.T("Clock sync acknowledged."),
+            "advert.zerohop" when reply.Contains("zerohop", StringComparison.OrdinalIgnoreCase) => L.T("Local advert acknowledged."),
+            "advert.zerohop" => L.T("Advert acknowledged. The node did not confirm local delivery only."),
+            _ => L.T("Flood advert acknowledged.")
+        };
+    }
+
     [RelayCommand] private Task SyncClock() => Apply("clock sync", L.T("Clock"));
-    [RelayCommand] private Task SendAdvert() => Apply("advert", L.T("Advert"));
+    [RelayCommand] private Task LocalAdvert() => IsRepeater ? Apply("advert.zerohop", L.T("Local advert")) : Task.CompletedTask;
+    [RelayCommand] private Task SendAdvert() => Apply("advert", L.T("Flood advert"));
 
     [RelayCommand]
     private async Task Reboot()

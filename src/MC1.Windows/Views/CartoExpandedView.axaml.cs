@@ -66,6 +66,20 @@ public partial class CartoExpandedView : UserControl
                 Surface.LayerId = layer.Id;
         };
         Traffic.ItemsSource = new[] { "All packets", "Messages", "Adverts", "Acknowledgements", "Traces", "Other" };
+        foreach (var type in Types)
+        {
+            if (type == null) continue;
+            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 4,
+                Margin = new Thickness(2, 3, 11, 3) };
+            row.Children.Add(new Border
+            {
+                Background = CartoSurface.PacketColour(type), Width = 11, Height = 11,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1), BorderBrush = Brush.Parse("#8509233A")
+            });
+            row.Children.Add(new TextBlock { Text = type == "Text" ? "Message" : type, FontSize = 12 });
+            ColourKey.Children.Add(row);
+        }
         Traffic.SelectedIndex = 0;
         Traffic.SelectionChanged += (_, _) => Filter();
         Channels.SelectionChanged += (_, _) => Filter();
@@ -256,8 +270,8 @@ public partial class CartoExpandedView : UserControl
             : "Regional playback uses each link’s latest observation. Seven days switches to your radio’s RX log.";
         Follow.IsChecked = local;
         ChannelPanel.IsVisible = local;
-        SourceNote.Text = local ? "Only resolved hops in your radio’s RX log. Channel names stay on this device."
-            : "Use Follow my radio for individual channels.";
+        SourceNote.Text = local ? "Matching packets share their first hops. Gaps stay separate."
+            : "Similar bursts share a trail. A split can represent separate packets.";
         FocusNote.Text = Surface.Selection is { } selection ? $"Showing connections for {selection}." :
             "Tap a repeater on the map to highlight its connections.";
         ClearButton.IsEnabled = Surface.HasFilters;

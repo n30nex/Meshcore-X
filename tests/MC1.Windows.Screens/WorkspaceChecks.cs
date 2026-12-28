@@ -250,6 +250,33 @@ internal static class WorkspaceChecks
         Press(Key.Enter);
         Check(main.CurrentPage == main.Settings && main.Settings.RequestedSettingId == "QuietHours", "Direct settings navigation");
         capture("notifications");
+        var oldRead = AppHost.GetAutoStart;
+        var oldWrite = AppHost.SetAutoStart;
+        try
+        {
+            // Simulate sign-in preferences without touching this machine's startup settings.
+            bool signIn = false;
+            int writes = 0;
+            AppHost.GetAutoStart = () => signIn;
+            AppHost.SetAutoStart = value => { signIn = value; writes++; };
+            main.Settings.OnShown();
+            Check(main.Settings.CanAutoStart && writes == 0 && !main.Settings.StartWithWindows,
+                "Opening startup settings never opts a user in");
+            main.Settings.StartWithWindows = true;
+            Check(signIn && writes == 1 && AppHost.Core.Settings.Current.StartWithWindows,
+                "Sign-in preference is read back before saving");
+            main.Settings.StartWithWindows = false;
+            Check(!signIn && writes == 2 && !AppHost.Core.Settings.Current.StartWithWindows, "Sign-in can be disabled");
+            AppHost.SetAutoStart = _ => { };
+            main.Settings.StartWithWindows = true;
+            Check(!main.Settings.StartWithWindows && !AppHost.Core.Settings.Current.StartWithWindows,
+                "A blocked startup change is not shown as enabled");
+        }
+        finally
+        {
+            AppHost.GetAutoStart = oldRead;
+            AppHost.SetAutoStart = oldWrite;
+        }
         Query("Advanced mode");
         Press(Key.Enter);
         capture("appearance");

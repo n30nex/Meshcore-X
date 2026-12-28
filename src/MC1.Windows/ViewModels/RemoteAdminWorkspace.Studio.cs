@@ -29,9 +29,10 @@ public sealed partial class RemoteAdminWorkspace
     [ObservableProperty] private IReadOnlyList<DetailRow> _pastTelemetry = [];
 
     private bool IsCurrentRadio => Core.RadioId == _contact.RadioId;
-    private bool CanSend()
+    private bool CanSend() => !Busy && CanTarget();
+
+    private bool CanTarget()
     {
-        if (Busy) return false;
         if (!IsCurrentRadio || !Core.IsConnected) { Message = L.T("Reconnect the original radio first."); return false; }
         if (Core.Db.GetContactByKey(_contact.RadioId, _contact.PublicKey) is not { IsBlocked: false } current ||
             current.ContactType != _contact.ContactType)

@@ -48,7 +48,7 @@ public sealed partial class CartoSurface
     private int _cursor;
     private string? _focus;
     private Point? _focusPoint;
-    private readonly HashSet<(string, string)> _pairs = [];
+    private readonly Dictionary<(string, string), (int Index, long Heard)> _pairs = [];
     private readonly HashSet<string> _lit = [];
     private string? _loadError;
     private string? _kind, _channel;
@@ -387,13 +387,21 @@ public sealed partial class CartoSurface
         {
             _dirty = true;
             if (_animate)
+            {
+                CartoTrailQueue.Trail? previous = null;
                 for (int i = Math.Max(last, _cursor - 16); i < _cursor; i++)
                 {
                     var link = _recording[i];
                     if (World.Nodes.TryGetValue(link.From, out var a) && World.Nodes.TryGetValue(link.To, out var b))
-                        _trails.Add(new(a, b, now));
+                    {
+                        // Regional history only retains the latest observation per
+                        // link. Do not reconstruct packet paths from those snapshots.
+                        if (!Follow) previous = null;
+                        _trails.Append(new(a, b, link), now, Follow, ref previous);
+                    }
                 }
-            if (_trails.Count > 48) _trails.RemoveRange(0, _trails.Count - 48);
+                _trails.Trim(48);
+            }
         }
         if (Position >= 1)
         {

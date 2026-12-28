@@ -36,4 +36,9 @@
     <Version>1.6.5-xcan.preview.2</Version>
     <Product>MeshCore-XCAN 1.6.5 Preview 2</Product>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(XcanUiPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_UI_PREVIEW</DefineConstants>
+    <Version>1.9.1-xcan.preview.1</Version>
+    <Product>MeshCore-XCAN UI Preview 1</Product>
+  </PropertyGroup>
 </Project>

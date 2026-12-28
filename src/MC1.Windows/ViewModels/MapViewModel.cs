@@ -109,8 +109,11 @@ public sealed partial class MapViewModel : ViewModelBase
     [ObservableProperty] private MapMarker? _selectedMarker;
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private string _pointerText = "";
+    [NotifyPropertyChangedFor(nameof(MapSummary))]
     [ObservableProperty] private string _summary = "";
+    [NotifyPropertyChangedFor(nameof(MapSummary))]
     [ObservableProperty] private bool _hasPath;
+    [NotifyPropertyChangedFor(nameof(MapSummary))]
     [ObservableProperty] private string? _pathSummary;
 
     // selection panel
@@ -177,10 +180,18 @@ public sealed partial class MapViewModel : ViewModelBase
         Core.Settings.Update(s => s.MapLayer = value);
         if (IsDownloadPanelOpen) RefreshDetailOptions();
     }
-    partial void OnShowChatChanged(bool value) { _persist.Trigger(); Reload(); }
-    partial void OnShowRepeatersChanged(bool value) { _persist.Trigger(); Reload(); }
-    partial void OnShowRoomsChanged(bool value) { _persist.Trigger(); Reload(); }
-    partial void OnShowDiscoveredChanged(bool value) { _persist.Trigger(); Reload(); }
+    private void NodeOptionsChanged()
+    {
+        OnPropertyChanged(nameof(HasMapOptions));
+        if (_resettingFilters) return;
+        _persist.Trigger();
+        Reload();
+    }
+
+    partial void OnShowChatChanged(bool value) => NodeOptionsChanged();
+    partial void OnShowRepeatersChanged(bool value) => NodeOptionsChanged();
+    partial void OnShowRoomsChanged(bool value) => NodeOptionsChanged();
+    partial void OnShowDiscoveredChanged(bool value) => NodeOptionsChanged();
     partial void OnDownloadMaxZoomChanged(int value) => UpdateEstimate();
     partial void OnSelectedDetailChanged(MapDetailOption? value) { if (value is not null) DownloadMaxZoom = value.Zoom; }
     partial void OnIsDownloadPanelOpenChanged(bool value) => UpdateSelectionFrame();
@@ -191,7 +202,8 @@ public sealed partial class MapViewModel : ViewModelBase
         _persist.Trigger();
         RebuildFilterChips();
         UpdateFilterClock();
-        Reload();
+        OnPropertyChanged(nameof(HasMapOptions));
+        if (!_resettingFilters) Reload();
     }
 
     private void Persist() => Core.Settings.Update(s =>
@@ -457,7 +469,7 @@ public sealed partial class MapViewModel : ViewModelBase
         _pin = null;
         SelectedMarker = null;
         IsDownloadPanelOpen = false;
-        LayersOpen = false;
+        CloseOptions();
         HasPath = true;
         SetActivityLayers(MapPreset.Paths);
     }

@@ -4,6 +4,11 @@
        Chrome is intentionally denser, for text that can overlap arbitrary map imagery. -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Dark">
+      <!-- A solid gradient prevents moving map labels from crossing the controls. -->
+      <LinearGradientBrush x:Key="Glass.MapPanel" StartPoint="0%,0%" EndPoint="76%,100%">
+        <GradientStop Offset="0" Color="#2E415E"/>
+        <GradientStop Offset="1" Color="#15233D"/>
+      </LinearGradientBrush>
       <LinearGradientBrush x:Key="Glass.Thread" StartPoint="14%,0%" EndPoint="78%,100%">
         <GradientStop Offset="0" Color="#9D0B1932" />
         <GradientStop Offset=".57" Color="#A0081327" />
@@ -60,6 +65,11 @@
       </LinearGradientBrush>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Light">
+      <!-- A solid gradient prevents moving map labels from crossing the controls. -->
+      <LinearGradientBrush x:Key="Glass.MapPanel" StartPoint="0%,0%" EndPoint="76%,100%">
+        <GradientStop Offset="0" Color="#FFFFFF"/>
+        <GradientStop Offset="1" Color="#EFF5FF"/>
+      </LinearGradientBrush>
       <LinearGradientBrush x:Key="Glass.Thread" StartPoint="14%,0%" EndPoint="78%,100%">
         <GradientStop Offset="0" Color="#6EF6FAFF"/>
         <GradientStop Offset="1" Color="#8DEDF5FF"/>
