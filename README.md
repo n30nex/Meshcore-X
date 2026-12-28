@@ -2,22 +2,26 @@
 
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
-[**See 1.9 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.9) · [Setup and privacy](XCAN.md)
+[**See 1.9.1 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.9.1) · [Setup and privacy](XCAN.md)
 
 | Platform | Download | Setup |
 | --- | --- | --- |
-| Windows x64 | [1.9 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.9/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
-| Linux x64 and ARM64 | [1.9 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.9) | [Linux instructions](packaging/unix/README.md#linux) |
-| Android 8+ | [1.9 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.9/MeshCore-XCAN-1.9-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
+| Windows x64 | [1.9.1 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.9.1/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
+| Linux x64 and ARM64 | [1.9.1 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.9.1) | [Linux instructions](packaging/unix/README.md#linux) |
+| Android 8+ | [1.9.1 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.9.1/MeshCore-XCAN-1.9.1-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
 | macOS 14+ | [1.8.1 Apple silicon and Intel downloads](https://github.com/n30nex/Meshcore-X/releases/tag/1.8.1) | [Mac instructions](packaging/unix/README.md#mac) |
 
-## What's new in 1.9
+## What's new in 1.9.1
 
-Catch up on mentions from Home, save messages and follow replies. Explore signal trends in Mesh insights, scrub through recent traffic in CartoMini and record a coverage survey in Field mode. Repeater Studio brings maintenance tools together. Share cards help you show a reception without including personal details by default. Transfer your local radio profile in an encrypted file.
+Open a message to see which routes reached your radio and which ones Beacon stations heard. Pick a path to follow its arrivals. CartoMini now colours traffic by packet type and shows branches where observed routes split.
 
-[Explore all eight additions and the Windows Bluetooth changes](XCAN.md#whats-new-in-19)
+Choose **Nodes**, **Radio**, **Coverage** or **Paths** on the map. Manage Repeater puts common requests on its first screen. Windows users can also turn on **Start with Windows** and reconnect to a paired radio with improved Bluetooth discovery.
+
+[See the changes and setup tips](XCAN.md#whats-new-in-191)
 
 ## Earlier releases
+
+**[1.9](XCAN.md#whats-new-in-19)** added saved messages, mentions, Mesh insights, CartoMini history, Repeater Studio, Field mode, share cards and encrypted radio profile transfers.
 
 **1.8.1 changes** · [Remember repeater logins, send shorter replies and follow your sent messages](XCAN.md#changes-in-181).
 

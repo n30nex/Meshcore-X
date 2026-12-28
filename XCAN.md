@@ -1,8 +1,18 @@
-# MeshCore-XCAN 1.9
+# MeshCore-XCAN 1.9.1
 
 **Windows x64 · Linux x64 and ARM64 · Android** · [Mac downloads remain on 1.8.1](https://github.com/n30nex/Meshcore-X/releases/tag/1.8.1)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.9.1
+
+- **Reception** groups local and Beacon reports by path. Select a route to see its arrivals, then select an arrival to see the hops. Replay stays available from the panel.
+- **Chats** keeps the receiver count steady as reports arrive and restores your place when you return from a route. CartoMini trails stay inside the map.
+- **CartoMini** colours packets by type and groups related trails to show where recorded paths branch. The animation illustrates the available reports. It cannot show every transmission.
+- **Map** opens with four choices. **Nodes** shows stations, **Radio** shows recent activity, **Coverage** opens signal and survey tools, and **Paths** follows a route. Open Filters or Tools when you need more options.
+- **Manage Repeater** puts status, telemetry, neighbours and owner information on the first screen. Clock and advert controls depend on access. The access list requires administrator rights.
+- **Windows** adds an optional **Start with Windows** setting. To reconnect after a restart, choose **Connect → Recent connections** and select your paired radio. XCAN now checks the radio's live data channels before syncing.
+- **Radio clock** checks run on connection and on **Re-sync**. Re-sync leaves the radio running. Review any suggested repair separately.
 
 ## What's new in 1.9
 
@@ -151,11 +161,9 @@ Home and the regional map layer can fetch a regional repeater sample while open,
 
 Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hashtag channel such as **#ykf**, **#test** or **#sstv**. Click a message or its receiver count to open the reception panel. Local paths are available even when Beacon has no report.
 
-1. **Who heard it?** lists the final repeaters heard by your radio, plus the stations that reported the packet to Beacon over MQTT. A question mark marks an uncertain relay. Station counts say nothing about who read the message.
-2. **Paths** maps known positions. Green marks your radio and blue marks Beacon stations. Missing positions leave gaps. Click the map for replay.
-3. **Timeline** shows each recorded arrival in local time, with the repeaters in path order. Intermediate repeaters have no individual timestamps unless they also report a reception. Receiver clocks can differ.
-
-Select any timeline row to display the sender, ordered relays and receiver. Select it again to collapse the route. Missing locations leave gaps on the map, but the recorded hops remain available in the list. On narrow screens close Reception to return to chat.
+1. **Routes** group arrivals by the path the packet took. See local and Beacon receivers together. A question mark indicates an uncertain relay. Station counts cannot tell you who read a message.
+2. **Reception map** shows the known locations along the route. Missing positions leave gaps. Recorded hops remain available in the list.
+3. **Timeline** shows arrival times in local time. Select a row to see the sender, ordered relays and receiver. Select it again to collapse the route. Intermediate repeaters have no individual timestamps unless they also report a reception. Receiver clocks can differ.
 
 - **Replay** animates the recorded routes. Hop timing is illustrative. Switch to **Route list** for missing positions. Gaps stay unconnected on the map.
 - **View on map** distinguishes the paths in solid blue and dashed orange. Verified shared links appear in green. Local estimates are optional and never count as verified matches.
