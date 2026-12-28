@@ -8,16 +8,41 @@ internal static class BluetoothChecks
     {
         static Task NoWait(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
         var pairedPlans = Enumerable.Range(1, 3).Select(a => BluetoothConnectRetry.Plan(a, paired: true)).ToArray();
-        check(pairedPlans[0] == (BluetoothDiscovery.UncachedOnly, false),
-            "Saved radio discovers the live UART before the first notification subscription");
+        check(pairedPlans[0] == (BluetoothDiscovery.CachedFirst, true),
+            "A saved radio starts by establishing a steady session before using the saved UART");
         check(pairedPlans[1] == (BluetoothDiscovery.UncachedOnly, false) &&
-            pairedPlans[2] == (BluetoothDiscovery.CachedFirst, true),
-            "A transient failure still gets fresh discovery and a final maintained session");
+            pairedPlans[2] == (BluetoothDiscovery.UncachedOnly, true),
+            "Paired retries use independent live discovery and then a maintained session with fresh discovery");
+        check(BluetoothConnectRetry.ForLink(pairedPlans[0].Discovery, stable: true) == BluetoothDiscovery.CachedFirst &&
+            BluetoothConnectRetry.ForLink(pairedPlans[0].Discovery, stable: false) == BluetoothDiscovery.UncachedOnly &&
+            BluetoothConnectRetry.ForLink(pairedPlans[2].Discovery, stable: true) == BluetoothDiscovery.UncachedOnly &&
+            BluetoothConnectRetry.ForLink(BluetoothDiscovery.UncachedFirst, stable: false) == BluetoothDiscovery.UncachedFirst,
+            "Only a stable first attempt with a saved pairing can reuse the cached service first");
         check(Enumerable.Range(1, 3).All(a => BluetoothConnectRetry.Plan(a, paired: false) == (BluetoothDiscovery.UncachedFirst, true)),
             "An unpaired radio keeps its session-first pairing and discovery path");
         var ticks = 0;
         var stable = BluetoothLinkCheck.WaitAsync(() => ++ticks != 6, default, NoWait).GetAwaiter().GetResult();
         check(stable == (true, 1) && ticks == 16, "Bluetooth waits for a continuous link after a short drop");
+        ticks = 0;
+        var transient = BluetoothLinkCheck.WaitAsync(() => { ticks++; return true; }, default, NoWait,
+            observedDrops: () => ticks >= 6 ? 1 : 0).GetAwaiter().GetResult();
+        check(transient == (true, 1) && ticks == 15, "A brief disconnect between samples restarts the stability check");
+        ticks = 0;
+        var overlap = BluetoothLinkCheck.WaitAsync(() => ++ticks != 6, default, NoWait,
+            observedDrops: () => ticks >= 6 ? 1 : 0).GetAwaiter().GetResult();
+        check(overlap == (true, 1) && ticks == 16, "Polling and a disconnect event count a single interruption once");
+        ticks = 0;
+        using (var stop = new CancellationTokenSource())
+        {
+            bool stopped = false;
+            try
+            {
+                BluetoothLinkCheck.WaitAsync(() => ++ticks > 0, stop.Token,
+                    (_, _) => { stop.Cancel(); return Task.CompletedTask; }).GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException e) when (e.CancellationToken == stop.Token) { stopped = true; }
+            check(stopped && ticks == 0, "Cancellation during setup prevents another device status read");
+        }
         ticks = 0;
         var flaky = BluetoothLinkCheck.WaitAsync(() => ++ticks % 2 == 1, default, NoWait).GetAwaiter().GetResult();
         check(flaky == (false, 30) && ticks == 60, "Bluetooth recognises repeated link drops within the setup limit");
@@ -68,16 +93,26 @@ internal static class BluetoothChecks
 
     private static void CheckSubscriptionLifetime(Action<bool, string> check)
     {
+        var stale = new BluetoothNotificationLink();
+        stale.BeginSubscription();
+        check(!stale.TryActivate(deviceConnected: true, sessionClosed: true) && stale.Frames.Reader.Completion.IsCompleted &&
+            !stale.TryActivate(deviceConnected: true, sessionClosed: false),
+            "A closed session prevents activation even when the device still appears connected");
+        var offline = new BluetoothNotificationLink();
+        offline.BeginSubscription();
+        check(!offline.TryActivate(deviceConnected: false, sessionClosed: false) && offline.Frames.Reader.Completion.IsCompleted,
+            "An offline device cannot activate a subscription even before Windows flags its session as closed");
+
         var interrupted = new BluetoothNotificationLink();
         interrupted.BeginSubscription();
         interrupted.Drop();
-        check(!interrupted.TryActivate() && !interrupted.IsActive && interrupted.Frames.Reader.Completion.IsCompleted,
+        check(!interrupted.TryActivate(deviceConnected: true, sessionClosed: false) && !interrupted.IsActive && interrupted.Frames.Reader.Completion.IsCompleted,
             "A disconnect during subscription retires the stream even if Windows immediately reconnects");
 
         var current = new BluetoothNotificationLink();
         current.Drop(); // Initial discovery can start before Windows has connected.
         current.BeginSubscription();
-        check(current.TryActivate() && current.IsActive, "An initially offline radio may activate after successful subscription");
+        check(current.TryActivate(deviceConnected: true, sessionClosed: false) && current.IsActive, "An initially offline radio may activate after successful subscription");
         interrupted.Drop();
         check(!interrupted.Frames.Writer.TryWrite([1]) && current.Frames.Writer.TryWrite([2]) &&
             current.Frames.Reader.TryRead(out var message) && message is [2] && current.IsActive,
@@ -87,7 +122,7 @@ internal static class BluetoothChecks
         var stopped = new BluetoothNotificationLink();
         stopped.Close();
         stopped.BeginSubscription();
-        check(!stopped.TryActivate(), "Local teardown prevents an in-flight subscription from reopening the link");
+        check(!stopped.TryActivate(deviceConnected: true, sessionClosed: false), "Local teardown prevents an in-flight subscription from reopening the link");
 
         check(BluetoothFailure.HandleLost(new ObjectDisposedException("GATT")) &&
             BluetoothFailure.HandleLost(new COMException("Closed", unchecked((int)0x80000013))) &&
@@ -104,7 +139,7 @@ internal static class BluetoothChecks
         {
             var link = new BluetoothNotificationLink();
             link.BeginSubscription();
-            if (!link.TryActivate()) throw new InvalidOperationException();
+            if (!link.TryActivate(deviceConnected: true, sessionClosed: false)) throw new InvalidOperationException();
             return link;
         }
 

@@ -165,7 +165,7 @@ XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf
 
 ## Windows Bluetooth, history and time
 
-When connecting a paired radio, XCAN asks the radio for its Bluetooth services before subscribing to notifications. If that fails, it tries again with a fresh connection. The final attempt waits for a steady link first. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
+For a paired radio, XCAN first asks Windows to hold the Bluetooth connection and waits for a steady link before using saved service information. If that fails, it opens a fresh connection and asks the radio directly for its services. A final attempt combines a maintained connection with fresh discovery. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
 
 To read messages from a previous radio identity, open **Radio → Radios used on this PC → View history**. Check the firmware and last connection time if two entries have the same name. This read-only window shows up to 5,000 recent messages. It leaves the current radio connected and preserves unread counts. **Forget** deletes that identity's local history.
 

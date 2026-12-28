@@ -15,7 +15,9 @@ public sealed record SerialPortRow(string Port, string Description)
 public sealed partial class BleDeviceRow : ObservableObject
 {
     public required string Address { get; init; }
-    [ObservableProperty] private string _name = "";
+    // A service advertisement may arrive before or after the named scan response.
+    // Keep the placeholder on the row so a nameless packet never replaces a real name.
+    [ObservableProperty] private string _name = L.T("MeshCore radio");
     [ObservableProperty] private string _signal = "";
     [ObservableProperty] private bool _isPaired;
     public string AddressText => Address.Length == 12 ? string.Join(":", Enumerable.Range(0, 6).Select(i => Address.Substring(i * 2, 2))) : Address;

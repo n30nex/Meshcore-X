@@ -357,6 +357,7 @@ internal static class WorkspaceChecks
         Until(() => map.RouteChoices.Count >= 2 && map.SelectedRoute != null,
             "Returning to the original radio reloads recent paths");
         main.Navigate(Page.Home);
+        BluetoothScanChecks.Run(Check);
         BluetoothChecks.Run(Check);
         var target = new ConnectionTarget(ConnectionKind.Simulator, "demo", "Demo radio");
         var connect = core.ConnectAsync(target);

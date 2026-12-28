@@ -44,36 +44,52 @@ public sealed class WinBleScanner : IBluetoothScanner, IBluetoothPairingRepair
                 try
                 {
                     using var dev = await BluetoothLEDevice.FromIdAsync(di.Id);
-                    if (dev is not null) onFound(new BleDeviceInfo(dev.BluetoothAddress.ToString("X12"), di.Name, null, true));
+                    if (dev is not null && !ct.IsCancellationRequested)
+                        onFound(new BleDeviceInfo(dev.BluetoothAddress.ToString("X12"), di.Name, null, true));
                 }
                 catch { /* stale pairing */ }
             }
         }
         catch { /* enumeration unavailable */ }
 
+        ct.ThrowIfCancellationRequested();
         var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active };
-        watcher.Received += (_, a) =>
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Received(BluetoothLEAdvertisementWatcher _, BluetoothLEAdvertisementReceivedEventArgs a)
         {
+            if (ct.IsCancellationRequested) return;
             var name = a.Advertisement.LocalName;
             var hasService = a.Advertisement.ServiceUuids.Contains(WinBleTransport.ServiceUuid);
             if (hasService || LooksLikeMeshCore(name))
-                onFound(new BleDeviceInfo(a.BluetoothAddress.ToString("X12"), string.IsNullOrEmpty(name) ? L.T("MeshCore radio") : name, a.RawSignalStrengthInDBm, false));
-        };
-        var stopped = new TaskCompletionSource();
-        watcher.Stopped += (_, e) =>
+                onFound(new BleDeviceInfo(a.BluetoothAddress.ToString("X12"), name ?? "", a.RawSignalStrengthInDBm, false));
+        }
+        void Stopped(BluetoothLEAdvertisementWatcher _, BluetoothLEAdvertisementWatcherStoppedEventArgs e)
         {
             if (e.Error != BluetoothError.Success) stopped.TrySetException(new InvalidOperationException(L.F("Bluetooth scan stopped: {0}", e.Error)));
             else stopped.TrySetResult();
-        };
-        watcher.Start();
+        }
+        watcher.Received += Received;
+        watcher.Stopped += Stopped;
         try
         {
-            await Task.WhenAny(stopped.Task, Task.Delay(Timeout.Infinite, ct));
-            if (stopped.Task.IsFaulted) await stopped.Task;
+            watcher.Start();
+            // Connect cancels the scan and immediately opens the radio. Request Stop
+            // during cancellation instead of waiting for a later UI continuation.
+            using var cancel = ct.Register(() =>
+            {
+                try
+                {
+                    if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
+                    stopped.TrySetResult();
+                }
+                catch (Exception ex) { stopped.TrySetException(ex); }
+            });
+            await stopped.Task;
         }
         finally
         {
-            if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
+            watcher.Received -= Received;
+            watcher.Stopped -= Stopped;
         }
     }
 }

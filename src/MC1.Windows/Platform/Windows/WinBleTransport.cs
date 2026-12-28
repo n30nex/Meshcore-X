@@ -74,8 +74,8 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         _device = await OpenDeviceAsync(ct).ConfigureAwait(false);
         var id = Interlocked.Increment(ref _nextAttempt);
         var paired = _device.DeviceInformation.Pairing.IsPaired;
-        var (discovery, sessionFirst) = BluetoothConnectRetry.Plan(attempt, paired);
-        log.Info("BLE", $"Opening radio, link={id}, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, discovery={discovery}, session first={sessionFirst}");
+        var (planned, sessionFirst) = BluetoothConnectRetry.Plan(attempt, paired);
+        log.Info("BLE", $"Opening radio, link={id}, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, planned={planned}, session first={sessionFirst}");
         if (!paired)
         {
             stage("Pairing");
@@ -95,6 +95,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         var bonded = paired || device.DeviceInformation.Pairing.IsPaired;
         GattSession? monitored = null;
         GattCharacteristic? subscription = null;
+        int setupDrops = 0;
         int linked = device.ConnectionStatus == BluetoothConnectionStatus.Connected ? 1 : 0;
         _onStatus = (_, _) =>
         {
@@ -106,7 +107,11 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
                     Interlocked.Exchange(ref linked, 1);
                     return;
                 }
-                if (bonded && Interlocked.Exchange(ref linked, 0) == 1) noteDrop();
+                if (bonded && Interlocked.Exchange(ref linked, 0) == 1)
+                {
+                    Interlocked.Increment(ref setupDrops);
+                    noteDrop();
+                }
                 // Maintenance requests automatic connections. SessionStatus tracks the live link.
                 // Capture only this attempt's handles. Setup drops must invalidate it.
                 if (link.IsActive && monitored is { } session && subscription is { } notify)
@@ -122,7 +127,14 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
             }
         };
         _device.ConnectionStatusChanged += _onStatus;
-        if (sessionFirst) await StartSessionAsync(ct, waitForEncryption: paired).ConfigureAwait(false);
+        var stable = false;
+        if (sessionFirst)
+        {
+            stage("Session setup");
+            stable = await StartSessionAsync(ct, paired ? () => Volatile.Read(ref setupDrops) : null).ConfigureAwait(false);
+        }
+        var discovery = BluetoothConnectRetry.ForLink(planned, stable);
+        log.Info("BLE", $"Discovery link={id}, mode={discovery}, steady={stable}, observed drops={Volatile.Read(ref setupDrops)}");
         ct.ThrowIfCancellationRequested();
         stage("Service discovery");
         _service = await FindServiceAsync(discovery, ct).ConfigureAwait(false);
@@ -189,33 +201,37 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
             log.Info("BLE", $"GATT watch link={id}, service={uart != null}, state={observed.SessionStatus}, maintained={observed.CanMaintainConnection && observed.MaintainConnection}");
         }
         ct.ThrowIfCancellationRequested();
-        if (_device.ConnectionStatus == BluetoothConnectionStatus.Disconnected || !link.TryActivate())
+        if (!link.TryActivate(deviceConnected: device.ConnectionStatus == BluetoothConnectionStatus.Connected,
+                sessionClosed: monitored?.SessionStatus == GattSessionStatus.Closed))
             throw new BluetoothUnavailableException(L.T("Bluetooth connection lost"));
         log.Info("BLE", $"Connected (write {(_writeWithoutResponse ? "without" : "with")} response, max PDU {_session?.MaxPduSize})");
     }
 
-    private async Task StartSessionAsync(CancellationToken ct, bool waitForEncryption = false)
+    // A true result means the paired link was observed steady, not just
+    // that Windows returned a session object.
+    private async Task<bool> StartSessionAsync(CancellationToken ct, Func<int>? observedDrops = null)
     {
+        var device = _device!;
         try
         {
-            _session = await GattSession.FromDeviceIdAsync(_device!.BluetoothDeviceId).AsTask(ct).ConfigureAwait(false);
-            if (_session is not { CanMaintainConnection: true }) return;
+            _session = await GattSession.FromDeviceIdAsync(device.BluetoothDeviceId).AsTask(ct).ConfigureAwait(false);
+            if (_session is not { CanMaintainConnection: true }) return false;
             _session.MaintainConnection = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             log.Info("BLE", $"GattSession unavailable ({BluetoothFailure.Diagnostic(ex)}).");
-            return;
+            return false;
         }
-        if (!waitForEncryption) return;
-        // Active means the physical link is up. It can drop again during authentication.
-        // Give Windows a chance to finish, without tying up a successful first connection.
+        if (observedDrops is null) return false;
+        var session = _session;
         var (stable, drops) = await BluetoothLinkCheck.WaitAsync(() =>
-            _session.SessionStatus == GattSessionStatus.Active && _device.ConnectionStatus == BluetoothConnectionStatus.Connected,
-            ct).ConfigureAwait(false);
+            session.SessionStatus == GattSessionStatus.Active && device.ConnectionStatus == BluetoothConnectionStatus.Connected,
+            ct, observedDrops: observedDrops).ConfigureAwait(false);
         log.Info("BLE", $"Session stable={stable}, drops={drops}");
         if (!stable && drops > 0)
             throw new BluetoothUnavailableException(L.T("Bluetooth disconnected. Close other radio apps, move closer and try Reconnect."), pairedLinkDropped: true);
+        return stable;
     }
 
     private async Task PairAsync(CancellationToken ct)
