@@ -1,3 +1,5 @@
+> **1.10 Preview 1** · [Preview guide and installation](XCAN-1.10-PREVIEW.md) · The release links below point to stable builds.
+
 # MeshCore-XCAN
 
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.

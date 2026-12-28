@@ -369,7 +369,7 @@ public partial class ConversationView : UserControl
         InspectorSplitter.IsVisible = dockRight;
         Grid.SetColumn(Inspector, overlay ? 0 : 2);
         // Keep the document laid out behind the full-height sheet to preserve its exact scroll position.
-        ThreadCanvas.Opacity = overlay ? 0 : 1;
+        ArrangeSheet(overlay, newSelection);
         ThreadCanvas.IsEnabled = !overlay;
         ThreadCanvas.IsHitTestVisible = !overlay;
         if (changingDock)
@@ -707,6 +707,14 @@ public partial class ConversationView : UserControl
     private void Composer_OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (_vm is null) return;
+        if (_vm.ShowMentions && _vm.MentionSuggestions.Count > 0 &&
+            e.Key is Key.Up or Key.Down && e.KeyModifiers == KeyModifiers.None)
+        {
+            var count = _vm.MentionSuggestions.Count;
+            _vm.MentionIndex = (Math.Max(0, _vm.MentionIndex) + (e.Key == Key.Up ? -1 : 1) + count) % count;
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Enter)
         {
             var sendOnEnter = AppHost.Core.Settings.Current.SendOnEnter;
@@ -714,7 +722,7 @@ public partial class ConversationView : UserControl
             var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
             if (_vm.ShowMentions && _vm.MentionSuggestions.Count > 0 && !shift)
             {
-                _vm.InsertMentionCommand.Execute(_vm.MentionSuggestions[0]);
+                _vm.InsertMentionCommand.Execute(_vm.MentionSuggestions[Math.Clamp(_vm.MentionIndex, 0, _vm.MentionSuggestions.Count - 1)]);
                 e.Handled = true;
                 return;
             }
@@ -730,7 +738,7 @@ public partial class ConversationView : UserControl
         }
         else if (e.Key == Key.Tab && _vm.ShowMentions && _vm.MentionSuggestions.Count > 0)
         {
-            _vm.InsertMentionCommand.Execute(_vm.MentionSuggestions[0]);
+            _vm.InsertMentionCommand.Execute(_vm.MentionSuggestions[Math.Clamp(_vm.MentionIndex, 0, _vm.MentionSuggestions.Count - 1)]);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
@@ -764,7 +772,8 @@ public partial class ConversationView : UserControl
     private void MessageBody_OnTapped(object? sender, TappedEventArgs e)
     {
         if (sender is not Grid { DataContext: MessageItemViewModel item } || !item.Conversation.IsBeaconChannel) return;
-        // The header and bubble form one target for the compact reception count.
+        if (e.Handled) return;
+        // Tapping the bubble opens the reception count. Tapping the sender starts a mention.
         // Let text selection, links, embedded maps and the reception button keep their own gestures.
         for (var source = e.Source as Visual; source is not null && source != sender; source = source.GetVisualParent())
         {

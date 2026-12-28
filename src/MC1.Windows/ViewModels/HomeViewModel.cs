@@ -18,6 +18,19 @@ public sealed partial class HomeViewModel : ViewModelBase
     private readonly MapActivityFeed _feed;
     private string? _displayedRadio;
     private bool _usingDailyActivity;
+    [ObservableProperty] private string _liveStations = "—";
+    [ObservableProperty] private string _livePackets = "—";
+    [ObservableProperty] private string _newStations = "—";
+    [ObservableProperty] private string _pulseChange = "";
+    [ObservableProperty] private string _pulseHint = "";
+    [ObservableProperty] private string _dailySummary = "";
+
+    [RelayCommand] private void ExploreNetwork(string section) => Main.Tools.OpenNetwork(section);
+    [RelayCommand] private void ExploreStation(HomeRepeater item)
+    {
+        if (_displayedRadio == Core.RadioId && Stations.Contains(item))
+            Main.Tools.OpenNetwork("Stations", item.Station.Key);
+    }
 
     public HomeViewModel(MainWindowViewModel main)
     {
@@ -118,6 +131,8 @@ public sealed partial class HomeViewModel : ViewModelBase
             RefreshChats();
             Received = Sent = Heard = Packets = "—";
             Hours = [];
+            LiveStations = LivePackets = NewStations = "—";
+            PulseChange = PulseHint = DailySummary = "";
             LastHeard = "";
             Status = notice;
             Routes = [];
@@ -132,6 +147,13 @@ public sealed partial class HomeViewModel : ViewModelBase
         Sent = data.Messages.Tx.ToString("N0");
         var packets = report.A.Counts.Total;
         Packets = packets.ToString("N0");
+        LivePackets = data.Pulse.Packets.ToString("N0");
+        LiveStations = data.Pulse.Active.ToString("N0");
+        NewStations = data.Pulse.NewNodes.ToString("N0");
+        PulseChange = !Core.Settings.Current.RxLogEnabled ? "RX log off" :
+            data.Pulse.Trend;
+        PulseHint = $"Local RX log · {data.Pulse.Previous:N0} packets in the preceding 15 minutes";
+        DailySummary = $"{Received} received · {Sent} sent · {Heard} repeaters";
         LastHeard = packets == 0 ? "No packets yet" : $"Last heard {Formatters.AgoMs(report.A.Counts.LastMs)}";
         var hourly = report.A.HourlyPackets;
         var peak = Math.Max(1, hourly.DefaultIfEmpty().Max());

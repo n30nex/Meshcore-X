@@ -34,7 +34,7 @@ public partial class HomeView : UserControl
         InitializeComponent();
         _widgets = new()
         {
-            ["overview"] = (OverviewCard, "Last 24 hours"),
+            ["overview"] = (OverviewCard, "Network pulse"),
             ["chats"] = (ChatsCard, "Recent chats"),
             ["map"] = (MapCard, "Activity map"),
             ["watch"] = (WatchCard, "Repeater watch"),
@@ -69,6 +69,7 @@ public partial class HomeView : UserControl
             if (child == RadioIcon || child is Button) Grid.SetRowSpan(child, narrow ? 2 : 1);
 
         Nearby.Spacing = Conversations.Spacing = Activity.RowSpacing = Cards.Spacing;
+        HomeMini.Height = narrow ? 282 : 358;
         Activity.ColumnDefinitions = new ColumnDefinitions(narrow ? "*" : "*,*");
         Activity.RowDefinitions = new RowDefinitions(narrow ? "Auto,Auto" : "Auto");
         Grid.SetColumn(Nearby, narrow ? 0 : 1);

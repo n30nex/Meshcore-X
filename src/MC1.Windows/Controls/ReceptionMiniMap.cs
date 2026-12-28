@@ -28,6 +28,8 @@ public sealed class ReceptionMiniMap : Grid
     private MessageReceptionViewModel? _message;
     private bool _attached;
     private bool _allowLabels;
+    private readonly ReceptionTrace _trace;
+    private bool _refreshQueued;
 
     public ReceptionMiniMap()
     {
@@ -35,6 +37,7 @@ public sealed class ReceptionMiniMap : Grid
         Background = Avalonia.Media.Brushes.Transparent;
         Tapped += OnTapped;
         Children.Add(_map);
+        Children.Add(_trace = new ReceptionTrace(_map));
         Children.Add(_empty);
         DataContextChanged += (_, _) => { if (_attached) BindMessage(DataContext as MessageReceptionViewModel); };
         SizeChanged += (_, _) => Fit();
@@ -59,6 +62,7 @@ public sealed class ReceptionMiniMap : Grid
         if (_message != null) _message.PropertyChanged -= OnMessageChanged;
         _message = message;
         if (_message != null) _message.PropertyChanged += OnMessageChanged;
+        _refreshQueued = false;
         Refresh();
     }
 
@@ -95,16 +99,30 @@ public sealed class ReceptionMiniMap : Grid
     {
         // Beacon positions arrive after the timeline. Fit once they have resolved, including
         // when lookup fails and only a subset of the path has known coordinates.
-        if (e.PropertyName == nameof(MessageReceptionViewModel.Busy) ||
-            (_message?.Busy == false && e.PropertyName is nameof(MessageReceptionViewModel.DisplayRows)
-                or nameof(MessageReceptionViewModel.Selected)))
+        if (e.PropertyName == nameof(MessageReceptionViewModel.Busy))
+        {
+            _refreshQueued = false;
             Refresh();
+        }
+        else if (_message?.Busy == false && !_refreshQueued &&
+            e.PropertyName is nameof(MessageReceptionViewModel.DisplayRows) or nameof(MessageReceptionViewModel.Selected))
+        {
+            // Selecting a single-arrival path updates both properties. Fit only once.
+            _refreshQueued = true;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (!_refreshQueued || !_attached || sender != _message) return;
+                _refreshQueued = false;
+                Refresh();
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
     }
 
     private void Refresh()
     {
         if (_message is not { Busy: false } message)
         {
+            _trace.Stop();
             Height = 48;
             _map.IsVisible = false;
             _map.Lines = _map.Markers = null;
@@ -116,7 +134,10 @@ public sealed class ReceptionMiniMap : Grid
         // In dense overviews, show where the packet was heard. Selecting a path
         // brings back only the corresponding links and fits their endpoints.
         bool overview = message.HasMorePaths && !message.HasFocusedPath && message.Selected == null;
-        var (markers, lines) = BuildPlot(message.VisibleRoutes(), message.VisibleArrivals, overview);
+        var rows = message.VisibleArrivals;
+        var routes = message.VisibleRoutes();
+        var shared = message.SharedRelayCounts;
+        var (markers, lines) = BuildPlot(routes, rows, overview, shared);
         _allowLabels = markers.Length <= 4 && !overview;
         _map.Markers = markers;
         _map.Lines = lines;
@@ -125,12 +146,14 @@ public sealed class ReceptionMiniMap : Grid
         Height = markers.Length == 0 ? 48 : 178;
         _empty.Text = L.T("No known locations");
         Fit();
+        _trace.Plot(rows, routes, shared, message.Selected != null || message.HasFocusedPath);
     }
 
     // Duplicate arrivals stay separate on the timeline. On a small map, draw one marker per
     // location and one line per physical link, with the local path on top of Beacon paths.
     internal static (MapMarker[] Markers, MapPolyline[] Lines) BuildPlot(
-        IReadOnlyList<PropagationRoute> routes, IReadOnlyList<ReceptionRow> timeline, bool overview = false)
+        IReadOnlyList<PropagationRoute> routes, IReadOnlyList<ReceptionRow> timeline, bool overview = false,
+        IReadOnlyDictionary<string, int>? shared = null)
     {
         var places = new Dictionary<Position, (MapMarkerKind Kind, string Name)>();
         var links = new Dictionary<(Position From, Position To), bool>();
@@ -141,10 +164,13 @@ public sealed class ReceptionMiniMap : Grid
         {
             var points = routes[i].Points;
             var local = timeline[i].Local;
-            for (int j = receiversOnly ? points.Count - 1 : 0; j < points.Count; j++)
+            for (int j = 0; j < points.Count; j++)
             {
                 var point = points[j];
                 if (!point.Located) continue;
+                // Keep shared relay positions in dense views without drawing a web of crossing lines.
+                if (receiversOnly && j != points.Count - 1 &&
+                    (point.Profile?.VerifiedKey is not { } key || shared?.ContainsKey(key) != true)) continue;
                 var kind = j == points.Count - 1 ? (local ? MapMarkerKind.Self : MapMarkerKind.Repeater)
                     : j == 0 ? MapMarkerKind.Chat : MapMarkerKind.Hop;
                 if (!places.TryGetValue(point.Location, out var previous) || Priority(kind) > Priority(previous.Kind))
@@ -213,5 +239,6 @@ public sealed class ReceptionMiniMap : Grid
         var center = MapMath.FromPixel((left + right) / 2, (top + bottom) / 2 + shift, 0);
         _map.CenterLatitude = center.Lat;
         _map.CenterLongitude = center.Lon;
+        _trace.InvalidateVisual();
     }
 }

@@ -59,6 +59,19 @@ public partial class ShellView : UserControl
             if (e.Property == IsVisibleProperty && ChatsHost.IsVisible && DataContext is MainWindowViewModel { IsChatsShown: true })
                 ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.RefreshVisibleTimes(prepareMedia: true);
         };
+        // Animate the incoming surface only. Retain the chat viewport and never
+        // make a fading surface intercept navigation or input.
+        ActivePage.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ContentControl.ContentProperty && ActivePage.Content != null && IsLoaded)
+                RevealMobile(ActivePage);
+        };
+        ChatsHost.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ChatsHost.IsVisible && IsLoaded)
+                RevealMobile(ChatsHost);
+        };
+        NavigationSize.IsVisible = !mobile;
         if (mobile) ConfigurePhone();
         else
         {
@@ -111,6 +124,7 @@ public partial class ShellView : UserControl
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {
+            NavigationSize.IsVisible = !mobile && e.NewSize.Width >= 600;
             HeaderPins.IsVisible = !mobile && e.NewSize.Width >= 1220;
             VersionTag.IsVisible = e.NewSize.Width >= 960;
             SearchHint.IsVisible = e.NewSize.Width >= 800;
@@ -362,7 +376,7 @@ public partial class ShellView : UserControl
         TabStrip.CornerRadius = new CornerRadius(28);
         TabBar.SelectionChanged += (_, _) => More.Classes.Set("chosen",
             TabBar.SelectedItem is NavItem { Page: Page.Tools or Page.Radio or Page.Settings or Page.CoreScope });
-        TabColumns.ColumnDefinitions = new ColumnDefinitions("4*,*");
+        TabColumns.ColumnDefinitions = new ColumnDefinitions("4*,*,0");
         More.IsVisible = MobileActions.IsVisible = true;
         RadioLink.IsVisible = false;
         MenuTitle.Text = L.T("More");

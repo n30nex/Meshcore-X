@@ -72,6 +72,7 @@ public sealed partial class MeshApp
     private async Task RunInitialSyncAsync(MeshCoreSession session, CancellationToken ct)
     {
         _initialSyncRunning = true;
+        var completed = false;
         ClearSyncFailure();
         try
         {
@@ -112,11 +113,12 @@ public sealed partial class MeshApp
             }
             // Let the event loop persist everything that was fetched.
             await WaitForEventLoopIdleAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            completed = !ct.IsCancellationRequested && session.IsRunning;
             Log.Info("Sync", $"Initial sync complete ({count} queued messages)");
         }
         finally
         {
-            _initialSyncRunning = false;
+            FinishSyncAlerts(completed);
             MessageSyncStartedAt = null;
             // Open chats re-check their unread count now that the backlog is in (and place their "New messages" line).
             Notify(DataKind.Conversations);

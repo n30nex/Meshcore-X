@@ -51,6 +51,40 @@ public sealed partial class SettingsViewModel
         finally {AppHost.Dialogs.ReleaseImport(path);}
     });
 
+    public int[] RetentionChoices { get; } = [0, 7, 30, 90];
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    private int _pendingRetention;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    private string _storageHealth = "Not checked";
+
+    [RelayCommand]
+    private async Task CheckStorage()
+    {
+        StorageHealth = "Checking…";
+        try
+        {
+            StorageHealth = await Task.Run(Core.Db.QuickCheck) ? "Database OK" : "Database needs attention";
+        }
+        catch (Exception) { StorageHealth = "Check unavailable. Try again later."; }
+    }
+
+    [RelayCommand]
+    private async Task ApplyRetention()
+    {
+        int days = PendingRetention;
+        if (!RetentionChoices.Contains(days)) return;
+        if (days > 0 && !await AppHost.Dialogs.Confirm("Limit RX history?",
+            $"Permanently remove RX packets older than {days} days during maintenance for each connected radio. This can shorten coverage history. Chats and contacts are kept.", "Apply", true))
+        {
+            PendingRetention = Core.Settings.Current.RxRetentionDays;
+            return;
+        }
+        Core.Settings.Update(s => s.RxRetentionDays = days);
+        Message = days > 0 ? $"RX age limit set to {days} days." : "RX age limit off.";
+    }
+
     [RelayCommand]
     private Task ExportHealth() => SaveDocument("Save diagnostic summary","XCAN-diagnostics.json","json","Diagnostic summary",async path =>
     {
@@ -59,6 +93,7 @@ public sealed partial class SettingsViewModel
             platform=OperatingSystem.IsAndroid()?"Android":OperatingSystem.IsMacOS()?"macOS":OperatingSystem.IsWindows()?"Windows":"Linux",
             architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
             connection=Core.CurrentTarget?.Kind.ToString(),status=Core.Status.ToString(),
+            storageCheck=StorageHealth, retentionDays=Core.Settings.Current.RxRetentionDays,
             rxLogging=Core.Settings.Current.RxLogEnabled, advanced=AdvancedMode, compact=CompactLayout,
             allocatedMiB=GC.GetTotalMemory(false)/1048576, databaseMiB=new FileInfo(Core.Db.Path).Length/1048576,
             appActive=Core.Messages.AppIsForeground, runtime=Environment.Version.ToString()

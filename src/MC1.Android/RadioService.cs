@@ -13,6 +13,7 @@ public sealed class RadioService : Service
 {
     private const int StatusId = 100;
     private const string Disconnect = "org.canadaverse.xcan.DISCONNECT";
+    private const string Retry = "org.canadaverse.xcan.RETRY";
     private const string StopSurvey = "org.canadaverse.xcan.STOP_SURVEY";
     private static readonly Handler Main = new(Looper.MainLooper!);
     private static MeshApp? _core;
@@ -128,7 +129,9 @@ public sealed class RadioService : Service
             return;
         }
         if (_running is { } service) service.Present(text);
-        else if (_resumed && !_starting && !_startFailed && _core!.Status != LinkStatus.Reconnecting)
+        // A reconnect may still be waiting when the user returns. Re-establish
+        // the card while visible, before Android restricts background starts.
+        else if (_resumed && !_starting && !_startFailed)
         {
             try
             {
@@ -164,6 +167,15 @@ public sealed class RadioService : Service
                 Refresh();
             }
         }
+        else if (intent?.Action == Retry)
+        {
+            // Never open GATT here. Wake just the delay represented by this
+            // card. A new attempt, radio switch or disconnect invalidates it.
+            if (_running != this) StopSelf(startId);
+            else if (intent.GetIntExtra("retry_generation", -1) == Volatile.Read(ref _generation) &&
+                     _core is { CanRetryNow: true, CurrentTarget.Kind: ConnectionKind.Bluetooth } core)
+                core.RetryConnectionNow();
+        }
         else if (intent?.Action == Disconnect)
         {
             if (_running == this && StatusText() != null) _ = EndLinkAsync();
@@ -187,7 +199,11 @@ public sealed class RadioService : Service
         if (_survey != null) status = "Recording GPS survey · " + status;
         var name = _core?.SelfName;
         var title = string.IsNullOrWhiteSpace(name) ? "MeshCore-XCAN" : name;
-        if (_displayed == title + status) return;
+        var generation = Volatile.Read(ref _generation);
+        var waiting = _core?.CanRetryNow == true;
+        if (waiting) status = "Waiting to reconnect";
+        var display = waiting ? title + status + generation : title + status;
+        if (_displayed == display) return;
         try
         {
             var stop = PendingIntent.GetService(this, 0,
@@ -200,6 +216,17 @@ public sealed class RadioService : Service
                 .SetOngoing(true)!.SetShowWhen(false)!.SetOnlyAlertOnce(true)!
                 .SetCategory(Notification.CategoryService)!.SetContentIntent(AndroidAlerts.OpenApp())!
                 .AddAction(action.Build())!;
+            if (waiting)
+            {
+                var retry = PendingIntent.GetService(this, 0,
+                    new Intent(this, typeof(RadioService)).SetAction(Retry)!.PutExtra("retry_generation", generation),
+                    PendingIntentFlags.Immutable | PendingIntentFlags.CancelCurrent | PendingIntentFlags.OneShot);
+                var retryAction = new Notification.Action.Builder(
+                    Android.Graphics.Drawables.Icon.CreateWithResource(this, Resource.Drawable.ic_xcan_radio),
+                    "Retry now", retry);
+                if (OperatingSystem.IsAndroidVersionAtLeast(31)) retryAction.SetAuthenticationRequired(true);
+                builder.AddAction(retryAction.Build());
+            }
             if (_survey != null)
             {
                 // A stale card must not cancel a later survey. Dismissing a
@@ -220,7 +247,7 @@ public sealed class RadioService : Service
                 StartForeground(StatusId, card, _survey == null ? ForegroundService.TypeConnectedDevice
                     : ForegroundService.TypeConnectedDevice | ForegroundService.TypeLocation);
             else StartForeground(StatusId, card);
-            _displayed = title + status;
+            _displayed = display;
         }
         catch (Java.Lang.RuntimeException ex)
         {

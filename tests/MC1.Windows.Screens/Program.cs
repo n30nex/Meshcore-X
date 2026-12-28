@@ -621,7 +621,7 @@ foreach (var r in core.Contacts.GetAll().Where(c => c.ContactType == MeshCore.Co
 vm.Tools.TracePath.RunCommand.Execute(null);
 Pump(3000);
 Shot("07-tools-trace");
-vm.Tools.Selected = vm.Tools.Items[1];
+vm.Tools.Selected = vm.Tools.Items.Single(item => item.Id == "los");
 Pump(200);
 var los = vm.Tools.LineOfSight;
 los.PickB = los.Places.LastOrDefault();
@@ -634,16 +634,16 @@ for (var i = 0; i <= 80; i++)
 }
 los.ApplyProfile(samples);
 Shot("08-tools-los");
-vm.Tools.Selected = vm.Tools.Items[2];
+vm.Tools.Selected = vm.Tools.Items.Single(item => item.Id == "rxlog");
 Shot("09-tools-rxlog");
-vm.Tools.Selected = vm.Tools.Items[3];
+vm.Tools.Selected = vm.Tools.Items.Single(item => item.Id == "noise");
 vm.Tools.Noise.ToggleCommand.Execute(null);
 Pump(4000);
 Shot("10-tools-noise");
 vm.Tools.Noise.ToggleCommand.Execute(null);
-vm.Tools.Selected = vm.Tools.Items[4];
+vm.Tools.Selected = vm.Tools.Items.Single(item => item.Id == "discover");
 Shot("11-tools-discovery");
-vm.Tools.Selected = vm.Tools.Items[5];
+vm.Tools.Selected = vm.Tools.Items.Single(item => item.Id == "cli");
 vm.Tools.Cli.Input = "help";
 vm.Tools.Cli.SubmitCommand.Execute(null);
 Pump(500);

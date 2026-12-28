@@ -25,7 +25,9 @@ public partial class App : Application
             InitializeMobile(mobile);
         else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-#if XCAN_UI_PREVIEW
+#if XCAN_110_PREVIEW
+            Name = "MeshCore-XCAN 1.10 Preview 1";
+#elif XCAN_UI_PREVIEW
             Name = "MeshCore-XCAN UI Preview 8";
 #elif XCAN_CARTO_PREVIEW
             Name = "MeshCore-XCAN 1.6.5 Preview 2";

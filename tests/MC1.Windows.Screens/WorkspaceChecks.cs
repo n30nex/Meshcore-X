@@ -428,5 +428,7 @@ internal static class WorkspaceChecks
         core.SetOfflineRadio(Radio);
         Until(() => main.SyncAge == "No sync yet" && !main.CanReconnect, "Selected radio owns sync time and reconnect target");
         IdlePageChecks.Run(main, pump, Check);
+        NetworkExplorerChecks.Run(window, main, pump, Check);
+        capture("network");
     }
 }

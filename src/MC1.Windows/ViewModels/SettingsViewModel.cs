@@ -25,6 +25,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         Action settingsChanged = () => Ui(() =>
         {
             OnPropertyChanged(nameof(RegionLabel));
+            RefreshSmartAlerts();
             // A command or settings import can change these while Settings is closed.
             var current = Core.Settings.Current;
             if (current.AdvancedMode != AdvancedMode || current.CompactLayout != CompactLayout ||
@@ -470,6 +471,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         BluetoothPin = s.BluetoothPin;
         RxLogEnabled = s.RxLogEnabled;
         RxLogMaxEntries = s.RxLogMaxEntries;
+        PendingRetention = RetentionChoices.Contains(s.RxRetentionDays) ? s.RxRetentionDays : 0;
         DebugLogging = s.DebugLogging;
         ChatThemesEnabled = s.ChatThemesEnabled;
         ShowUnreadOnTaskbar = s.ShowUnreadOnTaskbar;

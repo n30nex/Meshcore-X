@@ -106,6 +106,7 @@ public sealed partial class SettingsViewModel
         Add("notifications", "NotifyFavoritesOnly", "Direct messages from favourites only", "favorite stations starred contacts");
         Add("notifications", "NotifyChannelMessages", "Channel messages", "public hashtag alerts");
         Add("notifications", "NotifyMentionsOnly", "Channel mentions only", "@mentions mentions me");
+        Add("notifications", "SmartAlerts", "Network alerts", "returning repeaters watched stations unusual signal changes");
         Add("notifications", "ChannelRules", "Per-channel alerts", "notification rules channels public hashtag mute muted mentions");
         Add("notifications", "NotifyRoomMessages", "Room posts", "rooms server");
         Add("notifications", "NotifyNewContacts", "New nodes", "discovery contacts");
@@ -114,6 +115,8 @@ public sealed partial class SettingsViewModel
         if (HasWidget) Add("notifications", "LockScreenStatus", "Status on the lock screen", "widget install privacy");
 
         Add("data", "ProfileTransfer", "Move a profile", "encrypted transfer bookmarks passphrase import export");
+        Add("diagnostics", "Retention", "RX age limit", "storage keep days cleanup retention history");
+        Add("diagnostics", "QuickCheck", "Check database", "integrity maintenance storage health");
         Add("diagnostics", "Health", "Save diagnostic summary", "support private performance memory");
         Add("data", "Backup", "Backup", "back up import restore messages channels contacts paths");
         Add("data", "ExportSettings", "Export app settings", "JSON");

@@ -58,6 +58,7 @@ public partial class SettingsView : UserControl
         if (_model?.RequestedSettingId is not { } id || this.FindControl<Control>("Setting_" + id) is not { } row) return;
         _highlight = row;
         row.Classes.Add("match");
+        foreach (var parent in row.GetVisualAncestors().OfType<Expander>()) parent.IsExpanded = true;
         if (row is Expander details) details.IsExpanded = true;
         // Wait until the selected category has been measured, including navigation via Ctrl+K.
         Dispatcher.UIThread.Post(() =>

@@ -25,6 +25,8 @@ public sealed record ConnectionTarget(ConnectionKind Kind, string Address, strin
 /// <summary>User preferences persisted as JSON under the current AppPaths root.</summary>
 public sealed class AppSettings
 {
+    public SmartAlertOptions SmartAlerts { get; set; } = new();
+    public int RxRetentionDays { get; set; }
     public const int PhoneChatSize = 13;
     public const int PhoneBubbleSpacing = 4;
 
@@ -368,7 +370,9 @@ public sealed class SettingsStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_UI_PREVIEW
+#if XCAN_110_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-110Preview1";
+#elif XCAN_UI_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-UiPreview8";
 #elif XCAN_CARTO_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-165Preview2";

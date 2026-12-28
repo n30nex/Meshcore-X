@@ -25,6 +25,12 @@ internal static class ChatFeatureChecks
             Check(ready(), label);
         }
 
+        Check(ConversationViewModel.RankMentions(["East York", "York", "YORK", "York]x", "Yorkton"], "yo")
+                .SequenceEqual(["York", "Yorkton", "East York"]),
+            "Mentions rank recent prefixes above substrings, reject broken tags and deduplicate names");
+        Check(ConversationViewModel.RankMentions(Enumerable.Range(0, 2000).Select(i => $"Radio {i}"), "").Length == 8,
+            "Mention picker stays bounded");
+
         void KeyStroke(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
         {
             window.KeyPress(key, modifiers, PhysicalKey.None, null);
@@ -39,12 +45,17 @@ internal static class ChatFeatureChecks
               !SettingsViewModel.NewerThanBuild("1.7") && !SettingsViewModel.NewerThanBuild("1.8") &&
               !SettingsViewModel.NewerThanBuild("1.8.1") && !SettingsViewModel.NewerThanBuild("1.8.2") && !SettingsViewModel.NewerThanBuild("1.9") &&
               !SettingsViewModel.NewerThanBuild("v1.9.0-xcan.1") &&
+#if XCAN_110_PREVIEW
+              !SettingsViewModel.NewerThanBuild("1.9.1") && !SettingsViewModel.NewerThanBuild("1.9.2") &&
+              SettingsViewModel.NewerThanBuild("1.10.1") &&
+#else
 #if XCAN_UI_PREVIEW
               SettingsViewModel.NewerThanBuild("1.9.1") &&
 #else
               !SettingsViewModel.NewerThanBuild("1.9.1") && !SettingsViewModel.NewerThanBuild("v1.9.1-xcan.1") &&
 #endif
               SettingsViewModel.NewerThanBuild("1.9.2") &&
+#endif
               SettingsViewModel.NewerThanBuild("1.10"), "Public update tags compare numerically and exclude drafts");
         var pin = main.Settings.ToolShortcuts.Single(t => t.Title == main.Tools.Items.Single(i => i.Id == "rxlog").Title);
         pin.IsPinned = true;
@@ -68,6 +79,16 @@ internal static class ChatFeatureChecks
         var convo = main.Chats.Active!;
         var source = convo.Messages.Single(m => m.Id == "find-226");
         var prefix = "@[Blue Sky] ";
+        var composer = window.GetVisualDescendants().OfType<TextBox>().Single(c => c.Name == "Composer" && c.DataContext == convo);
+        convo.Draft = "Hello @bl";
+        composer.Focus();
+        pump(100);
+        Check(convo.ShowMentions && convo.MentionSuggestions[0] == "Blue Sky", "Typing a prefix surfaces a recent sender");
+        KeyStroke(Key.Tab);
+        Check(convo.Draft == "Hello " + prefix && !convo.ShowMentions, "Tab inserts the selected wire mention without sending");
+        convo.Draft = "Hi";
+        convo.MentionSenderCommand.Execute(source);
+        Check(convo.Draft == "Hi " + prefix, "Sender shortcut appends a mention to the existing draft");
         var exact = new string('x', convo.MaxBytes - System.Text.Encoding.UTF8.GetByteCount(prefix + "é🌲")) + "é🌲";
         convo.Draft = $"  {exact}  ";
         convo.ReplyCommand.Execute(source);

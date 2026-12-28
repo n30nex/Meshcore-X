@@ -33,6 +33,7 @@ public sealed record MapRoute(PropagationRoute Route)
 internal sealed record MapSnapshot(string Radio, MapActivityReport Activity, IReadOnlyList<MapRoute> Routes,
     (long Rx, long Tx) Messages)
 {
+    public MC1.Core.Data.NetworkPulse Pulse { get; init; }
     public long LiveStart => Activity.A.Window.EndMs - 15 * 60_000;
     public IEnumerable<MapRoute> LiveRoutes => Routes.Where(r => r.Route.HeardAt.ToUnixTimeMilliseconds() >= LiveStart);
     public IEnumerable<ActivityRow> LiveStations =>
@@ -142,7 +143,10 @@ internal sealed class MapActivityFeed(bool messages, Action<MapSnapshot?, string
                 var routes = MapLabTools.FromLog(core.Db.GetRecentFloodPaths(radio, window), lookup, self)
                     .Select(r => new MapRoute(r)).ToArray();
                 source.Token.ThrowIfCancellationRequested();
-                return new MapSnapshot(radio, report, routes, messages ? core.Db.GetMessageActivity(radio, window) : default);
+                return new MapSnapshot(radio, report, routes, messages ? core.Db.GetMessageActivity(radio, window) : default)
+                {
+                    Pulse = messages ? core.Db.ReadPulse(radio, report) : default
+                };
             }, source.Token);
             if (!source.IsCancellationRequested && Core.RadioId == radio) update(data, "");
         }

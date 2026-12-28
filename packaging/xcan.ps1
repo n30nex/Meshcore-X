@@ -13,6 +13,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Tracked build inputs changed after checkout.' 
 $name = 'MeshCore-XCAN'
 $product = $name
 $version = ([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+if ($version -eq '1.10.0-xcan.preview.1') {
+    $name = 'MeshCore-XCAN-1.10-Preview-1'
+    $product = 'MeshCore-XCAN 1.10 Preview 1'
+}
 if ($env:XcanUiPreview -eq 'true') {
     $name = 'MeshCore-XCAN-UI-Preview-8'
     $product = 'MeshCore-XCAN UI Preview 8'
@@ -45,6 +49,7 @@ Copy-Item -LiteralPath $program.FullName, 'XCAN.md', 'LICENSE', 'THIRD-PARTY-NOT
 if ($name -eq 'MeshCore-XCAN-1.5-Preview-3') {
     Copy-Item -LiteralPath 'XCAN-1.5-PREVIEW.md' -Destination $work
 }
+Copy-Item -LiteralPath 'XCAN-1.10-PREVIEW.md' -Destination $work
 Copy-Item -LiteralPath licenses -Recurse -Destination $work
 @(
     "$name $version for Windows x64"

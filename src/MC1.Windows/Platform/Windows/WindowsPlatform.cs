@@ -35,7 +35,7 @@ public static class WindowsPlatform
         AppHost.SystemAnimationsEnabled = ClientAreaAnimationsEnabled;
         SystemEvents.PowerModeChanged += (_, e) =>
         {
-            if (e.Mode == PowerModes.Resume) core.ResumeBluetooth();
+            if (e.Mode == PowerModes.Resume) core.ResumeBluetooth(afterSleep: true);
         };
     }
 

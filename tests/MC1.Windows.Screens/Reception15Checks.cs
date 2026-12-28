@@ -149,6 +149,10 @@ internal static class Reception15Checks
         Check(paths.Length == 3 && paths[0].Stations == 3 && paths[0].Arrivals.Count == 4 &&
             paths[0].Receivers == "Local · Lake ×2 +1" && paths[1].HeardLocally && paths[2].Label == "Direct",
             "Group exact local and Beacon paths together, count duplicate arrivals once per station");
+        var common = ReceptionPath.SharedRelays(paths);
+        Check(common.Count == 1 && common[hill.VerifiedKey!] == 2, "Count verified relays once per distinct path");
+        Check(ReceptionPath.SharedRelays(ReceptionPath.Group([remote, first, other])).Count == 0,
+            "Hearing the same route at multiple stations is not a branch");
         var localOnly = ReceptionPath.Group([first, first]);
         Check(localOnly.Length == 1 && localOnly[0].Stations == 1 && localOnly[0].Receivers == "Local ×2",
             "Local repeats stay available when Beacon is unavailable");
@@ -157,6 +161,10 @@ internal static class Reception15Checks
         var ambiguous = new ReceptionHop("test", new BeaconHop("BB", "Hill", "ambiguous"));
         var uncertain = new ReceptionRow("Park", "park", at, "", [ambiguous], "");
         Check(ReceptionPath.Group([remote, uncertain]).Length == 2, "Never merge a hash collision into a confirmed route");
+        Check(ReceptionPath.SharedRelays(ReceptionPath.Group([remote, uncertain])).Count == 0,
+            "Ambiguous hashes cannot establish a common relay");
+        var gap = new PropagationRoute("End", at, [hill.Point, ambiguous.Point, park.Point, new("End", 45.2, -76)]);
+        Check(ReceptionTrace.ConnectedLegs(gap).Length == 1, "Selection pulse never crosses a missing hop");
         ReceptionRow.RankSignals(rows);
         Check(best.SignalTag == "Strongest" && !remote.HasTag && !first.HasTag, "Signal levels belong to one receiver");
         var routes = rows.Select(r => new PropagationRoute(r.Receiver, r.At,

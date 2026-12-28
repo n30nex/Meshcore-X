@@ -198,7 +198,12 @@ internal static class ChatNavigationChecks
         var first = current.Messages[0];
         var before = list.ContainerFromIndex(0)?.TranslatePoint(default, viewer)?.Y ??
             throw new InvalidOperationException($"Expected first row after scrolling to the top, offset {viewer.Offset.Y}");
+        int changes = 0;
+        void Changed(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => changes++;
+        current.Messages.CollectionChanged += Changed;
         current.LoadOlderCommand.Execute(null);
+        current.Messages.CollectionChanged -= Changed;
+        Check(changes == 1, "A history page reaches the virtualizer as a single update");
         Paint(window);
         var previousFirst = current.Messages.IndexOf(first);
         var after = previousFirst > 0 ? list.ContainerFromIndex(previousFirst)?.TranslatePoint(default, viewer)?.Y : null;

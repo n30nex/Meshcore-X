@@ -70,6 +70,8 @@ public partial class MobileShell : UserControl
         }
         else if (vm.SelectedNav.Page == Page.Contacts && vm.Contacts.Detail != null)
             vm.Contacts.CloseInspectorCommand.Execute(null);
+        else if (vm.SelectedNav.Page == Page.Tools && vm.Tools.Current == vm.Tools.Network &&
+                 vm.Tools.Network.TryBack()) return true;
         else if (vm.SelectedNav.Page == Page.Tools && vm.Tools.Current is RxLogViewModel { Selected: not null } log)
             log.Selected = null;
         else if (vm.SelectedNav.Page == Page.Map && vm.Map.HasSelection)

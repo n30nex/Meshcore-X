@@ -108,6 +108,15 @@ public sealed record ReceptionPath(string Key, string Label, IReadOnlyList<Recep
         return string.Join(" · ", names.Take(2)) + (names.Length > 2 ? $" +{names.Length - 2}" : "");
     }
 
+    // Count distinct recorded paths, not the number of stations that submitted
+    // copies of a packet. Repeated visits on a path contribute just once.
+    internal static IReadOnlyDictionary<string, int> SharedRelays(IEnumerable<ReceptionPath> paths) =>
+        paths.SelectMany(path => path.Arrivals[0].Hops.Select(h => h.VerifiedKey)
+                .OfType<string>().Distinct(StringComparer.Ordinal))
+            .GroupBy(key => key, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+
     internal static ReceptionPath[] Group(IEnumerable<ReceptionRow> rows)
     {
         static string Signature(ReceptionRow row) =>
@@ -233,16 +242,29 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     [ObservableProperty] private bool _radioDetails;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowUncertainty))]
     private IReadOnlyList<ReceptionRow> _displayRows = [];
-    [ObservableProperty] private ReceptionRow? _selected;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SharedLabel))] private ReceptionRow? _selected;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRoutes)), NotifyPropertyChangedFor(nameof(PathsTitle)),
         NotifyPropertyChangedFor(nameof(RouteChoices)), NotifyPropertyChangedFor(nameof(MoreLabel)),
         NotifyPropertyChangedFor(nameof(HasMorePaths))]
     private IReadOnlyList<ReceptionPath> _paths = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FocusedLabel)), NotifyPropertyChangedFor(nameof(HasFocusedPath))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SharedLabel)), NotifyPropertyChangedFor(nameof(FocusedLabel)), NotifyPropertyChangedFor(nameof(HasFocusedPath))]
     private ReceptionPath? _focusedPath;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(RouteChoices)), NotifyPropertyChangedFor(nameof(MoreLabel))]
     private bool _allPaths;
 
+    internal IReadOnlyDictionary<string, int> SharedRelayCounts { get; private set; } = new Dictionary<string, int>();
+    public string SharedLabel
+    {
+        get
+        {
+            if (SharedRelayCounts.Count == 0) return "";
+            var shared = Selected?.Hops ?? FocusedPath?.Arrivals[0].Hops;
+            var candidates = shared ?? Paths.SelectMany(p => p.Arrivals[0].Hops);
+            var relay = candidates.Where(h => h.VerifiedKey != null && SharedRelayCounts.ContainsKey(h.VerifiedKey))
+                .MaxBy(h => SharedRelayCounts[h.VerifiedKey!]);
+            return relay == null ? "" : $"{relay.Name} · on {SharedRelayCounts[relay.VerifiedKey!]} of {Paths.Count} paths";
+        }
+    }
     public bool HasRoutes => Paths.Count != 0;
     public string PathsTitle => Paths.Count == 1 ? "1 path" : $"{Paths.Count} paths";
     public string TimelineTitle => $"Timeline · {Timeline.Count}";
@@ -450,6 +472,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             .DistinctBy(r => r.ObserverId, StringComparer.OrdinalIgnoreCase).Count();
         OnPropertyChanged(nameof(HasBeacon));
         Paths = ReceptionPath.Group(Timeline);
+        SharedRelayCounts = ReceptionPath.SharedRelays(Paths);
+        OnPropertyChanged(nameof(SharedLabel));
         RestoreFocus(FocusedPath, Selected);
         var local = LocalCount == 0 ? "" : _outgoing ? $"{LocalLabel} locally" :
             LocalCount == 1 ? "Heard locally" : $"{LocalCount - 1} local repeat{(LocalCount == 2 ? "" : "s")}";
