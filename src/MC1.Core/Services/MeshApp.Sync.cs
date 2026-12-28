@@ -192,7 +192,11 @@ public sealed partial class MeshApp
                 current.LastContactSync = decision.Watermark;
             if (since is null && !decision.Incomplete && decision.Watermark > 0)
                 _lastFullRead = (lifetime, Environment.TickCount64);
-            if (ClockRepairPending && since is null) VerifyClockRepair(radioId, result);
+            if (ClockRepairPending && since is null)
+            {
+                await VerifyClockRepairAsync(session, radioId, result, ct).ConfigureAwait(false);
+                CheckSession();
+            }
             Log.Info("Sync", $"Contacts synced: {result.Contacts.Count} {(since is null ? "(full)" : "(incremental)")}");
             RxLog.RefreshContactKeys();
             Notify(DataKind.Contacts);
@@ -245,7 +249,7 @@ public sealed partial class MeshApp
         });
     }
 
-    /// <summary>Full manual resync (contacts, channels and queued messages).</summary>
+    /// <summary>Full manual resync (clock, contacts, channels and queued messages).</summary>
     public async Task ResyncAsync(CancellationToken ct = default)
     {
         var session = RequireSession();
@@ -253,6 +257,11 @@ public sealed partial class MeshApp
         ClearSyncFailure();
         try
         {
+            // Refresh the clock before deciding whether the contact cursor is
+            // trustworthy. Normal sync cannot restart the radio or edit contacts.
+            await SyncDeviceTimeAsync(session, ct).ConfigureAwait(false);
+            if (Session != session || !session.IsRunning)
+                throw new MeshCoreException(MeshCoreErrorKind.ConnectionLost);
             SetSync(new SyncProgress("Contacts", 0, 0));
             await SyncContactsAsync(force: true, ct).ConfigureAwait(false);
             SetSync(new SyncProgress("Channels", 0, 0));

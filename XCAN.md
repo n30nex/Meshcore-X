@@ -165,7 +165,7 @@ XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf
 
 ## Windows Bluetooth, history and time
 
-XCAN tries a fresh Windows service lookup when reconnecting a saved Bluetooth radio. This second attempt starts without the background connection loop. The last attempt still waits for a steady link. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
+When connecting a paired radio, XCAN asks the radio for its Bluetooth services before subscribing to notifications. If that fails, it tries again with a fresh connection. The final attempt waits for a steady link first. Cancelling stops the retries. A new pairing always requires your confirmation before XCAN removes a saved one.
 
 To read messages from a previous radio identity, open **Radio → Radios used on this PC → View history**. Check the firmware and last connection time if two entries have the same name. This read-only window shows up to 5,000 recent messages. It leaves the current radio connected and preserves unread counts. **Forget** deletes that identity's local history.
 
@@ -179,17 +179,17 @@ The companion clock can only move forward. When the radio is more than five seco
 
 ### When the radio clock is ahead
 
-XCAN checks the radio clock each time you connect. It works with a fresh installation and requires no chat history. A radio running behind gets the usual forward time update. Future contact dates cannot move the PC's sync cursor ahead.
+XCAN checks the radio clock each time you connect or select **Radio → Re-sync**. Re-sync never restarts the radio. It works with a fresh installation and requires no chat history. A radio running behind gets the usual forward time update. Future contact dates cannot move the PC's sync cursor ahead.
 
 When the contact list is full, XCAN checks the entire table on connection. For five minutes after a complete read, background updates can fetch only changed contacts. **Re-sync** still requests a full check.
 
 On the Seeed Tracker T1000-E with **v1.19.0-a292187** or **v1.19.0-a292187-bz**, check your local time, then open **Radio → Review clock fix**. The review only reads the radio. For a small lead, **Restart and sync** keeps all contact dates unchanged. The buzzer build supports only this option.
 
-After you confirm, XCAN may wait up to 61 seconds for the latest contact time to pass. You can cancel during the countdown. XCAN checks the radio and contacts again before restarting. If a new timestamp would put the clock ahead again, try another review when the radio is quiet.
+After you confirm, XCAN may wait up to 61 seconds in total for the latest contact time to pass. You can cancel during the countdown. If a known contact updates during the wait, XCAN checks again up to twice within that same limit. If the contact list changes or the radio stays busy, try again when it is quiet.
 
 On the stock build, a larger lead with future dates may offer **Fix and restart**. This saves a contacts-only backup under `ClockBackups` in the app profile, corrects the affected dates and verifies them before restart. Keep the backup private. If an interruption leaves the list partially corrected, review again.
 
-A confirmed restart briefly pauses reception. Leave XCAN open. It attempts to reconnect to the same radio and verify the clock, identity and contacts even if automatic reconnection is off. If it cannot reconnect, use the saved connection. This does not install firmware, change the identity key or clear the radio.
+A confirmed restart briefly pauses reception. Leave XCAN open. It attempts to reconnect to the same radio and verify the identity and contacts even if automatic reconnection is off. It reads the clock again after loading the contacts before reporting success. If it cannot reconnect, use the saved connection. This does not install firmware, change the identity key or clear the radio.
 
 After a power cycle the T1000-E may start behind. Let XCAN reconnect and verify the time before relying on packet timestamps.
 

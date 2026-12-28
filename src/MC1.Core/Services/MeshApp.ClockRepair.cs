@@ -58,7 +58,7 @@ public sealed partial class MeshApp
 
     // Firmware boots one second after the newest contact. A radio running a few
     // seconds fast may have stamped a fresh advert ahead of our clock. Let time
-    // catch up once, without touching that contact or guessing at the boot time.
+    // catch up without touching that contact or guessing at the boot time.
     internal static int BootDelaySeconds(ContactFetchResult data, DateTimeOffset now)
     {
         if (data.Contacts.Count == 0) return 0;
@@ -169,18 +169,17 @@ public sealed partial class MeshApp
                 throw new InvalidOperationException(L.T("The radio contact list changed. Review it again."));
 
             var (pcSeconds, offset) = await VerifyLeadAsync(session, id, ct).ConfigureAwait(false);
-            var seconds = plan.Affected == 0 ? BootDelaySeconds(data, DateTimeOffset.UtcNow) : 0;
-            if (plan.Affected > 0)
+            var waitBudget = SmallLeadSeconds + 1;
+            async Task WaitForBootTimeAsync(int seconds)
             {
-                if (RestartOnly || offset <= SmallLeadSeconds)
-                    throw new InvalidOperationException(L.T("Clock changed. Review again without editing contacts."));
-                SaveClockContacts(data.Contacts);
-            }
-            else if (seconds > 0)
-            {
+                if (seconds == 0) return;
+                if (seconds > waitBudget)
+                    throw new InvalidOperationException(L.T("A new contact time would put the clock ahead again. Review again when quiet."));
+                waitBudget -= seconds;
+                CheckRepairTarget(session, id, ct);
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, _sessionCts!.Token);
-                // The countdown uses elapsed time. A wall-clock adjustment during
-                // the wait cannot extend it or bypass the final live checks.
+                // Share one countdown budget across fresh adverts. A wall-clock
+                // adjustment cannot extend the wait or bypass the live checks.
                 var end = Environment.TickCount64 + seconds * 1000L;
                 while (true)
                 {
@@ -192,6 +191,13 @@ public sealed partial class MeshApp
                 }
                 waiting?.Report(0);
             }
+            if (plan.Affected > 0)
+            {
+                if (RestartOnly || offset <= SmallLeadSeconds)
+                    throw new InvalidOperationException(L.T("Clock changed. Review again without editing contacts."));
+                SaveClockContacts(data.Contacts);
+            }
+            else await WaitForBootTimeAsync(BootDelaySeconds(data, DateTimeOffset.UtcNow)).ConfigureAwait(false);
             // Invalidate before the first command so a lost link or interrupted batch cannot
             // leave an old future cursor in charge of the next sync.
             Db.SetContactWatermark(id, 0);
@@ -211,26 +217,32 @@ public sealed partial class MeshApp
                 progress?.Report(++done);
             }
 
-            // Finish a normal message drain before requesting a restart. An active queue
-            // must not turn a clock fix into an unbounded wait.
-            for (var n = 0; ; n++)
+            // An advert can update a known contact while the countdown runs. Only
+            // restart-only plans may wait again. Never repeat a write or reboot.
+            var drained = 0;
+            for (var pass = 0; ; pass++)
             {
-                CheckRepairTarget(session, id, ct);
-                if (await session.GetMessageAsync(ct: ct).ConfigureAwait(false) is MessageResult.NoMoreMessages) break;
-                if (n >= 63) throw new InvalidOperationException(L.T("The radio is still receiving messages. Review again when it is quiet."));
-            }
-            await WaitForEventLoopIdleAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
-            var after = await session.GetContactsAsync(ct: ct).ConfigureAwait(false);
-            if (FutureKeys(after, DateTimeOffset.UtcNow).Count > 0 ||
-                !plan.Keys.SetEquals(after.Contacts.Select(c => c.Id)) ||
-                after.Contacts.Any(c => stamps.TryGetValue(c.Id, out var expected) && c.LastModified != expected))
-                throw new InvalidOperationException(L.T("Contacts changed during repair. Check the clock again. No restart was requested."));
-            await VerifyIdentityAsync(session, id, ct).ConfigureAwait(false);
-            if (plan.Affected == 0)
-            {
-                if (BootDelaySeconds(after, DateTimeOffset.UtcNow) != 0)
-                    throw new InvalidOperationException(L.T("A new contact time would put the clock ahead again. Review again when quiet."));
+                while (true)
+                {
+                    CheckRepairTarget(session, id, ct);
+                    if (await session.GetMessageAsync(ct: ct).ConfigureAwait(false) is MessageResult.NoMoreMessages) break;
+                    if (++drained >= 64) throw new InvalidOperationException(L.T("The radio is still receiving messages. Review again when it is quiet."));
+                }
+                await WaitForEventLoopIdleAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                var after = await session.GetContactsAsync(ct: ct).ConfigureAwait(false);
+                var futureAfter = FutureKeys(after, DateTimeOffset.UtcNow);
+                if ((plan.Affected > 0 && futureAfter.Count > 0) ||
+                    !plan.Keys.SetEquals(after.Contacts.Select(c => c.Id)) ||
+                    after.Contacts.Any(c => stamps.TryGetValue(c.Id, out var expected) && c.LastModified != expected))
+                    throw new InvalidOperationException(L.T("Contacts changed during repair. Check the clock again. No restart was requested."));
+                await VerifyIdentityAsync(session, id, ct).ConfigureAwait(false);
+                if (plan.Affected > 0) break;
                 await VerifyLeadAsync(session, id, ct).ConfigureAwait(false);
+                var delay = BootDelaySeconds(after, DateTimeOffset.UtcNow);
+                if (delay == 0) break;
+                if (pass >= 2)
+                    throw new InvalidOperationException(L.T("A new contact time would put the clock ahead again. Review again when quiet."));
+                await WaitForBootTimeAsync(delay).ConfigureAwait(false);
             }
             // The official reboot command flushes pending contact writes first. No identity
             // operation, deletion, reset or automatic retry belongs in this flow.
@@ -270,17 +282,38 @@ public sealed partial class MeshApp
             ClockRepairStatus = L.T("Radio identity changed. Clock repair could not be verified.");
     }
 
-    private void VerifyClockRepair(string id, ContactFetchResult result)
+    private async Task VerifyClockRepairAsync(MeshCoreSession session, string id, ContactFetchResult result, CancellationToken ct)
     {
-        if (_clockCheckpoint is not { } expected || id != expected.RadioId || Session?.SelfInfo?.PublicKey.ToHex() != id) return;
+        if (_clockCheckpoint is not { } expected || id != expected.RadioId || Session != session ||
+            session == Volatile.Read(ref _restartingForClock) || session.SelfInfo?.PublicKey.ToHex() != id) return;
         if (!result.HasCompleteSnapshot || !expected.Keys.IsSubsetOf(result.Contacts.Select(c => c.Id)))
             ClockRepairStatus = L.T("Some contacts could not be verified. Local records were kept.");
-        else if (ClockReading?.WithinTolerance != true || FutureKeys(result, DateTimeOffset.UtcNow).Count != 0)
-            ClockRepairStatus = L.T("The clock or contact times still need attention. No automatic repair will run.");
         else
         {
-            ClockRepairStatus = L.F("Clock synced. Identity and {0} contacts verified.", expected.Keys.Count);
-            _clockCheckpoint = null;
+            // Startup samples the clock before contacts. Read again after the
+            // full transfer so a stale sample cannot certify a drifting clock.
+            RadioClockResult? verified = null;
+            try
+            {
+                var time = await session.GetTimeAsync(ct).ConfigureAwait(false);
+                var offset = time.ToUnixTimeSeconds() - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                verified = ClockReading is { } reading ? reading with { OffsetSeconds = offset } : new(offset, offset, false);
+                Log.Info("Connection", $"Clock repair readback after contact sync: {offset} s");
+            }
+            catch (MeshCoreException ex) when (ex.Kind != MeshCoreErrorKind.ConnectionLost)
+            {
+                Log.Warn("Connection", $"Clock repair readback unavailable: {ex.Kind}");
+            }
+            ct.ThrowIfCancellationRequested();
+            if (Session != session || !session.IsRunning || _clockCheckpoint != expected || RadioId != id) return;
+            ClockReading = verified;
+            if (verified?.WithinTolerance != true || FutureKeys(result, DateTimeOffset.UtcNow).Count != 0)
+                ClockRepairStatus = L.T("The clock or contact times still need attention. No automatic repair will run.");
+            else
+            {
+                ClockRepairStatus = L.F("Clock synced. Identity and {0} contacts verified.", expected.Keys.Count);
+                _clockCheckpoint = null;
+            }
         }
         Notify(DataKind.Radio);
     }

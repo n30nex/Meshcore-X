@@ -8,10 +8,11 @@ internal static class BluetoothChecks
     {
         static Task NoWait(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
         var pairedPlans = Enumerable.Range(1, 3).Select(a => BluetoothConnectRetry.Plan(a, paired: true)).ToArray();
-        check(pairedPlans[0] == (BluetoothDiscovery.CachedFirst, false) &&
-            pairedPlans[1] == (BluetoothDiscovery.UncachedOnly, false) &&
+        check(pairedPlans[0] == (BluetoothDiscovery.UncachedOnly, false),
+            "Saved radio discovers the live UART before the first notification subscription");
+        check(pairedPlans[1] == (BluetoothDiscovery.UncachedOnly, false) &&
             pairedPlans[2] == (BluetoothDiscovery.CachedFirst, true),
-            "Saved link gets a single uncached retry before starting a maintained session");
+            "A transient failure still gets fresh discovery and a final maintained session");
         check(Enumerable.Range(1, 3).All(a => BluetoothConnectRetry.Plan(a, paired: false) == (BluetoothDiscovery.UncachedFirst, true)),
             "An unpaired radio keeps its session-first pairing and discovery path");
         var ticks = 0;
@@ -22,6 +23,10 @@ internal static class BluetoothChecks
         check(flaky == (false, 30) && ticks == 60, "Bluetooth recognises repeated link drops within the setup limit");
         var offline = BluetoothLinkCheck.WaitAsync(() => false, default, NoWait).GetAwaiter().GetResult();
         check(offline == (false, 0), "Bluetooth distinguishes an offline radio from a dropped paired link");
+
+        var connected = Simulate([]);
+        check(connected.Error is null && connected.Trace == "open" && connected.Delays.Count == 0,
+            "A successful first connection incurs no retry delay or cleanup");
 
         var recovered = Simulate([new BluetoothUnavailableException("Unreachable"), new ObjectDisposedException("GATT")]);
         check(recovered.Error is null && recovered.Trace == "open cleanup retry delay open cleanup retry delay open" &&

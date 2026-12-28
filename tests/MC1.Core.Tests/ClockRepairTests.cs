@@ -107,6 +107,79 @@ public sealed class ClockRepairTests
     }
 
     [Fact]
+    public async Task ReSyncRefreshesFastClockWithoutRestartingOrRewritingContacts()
+    {
+        await using var f = new AppFixture();
+        f.Radio.ClockFirmware = "v1.19.0-a292187-bz";
+        f.Radio.SeedClockForTest(6, 0, 11);
+        await f.ConnectAsync();
+        Assert.True(f.App.IsRadioClockAhead);
+        await f.App.ResyncAsync();
+        Assert.True(f.App.IsRadioClockAhead);
+        Assert.True(f.App.CanRepairClock);
+        // The clock was corrected outside XCAN while the session stayed open.
+        f.Radio.SeedClockForTest(6, 0, 0);
+        await f.App.ResyncAsync();
+        Assert.True(f.App.ClockReading!.WithinTolerance);
+        Assert.False(f.App.CanRepairClock);
+        Assert.Equal(0, f.Radio.ClockUpdates + f.Radio.ClockRestarts);
+    }
+
+    [Fact]
+    public async Task NewAdvertDuringCountdownStartsAnotherCancellableWaitWithoutEditingContacts()
+    {
+        await using var f = new AppFixture();
+        f.Radio.ClockFirmware = "v1.19.0-a292187-bz";
+        f.Radio.SeedClockForTest(6, 0, 11);
+        await f.ConnectAsync();
+        var plan = await f.App.ReviewClockRepairAsync();
+        f.Radio.SeedClockForTest(6, 1, 2);
+        await f.App.Session!.SetTimeAsync(DateTimeOffset.UtcNow.AddSeconds(11));
+        using var stop = new CancellationTokenSource();
+        var updated = false;
+        var waiting = new ObserveWait(seconds =>
+        {
+            if (seconds == 0 && !updated)
+            {
+                updated = true;
+                f.Radio.SeedClockForTest(6, 1, 11);
+            }
+            else if (updated && seconds > 0) stop.Cancel();
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            f.App.RepairClockAsync(plan, ct: stop.Token, waiting: waiting));
+        Assert.True(updated && stop.IsCancellationRequested);
+        Assert.True(f.App.IsReady);
+        Assert.Equal(0, f.Radio.ClockUpdates + f.Radio.ClockRestarts);
+    }
+
+    [Fact]
+    public async Task StartupClockCannotCertifyAChangedClockAfterTheContactRead()
+    {
+        await using var f = new AppFixture();
+        f.Radio.ClockFirmware = "v1.19.0-a292187-bz";
+        f.Radio.SeedClockForTest(6, 0, 11);
+        await f.ConnectAsync();
+        var app = f.App;
+        var original = app.Session;
+        var plan = await app.ReviewClockRepairAsync();
+        var advanced = false;
+        app.StatusChanged += () =>
+        {
+            if (advanced || app.Session == original || app.Sync?.Phase != "Contacts" || app.ClockReading?.WithinTolerance != true) return;
+            f.Radio.SeedClockForTest(6, 0, 11);
+            advanced = true;
+        };
+        await app.RepairClockAsync(plan);
+        Assert.True(await AppFixture.Eventually(() => app.IsReady && app.Session != original, 15000));
+        Assert.True(advanced);
+        Assert.True(app.IsRadioClockAhead);
+        Assert.Contains("still need attention", app.ClockRepairStatus);
+        Assert.Equal(1, f.Radio.ClockRestarts);
+        Assert.Equal(0, f.Radio.ClockUpdates);
+    }
+
+    [Fact]
     public async Task CorrectedClockClearsStaleReviewWithoutReboot()
     {
         await using var f = new AppFixture();

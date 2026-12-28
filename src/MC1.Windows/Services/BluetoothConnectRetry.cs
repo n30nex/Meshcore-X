@@ -157,14 +157,14 @@ internal enum BluetoothDiscovery { CachedFirst, UncachedFirst, UncachedOnly }
 /// <summary>Retry discovery and subscription only, before the session sends any commands.</summary>
 internal static class BluetoothConnectRetry
 {
-    // An uncached query can establish a Windows link itself. Give it a fresh
-    // handle without a competing MaintainConnection loop on the second try.
+    // Windows can return a cached UART while the saved link is still offline.
+    // Discover it on the radio before subscribing, including on the first open.
+    // Keep session-first discovery as a fallback for adapters that need it.
     internal static (BluetoothDiscovery Discovery, bool SessionFirst) Plan(int attempt, bool paired) =>
         (paired, attempt) switch
         {
             (false, _) => (BluetoothDiscovery.UncachedFirst, true),
-            (true, 1) => (BluetoothDiscovery.CachedFirst, false),
-            (true, 2) => (BluetoothDiscovery.UncachedOnly, false),
+            (true, 1 or 2) => (BluetoothDiscovery.UncachedOnly, false),
             (true, 3) => (BluetoothDiscovery.CachedFirst, true),
             _ => throw new ArgumentOutOfRangeException(nameof(attempt))
         };

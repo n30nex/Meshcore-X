@@ -9,7 +9,7 @@ public sealed class DesktopProfileTests
     [Fact]
     public void UiPreviewKeepsPublicDataSeparate()
     {
-        Assert.Equal("MeshCore-XCAN-UiPreview3", AppPaths.ProfileName);
+        Assert.Equal("MeshCore-XCAN-UiPreview4", AppPaths.ProfileName);
         Assert.Equal(AppPaths.ProfileName, Path.GetFileName(AppPaths.LocalRoot));
         Assert.False(new AppSettings().ConnectOnLaunch);
         Assert.False(new AppSettings().StartWithWindows);

@@ -240,8 +240,18 @@ internal static class NodeManagementChecks
             if (picker.IsDropDownOpen || picker.SelectedIndex != index || admin.HistoryWindow != index ||
                 admin.BatterySeries.Single().Points.Count != count)
                 throw new InvalidOperationException($"Incorrect History selection or chart for {admin.HistoryWindows[index]}");
+
+            if (index != 2) continue;
+            var tabs = view.FindControl<TabControl>("Sections")!;
+            tabs.SelectedIndex = 5;
+            pump(100);
+            tabs.SelectedIndex = 1;
+            pump(100);
+            if (!picker.IsEffectivelyVisible || picker.SelectedIndex != index || admin.HistoryWindow != index ||
+                admin.BatterySeries.Single().Points.Count != count)
+                throw new InvalidOperationException("History lost the 30-day selection after visiting Access list");
         }
-        Console.WriteLine("PASS History menu · 7 days, 30 days, 24 hours with filtered readings");
+        Console.WriteLine("PASS History menu · 7 days, 30 days, 24 hours with filtered readings and retained selection");
     }
 
     private static void CheckAccessList(NodeManagementView view, RemoteAdminWorkspace admin, Action<int> pump)
