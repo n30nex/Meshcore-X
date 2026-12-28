@@ -102,7 +102,11 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         Core.Remote.SessionStateChanged += onSession;
         OnStatus(() =>
         {
-            if (!IsCurrentRadio || !Core.IsConnected) Ui(ClearSensitiveDrafts);
+            if (!IsCurrentRadio || !Core.IsConnected) Ui(() =>
+            {
+                ClearSensitiveDrafts();
+                if (IsLoggedIn || IsAdmin) RefreshSession();
+            });
         });
         // Rebuilding the UI (a language change) retires the workspaces with the other view-models.
         Track(() =>
@@ -197,10 +201,15 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     public IReadOnlyList<string> HistoryWindows { get; } = [L.Plural(24, "{0} hour", "{0} hours"), L.Plural(7, "{0} day", "{0} days"), L.Plural(30, "{0} day", "{0} days")];
 
     [ObservableProperty] private string _sessionText = "";
-    [ObservableProperty] private bool _isLoggedIn;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditSettings))] private bool _isAdmin;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasAclAccess), nameof(CanRequestAcl))]
+    [NotifyCanExecuteChangedFor(nameof(RequestAclCommand))]
+    private bool _isLoggedIn;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditSettings), nameof(HasAclAccess), nameof(CanRequestAcl))]
+    [NotifyCanExecuteChangedFor(nameof(RequestAclCommand))]
+    private bool _isAdmin;
     [ObservableProperty] private string _routeText = "";
-    [ObservableProperty] private bool _busy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanRequestAcl)), NotifyCanExecuteChangedFor(nameof(RequestAclCommand))]
+    private bool _busy;
     [ObservableProperty] private string? _message;
     [ObservableProperty] private string? _statusUpdated;
     [ObservableProperty] private string? _ownerInfo;
@@ -266,7 +275,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
             return;
         }
         _contact = Core.Db.GetContactByKey(_contact.RadioId, _contact.PublicKey) ?? _contact;
-        var s = Core.Remote.Sessions().FirstOrDefault(x => x.PublicKey.SequenceEqual(_contact.PublicKey));
+        var s = Core.IsConnected ? Core.Db.GetRemoteSessionByKey(_contact.RadioId, _contact.PublicKey) : null;
         IsLoggedIn = s is { IsConnected: true };
         IsAdmin = s is { IsConnected: true, IsAdmin: true };
         SessionText = s switch
@@ -371,10 +380,30 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         OwnerInfo = string.IsNullOrWhiteSpace(o.OwnerInfo) ? L.T("(no owner info set)") : o.OwnerInfo;
     }, L.T("Requesting owner info…"), e => L.F("Requesting owner info failed: {0}", e));
 
-    [RelayCommand]
-    private async Task RequestAcl() => await Run(async () =>
+    public bool HasAclAccess => IsLoggedIn && IsAdmin;
+    public bool CanRequestAcl => HasAclAccess && !Busy;
+
+    // The workspace outlives the dialog. Never retain one admin's list for a later guest.
+    partial void OnIsLoggedInChanged(bool value) { if (!value) Acl.Clear(); }
+    partial void OnIsAdminChanged(bool value) { if (!value) Acl.Clear(); }
+
+    [RelayCommand(CanExecute = nameof(CanRequestAcl))]
+    private async Task RequestAcl()
     {
+        if (Busy) return;
+        if (!HasAclAccess) { Message = L.T("Sign in as admin first."); return; }
+        await Run(LoadAcl, L.T("Requesting access list…"), e => L.F("Requesting access list failed: {0}", e));
+    }
+
+    private async Task LoadAcl()
+    {
+        // The session can expire before a queued click or while the radio is replying.
+        RefreshSession();
+        if (!HasAclAccess) return;
+        var session = Core.Session;
         var a = await Core.Remote.RequestAclAsync(_contact);
+        RefreshSession();
+        if (!HasAclAccess || session != Core.Session) return;
         Acl.Clear();
         var contacts = Core.Contacts.GetAll();
         foreach (var e in a.Entries)
@@ -384,7 +413,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
             Acl.Add(new AclRow(c?.DisplayName ?? (Core.SelfInfo?.PublicKey.StartsWith(e.KeyPrefix) == true ? L.T("You") : L.T("Unknown")), Convert.ToHexString(e.KeyPrefix), perm));
         }
         if (Acl.Count == 0) Message = L.T("The access list is empty.");
-    }, L.T("Requesting access list…"), e => L.F("Requesting access list failed: {0}", e));
+    }
 
     private void LoadHistory()
     {

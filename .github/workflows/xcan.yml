@@ -57,8 +57,8 @@ jobs:
       - name: Check packaged app startup on the clean Windows runner
         run: |
           $preview = $env:XcanUiPreview -eq 'true'
-          $name = if ($preview) { 'MeshCore-XCAN-UI-Preview-2' } else { 'MeshCore-XCAN' }
-          $profileDir = Join-Path $env:APPDATA $(if ($preview) { 'MeshCore-XCAN-UiPreview2' } else { 'MeshCore-XCAN' })
+          $name = if ($preview) { 'MeshCore-XCAN-UI-Preview-3' } else { 'MeshCore-XCAN' }
+          $profileDir = Join-Path $env:APPDATA $(if ($preview) { 'MeshCore-XCAN-UiPreview3' } else { 'MeshCore-XCAN' })
           if (Test-Path -LiteralPath $profileDir) { throw 'Expected a clean runner profile' }
           $exe = (Resolve-Path "artifacts/xcan/$name/$name-x64.exe").Path
           $app = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru

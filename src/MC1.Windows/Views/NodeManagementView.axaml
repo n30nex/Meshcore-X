@@ -214,7 +214,7 @@
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8">
             <Grid ColumnDefinitions="*,Auto">
-              <ComboBox ItemsSource="{Binding HistoryWindows}" SelectedIndex="{Binding HistoryWindow}" HorizontalAlignment="Stretch" MaxWidth="210" Margin="0,0,8,0"/>
+              <ComboBox x:Name="HistoryRangePicker" ItemsSource="{Binding HistoryWindows}" SelectedIndex="{Binding HistoryWindow}" HorizontalAlignment="Stretch" MaxWidth="210" Margin="0,0,8,0"/>
               <Button Grid.Column="1" Content="{l:T 'Export CSV…'}" Command="{Binding ExportHistoryCommand}" />
             </Grid>
             <TextBlock Text="{Binding HistorySummary}" Classes="caption" />
@@ -433,9 +433,11 @@
       <TabItem Header="{l:T 'Access list'}">
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8">
-            <Button Classes="accent" Content="{l:T 'Request access list'}" Command="{Binding RequestAclCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Left" />
-            <TextBlock Classes="hint" Text="{l:T 'Clients the node knows and their permission level (admin only).'}" />
-            <ItemsControl ItemsSource="{Binding Acl}">
+            <Button x:Name="RequestAclButton" Classes="accent" Content="{l:T 'Request access list'}"
+                    Command="{Binding RequestAclCommand}" IsEnabled="{Binding CanRequestAcl}" HorizontalAlignment="Left" />
+            <TextBlock x:Name="AccessListSignInHint" Classes="hint" IsVisible="{Binding !HasAclAccess}" Text="{l:T 'Sign in as admin first.'}" />
+            <TextBlock Classes="hint" IsVisible="{Binding HasAclAccess}" Text="{l:T 'Clients the node knows and their permission level (admin only).'}" />
+            <ItemsControl x:Name="AccessListRows" IsVisible="{Binding HasAclAccess}" ItemsSource="{Binding Acl}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AclRow">
                   <Grid ColumnDefinitions="*,Auto" Margin="4,6">

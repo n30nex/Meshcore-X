@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
 using MC1.Windows;
@@ -15,6 +16,13 @@ internal static class NodeManagementChecks
     {
         // Populate the retained workspace directly. Never log in or send a radio command.
         var relay = AppHost.Core.Db.GetContact("relay")!;
+        var now = DateTimeOffset.UtcNow;
+        foreach (int hours in new[] { 2, 72, 336, 840 })
+            AppHost.Core.Db.SaveSnapshot(new()
+            {
+                RadioId = relay.RadioId, PublicKey = relay.PublicKey, BatteryMv = 3890,
+                CapturedAt = now.AddHours(-hours).ToUnixTimeMilliseconds()
+            });
         var model = new NodeManagementViewModel(relay);
         var admin = model.Admin;
         admin.IsAdmin = admin.IsLoggedIn = true;
@@ -29,7 +37,6 @@ internal static class NodeManagementChecks
         admin.PacketRows.Add(new("Packets sent", "785 (flood 621 · direct 164)"));
         admin.TelemetryRows.Add(new("Temperature", "18.5 °C"));
         admin.Neighbours.Add(new("Pine Ridge", "3400", "2 minutes ago", 8.5, "8.5 dB", "#22A06B"));
-        admin.Acl.Add(new("Maple Base", "A90F", "Admin"));
         admin.SettingsLoaded = admin.SetRepeat = true;
         admin.SetName = admin.Title;
         admin.SetLat = "43.4600";
@@ -106,6 +113,8 @@ internal static class NodeManagementChecks
                     pump(100);
                     if (tabs.SelectedIndex != index)
                         throw new InvalidOperationException($"Cannot open section {index} at {width}");
+                    if (index == 1 && mobile == null) CheckHistoryPicker(window, view, admin, pump);
+                    if (index == 5) CheckAccessList(view, admin, pump);
                     var controls = view.GetVisualDescendants().OfType<Control>()
                         .Where(c => c.IsEffectivelyVisible && c is Button { Command: not null } or Button { Name: "QuickTelemetry" or "QuickNeighbours" } or TextBox).ToArray();
                     if (!controls.OfType<Button>().Any() || (index is 4 or 7 && !controls.OfType<TextBox>().Any()))
@@ -207,6 +216,72 @@ internal static class NodeManagementChecks
             Console.WriteLine($"PASS Repeater sign-in, masked restore and forget ({theme})");
         }
         finally { login.Close(); }
+    }
+
+    private static void CheckHistoryPicker(Window window, NodeManagementView view, RemoteAdminWorkspace admin, Action<int> pump)
+    {
+        var picker = view.FindControl<ComboBox>("HistoryRangePicker")!;
+        void Click(TopLevel root, Control control)
+        {
+            var point = control.TranslatePoint(new Point(22, control.Bounds.Height / 2), root)!.Value;
+            root.MouseMove(point);
+            root.MouseDown(point, MouseButton.Left);
+            root.MouseUp(point, MouseButton.Left);
+            pump(100);
+        }
+
+        // Exercise the actual popup. Assigning SelectedIndex alone misses pointer and focus regressions.
+        foreach (var (index, count) in new[] { (1, 2), (2, 3), (0, 1) })
+        {
+            Click(window, picker);
+            if (!picker.IsDropDownOpen) throw new InvalidOperationException("History menu did not open");
+            var item = picker.ContainerFromIndex(index)!;
+            Click(TopLevel.GetTopLevel(item)!, item);
+            if (picker.IsDropDownOpen || picker.SelectedIndex != index || admin.HistoryWindow != index ||
+                admin.BatterySeries.Single().Points.Count != count)
+                throw new InvalidOperationException($"Incorrect History selection or chart for {admin.HistoryWindows[index]}");
+        }
+        Console.WriteLine("PASS History menu · 7 days, 30 days, 24 hours with filtered readings");
+    }
+
+    private static void CheckAccessList(NodeManagementView view, RemoteAdminWorkspace admin, Action<int> pump)
+    {
+        var button = view.FindControl<Button>("RequestAclButton")!;
+        var hint = view.FindControl<Control>("AccessListSignInHint")!;
+        var rows = view.FindControl<ItemsControl>("AccessListRows")!;
+        void Check(bool enabled, bool signIn)
+        {
+            pump(50);
+            if (button.IsEffectivelyEnabled != enabled || admin.RequestAclCommand.CanExecute(null) != enabled ||
+                hint.IsEffectivelyVisible != signIn || rows.IsEffectivelyVisible == signIn)
+                throw new InvalidOperationException($"Access list mismatch for login={admin.IsLoggedIn}, admin={admin.IsAdmin}, busy={admin.Busy}");
+        }
+
+        Check(true, false);
+        admin.Busy = true;
+        Check(false, false);
+        admin.Busy = false;
+        Check(true, false);
+        admin.Acl.Add(new("Sample", "A001", "Guest"));
+        admin.IsLoggedIn = false; // An old role flag alone must never unlock the list.
+        Check(false, true);
+        if (admin.Acl.Count != 0) throw new InvalidOperationException("Signed-out view kept access entries");
+        admin.IsAdmin = false;
+        admin.IsLoggedIn = true;
+        Check(false, true);
+        admin.RequestAclCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        if (admin.Busy || admin.Message != L.T("Sign in as admin first."))
+            throw new InvalidOperationException("A guest could invoke the access list command");
+        admin.Message = null;
+        admin.IsAdmin = true;
+        Check(true, false);
+        admin.Acl.Add(new("Sample", "A002", "Guest"));
+        admin.IsAdmin = false;
+        Check(false, true);
+        if (admin.Acl.Count != 0) throw new InvalidOperationException("Demotion kept access entries");
+        admin.IsAdmin = true;
+        Check(true, false);
+        Console.WriteLine("PASS Access list · signed out, guest, administrator, busy and revoked access");
     }
 
     private static void CheckCompactConnection(Action<int> pump)
