@@ -49,16 +49,27 @@ internal static class BluetoothChecks
             BluetoothConnectRetry.ForLink(pairedPlans[0].Discovery, stable: false) == BluetoothDiscovery.UncachedOnly &&
             BluetoothConnectRetry.ForLink(pairedPlans[2].Discovery, stable: true) == BluetoothDiscovery.UncachedOnly &&
             BluetoothConnectRetry.ForLink(BluetoothDiscovery.UncachedFirst, stable: false) == BluetoothDiscovery.UncachedFirst,
-            "Only a stable first attempt with a saved pairing can reuse the cached service first");
+            "Only a steady session can use cached characteristics on the session-first path");
         var unpaired = await Task.WhenAll(Enumerable.Range(1, 3).Select(a => Plan(a, false))).ConfigureAwait(false);
         check(unpaired.All(p => p == (BluetoothDiscovery.UncachedFirst, true)) && scans == 1,
             "Unpaired radios and retries skip the saved radio scan");
 
         seen = true;
-        check(await Plan(1).ConfigureAwait(false) == (BluetoothDiscovery.UncachedOnly, false) && scans == 2,
-            "A fresh advertisement after restart starts live discovery without first requesting maintenance");
+        var cold = await Plan(1).ConfigureAwait(false);
+        check(cold == (BluetoothDiscovery.SavedService, false) && scans == 2,
+            "A fresh advertisement after restart locates the paired UART without starting competing maintenance");
+        check(BluetoothConnectRetry.ForLink(cold.Discovery, false) == BluetoothDiscovery.SavedService &&
+            BluetoothConnectRetry.ForCharacteristics(cold.Discovery) == BluetoothDiscovery.UncachedOnly,
+            "A saved UART location always requires live characteristics");
+        var warm = await BluetoothConnectRetry.PlanAsync(1, true, () => offline, Scan, default,
+            connectedPreviously: true).ConfigureAwait(false);
+        check(warm == (BluetoothDiscovery.UncachedOnly, false) && scans == 3,
+            "Reconnecting a working radio in the same app keeps the direct live lookup");
+        check(await Plan(2).ConfigureAwait(false) == pairedPlans[1] &&
+            await Plan(3).ConfigureAwait(false) == pairedPlans[2] && scans == 3,
+            "A failed saved lookup cannot hide another scan or repeat the saved service query");
         offline = false;
-        check(await Plan(1).ConfigureAwait(false) == pairedPlans[0] && scans == 2,
+        check(await Plan(1).ConfigureAwait(false) == pairedPlans[0] && scans == 3,
             "An existing connection skips scanning and still requires a steady session");
         offline = true;
         var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

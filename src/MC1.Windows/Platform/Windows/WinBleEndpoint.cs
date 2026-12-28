@@ -48,6 +48,7 @@ internal static class WinBleEndpoint
     {
         ct.ThrowIfCancellationRequested();
         var seen = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = mode };
         var started = DateTimeOffset.UtcNow;
         void Received(BluetoothLEAdvertisementWatcher _, BluetoothLEAdvertisementReceivedEventArgs a)
@@ -56,14 +57,24 @@ internal static class WinBleEndpoint
                 a.Advertisement.ServiceUuids.Contains(WinBleTransport.ServiceUuid))
                 seen.TrySetResult(true);
         }
-        void Stopped(BluetoothLEAdvertisementWatcher _, BluetoothLEAdvertisementWatcherStoppedEventArgs args) =>
+        void Stopped(BluetoothLEAdvertisementWatcher _, BluetoothLEAdvertisementWatcherStoppedEventArgs args)
+        {
+            stopped.TrySetResult(args.Error == BluetoothError.Success);
             seen.TrySetResult(false);
+        }
         try
         {
             watcher.Received += Received;
             watcher.Stopped += Stopped;
             watcher.Start();
-            return await seen.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(12), ct).ConfigureAwait(false);
+            var found = await seen.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(12), ct).ConfigureAwait(false);
+            if (!found || mode != BluetoothLEScanningMode.Active) return found;
+
+            // Stop() starts shutdown. Keep the event handler until Windows has
+            // released this scan before handing the adapter to service discovery.
+            ct.ThrowIfCancellationRequested();
+            if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
+            return await stopped.Task.WaitAsync(TimeSpan.FromMilliseconds(750), ct).ConfigureAwait(false);
         }
         catch (TimeoutException) { return false; }
         finally

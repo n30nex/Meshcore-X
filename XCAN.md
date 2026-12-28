@@ -165,7 +165,7 @@ XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf
 
 ## Windows Bluetooth, history and time
 
-When you select a paired radio, XCAN listens for it for up to 1.5 seconds. If it hears that radio advertising its MeshCore service, XCAN connects directly. If the radio is quiet, scanning is unavailable or Windows is already connected, XCAN checks the Windows connection first. Only a steady connection can use saved service information. XCAN can retry twice. Cancelling stops further attempts. Replacing a saved pairing always requires your confirmation.
+When you select a paired radio, XCAN listens for it for up to 1.5 seconds. If it hears the radio, XCAN waits for Windows to finish scanning. On the first connection after launch, XCAN uses the saved MeshCore service to find the radio’s data channels and checks both directly with the radio. Reconnecting in the same app uses live discovery. If the radio is quiet or scanning is unavailable, XCAN checks the Windows connection first. XCAN can retry twice. Cancelling stops further attempts. Replacing a saved pairing always requires your confirmation.
 
 To read messages from a previous radio identity, open **Radio → Radios used on this PC → View history**. Check the firmware and last connection time if two entries have the same name. This read-only window shows up to 5,000 recent messages. It leaves the current radio connected and preserves unread counts. **Forget** deletes that identity's local history.
 

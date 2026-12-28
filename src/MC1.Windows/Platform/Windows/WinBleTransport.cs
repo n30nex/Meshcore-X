@@ -18,6 +18,8 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
     public static readonly Guid NotifyUuid = Guid.Parse("6E400003-B5A3-F393-E0A9-E50E24DCCA9E");
 
     private static int _nextAttempt;
+    // Process-local only. Never retain a device, session or attribute across connections.
+    private static long _lastConnectedAddress = -1;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private volatile BluetoothNotificationLink _link = new();
     private BluetoothLEDevice? _device;
@@ -77,7 +79,8 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         var initialDevice = _device;
         var (planned, sessionFirst) = await BluetoothConnectRetry.PlanAsync(attempt, paired,
             () => initialDevice.ConnectionStatus == BluetoothConnectionStatus.Disconnected,
-            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct).ConfigureAwait(false);
+            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct,
+            connectedPreviously: Volatile.Read(ref _lastConnectedAddress) == (long)address).ConfigureAwait(false);
         log.Info("BLE", $"Opening radio, link={id}, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, planned={planned}, session first={sessionFirst}");
         if (!paired)
         {
@@ -167,10 +170,22 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         log.Info("BLE", $"Discovery link={id}, mode={discovery}, steady={stable}, observed drops={Volatile.Read(ref setupDrops)}");
         ct.ThrowIfCancellationRequested();
         stage("Service discovery");
-        (_service, discovery) = await FindServiceAsync(discovery, confirmLateLink, ct).ConfigureAwait(false);
-        stage("Characteristic discovery");
-        _write = await FindCharacteristicAsync(_service, WriteUuid, discovery, ct).ConfigureAwait(false);
-        _notify = await FindCharacteristicAsync(_service, NotifyUuid, discovery, ct).ConfigureAwait(false);
+        var discoveryStart = Environment.TickCount64;
+        var phase = "service";
+        try
+        {
+            (_service, discovery) = await FindServiceAsync(discovery, confirmLateLink, ct).ConfigureAwait(false);
+            phase = "write characteristic";
+            stage("Characteristic discovery");
+            _write = await FindCharacteristicAsync(_service, WriteUuid, discovery, ct).ConfigureAwait(false);
+            phase = "notify characteristic";
+            _notify = await FindCharacteristicAsync(_service, NotifyUuid, discovery, ct).ConfigureAwait(false);
+            phase = "complete";
+        }
+        finally
+        {
+            log.Info("BLE", $"Discovery result link={id}, phase={phase}, elapsed={Environment.TickCount64 - discoveryStart} ms, connected={Volatile.Read(ref linked) != 0}, drops={Volatile.Read(ref setupDrops)}");
+        }
         _writeWithoutResponse = _write.CharacteristicProperties.HasFlag(GattCharacteristicProperties.WriteWithoutResponse);
         // WinRT can deliver an event queued before the previous subscription was removed.
         // Capture this attempt's channel so it can never feed or close the next one.
@@ -234,6 +249,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         if (!link.TryActivate(deviceConnected: device.ConnectionStatus == BluetoothConnectionStatus.Connected,
                 sessionClosed: monitored?.SessionStatus == GattSessionStatus.Closed))
             throw new BluetoothUnavailableException(L.T("Bluetooth connection lost"));
+        Volatile.Write(ref _lastConnectedAddress, (long)address);
         log.Info("BLE", $"Connected (write {(_writeWithoutResponse ? "without" : "with")} response, max PDU {_session?.MaxPduSize})");
     }
 
@@ -333,6 +349,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         BluetoothDiscovery.CachedFirst => [BluetoothCacheMode.Cached, BluetoothCacheMode.Uncached],
         BluetoothDiscovery.UncachedFirst => [BluetoothCacheMode.Uncached, BluetoothCacheMode.Cached],
         BluetoothDiscovery.UncachedOnly => [BluetoothCacheMode.Uncached],
+        BluetoothDiscovery.SavedService => [BluetoothCacheMode.Cached],
         _ => throw new ArgumentOutOfRangeException(nameof(discovery))
     };
 
@@ -361,10 +378,12 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
                 }
             }
             CheckStatus($"Service lookup ({mode})", r.Status, r.ProtocolError);
-            if (r.Services.Count > 0) return (r.Services[0], discovery);
+            // A cached UUID is a locator only. Before subscribing we still need
+            // fresh RX and TX characteristics from the radio on this connection.
+            if (r.Services.Count > 0) return (r.Services[0], BluetoothConnectRetry.ForCharacteristics(discovery));
         }
-        // A live query with no results still gets the final, session-first attempt.
-        if (discovery == BluetoothDiscovery.UncachedOnly)
+        // A missing saved service gets the normal, counted retry on a new handle.
+        if (discovery is BluetoothDiscovery.UncachedOnly or BluetoothDiscovery.SavedService)
             throw new BluetoothUnavailableException(L.T("Windows couldn’t find the MeshCore service."));
         throw new TransportException(L.T("This Bluetooth device doesn't offer the MeshCore service. Is it running companion BLE firmware?"));
     }
