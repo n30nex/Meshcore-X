@@ -90,8 +90,18 @@ public sealed partial class BeaconService(string? region = null, HttpClient? htt
         return ToPacket(packet, packetHash, expectedPublicKey);
     }
 
+    private readonly InFlight<(string Hash, byte Channel), BeaconPacket?> _packetReads = new();
+
     /// <summary>Matches a captured group text packet, which has no authenticated sender public key.</summary>
     public async Task<BeaconPacket?> GetChannelPacketAsync(string hash, byte channelHash, CancellationToken ct = default)
+    {
+        if (!Hex(hash, 16)) throw new BeaconException("Invalid Beacon packet hash.");
+        var canonical = hash.ToUpperInvariant();
+        return await _packetReads.ReadAsync((canonical, channelHash), token => FetchChannelPacketAsync(canonical, channelHash, token), ct)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<BeaconPacket?> FetchChannelPacketAsync(string hash, byte channelHash, CancellationToken ct)
     {
         var packet = await ReadPacketAsync(hash, ChannelTextType, ct).ConfigureAwait(false);
         if (packet is null || !string.Equals(packet.ChannelHash, channelHash.ToString("X2"), StringComparison.OrdinalIgnoreCase))
@@ -161,8 +171,10 @@ public sealed partial class BeaconService(string? region = null, HttpClient? htt
                 throw new BeaconException("Beacon is busy. Try again in a minute.");
             if (!response.IsSuccessStatusCode)
                 throw new BeaconException($"Beacon is unavailable (HTTP {(int)response.StatusCode}).");
-            await response.Content.LoadIntoBufferAsync(2 * 1024 * 1024, token).ConfigureAwait(false);
-            using var body = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            const int maxBytes = 2 * 1024 * 1024;
+            if (response.Content.Headers.ContentLength > maxBytes) throw new IOException("Response too large.");
+            using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            using var body = new BoundedJson(stream, maxBytes);
             return await JsonSerializer.DeserializeAsync<T>(body, JsonSerializerOptions.Web, token).ConfigureAwait(false)
                 ?? throw new JsonException();
         }

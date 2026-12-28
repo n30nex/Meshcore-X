@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using MC1.Windows.Controls;
@@ -8,8 +9,40 @@ using SkiaSharp;
 
 internal static class MapThemeChecks
 {
+    private sealed class TrackedItems : List<object>, INotifyCollectionChanged
+    {
+        internal int Observers { get; private set; }
+        public event NotifyCollectionChangedEventHandler? CollectionChanged
+        {
+            add => Observers++;
+            remove => Observers--;
+        }
+    }
+
+    private static void CheckSubscriptions(Window window, Action<bool, string> check)
+    {
+        var host = window.GetVisualDescendants().OfType<Grid>().First();
+        var items = new TrackedItems();
+        var markers = new TrackedItems();
+        var probe = new MapControl { IsVisible = false, Markers = items, Lines = items };
+        check(items.Observers == 0, "An unmounted map does not retain collection subscriptions");
+        try
+        {
+            host.Children.Add(probe);
+            check(items.Observers == 2, "Mounted map watches markers and paths");
+            probe.Markers = markers;
+            check(items.Observers == 1 && markers.Observers == 1, "Replacing markers drops the previous listener");
+            host.Children.Remove(probe);
+            check(items.Observers == 0 && markers.Observers == 0, "Closed map releases both listeners");
+            host.Children.Add(probe);
+            check(items.Observers == 1 && markers.Observers == 1, "Reopening the map restores exactly one listener per source");
+        }
+        finally { host.Children.Remove(probe); }
+    }
+
     public static void CheckHome(Window window, MapViewModel map, Action<int> pump, Action<bool, string> check)
     {
+        CheckSubscriptions(window, check);
         check(window.GetVisualDescendants().OfType<PathIcon>().Any(icon =>
                 icon.Classes.Contains("navGlyph") && icon.IsEffectivelyVisible && icon.DataContext is NavItem),
             "Navigation uses the shared workspace icons");

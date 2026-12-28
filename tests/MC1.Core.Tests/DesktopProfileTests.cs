@@ -9,7 +9,7 @@ public sealed class DesktopProfileTests
     [Fact]
     public void NetworkPreviewIsIsolatedAndOffline()
     {
-        Assert.Equal("MeshCore-XCAN-110Preview1", AppPaths.ProfileName);
+        Assert.Equal("MeshCore-XCAN-110Preview2", AppPaths.ProfileName);
         Assert.Equal(AppPaths.ProfileName, Path.GetFileName(AppPaths.LocalRoot));
         Assert.False(new AppSettings().ConnectOnLaunch);
         Assert.False(new AppSettings().StartWithWindows);

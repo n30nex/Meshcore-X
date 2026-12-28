@@ -121,6 +121,7 @@ internal static class WorkspaceChecks
             Until(() => main.Search.Selected != null, "Search " + text);
         }
         CheckReceptionMap(Check);
+        BeaconProgressChecks.Run(pump, Check);
         PinchChecks.Run(Check);
         MessageTextChecks.Run(Check);
         HistoryChecks.Run();

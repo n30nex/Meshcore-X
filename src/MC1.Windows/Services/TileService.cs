@@ -65,18 +65,112 @@ public sealed class TileService
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _gate = new(6, 6);
     private readonly HashSet<TileKey> _inflight = new();
-    private readonly Dictionary<TileKey, LinkedListNode<(TileKey Key, Bitmap Bitmap)>> _memory = new();
-    private readonly LinkedList<(TileKey Key, Bitmap Bitmap)> _lru = new();
     private readonly object _lock = new();
-    // A phone viewport covers a fraction of a desktop. Limit the decoded LRU
-    // (especially 512 px vector tiles) without reducing the offline disk cache.
-    private static readonly int MemoryCapacity = OperatingSystem.IsAndroid() ? 96 : 400;
-    private static readonly int FailureCapacity = MemoryCapacity * 4;
+    private static readonly int FailureCapacity = OperatingSystem.IsAndroid() ? 384 : 1600;
+    private readonly DecodedTiles<Bitmap> _memory;
+    private List<Bitmap>? _retired;
+
+    // Accessed under _lock. A vector-style tile occupies four times as many
+    // decoded pixels as a standard tile. Keep a smaller working set when the
+    // last map goes away and leave all offline data on disk.
+    internal sealed class DecodedTiles<T>(bool mobile, Action<T> retire) where T : class
+    {
+        private readonly record struct Entry(TileKey Key, T Image, long Bytes);
+        private readonly Dictionary<TileKey, LinkedListNode<Entry>> _index = new();
+        private readonly LinkedList<Entry> _lru = new();
+        private const long MiB = 1024 * 1024;
+        private int _visible;
+        internal long Bytes { get; private set; }
+        internal int Count => _index.Count;
+        // Fit the combined viewports, including high resolution desktops, so
+        // tiles in use aren't evicted in a redraw / reload loop.
+        private long Budget => _visible == 0 ? (mobile ? 6 : 12) * MiB
+            : Math.Max(mobile ? 16 : 48, _visible + 8L) * MiB;
+
+        internal bool Resize(int previous, int current)
+        {
+            _visible += current - previous;
+            Trim();
+            return _visible == 0;
+        }
+
+        internal T? Find(TileKey key, bool touch = true)
+        {
+            if (!_index.TryGetValue(key, out var node)) return null;
+            if (touch && node != _lru.First)
+            {
+                _lru.Remove(node);
+                _lru.AddFirst(node);
+            }
+            return node.Value.Image;
+        }
+
+        internal void Store(TileKey key, T image, int width, int height)
+        {
+            if (_index.TryGetValue(key, out var old)) Remove(old);
+            long bytes = 4L * width * height;
+            _index[key] = _lru.AddFirst(new Entry(key, image, bytes));
+            Bytes += bytes;
+            Trim();
+        }
+
+        private void Trim()
+        {
+            while (_lru.Count > 1 && (Bytes > Budget || Count > Math.Max(mobile ? 96 : 400, _visible + 8)))
+                Remove(_lru.Last!);
+        }
+
+        private void Remove(LinkedListNode<Entry> node)
+        {
+            _lru.Remove(node);
+            _index.Remove(node.Value.Key);
+            Bytes -= node.Value.Bytes;
+            retire(node.Value.Image);
+        }
+
+        internal void Clear()
+        {
+            while (_lru.Last is { } last) Remove(last);
+        }
+    }
+
+    internal void ResizeViewport(int previous, int current)
+    {
+        bool idle;
+        lock (_lock) idle = _memory.Resize(previous, current);
+        if (idle) OpenFreeMapSource.TrimParsed();
+    }
+
+    // A worker may evict a tile after Render borrowed it but before DrawImage.
+    // Batch the releases on the UI thread, after that render call has returned.
+    private void Retire(Bitmap image)
+    {
+        if (_retired is null)
+        {
+            _retired = [];
+            Dispatcher.UIThread.Post(ReleaseRetired, DispatcherPriority.Background);
+        }
+        _retired.Add(image);
+    }
+
+    private void ReleaseRetired()
+    {
+        List<Bitmap>? batch;
+        lock (_lock)
+        {
+            batch = _retired;
+            _retired = null;
+        }
+        if (batch != null)
+            foreach (var image in batch) image.Dispose();
+    }
+
     private readonly HashSet<TileKey> _failed = new();
     private readonly Queue<(TileKey Key, long RetryAt)> _cooldowns = new();
 
     private TileService()
     {
+        _memory = new(OperatingSystem.IsAndroid(), Retire);
         _http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("MeshCore-Windows/1.0 (+https://github.com/meshcore-dev)");
     }
@@ -155,12 +249,7 @@ public sealed class TileService
     {
         lock (_lock)
         {
-            if (_memory.TryGetValue(key, out var node))
-            {
-                _lru.Remove(node);
-                _lru.AddFirst(node);
-                return node.Value.Bitmap;
-            }
+            if (_memory.Find(key) is { } image) return image;
             // Expire failures in arrival order, including places we panned away from.
             var now = Environment.TickCount64;
             while (_cooldowns.TryPeek(out var first) && now >= first.RetryAt)
@@ -185,8 +274,8 @@ public sealed class TileService
             {
                 var px = x >> dz;
                 var py = y >> dz;
-                if (_memory.TryGetValue(key with { Z = z - dz, X = px, Y = py }, out var node))
-                    return (node.Value.Bitmap, dz, x - (px << dz), y - (py << dz));
+                if (_memory.Find(key with { Z = z - dz, X = px, Y = py }, touch: false) is { } image)
+                    return (image, dz, x - (px << dz), y - (py << dz));
             }
         }
         return null;
@@ -213,15 +302,8 @@ public sealed class TileService
             }
             lock (_lock)
             {
-                var node = _lru.AddFirst((key, bmp));
-                _memory[key] = node;
+                _memory.Store(key, bmp, bmp.PixelSize.Width, bmp.PixelSize.Height);
                 loaded = true;
-                while (_lru.Count > MemoryCapacity)
-                {
-                    var last = _lru.Last!;
-                    _lru.RemoveLast();
-                    _memory.Remove(last.Value.Key);
-                }
             }
             if (_completions.Enqueue(key))
                 Dispatcher.UIThread.Post(PublishTiles, DispatcherPriority.Background);
@@ -337,7 +419,7 @@ public sealed class TileService
 
     public void ClearCache()
     {
-        lock (_lock) { _memory.Clear(); _lru.Clear(); _failed.Clear(); _cooldowns.Clear(); }
+        lock (_lock) { _memory.Clear(); _failed.Clear(); _cooldowns.Clear(); }
         OpenFreeMapSource.ResetAll();
         try { if (Directory.Exists(AppPaths.TileCache)) Directory.Delete(AppPaths.TileCache, true); } catch { /* in use */ }
     }

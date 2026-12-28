@@ -285,7 +285,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {
             if (!InspectionOpen && saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
-                _ = LoadReception(selected, restoring: true);
+                _ = LoadReception(selected);
             ReadingRestored?.Invoke();
         }
     }

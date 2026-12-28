@@ -8,7 +8,7 @@ namespace MC1.Windows.ViewModels;
 public sealed partial class MainWindowViewModel
 {
 #if XCAN_110_PREVIEW
-    public string ProductCaption => "1.10 Preview 1";
+    public string ProductCaption => "1.10 Preview 2";
 #elif XCAN_UI_PREVIEW
     public string ProductCaption => "UI Preview 8";
 #elif XCAN_CARTO_PREVIEW

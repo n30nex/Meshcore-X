@@ -147,6 +147,25 @@ public sealed class OpenFreeMapSource
 
     // MARK: Vector tiles
 
+    internal static void TrimParsed()
+    {
+        lock (_parsed)
+        {
+            // Keep recent parents warm for small maps without pinning dozens
+            // of decoded geometry trees after leaving the map or packet view.
+            for (var node = _parsedOrder.First; node != null && _parsed.Count > 8;)
+            {
+                var next = node.Next;
+                if (_parsed[node.Value].IsCompleted)
+                {
+                    _parsed.Remove(node.Value);
+                    _parsedOrder.Remove(node);
+                }
+                node = next;
+            }
+        }
+    }
+
     private Task<VectorTile?> GetVectorTileAsync(int z, int x, int y, bool offlineOnly, CancellationToken ct)
     {
         var key = $"{z}/{x}/{y}";

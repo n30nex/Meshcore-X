@@ -4,11 +4,11 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>Xcan.Mobile</RootNamespace>
     <AssemblyName>Xcan.Mobile</AssemblyName>
-    <ApplicationId>org.canadaverse.meshcore.xcan.preview110</ApplicationId>
-    <ApplicationTitle>XCAN 1.10 Preview</ApplicationTitle>
-    <ApplicationDisplayVersion>1.10.0-preview.1</ApplicationDisplayVersion>
+    <ApplicationId>org.canadaverse.meshcore.xcan.preview110p2</ApplicationId>
+    <ApplicationTitle>XCAN 1.10 P2</ApplicationTitle>
+    <ApplicationDisplayVersion>1.10.0-preview.2</ApplicationDisplayVersion>
     <Version>$(ApplicationDisplayVersion)</Version>
-    <ApplicationVersion>1100001</ApplicationVersion>
+    <ApplicationVersion>1100002</ApplicationVersion>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormats>apk</AndroidPackageFormats>

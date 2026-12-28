@@ -1,6 +1,13 @@
-# MeshCore-XCAN 1.10 Preview 1
+# MeshCore-XCAN 1.10 Preview 2
 
 This test build has its own local profile. It can coexist with 1.9.1. Unpacking a preview does not import an earlier database. The download contains no real contacts, messages, logs, saved passwords or radio settings. Leave the other app disconnected when testing a real radio.
+
+## Changes in Preview 2
+
+- Public and standard hashtag channels start looking for matches on the first chat frame. The panel can show verified reports while later pages and observer positions are still loading. A receiver count can grow as the remaining pages arrive.
+- Recent packet details can be reused for up to 30 seconds when the regional feed, verified channel and public report still match. Tap **Refresh Beacon** to request fresh data. Switching chats stops unused requests.
+- Beacon reads responses as a stream and shares simultaneous requests. Map caches now track decoded pixel size, shrink when no map is visible and release unused bitmaps. Detached maps stop listening to marker and route changes.
+- Preview 2 uses separate desktop and Android identities. On Android look for **XCAN 1.10 P2**. Keep the previous preview installed if you need to compare behaviour.
 
 ## Eight things to try
 
@@ -23,11 +30,11 @@ This test build has its own local profile. It can coexist with 1.9.1. Unpacking 
 
 ## Installation
 
-- **Windows x64** — Extract the ZIP into a new folder and run MeshCore-XCAN-1.10-Preview-1-x64.exe. The community build is unsigned.
-- **Linux** — Choose the x64 or ARM64 Debian package, or extract the matching portable archive and run ./MeshCore-XCAN-110Preview1. Keep the files together.
+- **Windows x64** — Extract the ZIP into a new folder and run MeshCore-XCAN-1.10-Preview-2-x64.exe. The community build is unsigned.
+- **Linux** — Choose the x64 or ARM64 Debian package, or extract the matching portable archive and run ./MeshCore-XCAN-110Preview2. Keep the files together.
 - **Mac** — Choose the native Intel or Apple silicon ZIP for macOS 14 or newer. Extract and keep the app bundle intact. This preview is ad hoc signed and has no Apple notarization.
-- **Android** — Use the signed preview APK on Android 8 or later. Grant Nearby devices and notifications when prompted. The application ID is org.canadaverse.meshcore.xcan.preview110. The unsigned build artifact is for signing only.
+- **Android** — Use the signed preview APK on Android 8 or later. Grant Nearby devices and notifications when prompted. The application ID is org.canadaverse.meshcore.xcan.preview110p2. The unsigned build artifact is for signing only.
 
-Desktop profiles use the name MeshCore-XCAN-110Preview1. Do not share the profile folder. Bluetooth pairing belongs to the operating system and radio settings belong to the radio. Changes to either can affect other applications.
+Desktop profiles use the name MeshCore-XCAN-110Preview2. Do not share the profile folder. Bluetooth pairing belongs to the operating system and radio settings belong to the radio. Changes to either can affect other applications.
 
 Based on [MeshCore-X by Yandi9](https://github.com/Yandi9/Meshcore-X). See LICENSE and THIRD-PARTY-NOTICES.md for licensing.

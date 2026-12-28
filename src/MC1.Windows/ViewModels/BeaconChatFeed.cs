@@ -31,8 +31,8 @@ internal sealed class BeaconChatFeed(BeaconService service)
     }
     private readonly Dictionary<long, History> _history = [];
 
-    // Only auto-restore can reuse a recent public report. The caller re-reads
-    // the radio evidence and matches the current index before looking here.
+    // An explicit refresh evicts these details. Clicks and restored panels must
+    // still verify the channel, current summary and local RX evidence first.
     private readonly Dictionary<(string, byte), (BeaconChannelSummary Summary, BeaconPacket Packet, long At)> _recent = [];
 
     internal BeaconPacket? RecentPacket(BeaconChannelSummary summary, byte channel) =>
@@ -48,8 +48,27 @@ internal sealed class BeaconChatFeed(BeaconService service)
         _recent[key] = (summary, packet, Environment.TickCount64);
     }
 
-    internal async Task RefreshAsync(bool force, CancellationToken ct)
+    // The service produces immutable page batches off-thread. Only the current
+    // foreground scan may use them. Never commit a partial snapshot or its cursor.
+    private Dictionary<string, BeaconChannelSummary>? _incoming;
+    private long _refreshVersion;
+
+    internal async Task RefreshAsync(bool force, CancellationToken ct, Action? pageChanged = null)
     {
+        var version = ++_refreshVersion;
+        var incoming = _incoming = !force && pageChanged != null
+            ? new Dictionary<string, BeaconChannelSummary>(StringComparer.OrdinalIgnoreCase) : null;
+        void OnPage(IReadOnlyList<BeaconChannelSummary> page)
+        {
+            if (ct.IsCancellationRequested || page.Count == 0) return;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (ct.IsCancellationRequested || incoming == null || _incoming != incoming) return;
+                foreach (var report in page) incoming[report.PacketHash] = report;
+                pageChanged!();
+            });
+        }
+        if (incoming != null) Service.ChannelPageReady += OnPage;
         if (force) _recent.Clear();
         // Use the start of the query. Receptions during a slow fetch still need a follow-up.
         var started = DateTimeOffset.UtcNow;
@@ -57,6 +76,7 @@ internal sealed class BeaconChatFeed(BeaconService service)
         {
             var summaries = await Service.GetChannelIndexAsync(ct, incremental: !force);
             ct.ThrowIfCancellationRequested();
+            if (version != _refreshVersion) return;
             _reports = summaries;
             _oldestIndexed = summaries.Count >= 1600 ? summaries.Values.Min(r => r.FirstHeard) : default;
             if (force) _history.Clear();
@@ -66,7 +86,13 @@ internal sealed class BeaconChatFeed(BeaconService service)
         catch (BeaconException e)
         {
             ct.ThrowIfCancellationRequested();
+            if (version != _refreshVersion) return;
             Error = e.Message;
+        }
+        finally
+        {
+            if (incoming != null) Service.ChannelPageReady -= OnPage;
+            if (_incoming == incoming) _incoming = null;
         }
         _lastAttempt = DateTimeOffset.UtcNow;
     }
@@ -74,6 +100,7 @@ internal sealed class BeaconChatFeed(BeaconService service)
     // Never request a packet from an unverified local ID or just a similar time.
     internal BeaconChannelSummary? FindSummary(BeaconChatLocal local)
     {
+        if (_incoming != null && Match(_incoming, local) is { } early) return early;
         if (Match(_reports, local) is { } live) return live;
         return local.Receptions.Count != 0 && _history.TryGetValue(Block(local), out var history) &&
             Environment.TickCount64 - history.Loaded <= 300_000 &&

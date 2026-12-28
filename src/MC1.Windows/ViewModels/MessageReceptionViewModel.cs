@@ -347,6 +347,9 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         if (hops.Count == 1) hops[0].OpenCommand.Execute(null);
     }
 
+    internal bool HasNewSummary(BeaconChatFeed feed) =>
+        feed.FindSummary(_local) is { } latest && latest != _summary;
+
     internal bool Matches(BeaconChatLocal packet, BeaconChannelSummary? summary) =>
         _summary == summary && _local.PacketHash == packet.PacketHash && _local.ChannelHash == packet.ChannelHash &&
         _local.Receptions.Count == packet.Receptions.Count && _local.Receptions.Zip(packet.Receptions).All(pair =>
@@ -438,6 +441,9 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         catch (Exception) { Status = "Some details unavailable"; }
         finally
         {
+            // Rendering uses resolved hops. Do not retain all contacts and
+            // discovery records for the lifetime of an open inspector.
+            _repeaters = [];
             Busy = false;
         }
     }

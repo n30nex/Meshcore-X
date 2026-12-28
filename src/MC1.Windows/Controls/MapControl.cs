@@ -159,6 +159,15 @@ public sealed class MapControl : Control
     }
 
     private readonly MissingTiles _missingTiles = new();
+    private bool _watchingMap;
+    private int _visibleTileCount;
+    private void SetTileCount(int count)
+    {
+        if (_visibleTileCount == count) return;
+        TileService.Instance.ResizeViewport(_visibleTileCount, count);
+        _visibleTileCount = count;
+    }
+
     private void OnTilesLoaded(List<TileService.TileKey> ready)
     {
         if (_missingTiles.NeedsRedraw(ready)) InvalidateVisual();
@@ -167,6 +176,9 @@ public sealed class MapControl : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _watchingMap = true;
+        Rewire(ref _markersIncc, Markers);
+        Rewire(ref _linesIncc, Lines);
         TileService.Instance.TilesLoaded += OnTilesLoaded;
     }
 
@@ -175,8 +187,15 @@ public sealed class MapControl : Control
         CancelGesture();
         base.OnDetachedFromVisualTree(e);
         TileService.Instance.TilesLoaded -= OnTilesLoaded;
+        _watchingMap = false;
+        // Long-lived marker and route collections must not pin a closed
+        // map, its parent view and the images referenced by that tree.
+        Rewire(ref _markersIncc, null);
+        Rewire(ref _linesIncc, null);
+        SetTileCount(0);
         _missingTiles.Clear();
         _heat?.Dispose();
+        _heat = null;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -190,7 +209,7 @@ public sealed class MapControl : Control
     private void Rewire(ref INotifyCollectionChanged? field, object? value)
     {
         if (field is not null) field.CollectionChanged -= OnCollectionChanged;
-        field = value as INotifyCollectionChanged;
+        field = _watchingMap ? value as INotifyCollectionChanged : null;
         if (field is not null) field.CollectionChanged += OnCollectionChanged;
     }
 
@@ -289,7 +308,7 @@ public sealed class MapControl : Control
         _missingTiles.Clear();
         var w = Bounds.Width;
         var h = Bounds.Height;
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0) { SetTileCount(0); return; }
         var layer = LayerInfo;
         // Overlays follow the basemap: dark labels on the dark map whatever the app's theme.
         var dark = layer.IsDark || ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
@@ -307,6 +326,12 @@ public sealed class MapControl : Control
         var ty0 = (int)Math.Floor(top / MapMath.TileSize);
         var tx1 = (int)Math.Floor((left + w / s) / MapMath.TileSize);
         var ty1 = (int)Math.Floor((top + h / s) / MapMath.TileSize);
+        if (_watchingMap)
+        {
+            var columns = Math.Min(n, tx1 - tx0 + 1);
+            var rows = Math.Max(0, Math.Min(n - 1, ty1) - Math.Max(0, ty0) + 1);
+            SetTileCount(rows * columns);
+        }
         var tileScreen = MapMath.TileSize * s;
         using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.MediumQuality }))
         {

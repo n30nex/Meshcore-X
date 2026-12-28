@@ -1,4 +1,4 @@
-> **1.10 Preview 1** · [Preview guide and installation](XCAN-1.10-PREVIEW.md) · The release links below point to stable builds.
+> **1.10 Preview 2** · Faster Beacon matching and smaller map caches · [Preview guide and installation](XCAN-1.10-PREVIEW.md) · The release links below point to stable builds.
 
 # MeshCore-XCAN
 
