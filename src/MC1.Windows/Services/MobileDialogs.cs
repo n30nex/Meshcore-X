@@ -59,7 +59,17 @@ internal sealed class MobileDialogs : Grid, IDialogService
             CornerRadius = sheet ? new CornerRadius(24, 24, 0, 0) : new CornerRadius(0), MaxWidth = sheet ? 520 : 760,
             Margin = new Thickness(0), VerticalAlignment = sheet ? VerticalAlignment.Bottom : VerticalAlignment.Stretch,
         };
-        if (model is NodeManagementViewModel node) title = L.F("Manage {0}", node.Admin.TypeText);
+        if (model is NodeManagementViewModel node)
+        {
+            title = L.F("Manage {0}", node.Admin.TypeText);
+            // Leave room above the sheet and give the tab scroller a finite viewport,
+            // including after rotation or when the keyboard changes the usable area.
+            card.MaxWidth = 760;
+            card.ClipToBounds = true;
+            void ResizeSheet() => card.Height = Math.Max(1, Bounds.Height - Math.Min(26, Bounds.Height * .06));
+            ResizeSheet();
+            layer.SizeChanged += (_, _) => ResizeSheet();
+        }
         var background = model is NodeManagementViewModel or LoginViewModel ? "Glass.Sky" : "App.Surface";
         card[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(background);
         var area = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
@@ -118,7 +128,7 @@ internal sealed class MobileDialogs : Grid, IDialogService
         {
             Content = viewModel, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
-        }, false));
+        }, viewModel is NodeManagementViewModel or LoginViewModel));
 
     private Task<string?> Message(string title, string message, string? input = null, string? watermark = null,
         bool password = false, bool cancel = false, string? accept = null, bool destructive = false) =>

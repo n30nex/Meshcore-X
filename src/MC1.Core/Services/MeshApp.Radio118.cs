@@ -101,7 +101,7 @@ public sealed partial class MeshApp
     private async Task PowerOffCoreAsync(MeshCoreSession session, CancellationToken ct)
     {
         _poweringOff = session;
-        _reconnectCts?.Cancel();
+        CancelRecovery();
         var poweredOff = false;
         try
         {
@@ -128,7 +128,7 @@ public sealed partial class MeshApp
                 if (ReferenceEquals(Session, session))
                 {
                     _userDisconnect = true;
-                    _reconnectCts?.Cancel();
+                    CancelRecovery();
                     await TeardownSessionAsync(LinkStatus.Disconnected, disconnectTransport: true).ConfigureAwait(false);
                 }
             }

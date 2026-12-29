@@ -16,6 +16,7 @@ internal static class AndroidFieldChime
             .SetChannelMask(ChannelOut.Mono)!
             .SetEncoding(Android.Media.Encoding.Pcm16bit)!
             .Build();
+        if (attributes == null || format == null) return;
         using var track = new AudioTrack.Builder()
             .SetAudioAttributes(attributes)!
             .SetAudioFormat(format)!

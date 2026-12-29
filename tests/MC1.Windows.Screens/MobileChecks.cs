@@ -52,7 +52,7 @@ internal sealed class MobileChecks(MainWindow window, MainWindowViewModel main, 
         var picker = Named<ComboBox>("ToolPicker");
         check(picker.IsEffectivelyVisible && !Named<Control>("ToolList").IsEffectivelyVisible,
             "A narrow Tools page has a single compact picker");
-        picker.SelectedIndex = 1;
+        picker.SelectedItem = main.Tools.Items.Single(item => item.Id == "los");
         check(main.Tools.Current == main.Tools.LineOfSight, "The compact tool selector opens the chosen tool");
         Resize(1280, 820);
         check(!picker.IsEffectivelyVisible && Named<Control>("ToolList").IsEffectivelyVisible

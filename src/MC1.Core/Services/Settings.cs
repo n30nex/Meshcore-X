@@ -25,6 +25,8 @@ public sealed record ConnectionTarget(ConnectionKind Kind, string Address, strin
 /// <summary>User preferences persisted as JSON under the current AppPaths root.</summary>
 public sealed class AppSettings
 {
+    public SmartAlertOptions SmartAlerts { get; set; } = new();
+    public int RxRetentionDays { get; set; }
     public const int PhoneChatSize = 13;
     public const int PhoneBubbleSpacing = 4;
 

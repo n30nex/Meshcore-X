@@ -66,9 +66,12 @@ public sealed partial class MeshApp
                 break;
 
             case MeshEvent.Advertisement a:
-                var known = Db.TouchContactHeard(radioId, a.PublicKey, Time.Now());
+                var previous = PreviousAdvertContact(radioId, a.PublicKey);
+                var now = Time.Now();
+                var known = Db.TouchContactHeard(radioId, a.PublicKey, now);
                 if (known) Notify(DataKind.Contacts);
                 ScheduleDeltaContactSync();
+                if (known && previous != null) NotifyAdvert(previous, now);
                 break;
 
             case MeshEvent.PathUpdate:

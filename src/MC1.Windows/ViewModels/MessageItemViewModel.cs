@@ -17,6 +17,11 @@ public sealed record ReactionChip(string Emoji, int Count)
 public sealed record ReceptionBadge(string Label, string Hint, bool Matched = false, bool LocalOnly = false, int? Count = null)
 {
     public static readonly ReceptionBadge Checking = new("Checking…", "Looking for this packet in the local RX log.");
+    internal static readonly ReceptionBadge SendFailed = new("Send failed", "No return path available.");
+    internal static readonly ReceptionBadge Pending = new("Pending", "Waiting for the radio.");
+    internal static readonly ReceptionBadge RecordingOff = new("Recording off", "Turn on RX logging in Settings to save future paths.");
+    internal static readonly ReceptionBadge NoEcho = new("No echo", "Your radio hasn’t recorded a matching repeat.");
+    internal static readonly ReceptionBadge NotRecorded = new("No recording", "No matching packet in your radio log.");
     public string AccessibleName => $"{Label}. {Hint} Open reception details.";
 }
 
@@ -96,11 +101,11 @@ public sealed partial class MessageItemViewModel : ObservableObject
     {
         ReceptionBadge = (logging, IsOutgoing, IsFailed, IsPending) switch
         {
-            (_, true, true, _) => new("Send failed", "No return path available."),
-            (_, true, _, true) => new("Pending", "Waiting for the radio."),
-            (false, _, _, _) => new("Recording off", "Turn on RX logging in Settings to save future paths."),
-            (_, true, _, _) => new("No echo", "Your radio hasn’t recorded a matching repeat."),
-            _ => new("No recording", "No matching packet in your radio log.")
+            (_, true, true, _) => ReceptionBadge.SendFailed,
+            (_, true, _, true) => ReceptionBadge.Pending,
+            (false, _, _, _) => ReceptionBadge.RecordingOff,
+            (_, true, _, _) => ReceptionBadge.NoEcho,
+            _ => ReceptionBadge.NotRecorded
         };
     }
     [ObservableProperty] private string? _linkTitle;

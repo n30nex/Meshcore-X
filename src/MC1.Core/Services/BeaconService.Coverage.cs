@@ -19,6 +19,27 @@ public sealed partial class BeaconService
         CancellationToken ct = default, bool incremental = false)
     {
         ct.ThrowIfCancellationRequested();
+        // A manual refresh always starts a new full scan. A chat opened while that
+        // scan is in progress can join it instead of racing it with an older cursor.
+        var epoch = incremental ? Volatile.Read(ref _manualRefresh) : Interlocked.Increment(ref _manualRefresh);
+        return await _indexReads.ReadAsync(epoch,
+            token => FetchIndexAsync(incremental, token), ct).ConfigureAwait(false);
+    }
+
+    private readonly InFlight<int, IReadOnlyDictionary<string, BeaconChannelSummary>> _indexReads = new();
+    private readonly object _indexGate = new();
+    private int _manualRefresh;
+    private long _indexGeneration;
+
+    /// <summary>Validated rows available before an automatic refresh finishes. May run on a worker.
+    /// Subscribe for the duration of an active refresh only. The returned index remains authoritative.</summary>
+    public event Action<IReadOnlyList<BeaconChannelSummary>>? ChannelPageReady;
+
+    private async Task<IReadOnlyDictionary<string, BeaconChannelSummary>> FetchIndexAsync(bool incremental,
+        CancellationToken ct)
+    {
+        long generation;
+        lock (_indexGate) generation = ++_indexGeneration;
         var index = new Dictionary<string, BeaconChannelSummary>(StringComparer.OrdinalIgnoreCase);
         var now = DateTimeOffset.UtcNow;
         var cutoff = now.AddHours(-48);
@@ -33,11 +54,13 @@ public sealed partial class BeaconService
                 if (item.FirstHeard >= cutoff) index[item.PacketHash] = item;
         }
         var until = now.ToUnixTimeMilliseconds();
-        await ReadSummariesAsync(index, since, until, 8, ct).ConfigureAwait(false);
+        await ReadSummariesAsync(index, since, until, 8, ct, incremental ? generation : null).ConfigureAwait(false);
         if (index.Count > 1600)
             index = index.Values.OrderByDescending(p => p.FirstHeard).Take(1600)
                 .ToDictionary(p => p.PacketHash, StringComparer.OrdinalIgnoreCase);
-        _snapshot = new(now, index);
+        ct.ThrowIfCancellationRequested();
+        lock (_indexGate)
+            if (generation == _indexGeneration) _snapshot = new(now, index);
         return index;
     }
 
@@ -57,29 +80,40 @@ public sealed partial class BeaconService
     }
 
     private async Task ReadSummariesAsync(Dictionary<string, BeaconChannelSummary> index,
-        long since, long until, int pages, CancellationToken ct)
+        long since, long until, int pages, CancellationToken ct, long? generation = null)
     {
         var route = $"packets?iata={Region}&payloadType={ChannelTextType}&limit=200&since={since}&until={until}";
-        await foreach (var row in ReadPagesAsync<PacketSummary>(route, pages, ct).ConfigureAwait(false))
+        await foreach (var (items, more) in ReadBatchesAsync<PacketSummary>(route, pages, ct).ConfigureAwait(false))
         {
-            if (row.PayloadType != ChannelTextType || !Hex(row.PacketHash, 16) || row.ObservationCount < 1 ||
-                !ValidTime(row.FirstHeardAt) || row.FirstHeardAt < since || row.FirstHeardAt > until || !ValidTime(row.LastHeardAt)) continue;
-
-            // Beacon counts one retained observation per (packet hash, observer ID). A repeated
-            // row on a moving page is another snapshot of the same count and must never be summed.
-            var hash = row.PacketHash!.ToUpperInvariant();
-            var first = TimeOf(row.FirstHeardAt);
-            var last = TimeOf(row.LastHeardAt);
-            // The server's two clocks occasionally put lastHeardAt earlier than firstHeardAt.
-            if (last < first) (first, last) = (last, first);
-            var count = row.ObservationCount;
-            if (index.TryGetValue(hash, out var previous))
+            List<BeaconChannelSummary>? batch = more && generation.HasValue && ChannelPageReady != null ? [] : null;
+            foreach (var row in items)
             {
-                count = Math.Max(count, previous.ObserverCount);
-                if (previous.FirstHeard < first) first = previous.FirstHeard;
-                if (previous.LastHeard > last) last = previous.LastHeard;
+                if (row is null) continue;
+                if (row.PayloadType != ChannelTextType || !Hex(row.PacketHash, 16) || row.ObservationCount < 1 ||
+                    !ValidTime(row.FirstHeardAt) || row.FirstHeardAt < since || row.FirstHeardAt > until || !ValidTime(row.LastHeardAt)) continue;
+
+                // Beacon counts one retained observation per (packet hash, observer ID). A repeated
+                // row on a moving page is another snapshot of the same count and must never be summed.
+                var hash = row.PacketHash!.ToUpperInvariant();
+                var first = TimeOf(row.FirstHeardAt);
+                var last = TimeOf(row.LastHeardAt);
+                // The server's two clocks occasionally put lastHeardAt earlier than firstHeardAt.
+                if (last < first) (first, last) = (last, first);
+                var count = row.ObservationCount;
+                if (index.TryGetValue(hash, out var previous))
+                {
+                    count = Math.Max(count, previous.ObserverCount);
+                    if (previous.FirstHeard < first) first = previous.FirstHeard;
+                    if (previous.LastHeard > last) last = previous.LastHeard;
+                }
+                if (previous is null || previous.ObserverCount != count ||
+                    previous.FirstHeard != first || previous.LastHeard != last)
+                    index[hash] = previous = new BeaconChannelSummary(hash, count, first, last);
+                batch?.Add(previous);
             }
-            index[hash] = new BeaconChannelSummary(hash, count, first, last);
+            ct.ThrowIfCancellationRequested();
+            if (batch is { Count: > 0 } && Volatile.Read(ref _indexGeneration) == generation)
+                ChannelPageReady?.Invoke(batch.AsReadOnly());
         }
         ct.ThrowIfCancellationRequested();
     }
@@ -143,6 +177,14 @@ public sealed partial class BeaconService
     private async IAsyncEnumerable<T> ReadPagesAsync<T>(string route, int maxPages,
         [EnumeratorCancellation] CancellationToken ct) where T : class
     {
+        await foreach (var (items, _) in ReadBatchesAsync<T>(route, maxPages, ct).ConfigureAwait(false))
+            foreach (var item in items)
+                if (item is not null) yield return item;
+    }
+
+    private async IAsyncEnumerable<(T?[] Items, bool More)> ReadBatchesAsync<T>(string route, int maxPages,
+        [EnumeratorCancellation] CancellationToken ct) where T : class
+    {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var cursor = "";
         for (var n = 0; n < maxPages; n++)
@@ -150,16 +192,16 @@ public sealed partial class BeaconService
             ct.ThrowIfCancellationRequested();
             var page = await GetAsync<Page<T>>(route + cursor, ct).ConfigureAwait(false);
             if (page?.Items is null) throw new BeaconException("Beacon did not return a list.");
-            foreach (var item in page.Items)
-                if (item is not null) yield return item;
-            if (!page.HasMore || page.Items.Length == 0) yield break;
             // Opaque page cursors keep entries with the same millisecond timestamp distinct.
             if (page.NextPageCursor is { Length: > 0 and <= 512 } token)
                 cursor = "&pageCursor=" + Uri.EscapeDataString(token);
             else if (page.NextCursor is > 0)
                 cursor = $"&cursor={page.NextCursor}";
-            else yield break;
-            if (!seen.Add(cursor)) yield break;
+            else cursor = "";
+            var more = n + 1 < maxPages && page.HasMore && page.Items.Length > 0 &&
+                cursor.Length > 0 && seen.Add(cursor);
+            yield return (page.Items, more);
+            if (!more) yield break;
         }
     }
 

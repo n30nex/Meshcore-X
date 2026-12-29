@@ -100,19 +100,28 @@ internal static class ChatNavigationChecks
         for (int i = 0; i < 4; i++)
         {
             var slot = i % 2 == 0 ? 2 : 0;
-            var previous = Named<ItemsControl>("MessageList").GetRealizedContainers().OfType<Border>()
-                .Select(b => b.Child!).ToArray();
-            switches.Add(Measure("Switch channel", () => Select(slot), slot));
+            var rows = Named<ItemsControl>("MessageList").GetRealizedContainers().OfType<Border>().ToArray();
+            var previous = rows.Select(b => b.Child!).ToArray();
+            // Recycling the same objects after tearing down the entire tail is still a regression.
+            var attached = rows.ToHashSet();
+            void Detached(object? sender, EventArgs _) { if (sender is Border row) attached.Remove(row); }
+            foreach (var row in rows) row.DetachedFromVisualTree += Detached;
+            try { switches.Add(Measure("Switch channel", () => Select(slot), slot)); }
+            finally { foreach (var row in rows) row.DetachedFromVisualTree -= Detached; }
+            var switched = Named<ItemsControl>("MessageList");
+            if (!switched.GetRealizedContainers().OfType<Border>().Any(attached.Contains))
+                throw new InvalidOperationException("Switching equal-length channels detached every tail row");
+            CheckRowIndices(switched, main);
             if (previous.Any(b => b.DataContext is MessageItemViewModel item && item.Conversation != main.Chats.Active))
                 throw new InvalidOperationException("A recycled message template retained the previous channel");
-            if (Named<ItemsControl>("MessageList").GetRealizedContainers().OfType<Border>()
-                .Any(b => b.Child?.DataContext != b.DataContext))
+            if (switched.GetRealizedContainers().OfType<Border>().Any(b => b.Child?.DataContext != b.DataContext))
                 throw new InvalidOperationException("A message template is bound to the wrong row");
             main.Navigate(Page.Home);
             Paint(window);
             returns.Add(Measure("Return to Chats", () => main.Navigate(Page.Chats), slot));
             reused &= initial == Named<ScrollViewer>("Scroller");
         }
+        Console.WriteLine("PASS Equal-length channel switches keep tail rows attached and correctly indexed");
         static double Median(List<double> values)
         {
             values.Sort();
@@ -198,7 +207,12 @@ internal static class ChatNavigationChecks
         var first = current.Messages[0];
         var before = list.ContainerFromIndex(0)?.TranslatePoint(default, viewer)?.Y ??
             throw new InvalidOperationException($"Expected first row after scrolling to the top, offset {viewer.Offset.Y}");
+        int changes = 0;
+        void Changed(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => changes++;
+        current.Messages.CollectionChanged += Changed;
         current.LoadOlderCommand.Execute(null);
+        current.Messages.CollectionChanged -= Changed;
+        Check(changes == 1, "A history page reaches the virtualizer as a single update");
         Paint(window);
         var previousFirst = current.Messages.IndexOf(first);
         var after = previousFirst > 0 ? list.ContainerFromIndex(previousFirst)?.TranslatePoint(default, viewer)?.Y : null;
@@ -365,6 +379,18 @@ internal static class ChatNavigationChecks
         main.Chats.CloseActive();
     }
 
+    private static void CheckRowIndices(ItemsControl list, MainWindowViewModel main)
+    {
+        var messages = main.Chats.Active!.Messages;
+        foreach (var row in list.GetRealizedContainers())
+        {
+            var index = list.IndexFromContainer(row);
+            if (index < 0 || index >= messages.Count || list.ContainerFromIndex(index) != row ||
+                row.DataContext != messages[index])
+                throw new InvalidOperationException($"Realized row does not match the active message at index {index}");
+        }
+    }
+
     private static void CheckFollowingLatest(MainWindow window, MainWindowViewModel main, Action<int> pump)
     {
         // Reuse the sandbox channels after the long-history checks. Different message
@@ -467,8 +493,10 @@ internal static class ChatNavigationChecks
             Paint(window);
             if (messages.ItemCount != 20 || FirstVisible().Id == anchor.Id)
                 throw new InvalidOperationException("Expected the shorter #ykf history between visits to Public");
+            CheckRowIndices(messages, main);
             main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == "ch:0");
             Paint(window);
+            CheckRowIndices(messages, main);
             var chat = main.Chats.Active!;
             // Deliver each badge batch on its own layout cycle, after the initial
             // placement callbacks. No network, timer or artificial delay is needed.

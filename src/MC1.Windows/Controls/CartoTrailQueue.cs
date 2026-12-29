@@ -12,6 +12,20 @@ internal sealed class CartoTrailQueue
     internal readonly List<Trail> Active = [];
     private long _ticket;
 
+    internal int FrameDelay(long now, bool wallpaper, bool fullMap, bool mobile)
+    {
+        int travel = wallpaper ? 84 : fullMap ? 40 : mobile ? 54 : 67;
+        int delay = 900;
+        foreach (var item in Active)
+        {
+            var elapsed = now - item.Start;
+            if (elapsed is >= 0 and < FlightMs) return travel;
+            if (elapsed < 0) delay = Math.Min(delay, (int)Math.Clamp(-elapsed, travel, 900));
+            else delay = Math.Min(delay, wallpaper ? 165 : fullMap ? 68 : 116);
+        }
+        return delay;
+    }
+
     internal void Append(Hop hop, long now, bool local, ref Trail? previous)
     {
         var link = hop.Link;

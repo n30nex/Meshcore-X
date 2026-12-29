@@ -20,6 +20,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
         Cli = new CliViewModel(main);
         Items =
         [
+            new("network", "Network explorer", "Stations, coverage, health and routes", "Icon.XcanExplore", false),
             new("trace", L.T("Trace Path"), L.T("Measure SNR hop by hop through repeaters"), "Icon.TransitConnectionVariant", true),
             new("los", L.T("Line of Sight"), L.T("Terrain profile, Fresnel zone and path loss"), "Icon.Terrain", false),
             new("rxlog", L.T("RX Log"), L.T("Every packet your radio hears, decoded"), "Icon.FormatListBulleted", true),
@@ -28,7 +29,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
             new("repeaters", L.T("Repeater Studio"), L.T("Manage repeaters, settings and maintenance notes"), "Icon.RadioTower", false),
             new("cli", L.T("CLI Terminal"), L.T("Command line for your radio and remote nodes"), "Icon.Console", true),
         ];
-        _selected = Items[0];
+        _selected = Items.Single(i => i.Id == "trace");
         _current = TracePath;
     }
 
@@ -39,6 +40,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
     public NoiseFloorViewModel Noise { get; }
     public NodeDiscoveryViewModel Discovery { get; }
     public CliViewModel Cli { get; }
+    public NetworkExplorerViewModel Network { get; } = new();
     public RepeaterStudioViewModel Repeaters { get; } = new();
 
     [ObservableProperty] private ToolItem _selected;
@@ -56,6 +58,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
     {
         Current = value.Id switch
         {
+            "network" => Network,
             "trace" => TracePath,
             "los" => LineOfSight,
             "rxlog" => RxLog,
@@ -68,6 +71,19 @@ public sealed partial class ToolsViewModel : ViewModelBase
     }
 
     private void Show(string id) => Selected = Items.First(i => i.Id == id);
+    public void OpenNetwork(string section, string? keyOrName = null)
+    {
+        var tool = Items.Single(t => t.Id == "network");
+        if (_main.SelectedNav.Page == Page.Tools) Selected = tool;
+        else
+        {
+            SelectOnOpen(tool);
+            _main.Navigate(Page.Tools);
+        }
+        if (keyOrName != null) Network.FocusStation(keyOrName);
+        else Network.OpenSection(section);
+    }
+
     public void OpenRxLog() => Show("rxlog");
     public void OpenRepeaterStudio() => Show("repeaters");
 

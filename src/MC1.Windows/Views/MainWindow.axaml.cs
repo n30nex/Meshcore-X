@@ -264,6 +264,12 @@ public partial class MainWindow : Window
             if (e.Key == Key.Enter) { vm.Search.Choose(vm.Search.Selected); e.Handled = true; }
             return;
         }
+        if (e.Key == Key.Escape && vm.SelectedNav.Page == Page.Tools &&
+            vm.Tools.Current == vm.Tools.Network && vm.Tools.Network.TryBack())
+        {
+            e.Handled = true;
+            return;
+        }
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
         if (e.Key == Key.K) { vm.Search.Show(); e.Handled = true; return; }
         Page? page = e.Key switch

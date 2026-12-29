@@ -21,8 +21,9 @@ public sealed class ContactService(MeshApp app)
         if (isNew)
         {
             app.Log.Info("Contacts", $"Discovered new node: {node.Name} ({node.ContactType})");
-            var s = app.Settings.Current;
-            if (s.AllowsAlerts() && s.NotifyNewContacts)
+            if (app.LiveAlertsEnabled(radioId) && app.Settings.Current.NotifyNewContacts &&
+                app.Db.GetContactByKey(radioId, node.PublicKey) is null &&
+                app.ClaimStationAlert(radioId, StationAlert.NewNode))
                 app.Notifier.ShowInfo(L.T("New node discovered"), $"{node.Name} ({TypeName(node.ContactType)})", "discover");
         }
     }

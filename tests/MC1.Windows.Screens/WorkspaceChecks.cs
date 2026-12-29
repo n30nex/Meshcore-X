@@ -121,6 +121,7 @@ internal static class WorkspaceChecks
             Until(() => main.Search.Selected != null, "Search " + text);
         }
         CheckReceptionMap(Check);
+        BeaconProgressChecks.Run(pump, Check);
         PinchChecks.Run(Check);
         MessageTextChecks.Run(Check);
         HistoryChecks.Run();
@@ -428,5 +429,7 @@ internal static class WorkspaceChecks
         core.SetOfflineRadio(Radio);
         Until(() => main.SyncAge == "No sync yet" && !main.CanReconnect, "Selected radio owns sync time and reconnect target");
         IdlePageChecks.Run(main, pump, Check);
+        NetworkExplorerChecks.Run(window, main, pump, Check);
+        capture("network");
     }
 }

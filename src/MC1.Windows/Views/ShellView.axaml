@@ -171,7 +171,7 @@
       <!-- Reserve space for the dock so it never covers the composer or map controls. -->
       <Border DockPanel.Dock="Bottom" x:Name="TabStrip" Classes="glass tabStrip" Classes.collapsed="{Binding NavCollapsed}"
               CornerRadius="36" Margin="12,2,12,12" Padding="5" BoxShadow="0 5 18 0 #2806152D">
-        <Grid x:Name="TabColumns" ColumnDefinitions="*,0">
+        <Grid x:Name="TabColumns" ColumnDefinitions="*,0,Auto">
         <ListBox x:Name="TabBar" Classes="tabs" ItemTemplate="{StaticResource WorkspaceTab}"
                  ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
                  AutomationProperties.Name="Navigation" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
@@ -179,6 +179,11 @@
             <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
         </ListBox>
+        <Button x:Name="NavigationSize" Grid.Column="2" Classes="icon" Width="36" Height="40"
+                ToolTip.Tip="Toggle navigation labels (Ctrl+B)" AutomationProperties.Name="Toggle navigation labels"
+                Background="Transparent" Command="{Binding ToggleNavCommand}">
+          <PathIcon Width="16" Height="16" Data="{StaticResource Icon.Menu}" Foreground="{DynamicResource App.TextSecondary}"/>
+        </Button>
         <Button x:Name="More" IsVisible="False" Grid.Column="1" Command="{Binding ToggleConnectionCommand}"
                 CornerRadius="28" Padding="0" Background="Transparent" BorderThickness="0"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center"

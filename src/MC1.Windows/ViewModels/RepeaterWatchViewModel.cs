@@ -272,6 +272,7 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
     {
         if (_subscription is not { } watch || rx.RadioId != watch.Radio || watch.Index.FinalHop(rx)?.Key != watch.Key) return;
         var reading = new RepeaterSignal(rx.ReceivedAt, rx.Snr);
+        var live = Core.LiveAlertsEnabled(rx.RadioId);
         Ui(() =>
         {
             if (_disposed || _radio != watch.Radio || _radio != Core.RadioId || _key != watch.Key) return;
@@ -279,8 +280,7 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
             if (_signal.ReturnedAt(reading.LastMs))
             {
                 _returnedMs = reading.LastMs;
-                if (AlertOnReturn && Core.Settings.Current.NotifyWatchReturns && Core.Settings.Current.AllowsAlerts())
-                    Core.Notifier.ShowInfo("Repeater heard again", Name);
+                if (live && AlertOnReturn) Core.NotifyWatchReturn(watch.Radio, watch.Key, Name);
             }
             _signal = reading;
             if (_active) RefreshSignal();

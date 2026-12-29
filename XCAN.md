@@ -1,8 +1,23 @@
-# MeshCore-XCAN 1.9.1
+# MeshCore-XCAN 1.10
 
-**Windows x64 · Linux x64 and ARM64 · Android** · [Mac downloads remain on 1.8.1](https://github.com/n30nex/Meshcore-X/releases/tag/1.8.1)
+**Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.10
+
+1. **Network Pulse** on Home compares the last 15 minutes with the previous 15. See active stations, new discoveries and changes in traffic as your history fills in.
+2. **Reception** follows the path or receiver you select. Gold rings show repeaters shared by several known routes. Hops without coordinates stay off the map.
+3. **Chat shortcuts** let you tap a sender or type @ to mention someone. Swipe to reply on touchscreens. Choose a quick reply or reaction in Reception. Confirming a reaction sends a radio message.
+4. **Coverage** plots the last known locations of relays in your RX log. Choose Field survey for measurements taken at your own positions.
+5. **Health** groups activity, signal and available battery or uptime reports for favourite repeaters.
+6. **Network explorer** in Tools shows a station's observed neighbours, routes and reach over your selected time period.
+7. **Smart alerts** in Settings → Notifications let you choose events and limit how often they repeat. Review quiet hours and muted conversations there.
+8. **Routes** shows the paths that used a common link and alternatives observed for the same packet. Missing observations alone cannot establish a network outage.
+
+Chats reuse visible rows when you switch channels. Beacon counts can grow as reports arrive. Select **Refresh Beacon** for an up-to-date check. Small maps use less memory and CartoMini adjusts its animation rate. Windows checks the connection after wake. Android spaces out retries and offers **Retry now**.
+
+Under **Settings → Diagnostics**, check the local database or save a support summary. The optional RX age limit is off by default. Enabling 7, 30 or 90 days permanently removes older RX entries during maintenance, shortening coverage history. The existing entry limit still applies. Chats and contacts are separate.
 
 ## What's new in 1.9.1
 

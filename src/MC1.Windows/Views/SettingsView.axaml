@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="using:MC1.Windows.Localization"
+             xmlns:views="using:MC1.Windows.Views"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:svc="using:MC1.Windows.Services"
              xmlns:ctl="using:MC1.Windows.Controls"
@@ -529,6 +530,7 @@
               <ctl:SettingRow x:Name="Setting_NotifyLowBattery" Title="{l:T 'Low radio battery'}"><ToggleSwitch IsChecked="{Binding NotifyLowBattery}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
+          <views:SmartAlertSettings x:Name="Setting_SmartAlerts"/>
           <TextBlock x:Name="Setting_ChannelRules" Classes="groupname" Text="Per-channel alerts" />
           <TextBlock Classes="hint" Text="These levels follow the selected radio. Muting a channel also removes it from the unread badge." TextWrapping="Wrap" />
           <Border Classes="group">
@@ -626,20 +628,36 @@
           <Border Classes="group" Padding="12">
             <StackPanel Spacing="6">
               <TextBlock Classes="hint" TextWrapping="Wrap" Text="Share app version, platform, connection status and memory usage without logs, names or location."/>
+              <WrapPanel>
+                <Button x:Name="Setting_QuickCheck" Command="{Binding CheckStorageCommand}" Content="Check database" MinHeight="44" />
+                <TextBlock VerticalAlignment="Center" Margin="10,4" Text="{Binding StorageHealth}" TextWrapping="Wrap"/>
+              </WrapPanel>
               <Button x:Name="Setting_Health" Content="Save diagnostic summary" MinHeight="44" Command="{Binding ExportHealthCommand}"/>
             </StackPanel>
           </Border>
-          <TextBlock Classes="h2" Text="{l:T 'Diagnostics'}" />
+          <TextBlock Classes="h2" Text="Packet history" />
           <Border Classes="group">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_RxLogEnabled" Title="{l:T 'Record RX log'}"><ToggleSwitch IsChecked="{Binding RxLogEnabled}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_RxLogMaxEntries" Title="{l:T 'RX log size'}" Hint="{l:T 'Entries to keep'}">
                 <NumericUpDown Value="{Binding RxLogMaxEntries}" Minimum="100" Maximum="50000" Increment="500" FormatString="0" Width="140" />
               </ctl:SettingRow>
+              <StackPanel Margin="14,10" Spacing="6">
+                <TextBlock Text="RX age limit in days" />
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="0 keeps history up to the entry limit. Applies to each radio during maintenance."/>
+                <WrapPanel>
+                  <ComboBox x:Name="Setting_Retention" ItemsSource="{Binding RetentionChoices}" SelectedItem="{Binding PendingRetention, Mode=TwoWay}" MinWidth="110" MinHeight="44" />
+                  <Button Command="{Binding ApplyRetentionCommand}" Content="Apply" Margin="8,0,0,0" MinHeight="44"/>
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Expander Header="Advanced logs" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <StackPanel>
               <ctl:SettingRow x:Name="Setting_DebugLogging" Title="{l:T 'Verbose logging'}" Hint="{l:T 'Every frame to and from the radio'}"><ToggleSwitch IsChecked="{Binding DebugLogging}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowLog" Title="{l:T 'App log'}"><Button Content="{l:T 'View…'}" Command="{Binding ShowLogCommand}" /></ctl:SettingRow>
             </StackPanel>
-          </Border>
+          </Expander>
         </StackPanel>
 
         <!-- About -->

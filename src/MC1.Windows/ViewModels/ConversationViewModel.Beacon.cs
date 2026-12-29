@@ -13,6 +13,7 @@ public sealed partial class ConversationViewModel
     private bool _watchingRegion;
     private Debouncer? _beaconDelay;
     private CancellationTokenSource? _beaconPending;
+    private bool _hasScanned;
     private bool _rescan;
     private bool _refreshQueued;
     private Avalonia.Threading.DispatcherTimer? _beaconTimer;
@@ -53,6 +54,7 @@ public sealed partial class ConversationViewModel
         _beaconPending?.Cancel();
         _beaconTimer?.Stop();
         LatestBeaconMatch = null;
+        _matchedBadges?.Clear();
         if (!_retired)
             foreach (var item in Messages) item.ReceptionBadge = ReceptionBadge.Checking;
         BeaconStatus = "Beacon · Checking local receptions…";
@@ -74,11 +76,19 @@ public sealed partial class ConversationViewModel
             StopBeacon();
             return;
         }
+        // Give the first chat frame priority, without the radio-burst debounce on
+        // a new channel. Coalesce repeated notifications until the timer fires.
+        if (!_hasScanned)
+        {
+            if (Messages.Count != 0 && _beaconTimer?.IsEnabled != true)
+                ArmBeaconTimer(TimeSpan.FromMilliseconds(24), first: true);
+            return;
+        }
         _beaconDelay ??= new Debouncer(TimeSpan.FromMilliseconds(400), () => _ = ScanBeaconAsync(false));
         _beaconDelay.Trigger();
     }
 
-    private void ArmBeaconTimer(TimeSpan delay)
+    private void ArmBeaconTimer(TimeSpan delay, bool first = false)
     {
         if (_beaconTimer is null)
         {
@@ -90,7 +100,7 @@ public sealed partial class ConversationViewModel
             };
         }
         _beaconTimer.Stop();
-        _beaconTimer.Interval = delay < TimeSpan.FromMilliseconds(100) ? TimeSpan.FromMilliseconds(100) : delay;
+        _beaconTimer.Interval = !first && delay < TimeSpan.FromMilliseconds(100) ? TimeSpan.FromMilliseconds(100) : delay;
         _beaconTimer.Start();
     }
 
@@ -139,6 +149,7 @@ public sealed partial class ConversationViewModel
     {
         if (!CanScanBeacon || Channel is not { } channel) return;
         if (BeaconBusy) { _rescan = true; _refreshQueued |= force; return; }
+        _hasScanned = true;
         force |= _refreshQueued;
         _refreshQueued = false;
         using var pending = _beaconPending = new CancellationTokenSource();
@@ -158,7 +169,23 @@ public sealed partial class ConversationViewModel
                 if (force || Feed.Delay(local.Values, DateTimeOffset.UtcNow) <= TimeSpan.Zero)
                 {
                     BeaconStatus = "Checking recent Beacon reports…";
-                    await Feed.RefreshAsync(force, ct);
+                    var feed = Feed;
+                    await feed.RefreshAsync(force, ct, () =>
+                    {
+                        if (!CanScanBeacon || feed != Feed || _beaconPending != pending) return;
+                        foreach (var item in Messages)
+                        {
+                            if (!local.TryGetValue(item.Id, out var packet) ||
+                                feed.FindSummary(packet) is not { } early) continue;
+                            if (!item.ReceptionBadge.Matched || item.ReceptionBadge.Count != early.ObserverCount)
+                                SetMatchedBadge(item, packet, early.ObserverCount);
+                            if (item == InspectedMessage && Reception?.Matches(packet, early) != true)
+                            {
+                                if (_inspectionPending != null) _inspectionChanged = true;
+                                else _ = OpenReception(item);
+                            }
+                        }
+                    });
                     ct.ThrowIfCancellationRequested();
                     if (!CanScanBeacon) return;
                     // Packet detail can trail the summary. Retry it on a successful
@@ -200,11 +227,7 @@ public sealed partial class ConversationViewModel
             captured++;
             if (Feed.FindSummary(packet) is { } summary)
             {
-                var count = summary.ObserverCount;
-                var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
-                item.ReceptionBadge = new(label,
-                    $"Stations reporting this packet across all regions. {LocalDescription(item, packet)}" +
-                    (Feed.Error == null ? "" : " Cached results. Refresh Beacon to retry."), Matched: true, Count: count);
+                SetMatchedBadge(item, packet, summary.ObserverCount);
                 if (latest is null || item.Time >= latest.Time) latest = item;
                 matched++;
             }
@@ -254,6 +277,25 @@ public sealed partial class ConversationViewModel
         BeaconStatus = $"{state}{matched} of {captured} matched";
     }
 
+    // Share immutable badge text across rows and repeated refreshes. Keep only
+    // common count combinations, never messages, paths or station identities.
+    private Dictionary<(int Stations, int Local, bool Outgoing, bool Cached), ReceptionBadge>? _matchedBadges;
+
+    private void SetMatchedBadge(MessageItemViewModel item, BeaconChatLocal packet, int count)
+    {
+        var key = (Stations: count, Local: packet.Receptions.Count, Outgoing: item.IsOutgoing, Cached: Feed.Error != null);
+        _matchedBadges ??= [];
+        if (!_matchedBadges.TryGetValue(key, out var badge))
+        {
+            var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
+            badge = new(label,
+                $"Stations reporting this packet across all regions. {LocalDescription(item, packet)}" +
+                (key.Cached ? " Cached results. Refresh Beacon to retry." : ""), Matched: true, Count: count);
+            if (_matchedBadges.Count < 64) _matchedBadges.Add(key, badge);
+        }
+        item.ReceptionBadge = badge;
+    }
+
     private static string LocalDescription(MessageItemViewModel item, BeaconChatLocal packet)
     {
         var count = packet.Receptions.Count;
@@ -283,9 +325,9 @@ public sealed partial class ConversationViewModel
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task OpenReception(MessageItemViewModel? item) => LoadReception(item, restoring: false);
+    private Task OpenReception(MessageItemViewModel? item) => LoadReception(item);
 
-    private Task LoadReception(MessageItemViewModel? item, bool restoring) => Guard(async () =>
+    private Task LoadReception(MessageItemViewModel? item) => Guard(async () =>
     {
         if (item?.Record is not { ContactId: null } message || item.Conversation != this) return;
         bool Current() => CanScanBeacon && message.RadioId == Core.RadioId && message.ChannelIndex == Channel?.Idx &&
@@ -320,19 +362,21 @@ public sealed partial class ConversationViewModel
             vm.UpdateIndexNotice(Feed.Notice(local, summary != null, DateTimeOffset.UtcNow));
             // On a warm return, publish one complete map and timeline. Cold opens
             // still expose local copies immediately, even on a slow connection.
-            var cached = restoring && summary != null ? Feed.RecentPacket(summary, local.ChannelHash) : null;
+            var cached = summary != null ? Feed.RecentPacket(summary, local.ChannelHash) : null;
             if (previous == null && cached == null) Reception = vm;
             // A cached report is ready to read even if observer coordinates
             // need a network refresh. The map follows when Busy clears.
             void PublishTimeline()
             {
-                if (!ct.IsCancellationRequested && Current()) Reception = vm;
+                if (ct.IsCancellationRequested || !Current()) return;
+                if (previous != null) vm.RestoreState(previous);
+                Reception = vm;
             }
-            await vm.LoadAsync(ct, Feed, cached, cached != null && previous == null ? PublishTimeline : null);
+            await vm.LoadAsync(ct, Feed, cached, PublishTimeline);
             if (ct.IsCancellationRequested || !Current()) return;
             // Recount badges from the verified history cache without reloading this panel.
             if (vm.HistoryChecked && vm.HasBeacon) _inspectionChanged = true;
-            if (previous != null) vm.RestoreState(previous);
+            if (previous != null && Reception != vm) vm.RestoreState(previous);
             Reception = vm;
         }
         catch (Exception) when (!ct.IsCancellationRequested)
@@ -347,7 +391,14 @@ public sealed partial class ConversationViewModel
                 _inspectionPending = null;
                 // An index or a second copy of this packet can arrive while details load.
                 if (_inspectionChanged && Current() && !ct.IsCancellationRequested && InspectionError == null)
-                    _beaconDelay?.Trigger();
+                {
+                    // A matching page may have landed while local evidence was
+                    // being read. Don't wait for the entire regional index.
+                    if (Reception is { HasBeacon: false, MissingPacket: false } active &&
+                        active.HasNewSummary(Feed))
+                        _ = OpenReception(item);
+                    else ScheduleBeacon();
+                }
             }
         }
     }, "Could not open message reception");

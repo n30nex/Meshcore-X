@@ -357,12 +357,12 @@ public sealed partial class CartoSurface : Control
 
     private void Schedule()
     {
-        // Small maps cover fewer pixels per hop. Sample their wall-clock trails
-        // less often without changing travel time, full-map playback or sounds.
-        var frame = Wallpaper ? 84 : _monitor || OperatingSystem.IsAndroid() ? 40 : 67;
-        var interval = TimeSpan.FromMilliseconds(_trails.Active.Count == 0
+        // Once a hop arrives, only a soft tail fades. Sample that at a lower
+        // rate. Wake up in time for the next branch, even on a busy map.
+        int delay = _trails.Active.Count == 0
             ? Playing ? 140 : ReplayHours > 0 && _dirty ? 80 : 900
-            : frame);
+            : _trails.FrameDelay(Environment.TickCount64, Wallpaper, _monitor, OperatingSystem.IsAndroid());
+        var interval = TimeSpan.FromMilliseconds(delay);
         if (_timer.Interval != interval) _timer.Interval = interval;
     }
 

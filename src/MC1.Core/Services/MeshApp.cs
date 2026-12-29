@@ -36,6 +36,7 @@ public sealed partial class MeshApp : IAsyncDisposable
     private Task? _eventLoop;
     private Timer? _batteryTimer;
     private long _lastInbound;
+    private long _lastBattery;
     private int _checkingLink;
     private readonly SemaphoreSlim _wakeSignal = new(0, 1);
     private volatile bool _userDisconnect;
@@ -230,8 +231,9 @@ public sealed partial class MeshApp : IAsyncDisposable
         long rebootGraceUntil = 0;
         session.FrameTraced += (outgoing, frame) =>
         {
-            if (!outgoing) Interlocked.Exchange(ref _lastInbound, Environment.TickCount64);
-            else if (frame.Length > 0 && (CommandCode)frame[0] is CommandCode.Reboot or CommandCode.FactoryReset)
+            if (!outgoing && ReferenceEquals(Session, session))
+                Interlocked.Exchange(ref _lastInbound, Environment.TickCount64);
+            else if (outgoing && frame.Length > 0 && (CommandCode)frame[0] is CommandCode.Reboot or CommandCode.FactoryReset)
                 Interlocked.Exchange(ref rebootGraceUntil, Environment.TickCount64 + 30_000);
             if (!Log.DebugEnabled) return;
             // Phone diagnostic logs can be shared with another app. A raw protocol
@@ -387,22 +389,45 @@ public sealed partial class MeshApp : IAsyncDisposable
     private void StartBatteryPolling(MeshCoreSession session)
     {
         _batteryTimer?.Dispose();
+        Interlocked.Exchange(ref _lastBattery, 0);
         _batteryTimer = new Timer(async _ =>
         {
             if (session != Session || !IsReady) return;
+            if (OperatingSystem.IsAndroid() && !Messages.AppIsForeground &&
+                CurrentTarget?.Kind == ConnectionKind.Bluetooth && CanSkipBackgroundPoll(
+                    Environment.TickCount64, Interlocked.Read(ref _lastInbound),
+                    Interlocked.Read(ref _lastBattery), BatteryPercent)) return;
             await CheckLinkAsync(session).ConfigureAwait(false);
         }, null, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(2));
     }
 
+    // Recent incoming packets already prove that the link is alive. Never skip
+    // the first reading, a silent link, or a battery nearing the 15% alert.
+    internal static bool CanSkipBackgroundPoll(long now, long inbound, long battery, int? percent) =>
+        percent > 20 && battery > 0 && inbound > battery &&
+        now - inbound is >= 0 and < 90_000 && now - battery < 6 * 60_000;
+
     // A suspended laptop can wake with a stale BLE handle and no disconnect event.
     // Reuse the battery query. Only two timeouts with no incoming frames justify teardown.
-    public void ResumeBluetooth()
+    public void ResumeBluetooth(bool afterSleep = false)
     {
         if (_userDisconnect) return;
         if (Status == LinkStatus.Reconnecting) RetryConnectionNow();
-        else if (Session is { } s && IsReady && CurrentTarget?.Kind == ConnectionKind.Bluetooth &&
-                 Environment.TickCount64 - Interlocked.Read(ref _lastInbound) >= 30_000)
-            _ = CheckLinkAsync(s);
+        else if (Session is { } s && IsReady && CurrentTarget?.Kind == ConnectionKind.Bluetooth)
+        {
+            var last = Interlocked.Read(ref _lastInbound);
+            // A real resume can happen without a matching advance in the uptime clock.
+            if (afterSleep || Environment.TickCount64 - last >= 30_000)
+                _ = VerifyAfterWakeAsync(s, last);
+        }
+    }
+
+    private async Task VerifyAfterWakeAsync(MeshCoreSession session, long last)
+    {
+        // Give the adapter time to wake. Any frame during this grace period suffices.
+        await Task.Delay(1250).ConfigureAwait(false);
+        if (!_userDisconnect && Session == session && IsReady && last == Interlocked.Read(ref _lastInbound))
+            await CheckLinkAsync(session).ConfigureAwait(false);
     }
 
     private async Task CheckLinkAsync(MeshCoreSession session)
@@ -439,6 +464,7 @@ public sealed partial class MeshApp : IAsyncDisposable
             var reading = await s.GetBatteryAsync(ct).ConfigureAwait(false);
             if (Session != s || ct.IsCancellationRequested) return true;
             Battery = reading;
+            Interlocked.Exchange(ref _lastBattery, Environment.TickCount64);
             Notify(DataKind.Radio);
             try { StatusChanged?.Invoke(); } catch { /* ignore */ }
             var pct = BatteryPercent;
@@ -487,9 +513,14 @@ public sealed partial class MeshApp : IAsyncDisposable
         finally { _connectLock.Release(); }
     }
 
-    internal static int ReconnectDelaySeconds(ConnectionKind kind, int attempt, bool windows, bool unexpected)
+    internal static int ReconnectDelaySeconds(ConnectionKind kind, int attempt, bool windows, bool unexpected,
+        bool androidBackground = false)
     {
         if (attempt == 1 && (kind != ConnectionKind.Bluetooth || (windows && unexpected))) return 1;
+        // Save repeated scans when the phone has been away from the radio for
+        // minutes. Returning to XCAN wakes this delay immediately via RetryConnectionNow.
+        if (androidBackground && kind == ConnectionKind.Bluetooth && attempt >= 7)
+            return attempt >= 10 ? 120 : 60;
         return Math.Min(30, 1 << Math.Min(attempt, 5));
     }
 
@@ -503,13 +534,23 @@ public sealed partial class MeshApp : IAsyncDisposable
         _reconnectCts = cts;
         _ = Task.Run(async () =>
         {
+            try { await ReconnectAsync().ConfigureAwait(false); }
+            finally
+            {
+                Interlocked.CompareExchange(ref _reconnectCts, null, cts);
+                cts.Dispose();
+            }
+        });
+
+        async Task ReconnectAsync()
+        {
             var attempt = 0;
             while (!cts.IsCancellationRequested && !_userDisconnect && (!bounded || attempt < 3))
             {
                 if (cts != _reconnectCts || cts.IsCancellationRequested) return;
                 attempt++;
                 var delay = TimeSpan.FromSeconds(ReconnectDelaySeconds(target.Kind, attempt,
-                    OperatingSystem.IsWindows(), unexpected));
+                    OperatingSystem.IsWindows(), unexpected, OperatingSystem.IsAndroid() && !Messages.AppIsForeground));
                 var hint = attempt >= 3 && target.Kind == ConnectionKind.Bluetooth
                     ? L.T(" Another device may be using the radio. Check other phones or apps.") : "";
                 try
@@ -536,7 +577,7 @@ public sealed partial class MeshApp : IAsyncDisposable
                 catch (Exception ex) { Log.Warn("Connection", $"Reconnect attempt {attempt} failed: {ex.Message}"); }
                 finally { _connectLock.Release(); }
             }
-        });
+        }
     }
 
     private void CancelRecovery()

@@ -129,6 +129,13 @@
               BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1">
         <StackPanel>
           <ctl:ReceptionMiniMap x:Name="PathMap" Cursor="Hand" AutomationProperties.Name="Message paths. Select a marker or open the full map."/>
+          <Grid ColumnDefinitions="Auto,*" Margin="10,5,10,1" ColumnSpacing="6"
+                IsVisible="{Binding SharedLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.Tip="Gold rings mark verified repeaters on more than one recorded path.">
+            <Border Background="#F6B641" Width="8" Height="8" CornerRadius="4" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Text="{Binding SharedLabel}"
+                       TextTrimming="CharacterEllipsis" MaxLines="1"/>
+          </Grid>
           <UniformGrid Rows="1" IsEnabled="{Binding !Busy}">
             <Button Classes="action" Click="OpenReplay" AutomationProperties.Name="Replay" ToolTip.Tip="Replay on the full map">
               <StackPanel Orientation="Horizontal" Spacing="6">

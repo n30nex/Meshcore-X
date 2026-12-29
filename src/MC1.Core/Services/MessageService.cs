@@ -90,7 +90,7 @@ public sealed class MessageService
         }
 
         var selfName = _app.SelfName;
-        var mention = MentionUtilities.ContainsSelfMention(text, selfName);
+        var mention = (_app.Settings.Current.SmartAlerts ?? SmartAlertOptions.Default).Mentions(text, selfName);
         var msg = new MessageRecord
         {
             RadioId = radioId,
@@ -124,7 +124,7 @@ public sealed class MessageService
             else _app.Db.ClearContactUnread(contact.Id);
             var s = _app.Settings.Current;
             if (s.AllowsDirectAlert(contact) && !IsConversationOpen(DmKey(contact.Id)))
-                _app.Notifier.ShowMessage(contact.DisplayName, Mecp.MecpCatalog.DisplayText(text), DmKey(contact.Id),
+                _app.ShowMessageAlert(contact.DisplayName, Mecp.MecpCatalog.DisplayText(text), DmKey(contact.Id),
                     allowReply: true, kind: s.AlertKind(favourite: contact.IsFavorite));
         }
         _app.Notify(DataKind.Messages, DmKey(contact.Id), msg.Id);
@@ -149,7 +149,8 @@ public sealed class MessageService
         if (HandleChannelReaction(text, m.ChannelIndex, sender, radioId)) return;
 
         var selfName = _app.SelfName;
-        var mention = sender != selfName && MentionUtilities.ContainsSelfMention(text, selfName);
+        var mention = !string.Equals(sender, selfName, StringComparison.OrdinalIgnoreCase) &&
+            (_app.Settings.Current.SmartAlerts ?? SmartAlertOptions.Default).Mentions(text, selfName);
         var captures = _app.RxLog.LookupChannelCaptures(radioId, m.ChannelIndex, ts, dedup);
         var rx = captures.FirstOrDefault();
         var key = ChannelKey(m.ChannelIndex);
@@ -185,8 +186,8 @@ public sealed class MessageService
         ApplyPendingReactions(key, msg, sender);
         var s = _app.Settings.Current;
         if (channel is not null && s.AllowsChannelAlert(channel, mention) && !IsConversationOpen(key))
-            _app.Notifier.ShowMessage(channel.DisplayName, sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}",
-                key, allowReply: true, kind: s.AlertKind(mention), channelId: channel.Id);
+            _app.ShowMessageAlert(channel.DisplayName, sender is null ? Mecp.MecpCatalog.DisplayText(text) : $"{sender}: {Mecp.MecpCatalog.DisplayText(text)}",
+                key, allowReply: true, kind: s.AlertKind(mention), channelId: channel.Id, mentioned: mention);
         _app.Notify(DataKind.Messages, key, msg.Id);
         _app.Notify(DataKind.Conversations);
         UpdateBadge();
@@ -222,7 +223,8 @@ public sealed class MessageService
         if (open) _openConversations[key] = followingLatest; else _openConversations.TryRemove(key, out _);
     }
 
-    public bool AppIsForeground { get; set; } = true;
+    private volatile bool _foreground = true;
+    public bool AppIsForeground { get => _foreground; set => _foreground = value; }
 
     /// <summary>The PC is locked: nothing is on screen, so arriving messages stay unread (and show on the lock screen).</summary>
     public bool ScreenLocked { get; set; }

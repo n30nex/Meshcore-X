@@ -77,8 +77,27 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public ChannelRecord? Channel { get; private set; }
     public RemoteSessionRecord? Room { get; private set; }
 
-    public ObservableCollection<MessageItemViewModel> Messages { get; private set; } = new();
-    public ObservableCollection<string> MentionSuggestions { get; } = new();
+    private readonly MessageWindow _window = new();
+    public ObservableCollection<MessageItemViewModel> Messages => _window;
+
+    // A history jump may reveal thousands of rows. Present one complete window
+    // to the virtualizer while retaining the existing row models and bindings.
+    private sealed class MessageWindow : ObservableCollection<MessageItemViewModel>
+    {
+        public void ResetTo(List<MessageItemViewModel> rows)
+        {
+            CheckReentrancy();
+            Items.Clear();
+            if (Items is List<MessageItemViewModel> list) list.AddRange(rows);
+            else foreach (var item in rows) Items.Add(item);
+            OnPropertyChanged(new(nameof(Count)));
+            OnPropertyChanged(new("Item[]"));
+            OnCollectionChanged(new(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+        }
+    }
+    [ObservableProperty] private IReadOnlyList<string> _mentionSuggestions = [];
+    [ObservableProperty] private int _mentionIndex;
+    private string[]? _mentionNames;
     public ObservableCollection<string> QuickEmoji { get; } = new();
 
     [ObservableProperty] private string _title = "";
@@ -266,7 +285,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {
             if (!InspectionOpen && saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
-                _ = LoadReception(selected, restoring: true);
+                _ = LoadReception(selected);
             ReadingRestored?.Invoke();
         }
     }
@@ -317,6 +336,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     /// <summary>Id of the first message the user hadn't seen when the chat was opened / came back into view.</summary>
     private string? _dividerId;
+    private MessageItemViewModel? _dividerRow;
 
     /// <summary>Count only new rows here. The unread total may include rows already displayed while inactive.</summary>
     public event Action<int>? DividerPlaced;
@@ -329,8 +349,16 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (_dividerId is null) return;
         _dividerId = null;
-        HasNewDivider = false;
-        foreach (var m in Messages) m.ShowNewDivider = false;
+        SetDividerRow(null);
+    }
+
+    private void SetDividerRow(MessageItemViewModel? row)
+    {
+        if (ReferenceEquals(_dividerRow, row)) return;
+        if (_dividerRow is not null) _dividerRow.ShowNewDivider = false;
+        _dividerRow = row;
+        if (row is not null) row.ShowNewDivider = true;
+        HasNewDivider = row is not null;
     }
 
     private void OnDataChanged(DataChange c)
@@ -348,7 +376,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 _reload.Trigger();
                 break;
             case DataKind.Contacts or DataKind.Channels or DataKind.Sessions or DataKind.Radio:
-                Ui(() => { RefreshHeader(); UpdateRepeatPrompt(); ScheduleBeacon(); });
+                Ui(() => { _mentionNames = null; RefreshHeader(); UpdateRepeatPrompt(); ScheduleBeacon(); });
                 break;
             case DataKind.Conversations:
                 // E.g. the radio's message backlog finished syncing: unread messages here get their "New messages" line.
@@ -467,8 +495,9 @@ public sealed partial class ConversationViewModel : ViewModelBase
         // Group the final window, including any earlier bubbles retained across a page boundary.
         // Before the first bind we can construct the full collection with a
         // single copy. Later merges preserve existing bindings and scroll anchors.
-        if (initial) Messages = new(items);
+        if (initial) _window.ResetTo(items);
         var appended = !initial && Merge(items);
+        _mentionNames = null;
         DateTime? lastDay = null;
         string? lastSender = null;
         DateTimeOffset lastTime = DateTimeOffset.MinValue;
@@ -499,8 +528,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
             }
             _dividerStillUnseen = true;
         }
-        foreach (var i in Messages) i.ShowNewDivider = _dividerId is not null && i.Id == _dividerId;
-        HasNewDivider = Messages.Any(i => i.ShowNewDivider);
+        SetDividerRow(_dividerId is null ? null : Messages.FirstOrDefault(i => i.Id == _dividerId));
         if (LatestBeaconMatch is { } latest && !Messages.Contains(latest)) LatestBeaconMatch = null;
         if (InspectedMessage is { } selected && !Messages.Contains(selected)) CloseInspection();
         if (SearchMatch is { } match && !Messages.Contains(match)) ClearSearchMatch();
@@ -569,8 +597,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
             }
             else
             {
-                Messages.Clear();
-                foreach (var i in items) Messages.Add(i);
+                _window.ResetTo(items);
             }
             return true;
         }
@@ -653,27 +680,65 @@ public sealed partial class ConversationViewModel : ViewModelBase
         ByteCounter = bytes > max * 0.7 ? $"{bytes}/{max}" : "";
     }
 
+    private static bool ValidMention(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(['[', ']', '\r', '\n']) < 0;
+
+    private IEnumerable<string> MentionNames()
+    {
+        if (IsChannel)
+            for (var i = Messages.Count - 1; i >= 0; i--)
+                if (Messages[i] is { IsOutgoing: false, SenderName: { } name }) yield return name;
+        foreach (var contact in Core.Contacts.GetAll())
+            if (contact.ContactType == ContactType.Chat) yield return contact.Name;
+    }
+
+    // Within each tier keep the latest speakers first. Don't build or sort a full
+    // contacts list on every keystroke.
+    internal static string[] RankMentions(IEnumerable<string> names, string query)
+    {
+        const int limit = 8;
+        var prefix = new List<string>(limit);
+        var contains = new List<string>(limit);
+        foreach (var name in names)
+        {
+            if (!ValidMention(name)) continue;
+            if (name.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!prefix.Contains(name, StringComparer.OrdinalIgnoreCase)) prefix.Add(name);
+                if (prefix.Count == limit) break;
+            }
+            else if (contains.Count < limit && name.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                     !contains.Contains(name, StringComparer.OrdinalIgnoreCase))
+                contains.Add(name);
+        }
+        return [.. prefix, .. contains.Take(limit - prefix.Count)];
+    }
+
     private void UpdateMentions()
     {
-        MentionSuggestions.Clear();
         var q = MentionUtilities.DetectActiveMention(Draft ?? "");
-        if (q is null || Kind == ConversationKind.Direct && Contact is null) { ShowMentions = false; return; }
-        var names = new List<string>();
-        if (Kind == ConversationKind.Channel)
-            names.AddRange(Messages.Where(m => !m.IsOutgoing && m.SenderName is not null).Select(m => m.SenderName!).Reverse().Distinct());
-        names.AddRange(Core.Contacts.GetAll().Where(c => c.ContactType == ContactType.Chat).Select(c => c.Name));
-        foreach (var n in names.Distinct().Where(n => q.Length == 0 || n.Contains(q, StringComparison.OrdinalIgnoreCase)).Take(8)) MentionSuggestions.Add(n);
-        ShowMentions = MentionSuggestions.Count > 0;
+        if (q is null || Kind == ConversationKind.Direct && Contact is null)
+        {
+            _mentionNames = null;
+            ShowMentions = false;
+            if (MentionSuggestions.Count != 0) MentionSuggestions = [];
+            return;
+        }
+        _mentionNames ??= MentionNames().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var results = RankMentions(_mentionNames, q);
+        if (!MentionSuggestions.SequenceEqual(results)) MentionSuggestions = results;
+        MentionIndex = 0;
+        ShowMentions = results.Length != 0;
     }
 
     [RelayCommand]
     private void InsertMention(string name)
     {
         var text = Draft ?? "";
-        var at = text.LastIndexOf('@');
-        if (at >= 0) text = text[..at];
-        Draft = text + MentionUtilities.CreateMention(name) + " ";
+        if (MentionUtilities.DetectActiveMention(text) is not { } query || !ValidMention(name)) return;
+        Draft = text[..(text.Length - query.Length - 1)] + MentionUtilities.CreateMention(name) + " ";
         ShowMentions = false;
+        FocusComposerRequested?.Invoke();
     }
 
     [RelayCommand]
@@ -779,9 +844,39 @@ public sealed partial class ConversationViewModel : ViewModelBase
     [RelayCommand]
     private async Task React(ReactionRequest req)
     {
-        if (req.Message.Record is not { } rec) return;
-        if (!Core.IsConnected) { await AppHost.Dialogs.ShowError(L.T("Not connected"), L.T("Connect to your radio to react.")); return; }
-        await Guard(() => Core.Messages.SendReactionAsync(rec, req.Emoji), L.T("Reaction"));
+        bool Ready() => _active && _open && !_retired && CanPost && !Core.Messages.ScreenLocked &&
+            _radioId == Core.RadioId && !req.Message.IsPending && !req.Message.IsFailed &&
+            Messages.Contains(req.Message);
+        if (req.Message.Record is not { } rec || !Ready()) return;
+        if (!Core.IsConnected || Core.Session is not { } session)
+        {
+            await AppHost.Dialogs.ShowError(L.T("Not connected"), L.T("Connect to your radio to react."));
+            return;
+        }
+
+        var channel = Channel;
+        var contact = Contact;
+        if (!await AppHost.Dialogs.Confirm($"Send {req.Emoji} to {Title}?",
+                $"This reaction to {req.Message.SenderDisplay} will go over the radio.", L.T("Send"))) return;
+        await Guard(async () =>
+        {
+            // A channel slot or the connected radio can change while the dialog is open.
+            if (!Ready() || !Core.IsConnected || Core.Session != session ||
+                Core.Db.GetMessage(rec.Id) is not { } current || current.RadioId != _radioId ||
+                current.ChannelIndex != rec.ChannelIndex || current.ContactId != rec.ContactId ||
+                current.Text != rec.Text || current.WireTimestamp != rec.WireTimestamp ||
+                !(channel is not null && rec.ChannelIndex == channel.Idx &&
+                  Core.Db.GetChannel(_radioId, channel.Idx) is { } slot && slot.Id == channel.Id &&
+                  slot.Secret.AsSpan().SequenceEqual(channel.Secret) ||
+                  contact is not null && rec.ContactId == contact.Id &&
+                  Core.Db.GetContact(contact.Id) is { } peer && peer.RadioId == _radioId &&
+                  peer.PublicKey.AsSpan().SequenceEqual(contact.PublicKey)))
+            {
+                _main.ShowToast("Reaction not sent", "Open the message again and check your connection.");
+                return;
+            }
+            await Core.Messages.SendReactionAsync(current, req.Emoji);
+        }, L.T("Reaction"));
         QuickEmoji.Clear();
         foreach (var e in Core.Settings.Current.RecentEmoji.Take(6)) QuickEmoji.Add(e);
     }
@@ -855,7 +950,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
     [RelayCommand]
     private void MentionSender(MessageItemViewModel m)
     {
-        if (m.SenderName is { } n) Draft = MentionUtilities.AppendMention(n, Draft ?? "");
+        if (!CanPost || m.Conversation != this || m.SenderName is not { } n || !ValidMention(n)) return;
+        Draft = MentionUtilities.AppendMention(n, Draft ?? "");
         FocusComposerRequested?.Invoke();
     }
 

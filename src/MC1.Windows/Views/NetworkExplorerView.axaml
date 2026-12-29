@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             xmlns:ctl="using:MC1.Windows.Controls"
+             x:Class="MC1.Windows.Views.NetworkExplorerView" x:DataType="vm:NetworkExplorerViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.preset">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="2,4"/>
+    </Style>
+    <Style Selector="Button.preset.selected">
+      <Setter Property="Background" Value="{DynamicResource Xcan.Cyan}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Xcan.OnCyan}"/>
+    </Style>
+    <Style Selector="Button.preset.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Xcan.Cyan}"/>
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="MinWidth" Value="40"/>
+      <Setter Property="CornerRadius" Value="20"/>
+    </Style>
+    <Style Selector="Button.station">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="13"/>
+      <Setter Property="Padding" Value="11,9"/>
+      <Setter Property="MinHeight" Value="48"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid MaxWidth="1260" RowDefinitions="Auto,Auto,Auto,*" Margin="10,4,10,8" RowSpacing="6">
+    <Border Background="{DynamicResource App.Chip}" CornerRadius="18" Padding="3">
+      <Grid ColumnDefinitions="*,*,*,*">
+        <Button Classes="preset" Classes.selected="{Binding Stations}" Content="Stations"
+                Command="{Binding OpenSectionCommand}" CommandParameter="Stations"/>
+        <Button Grid.Column="1" Classes="preset" Classes.selected="{Binding Coverage}" Content="Coverage"
+                Command="{Binding OpenSectionCommand}" CommandParameter="Coverage"/>
+        <Button Grid.Column="2" Classes="preset" Classes.selected="{Binding Health}" Content="Health"
+                Command="{Binding OpenSectionCommand}" CommandParameter="Health"/>
+        <Button Grid.Column="3" Classes="preset" Classes.selected="{Binding Routes}" Content="Routes"
+                Command="{Binding OpenSectionCommand}" CommandParameter="Routes"/>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
+      <TextBox IsVisible="{Binding !CanGoBack}" Watermark="Find a station" MinHeight="41"
+               AutomationProperties.Name="Find a station by name or public key" Text="{Binding Search}"/>
+      <Button IsVisible="{Binding CanGoBack}" Classes="link" Command="{Binding BackCommand}" MinHeight="41">
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <PathIcon Data="{StaticResource Icon.ArrowLeft}" Classes="small"/>
+          <TextBlock Text="Back" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <ComboBox Grid.Column="1" Width="106" MinHeight="41" Padding="8,4" FontSize="13"
+                ItemsSource="{Binding Periods}" SelectedIndex="{Binding Period, Mode=TwoWay}"
+                AutomationProperties.Name="Time period"/>
+      <Button Grid.Column="2" Classes="icon" Command="{Binding RefreshCommand}" IsEnabled="{Binding !Busy}"
+              AutomationProperties.Name="Refresh local history" ToolTip.Tip="Refresh local history">
+        <PathIcon Data="{StaticResource Icon.Refresh}"/>
+      </Button>
+    </Grid>
+    <Grid Grid.Row="2" Height="17">
+      <TextBlock Text="{Binding Snapshot}" Classes="caption" TextTrimming="CharacterEllipsis" IsVisible="{Binding !Busy}"/>
+      <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding Busy}"/>
+    </Grid>
+    <Grid x:Name="Workspace" Grid.Row="3" ColumnDefinitions="*,0" RowDefinitions="0,*">
+      <Border x:Name="MapPanel" IsVisible="{Binding ShowMap}" CornerRadius="16" ClipToBounds="True">
+        <Grid>
+          <ctl:MapControl x:Name="Map" Zoom="{Binding Zoom}" CenterLatitude="{Binding Latitude}"
+                          CenterLongitude="{Binding Longitude}" Markers="{Binding Markers}" Lines="{Binding Lines}"
+                          HeatPoints="{Binding Heat}" SelectedMarker="{Binding Picked}" Metric="{Binding Metric}"
+                          AutomationProperties.Name="Station locations and recorded paths"/>
+          <Button Classes="icon" Background="{DynamicResource App.Chip}" HorizontalAlignment="Right"
+                  VerticalAlignment="Top" Command="{Binding FitCommand}" Margin="8" ToolTip.Tip="Fit stations"
+                  AutomationProperties.Name="Fit stations">
+            <PathIcon Data="{StaticResource Icon.Resize}"/>
+          </Button>
+        </Grid>
+      </Border>
+      <Grid x:Name="Details" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="4">
+        <ScrollViewer x:Name="Summary" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="4" Margin="2,2,8,4">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
+                         TextWrapping="Wrap"/>
+              <ToggleButton Grid.Column="1" Content="Tracked" Classes="chip" MinHeight="38"
+                            IsVisible="{Binding ShowTrackedFilter}" IsChecked="{Binding TrackedOnly, Mode=TwoWay}"
+                            AutomationProperties.Name="Only watched and favourite repeaters"/>
+              <Button Grid.Column="1" Content="Field survey" Classes="link" MinHeight="38"
+                      IsVisible="{Binding CanSurvey}" Command="{Binding FieldSurveyCommand}"
+                      AutomationProperties.Name="Open field surveys on the map"/>
+            </Grid>
+            <TextBlock Classes="caption" Text="{Binding Caption}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </ScrollViewer>
+        <TextBlock Grid.Row="1" Text="{Binding Empty}" Classes="hint" TextWrapping="Wrap" Margin="4,8"/>
+        <ListBox x:Name="Entries" Grid.Row="1" ItemsSource="{Binding Rows}" Classes="plain"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Network observations">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ExplorerRow">
+              <Button Classes="station" Margin="0,0,6,2" CommandParameter="{Binding}"
+                      Command="{Binding $parent[UserControl].((vm:NetworkExplorerViewModel)DataContext).OpenCommand}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7" RowDefinitions="Auto,Auto" RowSpacing="3">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Tag}" Foreground="{DynamicResource Glass.Ink}"
+                             VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
+                  <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="caption" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

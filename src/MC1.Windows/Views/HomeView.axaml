@@ -176,36 +176,38 @@
       <StackPanel x:Name="Summary"/>
       <Border x:Name="OverviewCard" Classes="card" IsVisible="{Binding HasRadio}">
         <Grid x:Name="Overview" ColumnDefinitions="1.15*,*" ColumnSpacing="22" RowSpacing="5">
-          <StackPanel Spacing="6" VerticalAlignment="Center">
+          <StackPanel Spacing="4" VerticalAlignment="Center">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="h3" Text="Last 24 hours"/>
-              <TextBlock Grid.Column="1" Classes="caption" Text="{Binding LastHeard}" VerticalAlignment="Center"/>
+              <TextBlock Classes="h3" Text="Network pulse" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="1" Classes="caption" VerticalAlignment="Center" Text="Last 15 min"/>
             </Grid>
-            <Grid Classes="metrics" ColumnDefinitions="*,*,*,*" ColumnSpacing="5">
-              <StackPanel Grid.Column="0">
-                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
-                  <TextBlock Classes="metric" Foreground="{DynamicResource Glass.Ink}" Text="{Binding Received}"/>
-                </Viewbox>
-                <TextBlock Classes="caption" Text="Received"/>
-              </StackPanel>
-              <StackPanel Grid.Column="1">
-                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
-                  <TextBlock Classes="metric" Foreground="{DynamicResource App.Text}" Text="{Binding Sent}"/>
-                </Viewbox>
-                <TextBlock Classes="caption" Text="Sent"/>
-              </StackPanel>
-              <StackPanel Grid.Column="2">
-                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
-                  <TextBlock Classes="metric" Foreground="{DynamicResource App.Local}" Text="{Binding Heard}"/>
-                </Viewbox>
-                <TextBlock Classes="caption" Text="Repeaters"/>
-              </StackPanel>
-              <StackPanel Grid.Column="3">
-                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
-                  <TextBlock Classes="metric" Foreground="{DynamicResource App.Beacon}" Text="{Binding Packets}"/>
-                </Viewbox>
-                <TextBlock Classes="caption" Text="Packets"/>
-              </StackPanel>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+              <Button Grid.Column="0" Classes="homeRow" Padding="2,4" MinHeight="48"
+                      Command="{Binding ExploreNetworkCommand}" CommandParameter="Stations" ToolTip.Tip="Identified stations in local reception history">
+                <StackPanel HorizontalAlignment="Center">
+                  <TextBlock Classes="metric" HorizontalAlignment="Center" Text="{Binding LiveStations}" Foreground="{DynamicResource App.Local}"/>
+                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Stations"/>
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="1" Classes="homeRow" Padding="2,4" MinHeight="48"
+                      Command="{Binding OpenLogCommand}"  ToolTip.Tip="Open the packet log">
+                <StackPanel HorizontalAlignment="Center">
+                  <TextBlock Classes="metric" HorizontalAlignment="Center" Text="{Binding LivePackets}" Foreground="{DynamicResource App.Beacon}"/>
+                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Packets"/>
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="2" Classes="homeRow" Padding="2,4" MinHeight="48"
+                      Command="{Binding OpenDiscoveredCommand}"  ToolTip.Tip="View recently discovered nodes">
+                <StackPanel HorizontalAlignment="Center">
+                  <TextBlock Classes="metric" HorizontalAlignment="Center" Text="{Binding NewStations}" Foreground="{DynamicResource Glass.Ink}"/>
+                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="New nodes"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <TextBlock Classes="caption" Text="{Binding PulseChange}" Foreground="{DynamicResource Glass.Ink}"
+                         ToolTip.Tip="{Binding PulseHint}"/>
+              <TextBlock Grid.Column="1" HorizontalAlignment="Right" Classes="caption" Text="{Binding LastHeard}" TextTrimming="CharacterEllipsis"/>
             </Grid>
           </StackPanel>
           <Button x:Name="ActivityLog" Grid.Column="1" Classes="homeRow" Padding="4,3" Command="{Binding OpenLogCommand}"
@@ -213,13 +215,14 @@
             <StackPanel Spacing="5">
               <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.Waveform}" Foreground="{DynamicResource App.Local}"/>
-                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="Packets per hour" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="RX log" Foreground="{DynamicResource Glass.Ink}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="Last 24 hours" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Packets, StringFormat='{}{0} RX'}" Foreground="{DynamicResource Glass.Ink}" VerticalAlignment="Center"/>
                 <PathIcon Grid.Column="3" Width="13" Height="13" Data="{StaticResource Icon.ChevronRight}" Foreground="{DynamicResource Glass.Ink}"/>
               </Grid>
               <ctl:PacketHistogram Hours="{Binding Hours}" Height="30" UseLayoutRounding="False"
                                    BarBrush="{DynamicResource App.Local}" BaselineBrush="{DynamicResource Glass.Ink}"
                                    AutomationProperties.Name="Packets per hour"/>
+              <TextBlock Classes="caption" Text="{Binding DailySummary}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Button>
         </Grid>
@@ -353,12 +356,23 @@
           </Border>
         </StackPanel>
         <StackPanel x:Name="Nearby" Grid.Column="1" Spacing="12">
-          <StackPanel x:Name="MapCard">
+          <StackPanel x:Name="MapCard" Spacing="6">
           <StackPanel.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="HasRadio"/><Binding Path="Main.Carto.ShowHome"/>
             </MultiBinding>
           </StackPanel.IsVisible>
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5" IsVisible="{Binding HasRadio}">
+            <Button Classes="homeAction" Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Content="Coverage" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Coverage"
+                    ToolTip.Tip="Explore the reach of your RX history"/>
+            <Button Classes="homeAction" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Content="Health" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Health"
+                    ToolTip.Tip="Check your watched repeaters"/>
+            <Button Classes="homeAction" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Content="Routes" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Routes"
+                    ToolTip.Tip="Find shared relays and alternate routes"/>
+          </Grid>
           <Border Classes="card" Padding="10" IsVisible="{Binding Main.Carto.ShowHome}">
             <views:CartoMiniView x:Name="HomeMini" Height="318" DataContext="{Binding Main.Carto}"/>
           </Border>
@@ -395,8 +409,8 @@
               <ItemsControl ItemsSource="{Binding Stations}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:HomeRepeater">
-                    <Button Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRepeaterCommand}"
-                            CommandParameter="{Binding}" ToolTip.Tip="Open repeater profile">
+                    <Button Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).ExploreStationCommand}"
+                            CommandParameter="{Binding}" ToolTip.Tip="Explore this repeater and its neighbours">
                       <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="5">
                         <TextBlock Text="{Binding Station.Name}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Grid.Column="1" Text="{Binding Heard}" Classes="caption" VerticalAlignment="Center"/>

@@ -19,13 +19,40 @@ public sealed class RxLogService(MeshApp app)
     private List<(string Name, byte[] Key)> _scopeKeys = new();
     private int _sinceTrim;
 
+    private long _nextMaintenance;
+    private int _scheduledDays;
+
+    // One maintenance pass per active radio per day. No timer or wake-up when idle.
+    private void ScheduleMaintenance(string radioId)
+    {
+        var now = Time.Now();
+        var days = app.Settings.Current.RxRetentionDays;
+        if (now < _nextMaintenance && days == _scheduledDays) return;
+        _scheduledDays = days;
+        _nextMaintenance = now + 86_400_000L;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (days == app.Settings.Current.RxRetentionDays && app.Db.TrimRxByAge(radioId, days, now) > 0)
+                    app.Notify(DataKind.RxLog);
+                app.Db.Optimize();
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException) { /* A busy database can wait for the next pass. */ }
+            catch (ObjectDisposedException) { /* The app is closing. */ }
+        });
+    }
+
     public event Action<RxLogRecord>? EntryAdded;
     private readonly CoverageMonitor _coverage = new();
 
     internal void Configure(string radioId)
     {
         lock (_coverage) _coverage.Reset();
+        app.StationAlerts.ResetSignal();
+        if (radioId != _radioId) _nextMaintenance = 0;
         _radioId = radioId;
+        ScheduleMaintenance(radioId);
         RefreshChannels();
         RefreshContactKeys();
         RefreshRegions();
@@ -100,6 +127,7 @@ public sealed class RxLogService(MeshApp app)
             if (++_sinceTrim >= 200)
             {
                 _sinceTrim = 0;
+                ScheduleMaintenance(radioId);
                 app.Db.TrimRxLog(radioId, Math.Max(500, app.Settings.Current.RxLogMaxEntries));
             }
         }
@@ -108,14 +136,23 @@ public sealed class RxLogService(MeshApp app)
         app.Notify(DataKind.RxLog);
         // Aggregate only while explicitly enabled. Never post an alert for a replaced session.
         var settings = app.Settings.Current;
+        var rules = settings.SmartAlerts ?? SmartAlertOptions.Default;
+        var live = (settings.NotifyCoverageChanges || rules.StrongSignal) && app.LiveAlertsEnabled(radioId);
         double? change = null;
         lock (_coverage)
         {
-            if (!settings.NotifyCoverageChanges || !settings.NotificationsEnabled) _coverage.Reset();
+            if (!settings.NotifyCoverageChanges || !live) _coverage.Reset();
             else if (radioId == _radioId) change = _coverage.Push(radioId, rec.ReceivedAt, rec.Snr);
         }
-        if (change is double delta && radioId == app.RadioId && settings.AllowsAlerts())
+        int threshold = Math.Clamp(rules.SnrThreshold, 6, 20);
+        var high = false;
+        if (!rules.StrongSignal || !live) app.StationAlerts.ResetSignal();
+        else if (radioId == _radioId)
+            high = app.StationAlerts.SignalRising(radioId, rec.ReceivedAt, rec.Snr, threshold);
+        if (change is double delta && app.ClaimStationAlert(radioId, StationAlert.CoverageChange))
             app.Notifier.ShowInfo("Coverage change", $"Median received signal {delta:+0.#;-0.#} dB across the last five packets.");
+        else if (high && app.ClaimStationAlert(radioId, StationAlert.StrongSignal))
+            app.Notifier.ShowInfo("Strong local signal", $"Median SNR reached +{threshold} dB or higher over five packets.");
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
