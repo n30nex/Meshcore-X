@@ -75,17 +75,15 @@ public static class MvtReader
         var keys = new List<string>();
         var values = new List<object>();
         var rawFeatures = new List<(int Start, int Length)>();
-        var baseOffset = 0;
         // Features refer to keys/values that may come after them, so collect first and decode afterwards.
-        var copy = data.ToArray();
+        // Store offsets into the input. Neither this layer nor its feature payload needs a copy.
         while (r.Next(out var field, out var wire))
         {
             switch (field)
             {
                 case 1 when wire == 2: name = Encoding.UTF8.GetString(r.Bytes()); break;
                 case 2 when wire == 2:
-                    var (s, l) = r.BytesRange();
-                    rawFeatures.Add((s - baseOffset, l));
+                    rawFeatures.Add(r.BytesRange());
                     break;
                 case 3 when wire == 2: keys.Add(Encoding.UTF8.GetString(r.Bytes())); break;
                 case 4 when wire == 2: values.Add(ReadValue(r.Bytes())); break;
@@ -96,7 +94,7 @@ public static class MvtReader
         var features = new List<VectorFeature>(rawFeatures.Count);
         foreach (var (start, length) in rawFeatures)
         {
-            var f = ReadFeature(copy.AsSpan(start, length), keys, values);
+            var f = ReadFeature(data.Slice(start, length), keys, values);
             if (f is not null) features.Add(f);
         }
         return new VectorLayer(name, extent <= 0 ? 4096 : extent, features);
@@ -128,59 +126,59 @@ public static class MvtReader
         var r = new Pbf(data);
         var kind = GeometryKind.Unknown;
         var props = new Dictionary<string, object>(StringComparer.Ordinal);
-        List<uint>? geometry = null;
+        ReadOnlySpan<byte> geometry = default;
+        bool hasGeometry = false;
         while (r.Next(out var field, out var wire))
         {
             switch (field)
             {
                 case 2 when wire == 2:
-                    var tags = r.PackedVarints();
-                    for (var i = 0; i + 1 < tags.Count; i += 2)
-                        if (tags[i] < keys.Count && tags[i + 1] < values.Count) props[keys[(int)tags[i]]] = values[(int)tags[i + 1]];
+                    var tags = new Pbf(r.Bytes());
+                    while (tags.Pair(out var key, out var value))
+                        if (key < keys.Count && value < values.Count) props[keys[(int)key]] = values[(int)value];
                     break;
                 case 3 when wire == 0: kind = (GeometryKind)(int)r.Varint(); break;
-                case 4 when wire == 2: geometry = r.PackedVarints(); break;
+                case 4 when wire == 2: geometry = r.Bytes(); hasGeometry = true; break;
                 default: r.Skip(wire); break;
             }
         }
-        if (geometry is null || kind == GeometryKind.Unknown) return null;
+        if (!hasGeometry || kind == GeometryKind.Unknown) return null;
         return new VectorFeature(kind, props, DecodeGeometry(geometry, kind));
     }
 
-    private static List<List<(float X, float Y)>> DecodeGeometry(List<uint> cmds, GeometryKind kind)
+    // Read packed deltas directly. Expanding each packed byte into a uint
+    // before building the final geometry created large transient arrays.
+    private static List<List<(float X, float Y)>> DecodeGeometry(ReadOnlySpan<byte> data, GeometryKind kind)
     {
-        var parts = new List<List<(float X, float Y)>>();
+        var cmds = new Pbf(data);
+        var parts = new List<List<(float X, float Y)>>(1);
         List<(float X, float Y)>? current = null;
-        int x = 0, y = 0, i = 0;
-        while (i < cmds.Count)
+        int x = 0, y = 0;
+        while (cmds.Remaining > 0)
         {
-            var cmd = cmds[i] & 0x7;
-            var count = (int)(cmds[i] >> 3);
-            i++;
-            switch (cmd)
+            var header = (uint)cmds.Varint();
+            var cmd = header & 7;
+            if (cmd == 7)
             {
-                case 1: // MoveTo
-                    for (var k = 0; k < count && i + 1 < cmds.Count; k++)
-                    {
-                        x += (int)ZigZag(cmds[i++]);
-                        y += (int)ZigZag(cmds[i++]);
-                        current = new List<(float X, float Y)> { (x, y) };
-                        parts.Add(current);
-                    }
-                    break;
-                case 2: // LineTo
-                    for (var k = 0; k < count && i + 1 < cmds.Count; k++)
-                    {
-                        x += (int)ZigZag(cmds[i++]);
-                        y += (int)ZigZag(cmds[i++]);
-                        current?.Add((x, y));
-                    }
-                    break;
-                case 7: // ClosePath
-                    if (current is { Count: > 0 } && kind == GeometryKind.Polygon) current.Add(current[0]);
-                    break;
-                default:
-                    return parts; // malformed
+                if (current is { Count: > 0 } && kind == GeometryKind.Polygon) current.Add(current[0]);
+                continue;
+            }
+            if (cmd is not (1 or 2)) break;
+            int count = (int)(header >> 3);
+            // At least two bytes per point. Never reserve from a count alone.
+            if (cmd == 2 && current != null && count <= cmds.Remaining / 2)
+                current.EnsureCapacity(current.Count + count + (kind == GeometryKind.Polygon ? 1 : 0));
+            for (int k = 0; k < count; k++)
+            {
+                if (!cmds.Pair(out var dx, out var dy)) return parts;
+                x += (int)ZigZag(dx);
+                y += (int)ZigZag(dy);
+                if (cmd == 1)
+                {
+                    current = new List<(float X, float Y)>(kind == GeometryKind.Point ? 1 : 4);
+                    parts.Add(current);
+                }
+                current?.Add((x, y));
             }
         }
         return parts;
@@ -251,14 +249,16 @@ public static class MvtReader
             return v;
         }
 
-        public List<uint> PackedVarints()
+        public int Remaining => _data.Length - _pos;
+
+        public bool Pair(out uint first, out uint second)
         {
-            var len = (int)Varint();
-            var end = Math.Min(_data.Length, _pos + len);
-            var list = new List<uint>(len);
-            while (_pos < end) list.Add((uint)Varint());
-            _pos = end;
-            return list;
+            first = second = 0;
+            if (Remaining < 2) return false;
+            first = (uint)Varint();
+            if (Remaining == 0) return false;
+            second = (uint)Varint();
+            return true;
         }
 
         public void Skip(int wire)

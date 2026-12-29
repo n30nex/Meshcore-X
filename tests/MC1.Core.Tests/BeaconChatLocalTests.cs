@@ -33,6 +33,28 @@ public sealed class BeaconChatLocalTests
         };
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ReceptionPathsSurviveRxBufferReuseBeforeOpeningInspector(int width)
+    {
+        var message = Message();
+        var row = Packet();
+        row.PathLength = PathEncoding.Encode(width, 2);
+        row.PathNodes = Enumerable.Range(0, 2 * width).Select(i => (byte)(250 + i)).ToArray();
+        var expected = PathEncoding.HopHexes(row.PathNodes, width);
+        var result = new Dictionary<string, BeaconChatLocal>();
+        BeaconChatLocal.MatchBatch(Public().Secret, [message], [row], () => [], result, default);
+
+        var hops = Assert.Single(result[message.Id].Receptions).Hops;
+        Array.Clear(row.PathNodes);
+        Assert.Equal(2, hops.Count);
+        Assert.Equal(expected[1], hops[1]);
+        Assert.Equal(expected, hops);
+        Assert.Same(hops[0], hops.First());
+    }
+
     [Fact]
     public async Task BatchUsesWireTimeAndMatchesExactSenderAndBodyForIncomingAndOwnEchoes()
     {

@@ -82,10 +82,18 @@ public sealed class TileService
         private int _visible;
         internal long Bytes { get; private set; }
         internal int Count => _index.Count;
-        // Fit the combined viewports, including high resolution desktops, so
-        // tiles in use aren't evicted in a redraw / reload loop.
-        private long Budget => _visible == 0 ? (mobile ? 6 : 12) * MiB
-            : Math.Max(mobile ? 16 : 48, _visible + 8L) * MiB;
+        // Keep up to a second viewport warm for pans. A small embedded map
+        // needn't keep a desktop-sized cache after returning from fullscreen.
+        // Always fit all active viewports plus at least eight neighbouring tiles.
+        private long Budget
+        {
+            get
+            {
+                if (_visible == 0) return (mobile ? 6 : 12) * MiB;
+                long warm = Math.Clamp(2L * _visible, 16L, mobile ? 16L : 48L);
+                return Math.Max(warm, _visible + 8L) * MiB;
+            }
+        }
 
         internal bool Resize(int previous, int current)
         {

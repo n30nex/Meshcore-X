@@ -191,7 +191,7 @@ public sealed class OpenFreeMapSource
     {
         var bytes = await GetPbfAsync(z, x, y, offlineOnly, ct).ConfigureAwait(false);
         if (bytes is null) return null;
-        return await Task.Run(() => MvtReader.Read(Ungzip(bytes)), ct).ConfigureAwait(false);
+        return await Task.Run(() => DecodeTile(bytes), ct).ConfigureAwait(false);
     }
 
     internal static string PbfPath(int z, int x, int y) => Path.Combine(Folder, "pbf", z.ToString(), x.ToString(), y + ".pbf");
@@ -235,14 +235,14 @@ public sealed class OpenFreeMapSource
         finally { _downloads.Release(); }
     }
 
-    private static byte[] Ungzip(byte[] data)
+    internal static VectorTile DecodeTile(byte[] data)
     {
-        if (data.Length < 2 || data[0] != 0x1F || data[1] != 0x8B) return data;
+        if (data.Length < 2 || data[0] != 0x1F || data[1] != 0x8B) return MvtReader.Read(data);
         using var input = new MemoryStream(data);
         using var gz = new GZipStream(input, CompressionMode.Decompress);
         using var output = new MemoryStream();
         gz.CopyTo(output);
-        return output.ToArray();
+        return MvtReader.Read(output.GetBuffer().AsSpan(0, checked((int)output.Length)));
     }
 
     /// <summary>Forgets cached style/tile addresses (after the tile cache is cleared).</summary>

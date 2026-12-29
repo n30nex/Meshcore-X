@@ -35,6 +35,36 @@ public sealed record BeaconChatLocal(
             return hash.ToHashCode();
         });
 
+    // Chat matching needs timestamps and counts for every repeat. Keep the small wire
+    // path until a route is inspected, without retaining the RX row or its payload.
+    private sealed class PackedHops : IReadOnlyList<string>
+    {
+        private readonly byte[] _bytes;
+        private readonly int _width;
+        private IReadOnlyList<string>? _items;
+
+        public PackedHops(byte[] bytes, int width)
+        {
+            _bytes = (byte[])bytes.Clone();
+            _width = width;
+        }
+
+        public int Count => _bytes.Length / _width;
+        private IReadOnlyList<string> Items
+        {
+            get
+            {
+                if (Volatile.Read(ref _items) is { } cached) return cached;
+                var hops = PathEncoding.HopHexes(_bytes, _width);
+                return Interlocked.CompareExchange(ref _items, hops, null) ?? hops;
+            }
+        }
+
+        public string this[int index] => Items[index];
+        public IEnumerator<string> GetEnumerator() => Items.GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     private static Packet? ReadPacket(byte[] payload, byte[] secret, byte channelHash)
     {
         // A channel slot can be reused and the one-byte channel hash can collide.
@@ -69,7 +99,8 @@ public sealed record BeaconChatLocal(
             if (!packets.TryGetValue(packet.Key, out var matches))
                 packets.Add(packet.Key, matches = []);
             matches.Add(new Candidate(row.Id, packet.Hash, new BeaconChatReception(Time.FromMs(row.ReceivedAt),
-                PathEncoding.HopHexes(row.PathNodes, path.HashSize), row.Snr, row.Rssi)));
+                row.PathNodes.Length == 0 ? Array.Empty<string>() : new PackedHops(row.PathNodes, path.HashSize),
+                row.Snr, row.Rssi)));
         }
 
         ILookup<string, string?>? links = null;
@@ -89,7 +120,9 @@ public sealed record BeaconChatLocal(
                 hash = linked[0];
                 matches = matches.FindAll(p => p.Hash == hash);
             }
-            result[message.Id] = new BeaconChatLocal(hash, matches.Select(p => p.Reception).ToArray(), channelHash);
+            var receptions = new BeaconChatReception[matches.Count];
+            for (var i = 0; i < receptions.Length; i++) receptions[i] = matches[i].Reception;
+            result[message.Id] = new BeaconChatLocal(hash, receptions, channelHash);
         }
     }
 }

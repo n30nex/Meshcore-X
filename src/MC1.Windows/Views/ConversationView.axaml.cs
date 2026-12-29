@@ -212,12 +212,14 @@ public partial class ConversationView : UserControl
     {
         var previous = _previousRows;
         _previousRows = 0;
-        if (previous <= 0 || MessageList.ItemCount <= previous + 40 ||
+        if (previous <= 0 || MessageList.ItemCount == 0 ||
             MessageList.ItemsPanelRoot is not Controls.MessageStackPanel panel ||
             _vm is not { SearchMatch: null, HasNewDivider: false } chat ||
             Scroller.Viewport.Height <= 0 || !IsEffectivelyVisible || MessageList.ItemsSource != chat.Messages) return;
         var target = _readingAnchor is { } saved ? chat.Messages.IndexOf(saved.Message) : -1;
-        panel.Prime(Scroller, MessageList.ItemCount, target);
+        if (Math.Abs(MessageList.ItemCount - previous) > 40 ||
+            (target < 0 && panel.FirstRealizedIndex > 0 && panel.LastRealizedIndex == MessageList.ItemCount - 1))
+            panel.Prime(Scroller, MessageList.ItemCount, target);
     }
 
     // A hidden, restored list only has an estimated height. On first show that

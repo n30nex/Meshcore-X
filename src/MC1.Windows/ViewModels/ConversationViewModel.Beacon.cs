@@ -54,6 +54,7 @@ public sealed partial class ConversationViewModel
         _beaconPending?.Cancel();
         _beaconTimer?.Stop();
         LatestBeaconMatch = null;
+        _matchedBadges?.Clear();
         if (!_retired)
             foreach (var item in Messages) item.ReceptionBadge = ReceptionBadge.Checking;
         BeaconStatus = "Beacon · Checking local receptions…";
@@ -276,12 +277,23 @@ public sealed partial class ConversationViewModel
         BeaconStatus = $"{state}{matched} of {captured} matched";
     }
 
+    // Share immutable badge text across rows and repeated refreshes. Keep only
+    // common count combinations, never messages, paths or station identities.
+    private Dictionary<(int Stations, int Local, bool Outgoing, bool Cached), ReceptionBadge>? _matchedBadges;
+
     private void SetMatchedBadge(MessageItemViewModel item, BeaconChatLocal packet, int count)
     {
-        var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
-        item.ReceptionBadge = new(label,
-            $"Stations reporting this packet across all regions. {LocalDescription(item, packet)}" +
-            (Feed.Error == null ? "" : " Cached results. Refresh Beacon to retry."), Matched: true, Count: count);
+        var key = (Stations: count, Local: packet.Receptions.Count, Outgoing: item.IsOutgoing, Cached: Feed.Error != null);
+        _matchedBadges ??= [];
+        if (!_matchedBadges.TryGetValue(key, out var badge))
+        {
+            var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
+            badge = new(label,
+                $"Stations reporting this packet across all regions. {LocalDescription(item, packet)}" +
+                (key.Cached ? " Cached results. Refresh Beacon to retry." : ""), Matched: true, Count: count);
+            if (_matchedBadges.Count < 64) _matchedBadges.Add(key, badge);
+        }
+        item.ReceptionBadge = badge;
     }
 
     private static string LocalDescription(MessageItemViewModel item, BeaconChatLocal packet)
