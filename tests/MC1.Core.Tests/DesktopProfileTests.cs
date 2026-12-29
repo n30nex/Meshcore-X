@@ -17,6 +17,17 @@ public sealed class DesktopProfileTests
         Assert.False(new AppSettings().ConnectOnLaunch);
         Assert.False(new AppSettings().StartWithWindows);
     }
+#elif XCAN_PERFORMANCE_PREVIEW
+    [Fact]
+    public void PerformancePreviewStartsWithItsOwnDataAndNoRadioConnection()
+    {
+        const string expected = "MeshCore-XCAN-1111PerformancePreview";
+        Assert.Equal(expected, AppPaths.ProfileName);
+        Assert.Equal(expected, AppPaths.ActiveProfile);
+        Assert.Equal(expected, Path.GetFileName(AppPaths.LocalRoot));
+        Assert.False(new AppSettings().ConnectOnLaunch);
+        Assert.False(new AppSettings().StartWithWindows);
+    }
 #elif XCAN_UI_PREVIEW
     [Fact]
     public void UiPreviewKeepsPublicDataSeparate()
@@ -26,7 +37,7 @@ public sealed class DesktopProfileTests
         Assert.False(new AppSettings().ConnectOnLaunch);
         Assert.False(new AppSettings().StartWithWindows);
     }
-#elif !(XCAN_CARTO_PREVIEW || XCAN_16_PREVIEW || XCAN_15_PREVIEW || XCAN_MAP_LAB || XCAN_WORKSPACE_PREVIEW || XCAN_PERFORMANCE_PREVIEW)
+#elif !(XCAN_CARTO_PREVIEW || XCAN_16_PREVIEW || XCAN_15_PREVIEW || XCAN_MAP_LAB || XCAN_WORKSPACE_PREVIEW)
     [Fact]
     public void PublicUpgradeReusesTheExistingProfile()
     {

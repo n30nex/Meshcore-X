@@ -2,7 +2,7 @@ name: MeshCore-XCAN Windows x64
 
 on:
   push:
-    branches: [codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater]
+    branches: [codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater, codex/xcan-render-perf-1111]
   pull_request:
     branches: [main]
 
@@ -16,6 +16,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       XcanUiPreview: ${{ startsWith(github.ref, 'refs/heads/codex/xcan-ui') }}
+      PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-render-perf-1111' }}
       XcanUpdaterPreview: ${{ github.ref == 'refs/heads/codex/xcan-updater' }}
       DOTNET_NOLOGO: '1'
     defaults:
@@ -69,6 +70,9 @@ jobs:
           if ($env:XcanUpdaterPreview -eq 'true') {
             $name = 'MeshCore-XCAN-Updater-Preview'
             $profileName = 'MeshCore-XCAN-UpdaterPreview'
+          } elseif ($env:PerformancePreview -eq 'true') {
+            $name = 'MeshCore-XCAN-Performance-Preview'
+            $profileName = 'MeshCore-XCAN-1111PerformancePreview'
           } elseif ($env:XcanUiPreview -eq 'true') {
             $name = 'MeshCore-XCAN-UI-Preview-8'
             $profileName = 'MeshCore-XCAN-UiPreview8'
@@ -91,8 +95,8 @@ jobs:
           } finally {
             if (!$app.HasExited) { $app.Kill() }
           }
-          if ($env:XcanUpdaterPreview -eq 'true' -and (Test-Path -LiteralPath "$env:APPDATA/MeshCore-XCAN")) {
-            throw 'Updater preview created a public profile'
+          if ($profileName -ne 'MeshCore-XCAN' -and (Test-Path -LiteralPath "$env:APPDATA/MeshCore-XCAN")) {
+            throw 'A preview created a public profile'
           }
           $zip = "dist/$name-x64.zip"
           if (!(Test-Path -LiteralPath $zip -PathType Leaf) -or !(Test-Path -LiteralPath "$zip.sha256" -PathType Leaf)) {

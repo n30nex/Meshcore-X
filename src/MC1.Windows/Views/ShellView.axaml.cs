@@ -14,8 +14,8 @@ public partial class ShellView : UserControl
 {
     public ShellView() : this(false) { }
 
-    // Rasterize the static vector background once per theme at its design size.
-    // The animated sky, text and controls stay independent at device resolution.
+    // These broad gradients need less resolution than the particles and text.
+    // Keep the full 1440 x 900 layout, but cache it at 2/3 scale once per theme.
     private bool _skyQueued;
 
     private void QueueSky()
@@ -31,12 +31,14 @@ public partial class ShellView : UserControl
             old?.Dispose();
             SkyArtwork.IsVisible = true;
             if (Services.Appearance.Brightness <= 0) return;
-            SkyArtwork.Measure(new Size(1440, 900));
-            SkyArtwork.Arrange(new Rect(0, 0, 1440, 900));
+            var size = new PixelSize(960, 600);
+            var layout = new Size(size.Width, size.Height);
+            SkyArtwork.Measure(layout);
+            SkyArtwork.Arrange(new Rect(layout));
             Avalonia.Media.Imaging.RenderTargetBitmap? image = null;
             try
             {
-                image = new(new PixelSize(1440, 900));
+                image = new(size);
                 image.Render(SkyArtwork);
                 SkyBitmap.Source = image;
                 SkyArtwork.IsVisible = false;

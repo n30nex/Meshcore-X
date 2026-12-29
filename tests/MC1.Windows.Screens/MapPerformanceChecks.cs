@@ -9,8 +9,10 @@ internal static class MapPerformanceChecks
     public static void Run()
     {
         CheckVectorDecoding();
-        CheckDecodedTiles(false, 48, 12);
-        CheckDecodedTiles(true, 16, 6);
+        CheckParsedTiles(false);
+        CheckParsedTiles(true);
+        CheckDecodedTiles(false, 32, 6);
+        CheckDecodedTiles(true, 16, 4);
         var queue = new TileService.TileCompletions();
         var tile = new Tile("Dark", "en", 10, 101, 190);
         var first = new MapControl.MissingTiles();
@@ -86,9 +88,36 @@ internal static class MapPerformanceChecks
         var line = MvtReader.Read(longLine);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         var points = line.Layers["m"].Features.Single().Parts.Single();
+        Check(line.DecodeBytes is >= 80_008 and < 130_000, "Cache weight includes decoded geometry");
         Check(points.Count == 10_001 && points[^1] == (10_000f, 10_000f) && allocated < 130_000,
             "A long vector line needs only its final point storage and small metadata");
         Console.WriteLine($"Vector decoder checks passed. 10,001 vertices allocated {allocated:N0} bytes.");
+    }
+
+    private static void CheckParsedTiles(bool mobile)
+    {
+        const long mib = 1024 * 1024;
+        var cache = new OpenFreeMapSource.ParsedTiles(mobile);
+        var size = (mobile ? 4 : 8) * mib;
+        Task<VectorTile?> Fetch(string key) =>
+            cache.Get(key, () => Task.FromResult<VectorTile?>(new() { DecodeBytes = size }));
+        var first = Fetch("first");
+        var second = Fetch("second");
+        Check(first == Fetch("first"), "Recently used parents move to the front");
+        Fetch("third");
+        Check(first == Fetch("first") && second != Fetch("second"), "Dense tiles evict the least recent parent by cost");
+        var pending = new TaskCompletionSource<VectorTile?>();
+        cache.Get("busy", () => pending.Task);
+        cache.SetIdle(true);
+        Check(Fetch("busy") == pending.Task, "In-flight reads remain shared when maps close");
+        pending.SetResult(new() { DecodeBytes = size });
+        Check(Fetch("busy") != pending.Task && Fetch("first") != first, "Late decodes respect the idle limit");
+        cache.SetIdle(false);
+        var missing = cache.Get("retry", () => Task.FromResult<VectorTile?>(null));
+        Check(Fetch("retry") != missing, "Missing tiles can be retried");
+        var warm = Fetch("clear");
+        cache.Clear();
+        Check(Fetch("clear") != warm, "Clearing tiles also clears geometry");
     }
 
     private static void CheckDecodedTiles(bool mobile, int active, int idle)

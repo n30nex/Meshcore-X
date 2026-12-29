@@ -133,6 +133,15 @@ internal static class CartoChecks
               chatMap.FindAncestorOfType<CartoMiniView>()!.ClipToBounds,
             "Chat hides the independent wallpaper while retaining a clipped CartoMini");
         CheckTools(chatMap, "Chats");
+        var tiles = chatMap.GetVisualDescendants().OfType<MapControl>().Single();
+        Check(tiles.VisibleTileCount > 0, "Chat mini map reserves its visible tiles");
+        main.Navigate(Page.Home);
+        pump(180);
+        Check(!tiles.IsEffectivelyVisible && tiles.VisibleTileCount == 0,
+            $"Hidden chats release their tile reservation (visible={tiles.IsEffectivelyVisible}, tiles={tiles.VisibleTileCount})");
+        main.Navigate(Page.Chats);
+        pump(180);
+        Check(tiles.VisibleTileCount > 0, "Returning to chats repaints the existing mini map");
         Check(Centred(chatMap, saved.Latitude, saved.Longitude), "Chats inherits the Home view");
         var chatZoom = chatMap.Zoom;
         settings.Update(s => s.BeaconRegion = "YOW");

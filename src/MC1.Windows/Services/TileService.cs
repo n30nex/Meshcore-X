@@ -82,18 +82,9 @@ public sealed class TileService
         private int _visible;
         internal long Bytes { get; private set; }
         internal int Count => _index.Count;
-        // Keep up to a second viewport warm for pans. A small embedded map
-        // needn't keep a desktop-sized cache after returning from fullscreen.
-        // Always fit all active viewports plus at least eight neighbouring tiles.
-        private long Budget
-        {
-            get
-            {
-                if (_visible == 0) return (mobile ? 6 : 12) * MiB;
-                long warm = Math.Clamp(2L * _visible, 16L, mobile ? 16L : 48L);
-                return Math.Max(warm, _visible + 8L) * MiB;
-            }
-        }
+        // Cover every visible 512px tile plus a strip for panning. A second full
+        // viewport is expensive on desktop, especially with several maps open.
+        private long Budget => (_visible == 0 ? (mobile ? 4L : 6L) : _visible + 8L) * MiB;
 
         internal bool Resize(int previous, int current)
         {
@@ -146,7 +137,7 @@ public sealed class TileService
     {
         bool idle;
         lock (_lock) idle = _memory.Resize(previous, current);
-        if (idle) OpenFreeMapSource.TrimParsed();
+        OpenFreeMapSource.Parsed.SetIdle(idle);
     }
 
     // A worker may evict a tile after Render borrowed it but before DrawImage.

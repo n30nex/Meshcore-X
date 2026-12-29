@@ -112,7 +112,8 @@ public sealed class CanadaverseHorizon : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ModeProperty || change.Property == TabProperty || change.Property == IsVisibleProperty)
+        if (change.Property == ModeProperty || change.Property == TabProperty || change.Property == IsVisibleProperty ||
+            (change.Property == OpacityProperty && (change.GetOldValue<double>() > 0) != (Opacity > 0)))
         {
             UpdatePlayback();
             // The tab controls playback, but doesn't change the sky itself.
@@ -132,7 +133,15 @@ public sealed class CanadaverseHorizon : Control
 
     private void UpdatePlayback()
     {
+        var waking = _resting;
         _resting = false;
+        if (_host == null || !IsVisible || Mode is WorkspaceBackdrop.Glass or WorkspaceBackdrop.Carto ||
+            Services.Appearance.Brightness <= 0)
+        {
+            // Release both the glow and last frame even if no further paint is scheduled.
+            _cache?.Dispose();
+            _cache = null;
+        }
         var window = _host as Window;
         if (_host == null || SampleSeconds.HasValue || !InForeground ||
             !Services.Appearance.AllowMotion || Services.Appearance.Brightness == 0 ||
@@ -150,7 +159,8 @@ public sealed class CanadaverseHorizon : Control
             if (!_elapsed.IsRunning)
             {
                 _lastTick = _elapsed.ElapsedMilliseconds;
-                _ambientAfter = Environment.TickCount64 + 2000;
+                // Resuming after a reading pause shouldn't replay the startup burst.
+                _ambientAfter = Environment.TickCount64 + (waking ? 0 : 2000);
                 _restAfter = Environment.TickCount64 + IdleDelay;
             }
             _elapsed.Start();
@@ -191,20 +201,25 @@ public sealed class CanadaverseHorizon : Control
         return true;
     }
 
+    private SkyCache? _cache;
+
     public override void Render(DrawingContext context)
     {
-        if (Mode is WorkspaceBackdrop.Glass or WorkspaceBackdrop.Carto || Bounds.Width < 1 || Bounds.Height < 1) return;
+        if (_host == null || !IsVisible || Services.Appearance.Brightness <= 0 ||
+            Mode is WorkspaceBackdrop.Glass or WorkspaceBackdrop.Carto || Bounds.Width < 1 || Bounds.Height < 1) return;
         var seconds = SampleSeconds ?? _animationTime;
-        context.Custom(new SkyFrame(new Rect(Bounds.Size), (float)(seconds % 86400), ActualThemeVariant == ThemeVariant.Dark));
+        context.Custom(new SkyFrame(_cache ??= new(), new Rect(Bounds.Size),
+            (float)(seconds % 86400), ActualThemeVariant == ThemeVariant.Dark));
     }
 
-    private sealed class SkyFrame(Rect bounds, float time, bool dark) : ICustomDrawOperation
+    private sealed class SkyFrame(SkyCache cache, Rect bounds, float time, bool dark) : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
         public bool HitTest(Point point) => false;
         public void Dispose() { }
         public bool Equals(ICustomDrawOperation? other) => other is SkyFrame frame &&
-            frame.Bounds == Bounds && frame.Time == time && frame.Dark == dark;
+            frame.Cache == cache && frame.Bounds == Bounds && frame.Time == time && frame.Dark == dark;
+        private SkyCache Cache => cache;
         private float Time => time;
         private bool Dark => dark;
 
@@ -213,17 +228,14 @@ public sealed class CanadaverseHorizon : Control
             // On backends without Skia the original glass waves remain available.
             using var surface = context.TryGetFeature<ISkiaSharpApiLeaseFeature>()?.Lease();
             if (surface == null) return;
-            Draw(surface.SkCanvas, (float)bounds.Width, (float)bounds.Height, time, dark);
+            cache.Draw(surface.SkCanvas, (float)bounds.Width, (float)bounds.Height, time, dark);
         }
     }
 
-    // Avalonia can replay the same draw operation several times between animation ticks.
-    // Keep one bounded, render-thread-local layer. It holds no view or graphics context.
-    [ThreadStatic] private static SkyLayer? _layer;
     // Bound both CPU particle blending and the texture upload per frame. Only
     // the translucent particle texture is subsampled, never the text or glass.
-    private static readonly int Batch = Mobile ? 112 : 224;
-    private static readonly int MaxPixels = Mobile ? 540_000 : 700_000;
+    private static readonly int Batch = Mobile ? 112 : 176;
+    private static readonly int MaxPixels = Mobile ? 540_000 : 460_800;
     private static readonly float[] Noise = MakeNoise();
     private static readonly (float Angle, float Sin, float Cos)[] Angles = MakeAngles();
 
@@ -247,28 +259,50 @@ public sealed class CanadaverseHorizon : Control
         return result;
     }
 
-    // The return value lets the performance checks detect redundant particle work.
-    internal static bool Draw(SKCanvas canvas, float w, float h, float seconds, bool dark)
+    // Draw operations can outlive a view. Retire the cache with its owner and
+    // ignore stale render commands instead of pinning textures on the render thread.
+    internal sealed class SkyCache : IDisposable
     {
-        if (w < 1 || h < 1) return false;
-        var matrix = canvas.TotalMatrix;
-        float dpi = Math.Max(Math.Abs(matrix.ScaleX), Math.Abs(matrix.ScaleY));
-        float scale = Math.Min(Math.Clamp(dpi, 1, Mobile ? 1.25f : 2), MathF.Sqrt(MaxPixels / (w * h)));
-        int width = Math.Max(1, (int)MathF.Round(w * scale));
-        int height = Math.Max(1, (int)MathF.Round(h * scale));
-        if (_layer == null || !_layer.Matches(width, height, w, h, dark))
+        private readonly object _gate = new();
+        private SkyLayer? _layer;
+        private bool _disposed;
+
+        // True only when the particle layer was regenerated.
+        internal bool Draw(SKCanvas canvas, float w, float h, float seconds, bool dark)
         {
-            var previous = _layer;
-            _layer = new SkyLayer(width, height, w, h, dark);
-            previous?.Dispose();
+            lock (_gate)
+            {
+                if (_disposed || w < 1 || h < 1) return false;
+                var matrix = canvas.TotalMatrix;
+                float dpi = Math.Max(Math.Abs(matrix.ScaleX), Math.Abs(matrix.ScaleY));
+                float scale = Math.Min(Math.Clamp(dpi, 1, Mobile ? 1.25f : 2), MathF.Sqrt(MaxPixels / (w * h)));
+                int width = Math.Max(1, (int)MathF.Round(w * scale));
+                int height = Math.Max(1, (int)MathF.Round(h * scale));
+                if (_layer == null || !_layer.Matches(width, height, w, h, dark))
+                {
+                    _layer?.Dispose();
+                    _layer = null;
+                    _layer = new SkyLayer(width, height, w, h, dark);
+                }
+                return _layer.Paint(canvas, seconds);
+            }
         }
-        return _layer.Paint(canvas, seconds);
+
+        public void Dispose()
+        {
+            lock (_gate)
+            {
+                _disposed = true;
+                _layer?.Dispose();
+                _layer = null;
+            }
+        }
     }
 
     private sealed class SkyLayer : IDisposable
     {
-        private readonly SKBitmap _corona, _frame;
-        private readonly SKPixmap _basePixels, _pixels;
+        private readonly SKBitmap _corona;
+        private readonly SKPixmap _basePixels;
         private readonly SKPaint _blit = new() { FilterQuality = SKFilterQuality.Low };
         private readonly float _w, _h;
         private readonly bool _dark;
@@ -276,14 +310,13 @@ public sealed class CanadaverseHorizon : Control
         private SKImage? _snapshot;
 
         public bool Matches(int width, int height, float w, float h, bool dark) =>
-            _frame.Width == width && _frame.Height == height && _w == w && _h == h && _dark == dark;
+            _corona.Width == width && _corona.Height == height && _w == w && _h == h && _dark == dark;
 
         public SkyLayer(int width, int height, float w, float h, bool dark)
         {
             (_w, _h, _dark) = (w, h, dark);
             var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
             _corona = new SKBitmap(info);
-            _frame = new SKBitmap(info);
             using var canvas = new SKCanvas(_corona);
             canvas.Clear(SKColors.Transparent);
             var sun = new SKPoint(width * (w < 760 ? .70f : .67f), height * .955f);
@@ -295,7 +328,6 @@ public sealed class CanadaverseHorizon : Control
             using var glow = new SKPaint { Shader = light, IsAntialias = true };
             canvas.DrawCircle(sun, radius * 1.47f, glow);
             _basePixels = _corona.PeekPixels();
-            _pixels = _frame.PeekPixels();
         }
 
         public bool Paint(SKCanvas canvas, float seconds)
@@ -303,15 +335,17 @@ public sealed class CanadaverseHorizon : Control
             bool refresh = _time != seconds;
             if (refresh)
             {
-                var pixels = _pixels.GetPixelSpan<uint>();
+                // Publish the pixels themselves. FromBitmap copies mutable input,
+                // which used to keep a third full-sized buffer and copy it each tick.
+                using var frame = new SKBitmap(_corona.Info);
+                using var view = frame.PeekPixels();
+                var pixels = view.GetPixelSpan<uint>();
                 _basePixels.GetPixelSpan<uint>().CopyTo(pixels);
-                var density = _frame.Width / _w;
-                DrawParticles(pixels, _frame.Width, _frame.Height, _w, density, seconds, _dark);
-                _frame.NotifyPixelsChanged();
-                // Reusing a mutable bitmap makes Skia copy it for every unrelated
-                // repaint. Give the compositor one immutable image per sky frame.
+                DrawParticles(pixels, frame.Width, frame.Height, _w, frame.Width / _w, seconds, _dark);
+                frame.SetImmutable();
+                var next = SKImage.FromBitmap(frame);
                 _snapshot?.Dispose();
-                _snapshot = SKImage.FromBitmap(_frame);
+                _snapshot = next;
                 _time = seconds;
             }
             canvas.DrawImage(_snapshot!, new SKRect(0, 0, _w, _h), _blit);
@@ -322,8 +356,6 @@ public sealed class CanadaverseHorizon : Control
         {
             _snapshot?.Dispose();
             _basePixels.Dispose();
-            _pixels.Dispose();
-            _frame.Dispose();
             _corona.Dispose();
             _blit.Dispose();
         }
@@ -368,7 +400,7 @@ public sealed class CanadaverseHorizon : Control
         float radius = Math.Min(w * .415f, h * .54f);
         // Slightly wider and brighter motes preserve contrast at half density.
         float scale = Math.Clamp(logicalWidth / 1160, .84f, 1.35f) * density * (Mobile ? 1.12f : 1f);
-        float intensity = (dark ? 1f : .78f) * (Mobile ? 1.4f : 1f);
+        float intensity = (dark ? 1f : .78f) * (Mobile ? 1.4f : 1.10f);
         var amber = new SKColor(255, 151, 57);
         var gold = new SKColor(255, 203, 112);
         var fire = new SKColor(255, 91, 43);

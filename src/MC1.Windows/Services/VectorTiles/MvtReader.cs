@@ -5,6 +5,7 @@ namespace MC1.Windows.Services.VectorTiles;
 /// <summary>A decoded Mapbox Vector Tile (MVT 2.x): named layers of features in tile coordinates.</summary>
 public sealed class VectorTile
 {
+    internal long DecodeBytes { get; set; }
     public Dictionary<string, VectorLayer> Layers { get; } = new(StringComparer.Ordinal);
 }
 
@@ -53,6 +54,9 @@ public static class MvtReader
 {
     public static VectorTile Read(ReadOnlySpan<byte> data)
     {
+        // The decoder is synchronous. Include its temporary lists in this
+        // conservative cache weight instead of walking every feature twice.
+        var before = GC.GetAllocatedBytesForCurrentThread();
         var tile = new VectorTile();
         var r = new Pbf(data);
         while (r.Next(out var field, out var wire))
@@ -64,6 +68,7 @@ public static class MvtReader
             }
             else r.Skip(wire);
         }
+        tile.DecodeBytes = GC.GetAllocatedBytesForCurrentThread() - before;
         return tile;
     }
 

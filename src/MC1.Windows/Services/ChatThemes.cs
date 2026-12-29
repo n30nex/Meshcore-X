@@ -210,14 +210,16 @@ public static class ChatThemes
         return name;
     }
 
-    private static readonly Dictionary<string, Bitmap?> ImageCache = new();
+    // Open chats and the theme editor own their images. An inactive theme
+    // should not keep a full decoded wallpaper alive for the whole session.
+    private static readonly Dictionary<string, WeakReference<Bitmap>> ImageCache = new();
 
     public static Bitmap? LoadImage(string? file)
     {
         if (string.IsNullOrEmpty(file)) return null;
         lock (ImageCache)
         {
-            if (ImageCache.TryGetValue(file, out var cached)) return cached;
+            if (ImageCache.TryGetValue(file, out var cached) && cached.TryGetTarget(out var live)) return live;
             Bitmap? bmp = null;
             try
             {
@@ -229,7 +231,7 @@ public static class ChatThemes
                 }
             }
             catch { bmp = null; }
-            ImageCache[file] = bmp;
+            if (bmp != null) ImageCache[file] = new(bmp);
             return bmp;
         }
     }

@@ -14,8 +14,9 @@ $name = 'MeshCore-XCAN'
 $product = $name
 $props = [xml](Get-Content -LiteralPath Directory.Build.props -Raw)
 $version = $props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-if ($env:XcanUpdaterPreview -eq 'true') {
-    $preview = $props.SelectSingleNode('/Project/PropertyGroup[@Label="UpdaterPreview"]')
+if ($env:XcanUpdaterPreview -eq 'true' -or $env:PerformancePreview -eq 'true') {
+    $label = if ($env:XcanUpdaterPreview -eq 'true') { 'UpdaterPreview' } else { 'PerformancePreview' }
+    $preview = $props.SelectSingleNode("/Project/PropertyGroup[@Label='$label']")
     $product = $preview.Product
     $name = $product.Replace(' ', '-')
     $version = $preview.Version

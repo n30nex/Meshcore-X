@@ -7,10 +7,11 @@ internal static class HorizonChecks
     {
         using var bitmap = new SKBitmap(1280, 820, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(bitmap);
+        using var cache = new CanadaverseHorizon.SkyCache();
         bool Draw(float time, bool dark = true, int width = 1280)
         {
             canvas.Clear(SKColors.Transparent);
-            return CanadaverseHorizon.Draw(canvas, width, 820, time, dark);
+            return cache.Draw(canvas, width, 820, time, dark);
         }
 
         static void Check(bool ok, string message)
@@ -45,6 +46,10 @@ internal static class HorizonChecks
         Check(Draw(2, dark: false, width: 520), "Display scale change must invalidate the layer");
         canvas.Restore();
         Check(Draw(2) && bitmap.GetPixelSpan().SequenceEqual(first), "Returning to the desktop should reproduce the scene");
+        cache.Dispose();
+        Check(!Draw(4), "A late compositor command must not resurrect a retired layer");
+        using var reopened = new CanadaverseHorizon.SkyCache();
+        Check(reopened.Draw(canvas, 1280, 820, 2, true), "A new window must own a fresh layer");
         Console.WriteLine("Horizon checks passed. Repaints reuse identical pixels, motion and display changes refresh the scene.");
     }
 }

@@ -24,8 +24,7 @@ public sealed class OpenFreeMapSource
 
     private static readonly HttpClient _http;
     private static readonly SemaphoreSlim _downloads = new(6, 6);
-    private static readonly Dictionary<string, Task<VectorTile?>> _parsed = new();
-    private static readonly LinkedList<string> _parsedOrder = new();
+    internal static readonly ParsedTiles Parsed = new(OperatingSystem.IsAndroid());
 
     private readonly SemaphoreSlim _init = new(1, 1);
     private MapStyle? _style;
@@ -147,45 +146,85 @@ public sealed class OpenFreeMapSource
 
     // MARK: Vector tiles
 
-    internal static void TrimParsed()
+    // Four or more raster tiles share one decoded parent. Keep requests for the
+    // same parent together, but limit completed geometry by cost, not just count.
+    internal sealed class ParsedTiles(bool mobile)
     {
-        lock (_parsed)
+        private const long MiB = 1024 * 1024;
+        private readonly record struct Entry(string Key, Task<VectorTile?> Load);
+        private readonly Dictionary<string, LinkedListNode<Entry>> _index = new();
+        private readonly LinkedList<Entry> _recent = new();
+        private bool _idle;
+
+        internal void SetIdle(bool idle)
         {
-            // Keep recent parents warm for small maps without pinning dozens
-            // of decoded geometry trees after leaving the map or packet view.
-            for (var node = _parsedOrder.First; node != null && _parsed.Count > 8;)
+            lock (_index)
+            {
+                _idle = idle;
+                if (idle) Trim();
+            }
+        }
+
+        internal Task<VectorTile?> Get(string key, Func<Task<VectorTile?>> load)
+        {
+            lock (_index)
+            {
+                if (_index.TryGetValue(key, out var node))
+                {
+                    var hit = node.Value.Load;
+                    _recent.Remove(node);
+                    if (!hit.IsCompleted || (hit.IsCompletedSuccessfully && hit.Result != null))
+                    {
+                        _recent.AddFirst(node);
+                        return hit;
+                    }
+                    _index.Remove(key);
+                }
+                var task = load();
+                _index[key] = _recent.AddFirst(new Entry(key, task));
+                // A decode can finish after the last map closes. Apply the current
+                // budget at completion without cancelling any outstanding draws.
+                _ = task.ContinueWith(_ => { lock (_index) Trim(); }, CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                return task;
+            }
+        }
+
+        private void Trim()
+        {
+            long remaining = (_idle ? (mobile ? 2 : 4) : (mobile ? 8 : 16)) * MiB;
+            int kept = 0;
+            for (var node = _recent.First; node != null;)
             {
                 var next = node.Next;
-                if (_parsed[node.Value].IsCompleted)
+                var task = node.Value.Load;
+                if (task.IsCompleted)
                 {
-                    _parsed.Remove(node.Value);
-                    _parsedOrder.Remove(node);
+                    // Allow one large foreground parent to serve its remaining children.
+                    if (task.IsCompletedSuccessfully && task.Result is { } tile &&
+                        kept < (_idle ? 8 : 48) && (tile.DecodeBytes <= remaining || (!_idle && kept == 0)))
+                    {
+                        remaining -= tile.DecodeBytes;
+                        kept++;
+                    }
+                    else
+                    {
+                        _index.Remove(node.Value.Key);
+                        _recent.Remove(node);
+                    }
                 }
                 node = next;
             }
         }
-    }
 
-    private Task<VectorTile?> GetVectorTileAsync(int z, int x, int y, bool offlineOnly, CancellationToken ct)
-    {
-        var key = $"{z}/{x}/{y}";
-        lock (_parsed)
+        internal void Clear()
         {
-            if (_parsed.TryGetValue(key, out var existing) && !existing.IsFaulted && !existing.IsCanceled && !(existing.IsCompletedSuccessfully && existing.Result is null)) return existing;
-            // Replace failed reads without leaving an old eviction entry for the same tile.
-            if (existing is not null) _parsedOrder.Remove(key);
-            var task = LoadVectorTileAsync(z, x, y, offlineOnly, ct);
-            _parsed[key] = task;
-            _parsedOrder.AddLast(key);
-            // Parsed tiles are shared by the 4+ raster tiles drawn from them; keep a few dozen.
-            while (_parsedOrder.Count > 48)
-            {
-                _parsed.Remove(_parsedOrder.First!.Value);
-                _parsedOrder.RemoveFirst();
-            }
-            return task;
+            lock (_index) { _index.Clear(); _recent.Clear(); }
         }
     }
+
+    private Task<VectorTile?> GetVectorTileAsync(int z, int x, int y, bool offlineOnly, CancellationToken ct) =>
+        Parsed.Get($"{z}/{x}/{y}", () => LoadVectorTileAsync(z, x, y, offlineOnly, ct));
 
     private async Task<VectorTile?> LoadVectorTileAsync(int z, int x, int y, bool offlineOnly, CancellationToken ct)
     {
@@ -248,7 +287,7 @@ public sealed class OpenFreeMapSource
     /// <summary>Forgets cached style/tile addresses (after the tile cache is cleared).</summary>
     public static void ResetAll()
     {
-        lock (_parsed) { _parsed.Clear(); _parsedOrder.Clear(); }
+        Parsed.Clear();
         Dark.ResetStyle();
         Liberty.ResetStyle();
     }

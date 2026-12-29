@@ -91,8 +91,9 @@
   <Grid IsVisible="{Binding !Carto.Expanded}" Background="{DynamicResource App.Background}">
     <!-- Fixed vector light field. No backdrop captures or per-frame blur on chat/map scroll. -->
     <Viewbox x:Name="Backdrop" Stretch="Fill" IsHitTestVisible="False">
-      <Grid Width="1440" Height="900">
-      <Canvas x:Name="SkyArtwork" Width="1440" Height="900" Background="{DynamicResource Glass.Sky}">
+      <Grid Width="960" Height="600">
+      <Viewbox x:Name="SkyArtwork" Stretch="Fill">
+      <Canvas Width="1440" Height="900" Background="{DynamicResource Glass.Sky}">
         <Ellipse Canvas.Left="-370" Canvas.Top="-670" Width="1180" Height="1100" Fill="{DynamicResource Glass.Light}"/>
         <Path Data="M 430,-6 C 990,112 892,532 1460,520 L 1460,-6 Z"
               Fill="{DynamicResource Glass.Tide}" Opacity=".62"/>
@@ -104,10 +105,11 @@
               Fill="{DynamicResource Glass.Tide}" Stroke="{DynamicResource Glass.Rim}" Opacity=".42"/>
         <Path Data="M 469,912 C 881,719 1017,922 1450,533 L 1450,911 Z" Fill="{DynamicResource Glass.Swell}"/>
       </Canvas>
+      </Viewbox>
       <Image x:Name="SkyBitmap" Stretch="Fill" />
       </Grid>
     </Viewbox>
-    <ctl:CanadaverseHorizon x:Name="Horizon" Mode="{Binding Settings.BackgroundStyle}" Tab="{Binding SelectedNav.Page}"/>
+    <ctl:CanadaverseHorizon x:Name="Horizon" IsVisible="{Binding !Carto.Expanded}" Mode="{Binding Settings.BackgroundStyle}" Tab="{Binding SelectedNav.Page}"/>
     <ctl:CartoSurface x:Name="CartoBackground" IsHitTestVisible="False" Opacity="0.38" Wallpaper="True"
                       Region="{Binding Carto.Region}" Latitude="{Binding Carto.Latitude}" Longitude="{Binding Carto.Longitude}"
                       Active="{Binding Carto.Active}" Paused="{Binding Carto.Paused}">
