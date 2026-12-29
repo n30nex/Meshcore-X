@@ -5,16 +5,7 @@ namespace MC1.Core.Tests;
 
 public sealed class DesktopProfileTests
 {
-#if XCAN_111_PREVIEW
-    [Fact]
-    public void AppearancePreviewIsIsolatedAndOffline()
-    {
-        Assert.Equal("MeshCore-XCAN-111Preview4", AppPaths.ProfileName);
-        Assert.Equal(AppPaths.ProfileName, Path.GetFileName(AppPaths.LocalRoot));
-        Assert.False(new AppSettings().ConnectOnLaunch);
-        Assert.False(new AppSettings().StartWithWindows);
-    }
-#elif XCAN_UI_PREVIEW
+#if XCAN_UI_PREVIEW
     [Fact]
     public void UiPreviewKeepsPublicDataSeparate()
     {

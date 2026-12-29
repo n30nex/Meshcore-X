@@ -1,10 +1,20 @@
-# MeshCore-XCAN 1.10
+# MeshCore-XCAN 1.11
 
-> **[1.11 Preview 4](XCAN-1.11-PREVIEW.md)** gives Windows time to reconnect to a saved radio before looking up its services, including when you reconnect without closing XCAN. It runs in a separate test profile. The stable download links below still point to 1.10.
-
-**Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10)
+**Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.11
+
+- **Startup** traces a packet around the maple leaf while XCAN loads. Animation and sound have separate controls. If you turned off the animation in an earlier version, check your saved preference.
+- **Appearance** includes Canadaverse Aurora, Classic and 18 palettes from [MeshCore Canada Beacon](https://live.meshcore.ca/themes.json). Colours are bundled for offline use. Adjust accents, outgoing bubbles, glass and brightness. Set a day and night schedule or choose OLED black on Android.
+- **Icons and readability** include outline and two-tone styles, spacing controls and clearer screen reader labels for chat and reception.
+- **Lower background activity** lets the desktop horizon rest after 12 seconds without input. Low power keeps the mini map visible while reducing animation work. Radio messages and alerts continue.
+- **Chats and replay** reuse visible messages and defer map loading when switching channels. Returning to a conversation restores the selected packet and reading position.
+- **Beacon reception** can fill a gap for Public messages received during sync. XCAN looks for a unique match on your device in the recent regional Beacon index. It uses a published packet ID to fetch routes. The panel identifies missing local recordings. Some messages have no match.
+- **Windows Bluetooth** now starts a fresh session when reconnecting to a saved radio. On the connection screen, check the selected radio and choose **Connect**. Wait for the latest sync time to update before using the radio.
+
+A public update keeps the existing public profile. Test builds use separate profiles. Disconnect the radio in a preview before opening the public version.
 
 ## What's new in 1.10
 
