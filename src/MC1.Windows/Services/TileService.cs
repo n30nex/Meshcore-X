@@ -85,8 +85,8 @@ public sealed class TileService
         internal int Count => _index.Count;
         // Cover every visible 512px tile plus a strip for panning. A second full
         // viewport is expensive on desktop, especially with several maps open.
-        private int Spare => mobile ? 8 : 4;
-        private long Budget => (_visible == 0 ? (mobile ? 4L : 2L) : _visible + (long)Spare) * MiB;
+        private int Spare => mobile ? 8 : _visible <= 12 ? 2 : 4;
+        private long Budget => (_visible == 0 ? (mobile ? 4L : 1L) : _visible + (long)Spare) * MiB;
 
         internal bool Resize(int previous, int current)
         {

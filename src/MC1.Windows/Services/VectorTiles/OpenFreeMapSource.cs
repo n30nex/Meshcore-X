@@ -204,7 +204,7 @@ public sealed class OpenFreeMapSource
             // A chat mini map needs just a handful of parents. Keep sharing
             // pending reads but release finished geometry when no map is visible.
             bool idle = _visible == 0;
-            long remaining = (mobile ? (idle ? 2 : 8) : idle ? 0 : _visible <= 12 ? 3 : 8) * MiB;
+            long remaining = (mobile ? (idle ? 2 : 8) : idle ? 0 : _visible <= 12 ? 1 : 8) * MiB;
             int kept = 0;
             for (var node = _recent.First; node != null;)
             {

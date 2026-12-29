@@ -42,6 +42,23 @@ internal static class CartoFeed
         internal long Now => ServerTime + (Environment.TickCount64 - _started);
         internal bool Ready, Connected, Retrying;
 
+        // Keep the snapshot's shared endpoint strings as live traffic updates a
+        // route. Otherwise a long session gradually replaces them with duplicates.
+        internal void Record(string id, Link link)
+        {
+            if (Links.TryGetValue(id, out var old))
+            {
+                if (link.Heard <= old.Heard) return;
+                link = link with
+                {
+                    From = link.From == old.From ? old.From : link.From,
+                    To = link.To == old.To ? old.To : link.To,
+                    Kind = link.Kind == old.Kind ? old.Kind : link.Kind
+                };
+            }
+            Links[id] = link;
+        }
+
         internal void TrimHistory()
         {
             if (Environment.TickCount64 < _nextTrim) return;
@@ -166,6 +183,8 @@ internal static class CartoFeed
             Connected = state.Status.ValueKind == JsonValueKind.Object && Text(state.Status, "feed") == "connected"
         };
         world.Nodes.EnsureCapacity(nodes.Count);
+        // Avoid repeatedly growing and copying the large route dictionary.
+        world.Links.EnsureCapacity(routes.Count);
         // Share repeated IDs and kinds within this snapshot only. Never intern
         // values from the network in the process-wide string pool.
         var names = new HashSet<string>(nodes.Count, StringComparer.Ordinal);
@@ -236,20 +255,27 @@ internal static class CartoFeed
             if (!Has(data, "segments", JsonValueKind.Array)) throw new InvalidDataException();
             var at = Stamp(data, "at");
             var kind = Label(data, "payloadType");
-            var parts = data.GetProperty("segments").EnumerateArray().Select((s, step) =>
-                new Segment(Text(s, "routeId"), new(Text(s, "fromId"), Text(s, "toId"), at, kind, Step: step))).ToArray();
+            var segments = data.GetProperty("segments");
+            var parts = new Segment[segments.GetArrayLength()];
+            int step = 0;
+            foreach (var s in segments.EnumerateArray())
+            {
+                parts[step] = new(Text(s, "routeId"), new(Text(s, "fromId"), Text(s, "toId"), at, kind, Step: step));
+                step++;
+            }
             Publish(cancel, () =>
             {
-                List<Hop>? hops = null;
+                Hop[]? hops = null;
+                int count = 0;
                 foreach (var (id, link) in parts)
                 {
-                    if (!Current.Links.TryGetValue(id, out var previous) || link.Heard > previous.Heard)
-                        Current.Links[id] = link;
+                    Current.Record(id, link);
                     if (!replay && Current.Nodes.TryGetValue(link.From, out var a) && Current.Nodes.TryGetValue(link.To, out var b))
-                        (hops ??= []).Add(new(a, b, link));
+                        (hops ??= new Hop[parts.Length])[count++] = new(a, b, link);
                 }
                 // A replay can refresh history but must never start an animation.
-                return replay ? [] : hops?.ToArray();
+                if (hops == null) return replay ? [] : null;
+                return count == hops.Length ? hops : hops[..count];
             });
         }
     }

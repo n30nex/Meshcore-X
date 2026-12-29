@@ -46,13 +46,11 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
     {
         if (IsConnected) return;
         int drops = 0;
-        // This choice belongs to one connect operation, never another saved radio.
-        bool directFirst = false;
         string stage = "Device lookup";
         try
         {
             await BluetoothConnectRetry.RunAsync(
-                (attempt, token) => OpenAsync(attempt, directFirst, () => directFirst = true,
+                (attempt, token) => OpenAsync(attempt,
                     () => Interlocked.Increment(ref drops), value => stage = value, token), CleanupAsync,
                 (attempt, error) => log.Warn("BLE", $"{stage} failed ({BluetoothFailure.Diagnostic(error.InnerException ?? error)}). Retrying {attempt}/3."), ct)
                 .ConfigureAwait(false);
@@ -71,7 +69,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         await WinBleEndpoint.OpenAsync(address, ct).ConfigureAwait(false)
             ?? throw new BluetoothUnavailableException(L.T("The radio wasn't found. Make sure it's switched on and in range."));
 
-    private async Task OpenAsync(int attempt, bool directFirst, Action startedDirect,
+    private async Task OpenAsync(int attempt,
         Action noteDrop, Action<string> stage, CancellationToken ct)
     {
         stage("Device lookup");
@@ -81,8 +79,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         var initialDevice = _device;
         var (planned, sessionFirst) = await BluetoothConnectRetry.PlanAsync(attempt, paired,
             () => initialDevice.ConnectionStatus == BluetoothConnectionStatus.Disconnected,
-            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct, directFirst).ConfigureAwait(false);
-        if (attempt == 1 && !sessionFirst) startedDirect();
+            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct).ConfigureAwait(false);
         log.Info("BLE", $"Opening radio, link={id}, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, planned={planned}, session first={sessionFirst}");
         if (!paired)
         {
@@ -177,11 +174,12 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         try
         {
             _service = await FindServiceAsync(discovery, confirmLateLink, ct).ConfigureAwait(false);
+            var characteristics = BluetoothConnectRetry.Characteristics(discovery);
             phase = "write characteristic";
             stage("Characteristic discovery");
-            _write = await FindCharacteristicAsync(_service, WriteUuid, discovery, ct).ConfigureAwait(false);
+            _write = await FindCharacteristicAsync(_service, WriteUuid, characteristics, ct).ConfigureAwait(false);
             phase = "notify characteristic";
-            _notify = await FindCharacteristicAsync(_service, NotifyUuid, discovery, ct).ConfigureAwait(false);
+            _notify = await FindCharacteristicAsync(_service, NotifyUuid, characteristics, ct).ConfigureAwait(false);
             phase = "complete";
         }
         finally
@@ -347,7 +345,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
 
     private static BluetoothCacheMode[] DiscoveryModes(BluetoothDiscovery discovery) => discovery switch
     {
-        BluetoothDiscovery.CachedFirst => [BluetoothCacheMode.Cached, BluetoothCacheMode.Uncached],
+        BluetoothDiscovery.CachedFirst or BluetoothDiscovery.SavedService => [BluetoothCacheMode.Cached, BluetoothCacheMode.Uncached],
         BluetoothDiscovery.UncachedFirst => [BluetoothCacheMode.Uncached, BluetoothCacheMode.Cached],
         BluetoothDiscovery.UncachedOnly => [BluetoothCacheMode.Uncached],
         _ => throw new ArgumentOutOfRangeException(nameof(discovery))
@@ -380,7 +378,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
             if (r.Services.Count > 0) return r.Services[0];
         }
         // A live query with no results gets a counted retry on a fresh handle.
-        if (discovery == BluetoothDiscovery.UncachedOnly)
+        if (discovery is BluetoothDiscovery.UncachedOnly or BluetoothDiscovery.SavedService)
             throw new BluetoothUnavailableException(L.T("Windows couldn’t find the MeshCore service."));
         throw new TransportException(L.T("This Bluetooth device doesn't offer the MeshCore service. Is it running companion BLE firmware?"));
     }

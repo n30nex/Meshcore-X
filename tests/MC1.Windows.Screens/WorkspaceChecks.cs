@@ -398,6 +398,10 @@ internal static class WorkspaceChecks
         var startClock = core.ConnectAsync(target);
         Until(() => startClock.IsCompletedSuccessfully && main.Radio.CanReviewClock && main.Radio.ClockNotice != null,
             "A new profile offers clock review without needing saved chats");
+        main.Navigate(Page.Home);
+        Until(() => window.GetVisualDescendants().OfType<Button>().Any(b =>
+            b.Command == main.SyncPanelClockCommand && b.IsEffectivelyVisible && b.IsEnabled),
+            "Home offers a direct clock review without automatically restarting the radio");
         main.Navigate(Page.Radio);
         Check(main.Radio.Message == null, "No stale clock status from a previous connection");
         main.Toasts.Clear();

@@ -16,14 +16,14 @@ internal sealed class CartoTrailQueue
     {
         // Full map and replay keep the original cadence. The much smaller
         // desktop map needs fewer paints, particularly during the fading tail.
-        int travel = wallpaper ? 84 : fullMap ? 40 : mobile ? 54 : 84;
+        int travel = wallpaper ? 84 : fullMap ? 40 : mobile ? 54 : 112;
         int delay = 900;
         foreach (var item in Active)
         {
             var elapsed = now - item.Start;
             if (elapsed is >= 0 and < FlightMs) return travel;
             if (elapsed < 0) delay = Math.Min(delay, (int)Math.Clamp(-elapsed, travel, 900));
-            else delay = Math.Min(delay, wallpaper ? 165 : fullMap ? 68 : mobile ? 116 : 200);
+            else delay = Math.Min(delay, wallpaper ? 165 : fullMap ? 68 : mobile ? 116 : 240);
         }
         return delay;
     }
@@ -65,6 +65,19 @@ internal sealed class CartoTrailQueue
         var trail = new Trail(hop, start, ++_ticket, parent);
         Active.Add(trail);
         previous = trail;
+    }
+
+    // Preserve in-flight heads and queued branches before spending a compact
+    // map's budget on fading tails. Long routes can have future starts.
+    internal void TrimMini(long now)
+    {
+        const int limit = 28;
+        for (int i = 0; Active.Count > limit && i < Active.Count;)
+        {
+            if (now - Active[i].Start >= FlightMs) Active.RemoveAt(i);
+            else i++;
+        }
+        Trim(limit);
     }
 
     internal void Trim(int capacity)

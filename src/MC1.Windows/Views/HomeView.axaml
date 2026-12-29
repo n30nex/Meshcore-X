@@ -102,6 +102,9 @@
             <TextBlock Classes="caption" Text="{Binding Main.StatusText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Main.StatusText}" />
             <TextBlock Classes="caption" Text="{Binding Main.Radio.ClockNotice}" TextWrapping="Wrap"
                        Foreground="{DynamicResource App.StatusAlert}" IsVisible="{Binding Main.Radio.ClockNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <Button Classes="link" Content="{l:T 'Review clock fix'}" HorizontalAlignment="Left"
+                    IsVisible="{Binding Main.Radio.CanReviewClock}" IsEnabled="{Binding !Main.Radio.ClockWork}"
+                    Command="{Binding Main.SyncPanelClockCommand}" />
           </StackPanel>
           <StackPanel x:Name="Battery" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding Main.HasBattery}" ToolTip.Tip="{Binding Main.BatteryHint}">
             <PathIcon Classes="small" Data="{Binding Main.BatteryIcon, Converter={x:Static conv:IconConverter.Instance}}"/>

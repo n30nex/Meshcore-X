@@ -11,7 +11,7 @@ internal static class MapPerformanceChecks
         CheckVectorDecoding();
         CheckParsedTiles(false);
         CheckParsedTiles(true);
-        CheckDecodedTiles(false, 28, 2);
+        CheckDecodedTiles(false, 28, 1);
         CheckDecodedTiles(true, 16, 4);
         var queue = new TileService.TileCompletions();
         var tile = new Tile("Dark", "en", 10, 101, 190);
@@ -112,6 +112,10 @@ internal static class MapPerformanceChecks
         {
             cache.SetViewport(6);
             Check(Fetch("first") != first, "Desktop chat drops unneeded fullscreen parents");
+            size = mib;
+            var one = Fetch("one");
+            var two = Fetch("two");
+            Check(two == Fetch("two") && one != Fetch("one"), "A small map releases excess vector geometry");
         }
         cache.SetViewport(0);
         Check(Fetch("busy") == pending.Task, "In-flight reads remain shared when maps close");
@@ -164,9 +168,9 @@ internal static class MapPerformanceChecks
         for (int i = 404; i < 524; i++)
             Check(cache.Find(Key(i), touch: false) != null, "Large visible maps fit without tile churn");
         Check(!cache.Resize(112, 0) && cache.Bytes == active * mib, "Shrinking keeps the other map warm");
-        Check(!cache.Resize(viewport, 8) && cache.Bytes == (mobile ? 16 : 12) * mib,
+        Check(!cache.Resize(viewport, 8) && cache.Bytes == (mobile ? 16 : 10) * mib,
             "Returning to a compact panel releases fullscreen tiles");
-        for (int i = mobile ? 508 : 512; i < 524; i++)
+        for (int i = mobile ? 508 : 514; i < 524; i++)
             Check(cache.Find(Key(i), touch: false) != null, "The visible compact map and its pan margin remain decoded");
         Check(cache.Resize(8, 0) && cache.Bytes == idle * mib, "Last map releases idle tiles");
         Store(523);

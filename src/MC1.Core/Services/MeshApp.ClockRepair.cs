@@ -53,7 +53,7 @@ public sealed partial class MeshApp
         caps is { Model: "Seeed Tracker T1000-E", FirmwareVersion: 14,
             Version: "v1.19.0-a292187" or BuzzerFirmware };
 
-    private const int SmallLeadSeconds = 60;
+    private const int SmallLeadSeconds = RadioClock.SmallLeadSeconds;
     private bool RestartOnly => Capabilities?.Version == BuzzerFirmware || ClockReading?.OffsetSeconds <= SmallLeadSeconds;
 
     // Firmware boots one second after the newest contact. A radio running a few
@@ -106,13 +106,13 @@ public sealed partial class MeshApp
     // restart flow after either clock has already been corrected.
     private async Task<(long PcSeconds, long Offset)> VerifyLeadAsync(MeshCoreSession session, string id, CancellationToken ct)
     {
-        var radioTime = await session.GetTimeAsync(ct).ConfigureAwait(false);
+        var (initial, offset, at) = await RadioClock.MeasureAsync(session.GetTimeAsync, () => DateTimeOffset.UtcNow, ct)
+            .ConfigureAwait(false);
         CheckRepairTarget(session, id, ct);
-        var seconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var seconds = at.ToUnixTimeSeconds();
         if (seconds <= Utilities.AdvertTimestamp.MinimumTimestamp || seconds > uint.MaxValue)
             throw new InvalidOperationException(L.T("Check your local time before repairing the clock."));
-        var offset = radioTime.ToUnixTimeSeconds() - seconds;
-        var reading = new RadioClockResult(offset, offset, false);
+        var reading = new RadioClockResult(initial, offset, false);
         ClockReading = reading;
         Notify(DataKind.Radio);
         if (offset <= RadioClock.ToleranceSeconds)
@@ -295,9 +295,9 @@ public sealed partial class MeshApp
             RadioClockResult? verified = null;
             try
             {
-                var time = await session.GetTimeAsync(ct).ConfigureAwait(false);
-                var offset = time.ToUnixTimeSeconds() - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                verified = ClockReading is { } reading ? reading with { OffsetSeconds = offset } : new(offset, offset, false);
+                var (initial, offset, _) = await RadioClock.MeasureAsync(session.GetTimeAsync, () => DateTimeOffset.UtcNow, ct)
+                    .ConfigureAwait(false);
+                verified = ClockReading is { } reading ? reading with { OffsetSeconds = offset } : new(initial, offset, false);
                 Log.Info("Connection", $"Clock repair readback after contact sync: {offset} s");
             }
             catch (MeshCoreException ex) when (ex.Kind != MeshCoreErrorKind.ConnectionLost)

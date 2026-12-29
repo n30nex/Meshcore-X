@@ -35,6 +35,21 @@ public class ContactCursorTests
     }
 
     [Theory]
+    [InlineData(6, 7)]
+    [InlineData(60, 61)]
+    [InlineData(61, 1)]
+    [InlineData(300380, 1)]
+    public void SmallClockLeadOverlapsDeltaWithoutChangingWatermark(int offset, int overlap)
+    {
+        var cursor = ContactCursor.Begin(Epoch - 10, 6, Epoch, Now, 350, false, true, false, measuredOffset: offset);
+        Assert.Equal(Now.AddSeconds(-10 - overlap), cursor.Since);
+        Assert.Equal(Now.AddSeconds(-10), cursor.Prior);
+        Assert.False(cursor.AllowPrune);
+        Assert.Equal(DateTimeOffset.UnixEpoch, ContactCursor.Begin(1, 6, Epoch, Now, 350, false, true, false,
+            measuredOffset: offset).Since);
+    }
+
+    [Theory]
     [InlineData(long.MinValue)]
     [InlineData(-1L)]
     [InlineData(0L)]
@@ -85,7 +100,11 @@ public class ContactCursorTests
         app.ScheduleDeltaContactSync(TimeSpan.FromSeconds(20));
         app.ScheduleDeltaContactSync(TimeSpan.Zero);
         Assert.True(await AppFixture.Eventually(() => app.Db.GetContact(bob.Id)?.IsFavorite == !bob.IsFavorite));
-        Assert.Equal(cursor - 1, (long)f.Radio.LastContactSince);
+        // Still a delta at capacity, with the normal inclusive second plus the
+        // observed clock lead. The simulator clock may tick during the exchange.
+        var lead = app.ClockReading!.OffsetSeconds;
+        Assert.InRange(lead, 15L, 18L);
+        Assert.Equal(cursor - 1 - lead, (long)f.Radio.LastContactSince);
         Assert.Equal(350, app.Contacts.GetAll().Count);
         await app.SyncContactsAsync(force: true);
         Assert.Equal(0u, f.Radio.LastContactSince);

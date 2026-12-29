@@ -81,7 +81,7 @@ public partial class ConversationView : UserControl
         {
             if (_placingMessage) return;
             var distance = Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y;
-            if (_readingAnchor is { } saved && (e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0) &&
+            if (_readingAnchor is { } saved && (e.ExtentDelta.Y != 0 || e.ViewportDelta != default) &&
                 !AtReadingPosition(saved.Message, saved.Top))
             {
                 // A delayed receipt, preview or resize can revise estimates long
@@ -405,7 +405,11 @@ public partial class ConversationView : UserControl
         if ((wasOverlay && selected == null) || (overlay && !wasDocked && visible)) return;
         if (!newSelection && !changingDock && (!visible || _stickToBottom)) return;
         _stickToBottom = false;
-        PlaceMessage(anchor, visible ? Math.Max(0, y) : 30);
+        // A dock changes the width of every virtual row. Keep the selected
+        // message as the reading anchor through late badge and wrap passes,
+        // just as on a channel restore. Scroll input cancels it immediately.
+        PlaceMessage(anchor, visible ? Math.Max(0, y) : 30,
+            restoring: visible && (dockRight || wasDocked));
     }
 
     private Control? MessageContainer(MessageItemViewModel message, bool realize = false)

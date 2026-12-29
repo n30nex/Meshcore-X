@@ -56,23 +56,24 @@ internal static class BluetoothChecks
 
         seen = true;
         var cold = await Plan(1).ConfigureAwait(false);
-        check(cold == (BluetoothDiscovery.UncachedOnly, false) && scans == 2,
-            "An advertising saved UART starts fresh service discovery directly after restart");
-        check(BluetoothConnectRetry.ForLink(cold.Discovery, false) == BluetoothDiscovery.UncachedOnly &&
-            BluetoothConnectRetry.ForLink(cold.Discovery, true) == BluetoothDiscovery.UncachedOnly,
-            "A cold advertised radio never starts discovery on the saved UART, even if maintenance is unavailable");
+        check(cold == (BluetoothDiscovery.SavedService, false) && scans == 2,
+            "An exact advertisement permits use of the paired UART locator without starting maintenance");
+        check(BluetoothConnectRetry.ForLink(cold.Discovery, false) == BluetoothDiscovery.SavedService &&
+            BluetoothConnectRetry.Characteristics(cold.Discovery) == BluetoothDiscovery.UncachedOnly &&
+            BluetoothConnectRetry.Characteristics(pairedPlans[0].Discovery) == BluetoothDiscovery.CachedFirst,
+            "A saved UART locator still requires both live characteristics");
         offline = false;
         check(await Plan(1).ConfigureAwait(false) == pairedPlans[0] && scans == 2,
             "An existing connection skips scanning and still requires a steady session");
         offline = true;
         var reconnect = await Plan(1).ConfigureAwait(false);
-        check(reconnect == (BluetoothDiscovery.UncachedOnly, false) && scans == 3,
+        check(reconnect == (BluetoothDiscovery.SavedService, false) && scans == 3,
             "Reconnect to an advertising radio without waiting on an idle maintenance session");
-        var second = await BluetoothConnectRetry.PlanAsync(2, true, () => offline, Scan, default, directFirst: true);
-        var third = await BluetoothConnectRetry.PlanAsync(3, true, () => offline, Scan, default, directFirst: true);
-        check(second == (BluetoothDiscovery.UncachedOnly, true) &&
-            third == (BluetoothDiscovery.UncachedOnly, false) && scans == 3,
-            "A failed direct lookup alternates to fresh maintained recovery without scanning or cached UART handles");
+        var second = await BluetoothConnectRetry.PlanAsync(2, true, () => offline, Scan, default);
+        var third = await BluetoothConnectRetry.PlanAsync(3, true, () => offline, Scan, default);
+        check(second == (BluetoothDiscovery.UncachedOnly, false) &&
+            third == (BluetoothDiscovery.UncachedOnly, true) && scans == 3,
+            "A stale UART falls back to a new direct live lookup before a maintained recovery");
         var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var plan = BluetoothConnectRetry.PlanAsync(1, true, () => offline, _ => pending.Task, default);
         offline = false;

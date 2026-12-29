@@ -367,7 +367,8 @@ public sealed partial class CartoSurface : Control
             _trails.Append(hop, start, Follow, ref previous);
             if (++count == 12) break;
         }
-        _trails.Trim(Wallpaper ? 18 : 48);
+        if (CompactMotion) _trails.TrimMini(start);
+        else _trails.Trim(Wallpaper ? 18 : 48);
         if (count > 0 || _dirty) Schedule();
     }
 
@@ -523,6 +524,7 @@ public sealed partial class CartoSurface : Control
         public readonly IBrush Body, Glow;
         public readonly IPen Halo, Pulse;
         public readonly IPen[] Ribbon = new IPen[8];
+        public readonly IPen[] Rings = new IPen[5];
 
         public readonly IPen[] Dark, Light;
 
@@ -535,6 +537,8 @@ public sealed partial class CartoSurface : Control
             Glow = Tint(rgb, 60);
             Halo = new Pen(Glow, 7);
             Pulse = new Pen(Body, 1.6);
+            for (int i = 0; i < Rings.Length; i++)
+                Rings[i] = new Pen(Tint(rgb, (byte)(220 - 44 * i)), 1.3);
             for (int i = 0; i < Ribbon.Length; i++)
                 Ribbon[i] = new Pen(Tint(rgb, (byte)(38 + i * 31)), 1.5 + i * .25);
             Dark = [new Pen(Tint(rgb, 112), 1.2), new Pen(Tint(rgb, 68), 1.1), new Pen(Tint(rgb, 41), 1), Pulse];
@@ -586,6 +590,8 @@ public sealed partial class CartoSurface : Control
         return new(a.X + delta.X * fraction + delta.Y * bend, a.Y + delta.Y * fraction - delta.X * bend);
     }
 
+    private bool CompactMotion => !_monitor && !Wallpaper && !OperatingSystem.IsAndroid();
+
     private void DrawMotion(DrawingContext context)
     {
         using var clip = context.PushClip(new Rect(0, 0, Bounds.Width, Math.Max(0, Bounds.Height - (Bounds.Width < 340 ? 29 : 16))));
@@ -600,7 +606,41 @@ public sealed partial class CartoSurface : Control
                 1 + .91 * (elapsed - flight) / (life - flight);
             // Reproject active hops so trails stay attached to their stations during a drag.
             var hop = trail.Hop;
-            DrawTrail(context, Project(hop.From), Project(hop.To), t, hop.Link.Kind, trail.Parent > 0);
+            var a = Project(hop.From);
+            var b = hop.From == hop.To ? a : Project(hop.To);
+            if (CompactMotion) DrawCompact(context, a, b, t, ForKind(hop.Link.Kind), trail.Parent > 0);
+            else DrawTrail(context, a, b, t, hop.Link.Kind, trail.Parent > 0);
+        }
+    }
+
+    // A small map needs only three strokes to show the direction of travel.
+    // Reuse tinted pens instead of a group-opacity layer for every hop and
+    // expanding ring. Leave full-size trails and single-packet playback alone.
+    private static void DrawCompact(DrawingContext context, Point a, Point b, double t, Ink ink, bool continuation)
+    {
+        double head = Math.Min(1, t), tail = Math.Max(0, t - .84);
+        var tip = Arc(a, b, head);
+        if (a != b && tail < head)
+        {
+            var start = Arc(a, b, tail);
+            for (int i = 1; i <= 3; i++)
+            {
+                var end = i == 3 ? tip : Arc(a, b, tail + (head - tail) * i / 3);
+                context.DrawLine(ink.Ribbon[i * 3 - 2], start, end);
+                start = end;
+            }
+        }
+        double fade = Math.Clamp((1.91 - t) * 2.3, 0, 1);
+        double size = 3.6 * fade;
+        context.DrawEllipse(ink.Glow, null, tip, size * 2, size * 2);
+        context.DrawEllipse(ink.Body, null, tip, size, size);
+        if (fade > .5) context.DrawEllipse(Head, null, tip, 1.6, 1.6);
+        bool departing = a != b && t < 1;
+        double wave = a == b ? t / 1.5 : departing ? t / .7 : (t - 1) / .55;
+        if ((!continuation || !departing) && wave is >= 0 and < 1)
+        {
+            double r = 4 + 14 * wave;
+            context.DrawEllipse(null, ink.Rings[(int)(wave * ink.Rings.Length)], departing ? a : b, r, r);
         }
     }
 

@@ -262,7 +262,8 @@ internal static class CartoChecks
         }
 
         Route("ABCD", 100);
-        check(queue.FrameDelay(100, false, false, false) > queue.FrameDelay(100, false, true, false) &&
+        check(queue.FrameDelay(100, false, false, false) is >= 100 and <= 120 &&
+              queue.FrameDelay(100, false, true, false) == 40 &&
               queue.FrameDelay(100, false, false, true) == 54,
             "Desktop mini trails ease repaint load without slowing the full map or phone");
         Route("ABCE", 170);
@@ -289,6 +290,12 @@ internal static class CartoChecks
         check(active.Count == 3, "Bound concurrent trails");
         queue.Expire(5000, 1000);
         check(active.Count == 0, "Idle trail queue empties");
+        Route("ABCD", 5000);
+        for (int i = 0; i < 28; i++) Route("AB", 5000, local: true);
+        queue.TrimMini(5800);
+        check(active.Count == 28 && active[0].Start == 5700 && active[1].Start == 6400,
+            "A crowded mini preserves moving and scheduled branches before fading tails");
+        active.Clear();
         Route("AB", 6000);
         check(queue.FrameDelay(6800, false, false, false) > queue.FrameDelay(6000, false, false, false),
             "A visible trail wakes a sleeping mini and slows down for the tail");
@@ -312,6 +319,13 @@ internal static class CartoChecks
             world.Links["r1"].Kind != "Text" || world.Links["r2"].Kind != "Other" ||
             !ReferenceEquals(world.Links["r1"].From, world.Links["r2"].To))
             throw new InvalidOperationException("Snapshot must preserve station roles, event cursor and recent routes");
+        var original = world.Links["r1"];
+        world.Record("r1", new(new string('a', 1), new string('b', 1), original.Heard + 1, "ACK", Step: 3));
+        world.Record("r1", original);
+        var updated = world.Links["r1"];
+        if (!ReferenceEquals(updated.From, original.From) || !ReferenceEquals(updated.To, original.To)
+            || updated.Step != 3 || updated.Kind != "ACK" || updated.Heard != original.Heard + 1)
+            throw new InvalidOperationException("Live updates must keep shared endpoints and the newest route details");
         using var malformed = Input(data.Replace("schemaVersion", "missing"));
         try
         {
