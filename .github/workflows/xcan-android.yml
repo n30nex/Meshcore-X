@@ -42,7 +42,7 @@ jobs:
           dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # Publish only the unsigned package. Never distribute an SDK debug signature.
-          $unsigned = "src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview111p3.apk"
+          $unsigned = "src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview111p4.apk"
           New-Item -Type Directory -Path dist/phone -Force | Out-Null
           $apk = "dist/phone/MeshCore-XCAN-unsigned.apk"
           & "$tools/zipalign.exe" -P 16 4 $unsigned $apk
@@ -50,8 +50,8 @@ jobs:
           & "$tools/zipalign.exe" -c -P 16 4 $apk
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $meta = (& "$tools/aapt.exe" dump badging $apk) -join "`n"
-          if ($LASTEXITCODE -or !$meta.Contains("name='org.canadaverse.meshcore.xcan.preview111p3'") -or
-              !$meta.Contains("versionCode='1110003'") -or !$meta.Contains("versionName='1.11.0-preview.3'") -or
+          if ($LASTEXITCODE -or !$meta.Contains("name='org.canadaverse.meshcore.xcan.preview111p4'") -or
+              !$meta.Contains("versionCode='1110004'") -or !$meta.Contains("versionName='1.11.0-preview.4'") -or
               !$meta.Contains("sdkVersion:'26'") -or !$meta.Contains("targetSdkVersion:'36'") -or
               !$meta.Contains("'arm64-v8a'") -or !$meta.Contains("'x86_64'") -or
               $meta.Contains("application-debuggable")) { throw "Unexpected APK metadata" }

@@ -190,13 +190,12 @@ internal enum BluetoothDiscovery { CachedFirst, UncachedFirst, UncachedOnly }
 /// <summary>Retry discovery and subscription only, before the session sends any commands.</summary>
 internal static class BluetoothConnectRetry
 {
-    // A fresh advertisement confirms the radio is nearby, not that the saved
-    // UART is connected. On cold start let the maintained session settle first,
-    // then discover the service and both characteristics live. A known working
-    // in-process reconnect can go straight to live discovery after the scan.
+    // The previous UART session ends at disconnect. Even if this process just
+    // used the radio, its advertisement can arrive before Windows has a new
+    // link. Start maintenance before the first live lookup on every connect.
     internal static async Task<(BluetoothDiscovery Discovery, bool SessionFirst)> PlanAsync(
         int attempt, bool paired, Func<bool> disconnected, Func<CancellationToken, Task<bool>> advertising,
-        CancellationToken ct, bool connectedPreviously = false)
+        CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (attempt == 1 && paired && disconnected())
@@ -204,7 +203,7 @@ internal static class BluetoothConnectRetry
             var seen = await advertising(ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (seen && disconnected())
-                return (BluetoothDiscovery.UncachedOnly, !connectedPreviously);
+                return (BluetoothDiscovery.UncachedOnly, true);
         }
         return (paired, attempt) switch
         {

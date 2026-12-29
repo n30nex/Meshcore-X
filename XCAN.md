@@ -1,6 +1,6 @@
 # MeshCore-XCAN 1.10
 
-> **[1.11 Preview 3](XCAN-1.11-PREVIEW.md)** updates Windows Bluetooth startup, queued Public messages and chat switching after replay. It runs in a separate test profile. The stable download links below still point to 1.10.
+> **[1.11 Preview 4](XCAN-1.11-PREVIEW.md)** gives Windows time to reconnect to a saved radio before looking up its services, including when you reconnect without closing XCAN. It runs in a separate test profile. The stable download links below still point to 1.10.
 
 **Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10)
 
@@ -190,7 +190,7 @@ XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf
 
 ## Windows Bluetooth, history and time
 
-When you select a paired radio, XCAN listens for it for up to 1.5 seconds. If it hears the radio, XCAN waits for Windows to finish scanning. On the first connection after launch, XCAN uses the saved MeshCore service to find the radio’s data channels and checks both directly with the radio. Reconnecting in the same app uses live discovery. If the radio is quiet or scanning is unavailable, XCAN checks the Windows connection first. XCAN can retry twice. Cancelling stops further attempts. Replacing a saved pairing always requires your confirmation.
+When a paired radio is disconnected, XCAN listens for it for up to 1.5 seconds. If it hears the radio, XCAN asks Windows to establish a fresh connection before checking the services directly on the radio. This applies both at startup and after you disconnect and reconnect. If Windows reports no activity for about two seconds, XCAN starts the live check to wake the connection. If the radio is quiet or scanning is unavailable, XCAN checks the Windows connection before using saved services. XCAN can retry twice. Cancelling stops further attempts. Replacing a saved pairing always requires your confirmation.
 
 To read messages from a previous radio identity, open **Radio → Radios used on this PC → View history**. Check the firmware and last connection time if two entries have the same name. This read-only window shows up to 5,000 recent messages. It leaves the current radio connected and preserves unread counts. **Forget** deletes that identity's local history.
 

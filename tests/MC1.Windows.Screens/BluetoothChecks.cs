@@ -61,17 +61,16 @@ internal static class BluetoothChecks
         check(BluetoothConnectRetry.ForLink(cold.Discovery, false) == BluetoothDiscovery.UncachedOnly &&
             BluetoothConnectRetry.ForLink(cold.Discovery, true) == BluetoothDiscovery.UncachedOnly,
             "A cold advertised radio never starts discovery on the saved UART, even if maintenance is unavailable");
-        var warm = await BluetoothConnectRetry.PlanAsync(1, true, () => offline, Scan, default,
-            connectedPreviously: true).ConfigureAwait(false);
-        check(warm == (BluetoothDiscovery.UncachedOnly, false) && scans == 3,
-            "Reconnecting a working radio in the same app keeps the direct live lookup");
-        check(await Plan(2).ConfigureAwait(false) == pairedPlans[1] &&
-            await Plan(3).ConfigureAwait(false) == pairedPlans[2] && scans == 3,
-            "A failed cold lookup cannot hide another scan or repeat the saved service query");
         offline = false;
-        check(await Plan(1).ConfigureAwait(false) == pairedPlans[0] && scans == 3,
+        check(await Plan(1).ConfigureAwait(false) == pairedPlans[0] && scans == 2,
             "An existing connection skips scanning and still requires a steady session");
         offline = true;
+        var reconnect = await Plan(1).ConfigureAwait(false);
+        check(reconnect == (BluetoothDiscovery.UncachedOnly, true) && scans == 3,
+            "After disconnect, an advertised radio starts a new maintained session before live discovery");
+        check(await Plan(2).ConfigureAwait(false) == pairedPlans[1] &&
+            await Plan(3).ConfigureAwait(false) == pairedPlans[2] && scans == 3,
+            "Recovery after reconnect skips a second scan and avoids the saved service");
         var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var plan = BluetoothConnectRetry.PlanAsync(1, true, () => offline, _ => pending.Task, default);
         offline = false;
@@ -149,7 +148,7 @@ internal static class BluetoothChecks
         // GATT session, before requesting either UART characteristic.
         check(Probe(BluetoothLinkWait.First, t => (t is >= 4 and < 11 or >= 14, t is >= 5 and < 11 or >= 17),
             t => t >= 11 ? 1 : 0) == (true, 1, false, 26),
-            "A cold paired radio settling after a drop gets a fresh stable window on its first session");
+            "A paired radio settling after a drop gets a fresh stable window on its first session");
         check(Probe(BluetoothLinkWait.First, t => (t >= 20, t >= 20)) == (true, 0, false, 29),
             "A link arriving on the idle boundary still gets ten steady samples");
         check(Probe(BluetoothLinkWait.First, t => (t == 2, false)) == (false, 0, false, 60) &&

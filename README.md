@@ -1,6 +1,6 @@
 # MeshCore-XCAN
 
-> **[1.11 Preview 3](XCAN-1.11-PREVIEW.md)** updates Windows Bluetooth startup, queued Public messages and chat switching after replay. It runs in a separate test profile. The stable download links below still point to 1.10.
+> **[1.11 Preview 4](XCAN-1.11-PREVIEW.md)** gives Windows time to reconnect to a saved radio before looking up its services, including when you reconnect without closing XCAN. It runs in a separate test profile. The stable download links below still point to 1.10.
 
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 

@@ -18,8 +18,6 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
     public static readonly Guid NotifyUuid = Guid.Parse("6E400003-B5A3-F393-E0A9-E50E24DCCA9E");
 
     private static int _nextAttempt;
-    // Process-local only. Never retain a device, session or attribute across connections.
-    private static long _lastConnectedAddress = -1;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private volatile BluetoothNotificationLink _link = new();
     private BluetoothLEDevice? _device;
@@ -79,8 +77,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         var initialDevice = _device;
         var (planned, sessionFirst) = await BluetoothConnectRetry.PlanAsync(attempt, paired,
             () => initialDevice.ConnectionStatus == BluetoothConnectionStatus.Disconnected,
-            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct,
-            connectedPreviously: Volatile.Read(ref _lastConnectedAddress) == (long)address).ConfigureAwait(false);
+            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct).ConfigureAwait(false);
         log.Info("BLE", $"Opening radio, link={id}, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, planned={planned}, session first={sessionFirst}");
         if (!paired)
         {
@@ -249,7 +246,6 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         if (!link.TryActivate(deviceConnected: device.ConnectionStatus == BluetoothConnectionStatus.Connected,
                 sessionClosed: monitored?.SessionStatus == GattSessionStatus.Closed))
             throw new BluetoothUnavailableException(L.T("Bluetooth connection lost"));
-        Volatile.Write(ref _lastConnectedAddress, (long)address);
         log.Info("BLE", $"Connected (write {(_writeWithoutResponse ? "without" : "with")} response, max PDU {_session?.MaxPduSize})");
     }
 
@@ -363,7 +359,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
             if (r.Status == GattCommunicationStatus.Unreachable && confirmLateLink is not null &&
                 discovery == BluetoothDiscovery.UncachedOnly)
             {
-                log.Info("BLE", "Live service lookup unreachable on idle startup. Checking the maintained link.");
+                log.Info("BLE", "Live service lookup unreachable after idle session wait. Checking the maintained link.");
                 if (await confirmLateLink().ConfigureAwait(false))
                 {
                     ct.ThrowIfCancellationRequested();
