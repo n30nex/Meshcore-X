@@ -57,9 +57,12 @@ jobs:
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/management" Dark repeater
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/management" Light repeater
+      - name: Check Windows and Mac download names and checksums
+        run: python -B packaging/test_zip_download.py
       - name: Build self-contained executable
         run: ./publish.ps1 -Runtimes win-x64
       - name: Package and verify
+        id: archives
         run: ./packaging/xcan.ps1
 
       - name: Check packaged app startup on the clean Windows runner
@@ -99,7 +102,7 @@ jobs:
             throw 'The checked package or its checksum is missing'
           }
           "zip=$zip" >> $env:GITHUB_OUTPUT
-      - name: Upload the verified ZIP and its checksum
+      - name: Upload manual and updater ZIPs and their checksums
         if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -107,5 +110,7 @@ jobs:
           path: |
             ${{ steps.smoke.outputs.zip }}
             ${{ steps.smoke.outputs.zip }}.sha256
+            ${{ steps.archives.outputs.download }}
+            ${{ steps.archives.outputs.download }}.sha256
           if-no-files-found: error
           compression-level: 0

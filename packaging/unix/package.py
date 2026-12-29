@@ -172,6 +172,8 @@ def build(rid, *, from_intel=False):
             checksum = f"{sha(path)}  {path.name}\n"
             (DIST / (path.name + ".sha256")).write_text(checksum)
             print(checksum, end="")
+    if mac:
+        run(sys.executable, "-IB", HERE.parent / "zip_download.py", DIST / (prefix + ".zip"), version)
 
 
 if __name__ == "__main__":

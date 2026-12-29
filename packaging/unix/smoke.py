@@ -20,7 +20,11 @@ for checksum in DIST.glob(f"{NAME}-{rid}.*.sha256"):
     digest, filename = checksum.read_text().split()
     assert digest == sha(DIST / filename)
 if mac:
-    run("ditto", "-x", "-k", DIST / f"{NAME}-{rid}.zip", work)
+    manual, = DIST.glob(f"{NAME}-*-{rid}.zip")
+    expected = sha(DIST / f"{NAME}-{rid}.zip")
+    assert sha(manual) == expected
+    assert manual.with_suffix(".zip.sha256").read_text().split() == [expected, manual.name]
+    run("ditto", "-x", "-k", manual, work)
     payload = work / NAME
     app = payload / (NAME + ".app")
     run("codesign", "--verify", "--deep", "--strict", "--verbose", app)

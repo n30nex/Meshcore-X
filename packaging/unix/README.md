@@ -12,7 +12,7 @@ After installing 1.11.1, open **Settings → About → Updates** to check for ne
 
 [Download Mac 1.11](https://github.com/n30nex/Meshcore-X/releases/tag/1.11). The Mac build of 1.11.1 is pending.
 
-Choose **osx-arm64** for Apple silicon or **osx-x64** for an Intel Mac. Use macOS 14 or newer. Extract the ZIP, then drag **MeshCore-XCAN.app** to Applications. Keep the app bundle intact.
+Choose **osx-arm64** for Apple silicon or **osx-x64** for an Intel Mac. If two ZIPs are listed for your chip, choose the one with the version number and its matching **.sha256** file. The updater uses the identical ZIP without the version number. Use macOS 14 or newer. Extract the ZIP, then drag **MeshCore-XCAN.app** to Applications. Keep the app bundle intact.
 
 These builds have a local ad hoc signature only. Apple has not notarized them. Check the ZIP against its SHA-256 file before opening it. If Gatekeeper blocks the app, follow [Apple’s guidance on opening apps](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). Keep system security enabled.
 
