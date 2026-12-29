@@ -17,12 +17,20 @@ internal static class CartoChecks
     public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<string> shot)
     {
         int count = 0;
+        CheckSnapshotAsync().GetAwaiter().GetResult();
         Check(CartoSurface.StaticMini(true, false, false, 0) &&
               !CartoSurface.StaticMini(false, false, false, 0) &&
               !CartoSurface.StaticMini(true, true, false, 0) &&
               !CartoSurface.StaticMini(true, false, true, 0) &&
               !CartoSurface.StaticMini(true, false, false, 1),
             "Only a static low-power mini map can skip live traffic");
+        Check(!CartoSurface.NeedsClock(false, false, 0, false, 0) &&
+              CartoSurface.NeedsClock(false, false, 0, true, 0) &&
+              CartoSurface.NeedsClock(false, false, 0, false, 1) &&
+              CartoSurface.NeedsClock(false, false, 1, false, 0) &&
+              CartoSurface.NeedsClock(true, false, 0, false, 0) &&
+              CartoSurface.NeedsClock(false, true, 0, false, 0),
+            "Idle mini sleeps between packets while trails, changes, history and playback can wake");
         void Check(bool ok, string label)
         {
             if (!ok) throw new InvalidOperationException(label);
@@ -254,6 +262,9 @@ internal static class CartoChecks
         }
 
         Route("ABCD", 100);
+        check(queue.FrameDelay(100, false, false, false) > queue.FrameDelay(100, false, true, false) &&
+              queue.FrameDelay(100, false, false, true) == 54,
+            "Desktop mini trails ease repaint load without slowing the full map or phone");
         Route("ABCE", 170);
         Route("ABCE", 210);
         check(active.Count == 4 && active[2].Parent == active[1].Ticket && active[3].Parent == active[1].Ticket &&
@@ -278,6 +289,36 @@ internal static class CartoChecks
         check(active.Count == 3, "Bound concurrent trails");
         queue.Expire(5000, 1000);
         check(active.Count == 0, "Idle trail queue empties");
+        Route("AB", 6000);
+        check(queue.FrameDelay(6800, false, false, false) > queue.FrameDelay(6000, false, false, false),
+            "A visible trail wakes a sleeping mini and slows down for the tail");
+    }
+
+    private static async Task CheckSnapshotAsync()
+    {
+        const string data = """
+            {"schemaVersion":2,"bootId":"boot","seq":9,"serverTime":90000000,"status":{"feed":"connected"},
+             "nodes":[{"id":"a","lat":43,"lng":-80,"role":"repeater"},{"id":"b","lat":45,"lng":-79,"observer":true},
+                      {"id":"skip","lat":93,"lng":-79}],
+             "routes":[{"id":"r1","fromId":"a","toId":"b","lastHeard":90000000,"lastKind":"Text"},
+                       {"id":"r2","fromId":"b","toId":"a","lastHeard":89999000},
+                       {"id":"old","fromId":"a","toId":"b","lastHeard":1}]}
+            """;
+        static MemoryStream Input(string value) => new(System.Text.Encoding.UTF8.GetBytes(value));
+        using var stream = Input(data);
+        var (world, boot, cursor) = await CartoFeed.ReadStateAsync(stream, default).ConfigureAwait(false);
+        if (!world.Connected || boot != "boot" || cursor != 9 || world.Nodes.Count != 2 ||
+            !world.Nodes["a"].Relay || !world.Nodes["b"].Observer || world.Links.Count != 2 ||
+            world.Links["r1"].Kind != "Text" || world.Links["r2"].Kind != "Other" ||
+            !ReferenceEquals(world.Links["r1"].From, world.Links["r2"].To))
+            throw new InvalidOperationException("Snapshot must preserve station roles, event cursor and recent routes");
+        using var malformed = Input(data.Replace("schemaVersion", "missing"));
+        try
+        {
+            await CartoFeed.ReadStateAsync(malformed, default).ConfigureAwait(false);
+            throw new InvalidOperationException("Missing schema accepted");
+        }
+        catch (InvalidDataException) { }
     }
 
     private static void CheckSignalAndCache(Action<bool, string> check)

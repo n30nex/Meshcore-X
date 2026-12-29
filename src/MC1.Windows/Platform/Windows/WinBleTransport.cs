@@ -46,11 +46,14 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
     {
         if (IsConnected) return;
         int drops = 0;
+        // This choice belongs to one connect operation, never another saved radio.
+        bool directFirst = false;
         string stage = "Device lookup";
         try
         {
             await BluetoothConnectRetry.RunAsync(
-                (attempt, token) => OpenAsync(attempt, () => Interlocked.Increment(ref drops), value => stage = value, token), CleanupAsync,
+                (attempt, token) => OpenAsync(attempt, directFirst, () => directFirst = true,
+                    () => Interlocked.Increment(ref drops), value => stage = value, token), CleanupAsync,
                 (attempt, error) => log.Warn("BLE", $"{stage} failed ({BluetoothFailure.Diagnostic(error.InnerException ?? error)}). Retrying {attempt}/3."), ct)
                 .ConfigureAwait(false);
         }
@@ -68,7 +71,8 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         await WinBleEndpoint.OpenAsync(address, ct).ConfigureAwait(false)
             ?? throw new BluetoothUnavailableException(L.T("The radio wasn't found. Make sure it's switched on and in range."));
 
-    private async Task OpenAsync(int attempt, Action noteDrop, Action<string> stage, CancellationToken ct)
+    private async Task OpenAsync(int attempt, bool directFirst, Action startedDirect,
+        Action noteDrop, Action<string> stage, CancellationToken ct)
     {
         stage("Device lookup");
         _device = await OpenDeviceAsync(ct).ConfigureAwait(false);
@@ -77,7 +81,8 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         var initialDevice = _device;
         var (planned, sessionFirst) = await BluetoothConnectRetry.PlanAsync(attempt, paired,
             () => initialDevice.ConnectionStatus == BluetoothConnectionStatus.Disconnected,
-            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct).ConfigureAwait(false);
+            token => CheckAdvertisementAsync(id, initialDevice.BluetoothAddressType, token), ct, directFirst).ConfigureAwait(false);
+        if (attempt == 1 && !sessionFirst) startedDirect();
         log.Info("BLE", $"Opening radio, link={id}, paired={paired}, address type={_device.BluetoothAddressType}, attempt={attempt}/3, planned={planned}, session first={sessionFirst}");
         if (!paired)
         {

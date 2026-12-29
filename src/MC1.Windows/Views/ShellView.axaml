@@ -188,11 +188,11 @@
             <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
         </ListBox>
-        <Button x:Name="NavigationSize" Grid.Column="2" Classes="icon" Width="36" Height="40"
+        <ctl:SummaryButton x:Name="NavigationSize" Grid.Column="2" Classes="icon" Width="36" Height="40"
                 ToolTip.Tip="Toggle navigation labels (Ctrl+B)" AutomationProperties.Name="Toggle navigation labels"
                 Background="Transparent" Command="{Binding ToggleNavCommand}">
           <PathIcon Width="16" Height="16" Data="{StaticResource Icon.Menu}" Foreground="{DynamicResource App.TextSecondary}"/>
-        </Button>
+        </ctl:SummaryButton>
         <Button x:Name="More" IsVisible="False" Grid.Column="1" Command="{Binding ToggleConnectionCommand}"
                 CornerRadius="28" Padding="0" Background="Transparent" BorderThickness="0"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center"

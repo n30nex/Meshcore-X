@@ -153,7 +153,7 @@ public sealed partial class CartoSurface : Control
             // Selecting a history layer can wake a static low-power mini map.
             bool running = _running;
             UpdateActivity();
-            if (running && _running) RefreshHistory();
+            if (running && _running) { RefreshHistory(); Schedule(); }
         }
     }
 
@@ -289,7 +289,6 @@ public sealed partial class CartoSurface : Control
             StartSource();
             RefreshHistory();
             Schedule();
-            _timer.Start();
         }
         UpdateStatus();
     }
@@ -331,9 +330,13 @@ public sealed partial class CartoSurface : Control
             !network.Ready ? "Connecting" : network.Connected ? "Live" : "Feed offline");
     }
 
-    private void Changed(CartoFeed.Hop[] hops)
+    private void Changed(CartoFeed.Hop[] hops, string? station = null, Station? location = null)
     {
         if (!_running) return;
+        // Region-independent station events are frequent. A distant update cannot
+        // change a compact map without history, unless a visible dot just moved away.
+        if (station != null && !_monitor && Hours == 0 && !_projected.ContainsKey(station) &&
+            (location == null || !new Rect(Bounds.Size).Contains(Project(location.Value)))) return;
         if (ReplayHours != 0)
         {
             if (_awaitingNetwork && World.Ready) Capture(_resume);
@@ -343,6 +346,7 @@ public sealed partial class CartoSurface : Control
         {
             _dirty = true;
             UpdateStatus();
+            Schedule();
             return;
         }
         bool play = _animate && World.Ready && World.Connected;
@@ -364,7 +368,7 @@ public sealed partial class CartoSurface : Control
             if (++count == 12) break;
         }
         _trails.Trim(Wallpaper ? 18 : 48);
-        if (count > 0) Schedule();
+        if (count > 0 || _dirty) Schedule();
     }
 
     private void ClearTrails()
@@ -375,8 +379,18 @@ public sealed partial class CartoSurface : Control
         Schedule();
     }
 
+    internal static bool NeedsClock(bool monitor, bool follow, int hours, bool dirty, int trails) =>
+        monitor || follow || hours > 0 || dirty || trails > 0;
+
     private void Schedule()
     {
+        // A clean mini waits for the feed, camera, visibility or preference
+        // events. History, radio and the expanded monitor still age on a clock.
+        if (!_running || !NeedsClock(_monitor, Follow, Hours, _dirty, _trails.Active.Count))
+        {
+            _timer.Stop();
+            return;
+        }
         // Once a hop arrives, only a soft tail fades. Sample that at a lower
         // rate. Wake up in time for the next branch, even on a busy map.
         int delay = _trails.Active.Count == 0
@@ -384,6 +398,7 @@ public sealed partial class CartoSurface : Control
             : _trails.FrameDelay(Environment.TickCount64, Wallpaper, _monitor, OperatingSystem.IsAndroid());
         var interval = TimeSpan.FromMilliseconds(delay);
         if (_timer.Interval != interval) _timer.Interval = interval;
+        if (!_timer.IsEnabled) _timer.Start();
     }
 
     private void Tick()
@@ -405,7 +420,6 @@ public sealed partial class CartoSurface : Control
                     MonitorChanged?.Invoke();
                 }
             }
-            if (!Follow) World.TrimHistory();
         }
         Advance(now);
         if ((_dirty && now - _refresh >= (Playing ? 450 : ReplayHours > 0 ? 75 : 900)) ||

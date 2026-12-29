@@ -20,8 +20,8 @@
   </PropertyGroup>
   <PropertyGroup Label="PerformancePreview" Condition="'$(PerformancePreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PERFORMANCE_PREVIEW</DefineConstants>
-    <Version>1.11.1-xcan.perf.1</Version>
-    <Product>MeshCore-XCAN Performance Preview</Product>
+    <Version>1.11.1-xcan.perf.2</Version>
+    <Product>MeshCore-XCAN Performance Preview 2</Product>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Preview15)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_15_PREVIEW</DefineConstants>

@@ -11,7 +11,7 @@ internal static class MapPerformanceChecks
         CheckVectorDecoding();
         CheckParsedTiles(false);
         CheckParsedTiles(true);
-        CheckDecodedTiles(false, 32, 6);
+        CheckDecodedTiles(false, 28, 2);
         CheckDecodedTiles(true, 16, 4);
         var queue = new TileService.TileCompletions();
         var tile = new Tile("Dark", "en", 10, 101, 190);
@@ -98,7 +98,7 @@ internal static class MapPerformanceChecks
     {
         const long mib = 1024 * 1024;
         var cache = new OpenFreeMapSource.ParsedTiles(mobile);
-        var size = (mobile ? 4 : 8) * mib;
+        var size = 4 * mib;
         Task<VectorTile?> Fetch(string key) =>
             cache.Get(key, () => Task.FromResult<VectorTile?>(new() { DecodeBytes = size }));
         var first = Fetch("first");
@@ -108,11 +108,21 @@ internal static class MapPerformanceChecks
         Check(first == Fetch("first") && second != Fetch("second"), "Dense tiles evict the least recent parent by cost");
         var pending = new TaskCompletionSource<VectorTile?>();
         cache.Get("busy", () => pending.Task);
-        cache.SetIdle(true);
+        if (!mobile)
+        {
+            cache.SetViewport(6);
+            Check(Fetch("first") != first, "Desktop chat drops unneeded fullscreen parents");
+        }
+        cache.SetViewport(0);
         Check(Fetch("busy") == pending.Task, "In-flight reads remain shared when maps close");
         pending.SetResult(new() { DecodeBytes = size });
         Check(Fetch("busy") != pending.Task && Fetch("first") != first, "Late decodes respect the idle limit");
-        cache.SetIdle(false);
+        if (!mobile)
+        {
+            var tiny = cache.Get("tiny", () => Task.FromResult<VectorTile?>(new() { DecodeBytes = 1024 }));
+            Check(tiny != Fetch("tiny"), "A hidden desktop map does not retain even small late decodes");
+        }
+        cache.SetViewport(24);
         var missing = cache.Get("retry", () => Task.FromResult<VectorTile?>(null));
         Check(Fetch("retry") != missing, "Missing tiles can be retried");
         var warm = Fetch("clear");
@@ -154,10 +164,10 @@ internal static class MapPerformanceChecks
         for (int i = 404; i < 524; i++)
             Check(cache.Find(Key(i), touch: false) != null, "Large visible maps fit without tile churn");
         Check(!cache.Resize(112, 0) && cache.Bytes == active * mib, "Shrinking keeps the other map warm");
-        Check(!cache.Resize(viewport, 8) && cache.Bytes == 16 * mib,
+        Check(!cache.Resize(viewport, 8) && cache.Bytes == (mobile ? 16 : 12) * mib,
             "Returning to a compact panel releases fullscreen tiles");
-        for (int i = 508; i < 524; i++)
-            Check(cache.Find(Key(i), touch: false) != null, "Compact view and a second warm viewport remain decoded");
+        for (int i = mobile ? 508 : 512; i < 524; i++)
+            Check(cache.Find(Key(i), touch: false) != null, "The visible compact map and its pan margin remain decoded");
         Check(cache.Resize(8, 0) && cache.Bytes == idle * mib, "Last map releases idle tiles");
         Store(523);
         Check(cache.Bytes == idle * mib, "Replacing a tile does not count it twice");

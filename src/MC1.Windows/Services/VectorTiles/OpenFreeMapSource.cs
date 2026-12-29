@@ -24,6 +24,9 @@ public sealed class OpenFreeMapSource
 
     private static readonly HttpClient _http;
     private static readonly SemaphoreSlim _downloads = new(6, 6);
+    // A fast pan can queue a whole screen of rasterisations at once. Bound the
+    // number of simultaneously live drawing surfaces across both vector styles.
+    private static readonly SemaphoreSlim _renderers = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 3));
     internal static readonly ParsedTiles Parsed = new(OperatingSystem.IsAndroid());
 
     private readonly SemaphoreSlim _init = new(1, 1);
@@ -59,7 +62,12 @@ public sealed class OpenFreeMapSource
         if (tile is null) return null;
         var ox = x - (dx << k);
         var oy = y - (dy << k);
-        return await Task.Run(() => VectorTileRenderer.RenderPng(style, tile, styleZoom, k, ox, oy), ct).ConfigureAwait(false);
+        await _renderers.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => VectorTileRenderer.RenderPng(style, tile, styleZoom, k, ox, oy), ct).ConfigureAwait(false);
+        }
+        finally { _renderers.Release(); }
     }
 
     // MARK: Style
@@ -154,14 +162,15 @@ public sealed class OpenFreeMapSource
         private readonly record struct Entry(string Key, Task<VectorTile?> Load);
         private readonly Dictionary<string, LinkedListNode<Entry>> _index = new();
         private readonly LinkedList<Entry> _recent = new();
-        private bool _idle;
+        private int _visible = int.MaxValue;
 
-        internal void SetIdle(bool idle)
+        internal void SetViewport(int visible)
         {
             lock (_index)
             {
-                _idle = idle;
-                if (idle) Trim();
+                if (_visible == visible) return;
+                _visible = visible;
+                Trim();
             }
         }
 
@@ -192,7 +201,10 @@ public sealed class OpenFreeMapSource
 
         private void Trim()
         {
-            long remaining = (_idle ? (mobile ? 2 : 4) : (mobile ? 8 : 16)) * MiB;
+            // A chat mini map needs just a handful of parents. Keep sharing
+            // pending reads but release finished geometry when no map is visible.
+            bool idle = _visible == 0;
+            long remaining = (mobile ? (idle ? 2 : 8) : idle ? 0 : _visible <= 12 ? 3 : 8) * MiB;
             int kept = 0;
             for (var node = _recent.First; node != null;)
             {
@@ -202,7 +214,7 @@ public sealed class OpenFreeMapSource
                 {
                     // Allow one large foreground parent to serve its remaining children.
                     if (task.IsCompletedSuccessfully && task.Result is { } tile &&
-                        kept < (_idle ? 8 : 48) && (tile.DecodeBytes <= remaining || (!_idle && kept == 0)))
+                        remaining > 0 && kept < (idle ? 8 : 48) && (tile.DecodeBytes <= remaining || (!idle && kept == 0)))
                     {
                         remaining -= tile.DecodeBytes;
                         kept++;

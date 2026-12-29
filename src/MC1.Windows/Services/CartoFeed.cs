@@ -53,11 +53,11 @@ internal static class CartoFeed
     }
 
     internal static Network Current { get; private set; } = new();
-    private static Action<Hop[]>? _changed;
+    private static Action<Hop[], string?, Station?>? _changed;
     private static CancellationTokenSource? _session;
     private static IDisposable? _pendingStop;
 
-    internal static void Subscribe(Action<Hop[]> changed)
+    internal static void Subscribe(Action<Hop[], string?, Station?> changed)
     {
         _pendingStop?.Dispose();
         _pendingStop = null;
@@ -77,7 +77,7 @@ internal static class CartoFeed
         });
     }
 
-    internal static void Unsubscribe(Action<Hop[]> changed)
+    internal static void Unsubscribe(Action<Hop[], string?, Station?> changed)
     {
         _changed -= changed;
         if (_changed != null) return;
@@ -94,11 +94,15 @@ internal static class CartoFeed
     }
 
     // Queued work from a closed surface cannot leak across a new session.
-    private static void Publish(CancellationToken token, Func<Hop[]?> apply) =>
+    private static void Publish(CancellationToken token, Func<Hop[]?> apply, string? station = null, Station? location = null) =>
         Dispatcher.UIThread.Post(() =>
         {
             if (token.IsCancellationRequested) return;
-            if (apply() is { } hops) _changed?.Invoke(hops);
+            if (apply() is { } hops)
+            {
+                Current.TrimHistory();
+                _changed?.Invoke(hops, station, location);
+            }
         }, DispatcherPriority.Background);
 
     private static string Text(JsonElement data, string key) =>
@@ -126,22 +130,68 @@ internal static class CartoFeed
     private static bool Online(JsonElement data) =>
         Has(data, "status", JsonValueKind.Object) && Text(data.GetProperty("status"), "feed") == "connected";
 
-    private static Network ReadState(JsonElement data, CancellationToken token)
+    // Deserialize the large initial snapshot from the response stream. A DOM
+    // keeps a second multi-megabyte copy and metadata for every unused field.
+    private sealed class Snapshot
     {
-        var world = new Network { ServerTime = Stamp(data, "serverTime"), Connected = Online(data) };
-        foreach (var node in data.GetProperty("nodes").EnumerateArray())
+        public int SchemaVersion { get; set; }
+        public string? BootId { get; set; }
+        public long ServerTime { get; set; } = -1;
+        public long Seq { get; set; } = -1;
+        public JsonElement Status { get; set; }
+        public List<SnapshotStation>? Nodes { get; set; }
+        public List<SnapshotLink>? Routes { get; set; }
+    }
+
+    private readonly record struct SnapshotStation(string? Id, double? Lat, double? Lng,
+        bool Observer, string? Label, string? Role);
+    private readonly record struct SnapshotLink(string? Id, string? FromId, string? ToId,
+        long? LastHeard, string? LastKind);
+
+    private static readonly JsonSerializerOptions SnapshotOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    internal static async Task<(Network World, string Boot, long Cursor)> ReadStateAsync(Stream input, CancellationToken token)
+    {
+        static string Required(string? value) => !string.IsNullOrEmpty(value) ? value : throw new InvalidDataException();
+        static long Time(long? value) => value is >= 0 and <= 9007199254740991 ? value.Value : throw new InvalidDataException();
+
+        var state = await JsonSerializer.DeserializeAsync<Snapshot>(input, SnapshotOptions, token).ConfigureAwait(false);
+        if (state is not { SchemaVersion: 2, Nodes: { } nodes, Routes: { } routes })
+            throw new InvalidDataException();
+        var boot = Required(state.BootId);
+        long cursor = Time(state.Seq);
+        var world = new Network
+        {
+            ServerTime = Time(state.ServerTime),
+            Connected = state.Status.ValueKind == JsonValueKind.Object && Text(state.Status, "feed") == "connected"
+        };
+        world.Nodes.EnsureCapacity(nodes.Count);
+        // Share repeated IDs and kinds within this snapshot only. Never intern
+        // values from the network in the process-wide string pool.
+        var names = new HashSet<string>(nodes.Count, StringComparer.Ordinal);
+        string Shared(string value)
+        {
+            if (names.TryGetValue(value, out var known)) return known;
+            names.Add(value);
+            return value;
+        }
+        foreach (var node in nodes)
         {
             token.ThrowIfCancellationRequested();
-            if (Locate(node) is { } point) world.Nodes[Text(node, "id")] = point;
+            if (node.Lat is not (>= -MapMath.MaxLatitude and <= MapMath.MaxLatitude) ||
+                node.Lng is not (>= -180 and <= 180)) continue;
+            world.Nodes[Shared(Required(node.Id))] = new(node.Lat.Value, node.Lng.Value, node.Observer,
+                node.Label is { Length: <= 100 } label ? label : "", node.Role == "repeater");
         }
-        foreach (var route in data.GetProperty("routes").EnumerateArray())
+        foreach (var route in routes)
         {
             token.ThrowIfCancellationRequested();
-            var heard = Stamp(route, "lastHeard");
-            if (heard >= world.ServerTime - 86_400_000)
-                world.Links[Text(route, "id")] = new(Text(route, "fromId"), Text(route, "toId"), heard, Label(route, "lastKind"));
+            long heard = Time(route.LastHeard);
+            if (heard < world.ServerTime - 86_400_000) continue;
+            world.Links[Required(route.Id)] = new(Shared(Required(route.FromId)), Shared(Required(route.ToId)),
+                heard, Shared(route.LastKind is { Length: > 0 and <= 100 } kind ? kind : "Other"));
         }
-        return world;
+        return (world, boot, cursor);
     }
 
     private static void Apply(string type, JsonElement data, bool replay, CancellationToken cancel)
@@ -161,7 +211,7 @@ internal static class CartoFeed
                 }
                 else if (!Current.Nodes.Remove(id)) return null;
                 return [];
-            });
+            }, id, point);
         }
         else if (type == "status")
         {
@@ -221,18 +271,11 @@ internal static class CartoFeed
                     using var snapshot = await Client.GetAsync("api/state", HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                     snapshot.EnsureSuccessStatusCode();
                     using var input = await snapshot.Content.ReadAsStreamAsync(timeout.Token);
-                    using var document = await JsonDocument.ParseAsync(input, cancellationToken: timeout.Token);
-                    var data = document.RootElement;
-                    if (!Has(data, "schemaVersion", JsonValueKind.Number) ||
-                        !data.GetProperty("schemaVersion").TryGetInt32(out var version) || version != 2 ||
-                        !Has(data, "nodes", JsonValueKind.Array) || !Has(data, "routes", JsonValueKind.Array) ||
-                        !Has(data, "bootId", JsonValueKind.String) ||
-                        data.GetProperty("bootId").GetString() is not { Length: > 0 } id)
-                        throw new InvalidDataException();
-                    var network = ReadState(data, timeout.Token);
+                    var state = await ReadStateAsync(input, timeout.Token);
                     timeout.Token.ThrowIfCancellationRequested();
-                    cursor = Stamp(data, "seq");
-                    boot = id;
+                    cursor = state.Cursor;
+                    boot = state.Boot;
+                    var network = state.World;
                     offline = false;
                     Publish(cancel, () => { Current = network; return []; });
                 }

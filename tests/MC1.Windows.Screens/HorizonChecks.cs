@@ -38,6 +38,15 @@ internal static class HorizonChecks
         for (int i = 0; i < 8; i++)
             Check(!Draw(2), "An unrelated repaint regenerated the particles");
         Check(bitmap.GetPixelSpan().SequenceEqual(first), "A cached frame must be identical");
+        Check(cache.HasScratch, "Animation can reuse its background");
+        cache.SetResting(true);
+        Check(!cache.HasScratch && !Draw(2) && bitmap.GetPixelSpan().SequenceEqual(first),
+              "Rest drops scratch storage while keeping the exact final frame");
+        Check(Draw(2.5f) && !cache.HasScratch, "Late paints cannot pin scratch pixels");
+        cache.SetResting(false);
+        Check(CanadaverseHorizon.RestDelay(true) < CanadaverseHorizon.RestDelay(false) &&
+              CanadaverseHorizon.FrameInterval(false, false, true) == CanadaverseHorizon.FrameInterval(false, true, true),
+              "Chats skip the startup burst and rest sooner");
         Check(Draw(3) && !bitmap.GetPixelSpan().SequenceEqual(first), "Motion must advance the layer");
         Check(Draw(2, dark: false) && !bitmap.GetPixelSpan().SequenceEqual(first), "Theme change must refresh the layer");
         Check(Draw(2, dark: false, width: 520) && !Draw(2, dark: false, width: 520), "Narrow cache did not settle");

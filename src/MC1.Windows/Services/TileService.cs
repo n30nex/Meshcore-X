@@ -80,11 +80,13 @@ public sealed class TileService
         private readonly LinkedList<Entry> _lru = new();
         private const long MiB = 1024 * 1024;
         private int _visible;
+        internal int Visible => _visible;
         internal long Bytes { get; private set; }
         internal int Count => _index.Count;
         // Cover every visible 512px tile plus a strip for panning. A second full
         // viewport is expensive on desktop, especially with several maps open.
-        private long Budget => (_visible == 0 ? (mobile ? 4L : 6L) : _visible + 8L) * MiB;
+        private int Spare => mobile ? 8 : 4;
+        private long Budget => (_visible == 0 ? (mobile ? 4L : 2L) : _visible + (long)Spare) * MiB;
 
         internal bool Resize(int previous, int current)
         {
@@ -115,7 +117,7 @@ public sealed class TileService
 
         private void Trim()
         {
-            while (_lru.Count > 1 && (Bytes > Budget || Count > Math.Max(mobile ? 96 : 400, _visible + 8)))
+            while (_lru.Count > 1 && (Bytes > Budget || Count > Math.Max(mobile ? 96 : 400, _visible + Spare)))
                 Remove(_lru.Last!);
         }
 
@@ -135,9 +137,11 @@ public sealed class TileService
 
     internal void ResizeViewport(int previous, int current)
     {
-        bool idle;
-        lock (_lock) idle = _memory.Resize(previous, current);
-        OpenFreeMapSource.Parsed.SetIdle(idle);
+        lock (_lock)
+        {
+            _memory.Resize(previous, current);
+            OpenFreeMapSource.Parsed.SetViewport(_memory.Visible);
+        }
     }
 
     // A worker may evict a tile after Render borrowed it but before DrawImage.

@@ -14,14 +14,16 @@ internal sealed class CartoTrailQueue
 
     internal int FrameDelay(long now, bool wallpaper, bool fullMap, bool mobile)
     {
-        int travel = wallpaper ? 84 : fullMap ? 40 : mobile ? 54 : 67;
+        // Full map and replay keep the original cadence. The much smaller
+        // desktop map needs fewer paints, particularly during the fading tail.
+        int travel = wallpaper ? 84 : fullMap ? 40 : mobile ? 54 : 84;
         int delay = 900;
         foreach (var item in Active)
         {
             var elapsed = now - item.Start;
             if (elapsed is >= 0 and < FlightMs) return travel;
             if (elapsed < 0) delay = Math.Min(delay, (int)Math.Clamp(-elapsed, travel, 900));
-            else delay = Math.Min(delay, wallpaper ? 165 : fullMap ? 68 : 116);
+            else delay = Math.Min(delay, wallpaper ? 165 : fullMap ? 68 : mobile ? 116 : 200);
         }
         return delay;
     }

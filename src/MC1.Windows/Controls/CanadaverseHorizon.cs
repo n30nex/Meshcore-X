@@ -55,7 +55,9 @@ public sealed class CanadaverseHorizon : Control
     private long _yieldUntil;
     private long _restAfter;
     private bool _resting;
-    private const int IdleDelay = 12_000;
+    // A keystroke in Chats should never start a new burst of full-window
+    // repaints. Home keeps the initial animation, then eases into ambient motion.
+    internal static int RestDelay(bool reading) => reading ? 4500 : 9000;
     internal static bool ShouldRest(bool mobile, long now, long until) => !mobile && now >= until;
 
     internal void YieldForInput()
@@ -64,12 +66,12 @@ public sealed class CanadaverseHorizon : Control
         if (Mobile) return;
         var now = Environment.TickCount64;
         _yieldUntil = now + 250;
-        _restAfter = now + IdleDelay;
+        _restAfter = now + RestDelay(Tab == Page.Chats);
         if (_resting) UpdatePlayback();
     }
 
     internal static TimeSpan FrameInterval(bool mobile, bool ambient, bool reading = false) =>
-        mobile || !ambient ? Frame : reading ? Reading : Ambient;
+        mobile ? Frame : reading ? Reading : ambient ? Ambient : Frame;
     private static readonly TimeSpan CheckMotion = TimeSpan.FromSeconds(2);
 
     public CanadaverseHorizon()
@@ -150,6 +152,7 @@ public sealed class CanadaverseHorizon : Control
         {
             _timer.Stop();
             _elapsed.Stop();
+            _cache?.SetResting(true);
             return;
         }
         // Changes to the system animation preference take effect while the app is open.
@@ -160,12 +163,15 @@ public sealed class CanadaverseHorizon : Control
             {
                 _lastTick = _elapsed.ElapsedMilliseconds;
                 // Resuming after a reading pause shouldn't replay the startup burst.
-                _ambientAfter = Environment.TickCount64 + (waking ? 0 : 2000);
-                _restAfter = Environment.TickCount64 + IdleDelay;
+                _ambientAfter = Environment.TickCount64 + (waking ? 0 : 1200);
+                _restAfter = Environment.TickCount64 + RestDelay(Tab == Page.Chats);
             }
             _elapsed.Start();
         }
         else _elapsed.Stop();
+        _cache?.SetResting(!motion);
+        if (!Mobile && Tab == Page.Chats)
+            _restAfter = Math.Min(_restAfter, Environment.TickCount64 + RestDelay(true));
         var interval = motion ? FrameInterval(Mobile, Environment.TickCount64 >= _ambientAfter, Tab == Page.Chats) : CheckMotion;
         if (_timer.Interval != interval) _timer.Interval = interval;
         _checkAfter = Environment.TickCount64 + 1900;
@@ -182,9 +188,10 @@ public sealed class CanadaverseHorizon : Control
             _timer.Stop();
             _elapsed.Stop();
             _resting = true;
+            _cache?.SetResting(true);
             return;
         }
-        if (now >= _checkAfter) UpdatePlayback();
+        if (now >= _checkAfter || (!Mobile && _timer.Interval == Frame && now >= _ambientAfter)) UpdatePlayback();
         if (_elapsed.IsRunning && TryAdvanceFrame(_elapsed.ElapsedMilliseconds) &&
             Environment.TickCount64 >= _yieldUntil) InvalidateVisual();
     }
@@ -208,7 +215,12 @@ public sealed class CanadaverseHorizon : Control
         if (_host == null || !IsVisible || Services.Appearance.Brightness <= 0 ||
             Mode is WorkspaceBackdrop.Glass or WorkspaceBackdrop.Carto || Bounds.Width < 1 || Bounds.Height < 1) return;
         var seconds = SampleSeconds ?? _animationTime;
-        context.Custom(new SkyFrame(_cache ??= new(), new Rect(Bounds.Size),
+        if (_cache == null)
+        {
+            _cache = new();
+            _cache.SetResting(!_elapsed.IsRunning && !SampleSeconds.HasValue);
+        }
+        context.Custom(new SkyFrame(_cache, new Rect(Bounds.Size),
             (float)(seconds % 86400), ActualThemeVariant == ThemeVariant.Dark));
     }
 
@@ -267,6 +279,19 @@ public sealed class CanadaverseHorizon : Control
         private SkyLayer? _layer;
         private bool _disposed;
 
+        // A stationary scene only needs the final image. A delayed render
+        // command must also observe the current ownership of scratch pixels.
+        private bool _resting;
+        internal bool HasScratch { get { lock (_gate) return _layer?.HasBase == true; } }
+        internal void SetResting(bool value)
+        {
+            lock (_gate)
+            {
+                _resting = value;
+                if (value) _layer?.ReleaseBase();
+            }
+        }
+
         // True only when the particle layer was regenerated.
         internal bool Draw(SKCanvas canvas, float w, float h, float seconds, bool dark)
         {
@@ -284,7 +309,9 @@ public sealed class CanadaverseHorizon : Control
                     _layer = null;
                     _layer = new SkyLayer(width, height, w, h, dark);
                 }
-                return _layer.Paint(canvas, seconds);
+                bool changed = _layer.Paint(canvas, seconds);
+                if (_resting) _layer.ReleaseBase();
+                return changed;
             }
         }
 
@@ -301,8 +328,9 @@ public sealed class CanadaverseHorizon : Control
 
     private sealed class SkyLayer : IDisposable
     {
-        private readonly SKBitmap _corona;
-        private readonly SKPixmap _basePixels;
+        private readonly SKImageInfo _info;
+        private SKBitmap? _corona;
+        private SKPixmap? _basePixels;
         private readonly SKPaint _blit = new() { FilterQuality = SKFilterQuality.Low };
         private readonly float _w, _h;
         private readonly bool _dark;
@@ -310,24 +338,39 @@ public sealed class CanadaverseHorizon : Control
         private SKImage? _snapshot;
 
         public bool Matches(int width, int height, float w, float h, bool dark) =>
-            _corona.Width == width && _corona.Height == height && _w == w && _h == h && _dark == dark;
+            _info.Width == width && _info.Height == height && _w == w && _h == h && _dark == dark;
 
         public SkyLayer(int width, int height, float w, float h, bool dark)
         {
             (_w, _h, _dark) = (w, h, dark);
-            var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
-            _corona = new SKBitmap(info);
+            _info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        }
+
+        private SKPixmap BasePixels()
+        {
+            if (_basePixels != null) return _basePixels;
+            int width = _info.Width, height = _info.Height;
+            _corona = new SKBitmap(_info);
             using var canvas = new SKCanvas(_corona);
             canvas.Clear(SKColors.Transparent);
-            var sun = new SKPoint(width * (w < 760 ? .70f : .67f), height * .955f);
+            var sun = new SKPoint(width * (_w < 760 ? .70f : .67f), height * .955f);
             float radius = Math.Min(width * .415f, height * .54f);
             using var light = SKShader.CreateRadialGradient(sun, radius * 1.47f,
-                [new SKColor(244, 86, 23, 0), new SKColor(249, 72, 34, 18), new SKColor(255, 133, 46, dark ? (byte)68 : (byte)86),
+                [new SKColor(244, 86, 23, 0), new SKColor(249, 72, 34, 18), new SKColor(255, 133, 46, _dark ? (byte)68 : (byte)86),
                  new SKColor(253, 109, 58, 19), new SKColor(241, 85, 37, 0)],
                 [0f, .53f, .68f, .76f, 1f], SKShaderTileMode.Clamp);
             using var glow = new SKPaint { Shader = light, IsAntialias = true };
             canvas.DrawCircle(sun, radius * 1.47f, glow);
-            _basePixels = _corona.PeekPixels();
+            return _basePixels = _corona.PeekPixels();
+        }
+
+        public bool HasBase => _corona != null;
+        public void ReleaseBase()
+        {
+            _basePixels?.Dispose();
+            _basePixels = null;
+            _corona?.Dispose();
+            _corona = null;
         }
 
         public bool Paint(SKCanvas canvas, float seconds)
@@ -337,10 +380,10 @@ public sealed class CanadaverseHorizon : Control
             {
                 // Publish the pixels themselves. FromBitmap copies mutable input,
                 // which used to keep a third full-sized buffer and copy it each tick.
-                using var frame = new SKBitmap(_corona.Info);
+                using var frame = new SKBitmap(_info);
                 using var view = frame.PeekPixels();
                 var pixels = view.GetPixelSpan<uint>();
-                _basePixels.GetPixelSpan<uint>().CopyTo(pixels);
+                BasePixels().GetPixelSpan<uint>().CopyTo(pixels);
                 DrawParticles(pixels, frame.Width, frame.Height, _w, frame.Width / _w, seconds, _dark);
                 frame.SetImmutable();
                 var next = SKImage.FromBitmap(frame);
@@ -355,8 +398,7 @@ public sealed class CanadaverseHorizon : Control
         public void Dispose()
         {
             _snapshot?.Dispose();
-            _basePixels.Dispose();
-            _corona.Dispose();
+            ReleaseBase();
             _blit.Dispose();
         }
     }
