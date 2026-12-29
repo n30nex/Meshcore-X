@@ -9,13 +9,15 @@ A Canadian community edition of MeshCore-X. Choose your local IATA region, brows
 | Windows x64 | [1.11.1 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.11.1/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
 | Linux x64 and ARM64 | [1.11.1 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.1) | [Linux instructions](packaging/unix/README.md#linux) |
 | Android 8+ | [1.11.1 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.11.1/MeshCore-XCAN-1.11.1-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
-| macOS 14+ | [Apple silicon](https://github.com/n30nex/Meshcore-X/releases/download/1.11.1/MeshCore-XCAN-osx-arm64.zip) · [Intel](https://github.com/n30nex/Meshcore-X/releases/download/1.11.1/MeshCore-XCAN-osx-x64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
+| macOS 14+ · 1.11 | [Apple silicon](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-osx-arm64.zip) · [Intel](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-osx-x64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
 
 ## What's new in 1.11.1
 
-Find **Updates** in **Settings → About**. On Windows, **Update and restart** downloads the latest release from GitHub, checks it, saves a backup and reopens XCAN. Mac and Linux users can open the verified download. Android users can save the APK and confirm installation on the phone.
+Find **Updates** in **Settings → About**. On Windows, **Update and restart** downloads the latest release from GitHub, checks it, saves a backup and reopens XCAN. Linux users can open the verified download. Android users can save the APK and confirm installation on the phone.
 
-Coming from 1.11 or earlier? Install 1.11.1 manually once to get the updater. [How updates work](XCAN.md#updating-xcan)
+**Mac 1.11.1 is pending.** Both Mac links above point to 1.11.
+
+If you use 1.11 or earlier on Windows, Linux or Android, install 1.11.1 manually once to get the updater. [How updates work](XCAN.md#updating-xcan)
 
 ## What's new in 1.11
 

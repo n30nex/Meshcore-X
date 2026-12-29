@@ -1,16 +1,16 @@
-# MeshCore-XCAN 1.11.1 for Linux and Mac
+# MeshCore-XCAN 1.11.1 for Linux · 1.11 for Mac
 
 These community builds include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, reception map and route timeline as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.
 
 Upgrading from earlier public versions uses the existing public profile. Quit the app before replacing it. Test previews keep separate profiles. Select a message and choose **Replay** to follow its recorded arrivals. Use **Map → Coverage → Heard & Reach** to save a survey on this device or match a timestamped GPX file to your RX log.
 
-## Updates
+## Linux updates
 
 After installing 1.11.1, open **Settings → About → Updates** to check for new releases. Choose **Download** and then **Show download**. XCAN checks the package against the GitHub release and its SHA-256 file. Quit XCAN and install the downloaded package as described below.
 
 ## Mac
 
-[Download Mac 1.11.1](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.1).
+[Download Mac 1.11](https://github.com/n30nex/Meshcore-X/releases/tag/1.11). The Mac build of 1.11.1 is pending.
 
 Choose **osx-arm64** for Apple silicon or **osx-x64** for an Intel Mac. Use macOS 14 or newer. Extract the ZIP, then drag **MeshCore-XCAN.app** to Applications. Keep the app bundle intact.
 
