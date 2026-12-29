@@ -30,6 +30,7 @@ public partial class ShellView : UserControl
             SkyBitmap.Source = null;
             old?.Dispose();
             SkyArtwork.IsVisible = true;
+            if (Services.Appearance.Brightness <= 0) return;
             SkyArtwork.Measure(new Size(1440, 900));
             SkyArtwork.Arrange(new Rect(0, 0, 1440, 900));
             Avalonia.Media.Imaging.RenderTargetBitmap? image = null;
@@ -51,6 +52,23 @@ public partial class ShellView : UserControl
     internal ShellView(bool mobile)
     {
         InitializeComponent();
+        // The mobile shell draws the vector sky directly. Desktop caches it and
+        // only recaptures it on a palette change, never on a brightness drag.
+        (Avalonia.Media.Color, Avalonia.Media.Color, Avalonia.Media.Color)? colours = null;
+        void RefreshAppearance()
+        {
+            var opacity = Services.Appearance.Brightness;
+            var next = (Services.Appearance.Primary, Services.Appearance.Secondary, Services.Appearance.Background);
+            Backdrop.Opacity = opacity;
+            Horizon.Opacity = opacity;
+            CartoBackground.Opacity = opacity * .475;
+            if (!mobile && (colours != next || (opacity > 0) != (SkyBitmap.Source != null)))
+                QueueSky();
+            colours = next;
+            UpdateMotion();
+        }
+        Loaded += (_, _) => { Services.Appearance.Changed += RefreshAppearance; RefreshAppearance(); };
+        Unloaded += (_, _) => Services.Appearance.Changed -= RefreshAppearance;
         DetachedFromVisualTree += (_, _) => _dismissCarto?.Invoke();
         // A prepared viewport can already have all its rows. Resume deferred
         // media and refresh timestamps on real navigation only.
@@ -91,7 +109,7 @@ public partial class ShellView : UserControl
         }
         // Re-read the motion preference on interaction, including after a settings change.
         void UpdateMotion() => TabStrip.Classes.Set("motion",
-            Horizon.InForeground && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true));
+            Horizon.InForeground && Services.Appearance.MotionEnabled);
         TabStrip.AddHandler(PointerPressedEvent, (_, _) => UpdateMotion(), RoutingStrategies.Tunnel);
         MobileActions.AddHandler(PointerPressedEvent, (_, _) => UpdateMotion(), RoutingStrategies.Tunnel);
         // The second tap on Chats steps back. A first tap from another tab must
@@ -142,7 +160,7 @@ public partial class ShellView : UserControl
                 ConnectionArrow.IsVisible = e.NewSize.Width >= 480;
                 RegionCaption.MaxWidth = Math.Clamp(e.NewSize.Width - (ShortName.IsVisible ? 268 : 224), 52, 106);
                 if (e.NewSize.Width < 640)
-                    StatusCaption.MaxWidth = Math.Clamp(e.NewSize.Width - (ShortName.IsVisible ? 315 : 273), 47, 135);
+                    StatusCaption.MaxWidth = Math.Clamp(e.NewSize.Width - (ShortName.IsVisible ? 322 : 280), 47, 135);
             }
         };
         ConnectionLayer.PropertyChanged += (_, e) =>
@@ -176,9 +194,7 @@ public partial class ShellView : UserControl
     {
         if (!IsLoaded || DataContext is not MainWindowViewModel main || main.CurrentPage != main.Home ||
             TopLevel.GetTopLevel(this) is not Window window || main.ChatsPage != null) return;
-        if (window.Content is Panel root && root.Children.OfType<Controls.StartupSplash>().FirstOrDefault() is { } splash)
-            splash.Finished += Queue;
-        else Queue();
+        Queue();
 
         // Let the list receive channels as they sync, even if it starts empty.
         // If a startup overlay blocks this idle pass, its close requeues it.

@@ -1,8 +1,4 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Styling;
-using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using MC1.Core.Services;
 
@@ -31,50 +27,15 @@ public static class WorkspaceAccent
     public static AccentChoice Resolve(string? hex) =>
         Choices.FirstOrDefault(c => string.Equals(c.Hex, hex, StringComparison.OrdinalIgnoreCase)) ?? Choices[0];
 
-    /// <summary>Attach once at startup. Apply only on a colour change, including a settings import.</summary>
+    // Also called by the offline screen harness. Imports replace the settings instance.
     public static void Attach(SettingsStore store)
     {
-        AccentChoice? current = null;
         void Refresh()
         {
-            if (!Dispatcher.UIThread.CheckAccess())
-            {
-                Dispatcher.UIThread.Post(Refresh);
-                return;
-            }
-            var choice = Resolve(store.Current.AccentColor);
-            if (choice == current || Application.Current is not { } app) return;
-            current = choice;
-            var resources = app.Resources;
-            Set(resources, "App.Accent", choice.Hex);
-            Set(resources, "App.Companion", choice.Hex);
-            ApplyVariant(ThemeVariant.Light, choice.LightLink, choice.LightSelection, choice.LightHover);
-            ApplyVariant(ThemeVariant.Dark, choice.DarkLink, choice.DarkSelection, choice.DarkHover);
-
-            void ApplyVariant(ThemeVariant variant, string link, string selection, string hover)
-            {
-                if (resources.ThemeDictionaries.TryGetValue(variant, out var group) && group is IResourceDictionary theme)
-                {
-                    Set(theme, "Xcan.Cyan", link);
-                    Set(theme, "App.Selection", selection);
-                    Set(theme, "App.Hover", hover);
-                    Set(theme, "App.BubbleOut", choice.Hex);
-                }
-                foreach (var fluent in app.Styles.OfType<FluentTheme>())
-                    if (fluent.Palettes.TryGetValue(variant, out var palette))
-                        palette.Accent = Color.Parse(choice.Hex);
-            }
+            if (Dispatcher.UIThread.CheckAccess()) Appearance.Apply(store.Current);
+            else Dispatcher.UIThread.Post(() => Appearance.Apply(store.Current));
         }
         store.Changed += Refresh;
         Refresh();
-    }
-
-    // Existing controls and theme previews may hold the original brush.
-    private static void Set(IResourceDictionary resources, string key, string hex)
-    {
-        if (resources.TryGetValue(key, out var value) && value is SolidColorBrush brush)
-            brush.Color = Color.Parse(hex);
-        else
-            resources[key] = Brush.Parse(hex);
     }
 }

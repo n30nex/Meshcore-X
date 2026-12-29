@@ -53,7 +53,7 @@ public sealed partial class HomeViewModel
         Ui(() =>
         {
             if (_disposed || !_activeHome || rx.RadioId != Core.RadioId ||
-                AppHost.SystemAnimationsEnabled?.Invoke() == false) return;
+                !Appearance.MotionEnabled) return;
             StopPulse();
             Receiving = true;
             _pulseTimer = DispatcherTimer.RunOnce(StopPulse, TimeSpan.FromMilliseconds(450));

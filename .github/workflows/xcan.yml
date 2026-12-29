@@ -15,7 +15,6 @@ jobs:
     timeout-minutes: 40
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-      XcanUiPreview: ${{ startsWith(github.ref, 'refs/heads/codex/xcan-ui') }}
       DOTNET_NOLOGO: '1'
     defaults:
       run:
@@ -36,6 +35,11 @@ jobs:
         run: dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-performance
       - name: Exercise the workspace with simulated traffic and no network requests
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark workspace
+      - name: Check appearance, day and night switching and startup
+        run: |
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark appearance
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark 00b-startup-order
       - name: Check CartoMini and expanded route controls
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/carto" Dark carto
       - name: Verify in-chat search, swipe behaviour and late echo handling
@@ -56,9 +60,8 @@ jobs:
 
       - name: Check packaged app startup on the clean Windows runner
         run: |
-          $preview = $env:XcanUiPreview -eq 'true'
-          $name = if ($preview) { 'MeshCore-XCAN-UI-Preview-8' } else { 'MeshCore-XCAN' }
-          $profileDir = Join-Path $env:APPDATA $(if ($preview) { 'MeshCore-XCAN-UiPreview8' } else { 'MeshCore-XCAN' })
+          $name = 'MeshCore-XCAN-1.11-Preview-1'
+          $profileDir = Join-Path $env:APPDATA 'MeshCore-XCAN-111Preview1'
           if (Test-Path -LiteralPath $profileDir) { throw 'Expected a clean runner profile' }
           $exe = (Resolve-Path "artifacts/xcan/$name/$name-x64.exe").Path
           $app = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru

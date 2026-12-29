@@ -259,6 +259,7 @@ internal static class AndroidShellChecks
                     {
                         vm.Settings.SelectedCategory = section;
                         Capture("settings-" + section.Id);
+                        if (section.Id == "appearance") CheckAppearance();
                     }
                     vm.Settings.SelectedCategory = previous;
                 }
@@ -308,6 +309,44 @@ internal static class AndroidShellChecks
         finally { window.Close(); }
 
         Control Named(string name) => window.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+
+        void CheckAppearance()
+        {
+            var settings = vm.Settings;
+            var page = Named("Setting_Palette").GetVisualAncestors().OfType<StackPanel>().First();
+            var picker = (ComboBox)Named("CompactCategory");
+            Check(picker.IsEffectivelyVisible && Equals(picker.SelectedItem, settings.SelectedCategory) && page.IsEffectivelyVisible,
+                "The phone settings picker opens Appearance");
+            var width = window.Width;
+            var expanded = settings.ShowAllPalettes;
+            try
+            {
+                window.Width = 320;
+                settings.ShowAllPalettes = false;
+                Capture("settings-appearance-narrow");
+                var buttons = page.GetVisualDescendants().OfType<Button>();
+                var toggle = buttons.Single(b => b.Command == settings.TogglePalettesCommand);
+                var replay = buttons.Single(b => b.Command == settings.PlayStartupAnimationCommand);
+                var tiles = buttons.Where(b => b.DataContext is PaletteChoice);
+                Check(tiles.Count() == 6 && Fits(replay) && Fits(toggle) && tiles.All(Fits),
+                    "Preview, replay and quick themes fit a 320-wide phone");
+                Tap(toggle);
+                Capture("settings-appearance-all");
+                Check(tiles.Count() == settings.PaletteOptions.Count && tiles.All(b => b.Bounds.Height >= 48 && Fits(b)) &&
+                      page.GetVisualDescendants().OfType<SettingRow>().Where(r => r.IsEffectivelyVisible)
+                          .All(row => row.Content is { } control && Fits(control)),
+                    "All theme buttons and appearance controls stay within the phone width");
+            }
+            finally
+            {
+                settings.ShowAllPalettes = expanded;
+                window.Width = width;
+            }
+
+            bool Fits(Control control) => control.Bounds.Width > 0 &&
+                control.TranslatePoint(default, window) is { } origin &&
+                origin.X >= 0 && origin.X + control.Bounds.Width <= window.ClientSize.Width + 1;
+        }
 
         void Capture(string name)
         {

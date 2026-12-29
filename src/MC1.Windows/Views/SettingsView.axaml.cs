@@ -74,6 +74,18 @@ public partial class SettingsView : UserControl
         }, DispatcherPriority.Loaded);
     }
 
+    private void PalettesSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (sender is not ItemsControl themes ||
+            themes.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>().FirstOrDefault() is not { } grid) return;
+        // On wide screens balance the six quick picks in two rows and the full set in five.
+        grid.Columns = e.NewSize.Width switch
+        {
+            < 250 => 1, < 480 => 2, < 680 => 3,
+            _ => themes.ItemCount > 6 ? 4 : 3
+        };
+    }
+
     private void ApplyLayout(double width)
     {
         var phone = this.FindAncestorOfType<MobileShell>() is not null;

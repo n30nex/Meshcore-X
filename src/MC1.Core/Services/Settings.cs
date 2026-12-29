@@ -73,6 +73,15 @@ public sealed class AppSettings
     /// <summary>The app's language ("es", "zh-Hans", …); null follows Windows' display language.</summary>
     public string? Language { get; set; }
     public string Theme { get; set; } = "Dark";
+    public string PaletteId { get; set; } = "aurora";
+    public string? AccentHex { get; set; }
+    public string? BubbleHex { get; set; }
+    public bool OledBlack { get; set; }
+    public int GlassIntensity { get; set; } = 65;
+    public int BackgroundBrightness { get; set; } = 80;
+    public bool DuotoneIcons { get; set; } = true;
+    public bool ReduceMotion { get; set; }
+    public bool LowPowerMode { get; set; }
     public WorkspaceBackdrop BackgroundStyle { get; set; } = WorkspaceBackdrop.Horizon;
     public bool AndroidHorizonMotion { get; set; }
     public string AccentColor { get; set; } = "#06788B";
@@ -202,7 +211,7 @@ public sealed class AppSettings
     public bool RadioSetupShown { get; set; }
 
     /// <summary>Play the start-up animation when MeshCore starts (not when the window is reopened from the tray).</summary>
-    public bool StartupAnimation { get; set; }
+    public bool StartupAnimation { get; set; } = true;
     /// <summary>Sound effects with the start-up animation.</summary>
     public bool StartupSound { get; set; }
 
@@ -370,7 +379,9 @@ public sealed class SettingsStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_UI_PREVIEW
+#if XCAN_111_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-111Preview1";
+#elif XCAN_UI_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-UiPreview8";
 #elif XCAN_CARTO_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-165Preview2";

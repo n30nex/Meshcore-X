@@ -1,0 +1,24 @@
+# MeshCore-XCAN 1.11 Preview 1
+
+This is a test build for Windows, macOS, Linux and Android. [XCAN 1.10](https://github.com/n30nex/Meshcore-X/releases/tag/1.10) remains the stable release.
+
+## Get started
+
+- **Windows x64** · Unzip to a new folder and run `MeshCore-XCAN-1.11-Preview-1-x64.exe`.
+- **Mac** · Choose the ZIP for your Intel or Apple silicon Mac. Extract the app and keep it separate from the stable app.
+- **Linux** · Choose the x64 or ARM64 portable archive or Debian package. The preview has its own launcher.
+- **Android** · Install the signed preview APK. Look for **XCAN 1.11 P1**. Android keeps the two apps' storage separate.
+
+Desktop builds use the profile `MeshCore-XCAN-111Preview1`. Android uses `org.canadaverse.meshcore.xcan.preview111p1`. Packages contain no contacts, chats or radio records. An existing installation stays separate. When testing with a real companion, disconnect it in the other app first. Radio changes affect that device regardless of which app you use.
+
+## Try the new look
+
+1. Watch a packet trace the maple leaf at launch. Startup runs alongside loading. Sound is optional.
+2. Open **Settings → Appearance**. Try Canadaverse Aurora, Classic or one of the 18 [Beacon palettes](https://live.meshcore.ca/themes.json). The colour values are bundled for offline use.
+3. Adjust the accent, outgoing messages, glass and background brightness. Try the outline and two-tone icons, spacing and day/night schedule. Android also offers an OLED black option.
+4. Check Home with recent radio traffic. Open a conversation and the reception map. CartoMini keeps its packet colours when the theme changes.
+5. Try reduced motion and low power mode. Check unread indicators and connection changes with animation disabled.
+
+For a bug report, include your platform, theme and the steps that reproduced the problem. Remove private messages, locations, radio details and credentials from screenshots and logs.
+
+See [XCAN setup and privacy](XCAN.md) and [the original MeshCore-X project](https://github.com/Yandi9/Meshcore-X).

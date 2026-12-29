@@ -170,7 +170,13 @@ public static class AppHost
     public static string? MobileVersion { get; set; }
 
     /// <summary>False when Windows' "Animation effects" is off (then the start-up animation is skipped).</summary>
-    public static Func<bool>? SystemAnimationsEnabled { get; set; }
+    private static readonly Func<bool> NoAnimations = static () => false;
+    private static Func<bool>? _systemAnimationsEnabled;
+    public static Func<bool>? SystemAnimationsEnabled
+    {
+        get => MC1.Windows.Services.Appearance.AllowMotion ? _systemAnimationsEnabled : NoAnimations;
+        set => _systemAnimationsEnabled = value;
+    }
 
     /// <summary>Switches the app's language (a code, or null for Windows' language) and rebuilds the UI in it.</summary>
     public static Action<string?>? ChangeLanguage { get; set; }

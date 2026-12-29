@@ -123,6 +123,12 @@
 
   <!-- Icons -->
   <Style Selector="PathIcon">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ctl:XcanGlyph Data="{TemplateBinding Data}" Ink="{TemplateBinding Foreground}"
+                       Duotone="{DynamicResource Xcan.Duotone}"/>
+      </ControlTemplate>
+    </Setter>
     <Setter Property="Width" Value="18" />
     <Setter Property="Height" Value="18" />
   </Style>

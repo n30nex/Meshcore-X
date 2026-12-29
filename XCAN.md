@@ -1,5 +1,7 @@
 # MeshCore-XCAN 1.10
 
+> **[1.11 Preview 1](XCAN-1.11-PREVIEW.md)** adds new themes, icons and startup motion in a separate test profile. The stable download links below still point to 1.10.
+
 **Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).

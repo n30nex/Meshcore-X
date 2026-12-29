@@ -206,43 +206,27 @@ public partial class MainWindow : Window
         return done.Task;
     }
 
-    /// <summary>
-    /// Plays the start-up animation over the window, then removes it; returns it (null if it isn't shown). With
-    /// <paramref name="autoStart"/> false it shows its dark first frame and waits for <c>Start()</c> (MeshCore builds
-    /// its pages behind it first). Refreshes wait while it plays (see <see cref="Debouncer.Hold"/>).
-    /// </summary>
+    private Controls.StartupSplash? _splash;
+
     public Controls.StartupSplash? ShowStartupSplash(bool autoStart = true)
     {
-        if (Content is not Panel root || root.Children.OfType<Controls.StartupSplash>().Any()) return null;
-        var splash = new Controls.StartupSplash { Sound = AppHost.Core?.Settings.Current.StartupSound ?? false };
-        if (root is Grid grid)
+        var splash = Controls.StartupSplash.Show(Root, autoStart);
+        if (splash != null)
         {
-            Grid.SetRowSpan(splash, Math.Max(1, grid.RowDefinitions.Count));
-            Grid.SetColumnSpan(splash, Math.Max(1, grid.ColumnDefinitions.Count));
+            _splash = splash;
+            splash.Finished += () => _splash = null;
         }
-        splash.ZIndex = 10_000;
-        Debouncer.Hold();
-        var released = false;
-        void Release()
-        {
-            if (released) return;
-            released = true;
-            Debouncer.Release();
-        }
-        splash.Finished += () =>
-        {
-            root.Children.Remove(splash);
-            Release();
-        };
-        // Never hold refreshes for long, whatever happens to the animation.
-        Avalonia.Threading.DispatcherTimer.RunOnce(Release, TimeSpan.FromMilliseconds(Controls.StartupSplash.TotalDuration + 6000));
-        root.Children.Add(splash);
-        if (autoStart) Avalonia.Threading.Dispatcher.UIThread.Post(splash.Start, Avalonia.Threading.DispatcherPriority.Loaded);
         return splash;
     }
 
     private void OnGlobalKeyDown(object? sender, KeyEventArgs e)
     {
+        if (_splash is { } splash)
+        {
+            splash.Skip();
+            e.Handled = true;
+            return;
+        }
         if (Vm is not { } vm || _overlayHosts.Count != 0) return;
         if (WorkspaceScale.Child is ShellView { CartoOpen: true } shell)
         {

@@ -25,7 +25,9 @@ public partial class App : Application
             InitializeMobile(mobile);
         else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-#if XCAN_UI_PREVIEW
+#if XCAN_111_PREVIEW
+            Name = "MeshCore-XCAN 1.11 Preview 1";
+#elif XCAN_UI_PREVIEW
             Name = "MeshCore-XCAN UI Preview 8";
 #elif XCAN_CARTO_PREVIEW
             Name = "MeshCore-XCAN 1.6.5 Preview 2";
@@ -48,7 +50,7 @@ public partial class App : Application
             _core.Log.PruneOldFiles();
             _core.Log.Info("App", $"MeshCore-XCAN {typeof(App).Assembly.GetName().Version} starting ({System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})");
             AppHost.ApplyTheme = ApplyTheme;
-            ApplyTheme(_core.Settings.Current.Theme);
+            Appearance.Initialize(_core.Settings.Current);
             WorkspaceAccent.Attach(_core.Settings);
             L.SetLanguage(L.Resolve(_core.Settings.Current.Language));
             _core.Log.Info("App", $"Language: {L.Code} (system: {L.SystemUiCulture.Name})");
@@ -63,16 +65,16 @@ public partial class App : Application
 #else
             Platform.Unix.UnixBluetooth.Initialize(_core);
 #endif
-            // The window first, without its data: with the start-up animation, its dark first frame shows straight
-            // away while the pages are built behind it, and the animation starts once they're ready (so it doesn't
-            // stutter while MeshCore sets itself up).
             // A zero unread count won't fire UnreadChanged. Show the correct profile title immediately.
             _window = new MainWindow { Title = Name };
             _window.RestorePlacement();
             dialogs.Owner = _window;
             desktop.MainWindow = _window;
             AppHost.ActivateWindow = ActivateMainWindow;
-            AppHost.PlayStartupAnimation = () => _window?.ShowStartupSplash();
+            AppHost.PlayStartupAnimation = Replay;
+            Appearance.ReplayRequested += Replay;
+            _window.Closed += (_, _) => Appearance.ReplayRequested -= Replay;
+            void Replay() => _window?.ShowStartupSplash();
             AppHost.ShowOverlay = (content, width) => _window?.ShowOverlayAsync(content, width) ?? Task.CompletedTask;
             SingleInstance.ActivationRequested += args => Dispatcher.UIThread.Post(() =>
             {
@@ -103,48 +105,29 @@ public partial class App : Application
                 _core.Log.Info("App", "Started with Windows (in the notification area)");
             }
             var showWindow = !(autoStarted && _core.Settings.Current.StartMinimized);
-            Controls.StartupSplash? splash = null;
+            var link = desktop.Args?.FirstOrDefault(a => a.StartsWith("meshcore://", StringComparison.OrdinalIgnoreCase));
             if (showWindow)
             {
+                if (link is null && Appearance.StartupEnabled)
+                    _window.ShowStartupSplash();
                 _window.Show();
-                // The start-up animation: once per launch (not when the window comes back from the tray). Then the
-                // welcome guide / "connect your radio" when this PC hasn't used MeshCore (or a radio) before.
-                if (_core.Settings.Current.StartupAnimation && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true))
-                    splash = _window.ShowStartupSplash(autoStart: false);
             }
-            var link = desktop.Args?.FirstOrDefault(a => a.StartsWith("meshcore://", StringComparison.OrdinalIgnoreCase));
 
-            void Build()
+            // Connect immediately, even if the launch overlay hasn't painted its first frame.
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            var vm = new MainWindowViewModel();
+            AppHost.Main = vm;
+            _window.DataContext = vm;
+            _ = vm.AutoConnectOnLaunch();
+            if (link is not null) Dispatcher.UIThread.Post(() => _ = DeepLinks.HandleAsync(link, vm), DispatcherPriority.Background);
+            if (showWindow)
             {
-                var started = System.Diagnostics.Stopwatch.StartNew();
-                var vm = new MainWindowViewModel();
-                AppHost.Main = vm;
-                _window.DataContext = vm;
-                _ = vm.AutoConnectOnLaunch();
-                if (link is not null) Dispatcher.UIThread.Post(() => _ = DeepLinks.HandleAsync(link, vm), DispatcherPriority.Background);
-                if (splash is not null)
+                Dispatcher.UIThread.Post(() =>
                 {
-                    splash.Finished += () => _ = AppHost.Main?.StartFirstRunAsync();
-                    // Once the pages have been laid out with their data.
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        _core.Log.Info("App", $"Ready in {started.ElapsedMilliseconds} ms; start-up animation starting");
-                        splash.Start();
-                    }, DispatcherPriority.Background);
-                }
-                else if (showWindow)
-                {
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        _core.Log.Info("App", $"Ready in {started.ElapsedMilliseconds} ms");
-                        _ = AppHost.Main?.StartFirstRunAsync();
-                    }, DispatcherPriority.Background);
-                }
+                    _core.Log.Info("App", $"Ready in {started.ElapsedMilliseconds} ms");
+                    _ = AppHost.Main?.StartFirstRunAsync();
+                }, DispatcherPriority.Background);
             }
-
-            // With the animation: after its first (dark) frame is on screen.
-            if (splash is not null) _window.RequestAnimationFrame(_ => Dispatcher.UIThread.Post(Build, DispatcherPriority.Background));
-            else Build();
         }
         base.OnFrameworkInitializationCompleted();
     }
@@ -182,12 +165,7 @@ public partial class App : Application
 
     private void ApplyTheme(string theme)
     {
-        RequestedThemeVariant = theme switch
-        {
-            "Light" => ThemeVariant.Light,
-            "Dark" => ThemeVariant.Dark,
-            _ => ThemeVariant.Default,
-        };
+        RequestedThemeVariant = Appearance.Variant(theme, DateTime.Now);
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)

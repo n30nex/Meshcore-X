@@ -110,6 +110,7 @@ public sealed partial class CartoSurface : Control
     {
         base.OnAttachedToVisualTree(e);
         if (!CartoViewModel.Available) return;
+        Appearance.Changed += UpdateActivity;
         _host = TopLevel.GetTopLevel(this);
         // The Chats host can stay mounted while another page is selected.
         _ancestors = this.GetVisualAncestors().ToArray();
@@ -119,6 +120,7 @@ public sealed partial class CartoSurface : Control
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Appearance.Changed -= UpdateActivity;
         // Navigation can remove Home before the wheel debounce timer fires.
         SaveView();
         BindCamera(null);
@@ -252,6 +254,7 @@ public sealed partial class CartoSurface : Control
         // The Android host has no Window. MobileShell supplies foreground state via Active.
         var window = _host as Window;
         bool visible = _host is { IsVisible: true } && window?.WindowState != WindowState.Minimized &&
+            (!Wallpaper || (Appearance.Brightness > 0 && !Appearance.LowPower)) &&
             Active && IsEffectivelyVisible && !_outside && Bounds.Width > 0 && Bounds.Height > 0;
         _map.IsVisible = visible && _hasCentre;
         if (!visible || !_hasCentre || (window?.IsActive == false && (!_monitor || window.WindowState != WindowState.FullScreen)) || (!Follow && TileService.Instance.OfflineOnly))
@@ -261,7 +264,7 @@ public sealed partial class CartoSurface : Control
                 window?.IsActive == false ? "Paused" : "Offline");
             return;
         }
-        _animate = !Paused && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true);
+        _animate = !Paused && Appearance.MotionEnabled;
         if (!_animate) ClearTrails();
         if (!_running)
         {

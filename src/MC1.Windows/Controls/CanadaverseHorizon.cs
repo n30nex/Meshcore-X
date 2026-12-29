@@ -85,6 +85,7 @@ public sealed class CanadaverseHorizon : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        Services.Appearance.Changed += UpdatePlayback;
         _host = TopLevel.GetTopLevel(this);
         if (_host != null) _host.PropertyChanged += WindowChanged;
         UpdatePlayback();
@@ -92,6 +93,7 @@ public sealed class CanadaverseHorizon : Control
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Services.Appearance.Changed -= UpdatePlayback;
         if (_host != null) _host.PropertyChanged -= WindowChanged;
         _host = null;
         UpdatePlayback();
@@ -123,6 +125,7 @@ public sealed class CanadaverseHorizon : Control
     {
         var window = _host as Window;
         if (_host == null || SampleSeconds.HasValue || !InForeground ||
+            !Services.Appearance.AllowMotion || Services.Appearance.Brightness == 0 ||
             !CanPlay(Mode, Tab, IsEffectivelyVisible && _host.IsVisible,
                      window?.IsActive ?? true, window?.WindowState == WindowState.Minimized))
         {

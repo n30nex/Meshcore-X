@@ -36,6 +36,7 @@ public sealed partial class SettingsViewModel
     {
         if (SearchTargets.FirstOrDefault(t => t.Id == id) is not { } target) return;
         ShowCategory(target.CategoryId);
+        if (target.Id == "Palette") ShowAllPalettes = true;
         RequestedSettingId = target.Id;
     }
 
@@ -56,8 +57,8 @@ public sealed partial class SettingsViewModel
         if (CanAutoStart) Add("general", "StartWithWindows", "Start with Windows", "startup sign in");
         if (CanAutoStart) Add("general", "StartMinimized", "Start in the notification area", "startup minimized tray");
         Add("general", "ConnectOnLaunch", "Connect to the last radio on start", "startup auto connect launch");
-        Add("general", "StartupAnimation", "Start-up animation", "startup splash");
-        if (HasWindowsIntegration) Add("general", "StartupSound", "Start-up sound", "startup audio sound effects");
+        Add("appearance", "StartupAnimation", "Start-up animation", "startup splash launch replay maple leaf");
+        if (HasWindowsIntegration) Add("appearance", "StartupSound", "Start-up sound", "startup audio sound effects");
         Add("general", "AutoReconnect", "Reconnect automatically", "connection wireless link bluetooth wifi USB");
         if (HasWindowsIntegration) Add("general", "MinimizeToTray", "Keep running in the tray when closed", "background minimize close");
         if (HasWindowsIntegration) Add("general", "BluetoothPin", "Bluetooth PIN", "pairing code radio connection");
@@ -66,20 +67,29 @@ public sealed partial class SettingsViewModel
         Add("workspace", "AdvancedMode", "Advanced mode", "simple mode details telemetry radio controls");
         Add("workspace", "PinnedTools", "Pin tools", "navigation shortcuts dock more");
         Add("about", "Updates", "Updates", "GitHub automatic release notes");
-        Add("workspace", "CompactLayout", "Compact layout", "density compact comfortable spacing chat list");
+        Add("appearance", "CompactLayout", "Compact layout", "density compact comfortable spacing chat list");
         Add("workspace", "CompactSidebar", "Compact tab bar", "bottom navigation dock slim sidebar icons labels Ctrl+B");
         Add("workspace", "ResetPaneWidths", "Reset panel widths", "chat contacts reception sidebar size layout splitter");
-        Add("workspace", "Theme", "Theme", "appearance light dark system");
-        Add("workspace", "BackgroundStyle", "Background", "appearance animated background animation Canadaverse still horizon glass waves wallpaper reduced motion");
+        Add("appearance", "Palette", "Colour theme", "palette swatches color beacon canadaverse " +
+            string.Join(" ", PaletteOptions.Select(p => p.Name)));
+        Add("appearance", "Theme", "Light and dark mode", "system auto day night schedule theme");
+        Add("appearance", "OledBlack", "OLED black", "amoled true black dark background");
+        Add("appearance", "GlassIntensity", "Glass intensity", "opacity transparency");
+        Add("appearance", "BackgroundBrightness", "Background brightness", "dim wallpaper");
+        Add("appearance", "DuotoneIcons", "Icon style", "outline duotone icons");
+        Add("appearance", "ReduceMotion", "Reduce motion", "animations pulse less");
+        Add("appearance", "LowPowerMode", "Low power mode", "battery saver energy performance");
+        Add("appearance", "BubbleColour", "Outgoing bubble colour", "color messages chat sent default");
+        Add("appearance", "BackgroundStyle", "Background", "appearance animated background animation Canadaverse still horizon glass waves wallpaper reduced motion");
         if (HasCarto)
         {
             Add("workspace", "CartoHome", "CartoMini on Home", "Local activity Beacon CartoLite live map packets routes");
             Add("workspace", "CartoChats", "CartoMini in Chats", "sidebar map CartoLite live packets");
         }
-        Add("workspace", "Accent", "Accent colour", "appearance color glacier maple spruce pacific aurora autumn");
-        Add("workspace", "InterfaceScale", "Interface size", "appearance zoom display scale text font larger smaller accessibility UI");
-        Add("workspace", "ChatFontSize", "Chat text size", "messages font readability larger");
-        Add("workspace", "BubbleSpacing", "Bubble spacing", "chat message gaps density");
+        Add("appearance", "Accent", "Accent colour", "color buttons highlight custom hex");
+        Add("appearance", "InterfaceScale", "Interface size", "appearance zoom display scale text font larger smaller accessibility UI");
+        Add("appearance", "ChatFontSize", "Chat text size", "messages font readability larger");
+        Add("appearance", "BubbleSpacing", "Bubble spacing", "chat message gaps density");
 
         Add("chats", "SendOnEnter", "Enter sends", "send keyboard ctrl enter");
         Add("chats", "ShowLinkPreviews", "Link previews", "URL websites");

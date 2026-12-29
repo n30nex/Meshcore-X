@@ -23,7 +23,7 @@ public partial class App
         _core.Log.DebugEnabled = _core.Settings.Current.DebugLogging;
         _core.Log.PruneOldFiles();
         AppHost.ApplyTheme = ApplyTheme;
-        ApplyTheme(_core.Settings.Current.Theme);
+        Appearance.Initialize(_core.Settings.Current);
         WorkspaceAccent.Attach(_core.Settings);
         L.SetLanguage(L.Resolve(_core.Settings.Current.Language));
         _core.Notifier = new InAppNotifier();
@@ -35,13 +35,23 @@ public partial class App
         AppHost.ShowOverlay = _phone.ShowOverlayAsync;
         AppHost.Main = new MainWindowViewModel();
         _phone.DataContext = AppHost.Main;
+        AppHost.PlayStartupAnimation = Replay;
+        void Replay()
+        {
+            if (_phone.IsForeground) Controls.StartupSplash.Show(_dialogs);
+        }
+        _dialogs.DetachedFromVisualTree += (_, _) => Appearance.ReplayRequested -= Replay;
         _dialogs.AttachedToVisualTree += (_, _) =>
         {
+            Appearance.ReplayRequested += Replay;
             var top = TopLevel.GetTopLevel(_dialogs);
             if (top == null) return;
             top.BackRequested -= Back;
             top.BackRequested += Back;
         };
+        // Open notifications directly. Resuming the same activity never replays a cold start.
+        if (MobileLaunchChat is null && Appearance.StartupEnabled)
+            Replay();
         lifetime.MainView = _dialogs;
         Dispatcher.UIThread.Post(async () =>
         {
@@ -63,11 +73,18 @@ public partial class App
     private void Back(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (e.Handled) return;
+        if (_dialogs?.Children.OfType<Controls.StartupSplash>().FirstOrDefault() is { } splash)
+        {
+            splash.Skip();
+            e.Handled = true;
+            return;
+        }
         e.Handled = _dialogs?.DismissTop() == true || _phone?.HandleBack() == true;
     }
 
     public void SetMobileForeground(bool active)
     {
+        if (!active) _dialogs?.Children.OfType<Controls.StartupSplash>().FirstOrDefault()?.Skip();
         if (_phone != null) _phone.IsForeground = active;
     }
 }

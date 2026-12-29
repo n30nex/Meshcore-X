@@ -1,5 +1,7 @@
 # MeshCore-XCAN
 
+> **[1.11 Preview 1](XCAN-1.11-PREVIEW.md)** adds new themes, icons and startup motion in a separate test profile. The stable download links below still point to 1.10.
+
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
 [**See 1.10 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10) · [Setup and privacy](XCAN.md)

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using MC1.Windows.Controls;
 using MC1.Windows.ViewModels;
 using MC1.Windows.Views;
 
@@ -14,6 +15,28 @@ internal static class ChatTabChecks
         var chats = main.NavItems.Single(n => n.Page == Page.Chats);
         var tab = bar.GetVisualDescendants().OfType<ListBoxItem>().Single(i => i.DataContext == chats);
         var icon = tab.GetVisualDescendants().OfType<PathIcon>().Single(i => i.Classes.Contains("navGlyph"));
+
+        var glyph = icon.GetVisualDescendants().OfType<XcanGlyph>().Single();
+        if (glyph.Ink == null || glyph.Data == null || glyph.Bounds.Width <= 0 ||
+            glyph.Bounds.Height <= 0 || glyph.IsHitTestVisible)
+            throw new InvalidOperationException("Chats needs a visible, non-interactive vector icon");
+        var before = icon.Bounds;
+        var duotone = glyph.Duotone;
+        try
+        {
+            icon.Resources["Xcan.Duotone"] = !duotone;
+            ChatNavigationChecks.Paint(window);
+            if (glyph.Duotone == duotone || icon.Bounds != before)
+                throw new InvalidOperationException("Changing icon style must update the existing glyph in place");
+        }
+        finally
+        {
+            icon.Resources.Remove("Xcan.Duotone");
+            ChatNavigationChecks.Paint(window);
+        }
+        if (glyph.Duotone != duotone)
+            throw new InvalidOperationException("The navigation glyph did not resume the app icon style");
+        Console.WriteLine("PASS Navigation changes icon style without resizing its hit target");
 
         void ClickIcon(bool collapsed = false)
         {
