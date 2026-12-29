@@ -1,10 +1,12 @@
-# MeshCore-XCAN 1.11
+# MeshCore-XCAN 1.11.1
 
-**Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11)
+**Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.1)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
 ## Updating XCAN
+
+**Upgrading from public 1.11 or earlier?** Install 1.11.1 manually once. The new updater handles future downloads.
 
 Open **Settings → About → Updates**. On Windows, choose **Update and restart** once. XCAN checks the latest [public release](https://github.com/n30nex/Meshcore-X/releases/latest), downloads and verifies a newer version, disconnects the radio and restarts. If you already have the current version, XCAN stays open. You can cancel a download.
 
@@ -90,7 +92,7 @@ Windows checks the active Bluetooth notification subscription if the device brie
 - **Map → Coverage → Heard & Reach** can plot a stationary survey, record GPS observations on Windows or Android with permission, or match a timestamped GPX track to RX logs on desktop. Save only when you want local history. Saved surveys include location, observation times and signal data. Review or delete them on the same device. Each radio can keep up to 20 surveys with up to 2,000 points each.
 - In **Settings → Notifications**, choose alerts for mentions, favourites, watched repeaters and coverage changes. Coverage changes compare successive windows of five signals, with a six-decibel threshold and a fifteen-minute cooldown. Quiet hours still apply.
 - In **Settings → Workspace**, choose Compact or Comfortable spacing and pin tools. Look for the shortcuts in the wide desktop header, the radio menu or More on Android.
-- **Settings → About** has a quick tour, release notes and update controls. The updater is available in the new preview. Public 1.11 still links to releases for manual installation.
+- **Settings → About** has a quick tour, release notes and update controls. See [Updating XCAN](#updating-xcan) for each platform’s installation steps.
 
 ## What's new in 1.7
 
