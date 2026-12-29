@@ -41,4 +41,9 @@
     <Version>1.9.1-xcan.preview.8</Version>
     <Product>MeshCore-XCAN UI Preview 8</Product>
   </PropertyGroup>
+  <PropertyGroup Label="UpdaterPreview" Condition="'$(XcanUpdaterPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_UPDATER_PREVIEW</DefineConstants>
+    <Version>1.11.0-xcan.updater.1</Version>
+    <Product>MeshCore-XCAN Updater Preview</Product>
+  </PropertyGroup>
 </Project>

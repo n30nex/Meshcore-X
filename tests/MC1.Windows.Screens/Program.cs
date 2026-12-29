@@ -69,7 +69,7 @@ AppBuilder.Configure<App>()
 
 void Pump(int ms)
 {
-    if (only is ["workspace"] or ["appearance"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["carto"])
+    if (only is ["updates-live"] or ["updates"] or ["workspace"] or ["appearance"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["carto"])
     {
         // Run the dispatcher including timers used by the live feed and local RX matcher.
         using var timeout = new CancellationTokenSource(ms);
@@ -103,7 +103,7 @@ AppHost.ApplyTheme(theme);
 AppHost.Widget = new PreviewWidget();
 core.Settings.Update(s => { s.Theme = theme; s.ShowLinkPreviews = false; s.ShowInlineImages = false; });
 WorkspaceAccent.Attach(core.Settings);
-var workspaceCheck = only is ["workspace"] or ["appearance"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["repeater"] or ["carto"];
+var workspaceCheck = only is ["updates-live"] or ["updates"] or ["workspace"] or ["appearance"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["repeater"] or ["carto"];
 if (workspaceCheck)
 {
     TileService.Instance.OfflineOnly = true;
@@ -175,7 +175,63 @@ if (workspaceCheck)
 {
     try
     {
-        if (only is ["carto"]) CartoChecks.Run(win, vm, Pump, Shot);
+        if (only is ["updates"] or ["updates-live"])
+        {
+            WindowsPackageUpdateChecks.Run();
+            var settings = vm.Settings;
+            var now = DateTimeOffset.UtcNow;
+            if (SettingsViewModel.CheckDue(now, now.AddHours(-23)) || !SettingsViewModel.CheckDue(now, now.AddDays(-1)) ||
+                !SettingsViewModel.CheckDue(now, now.AddHours(1)) || !SettingsViewModel.CheckDue(now, null))
+                throw new InvalidOperationException("Incorrect daily update schedule.");
+            settings.UpdateDirectory = Path.Combine(root, "Updates");
+            vm.Navigate(Page.Settings);
+            settings.ShowSetting("Updates");
+            settings.CheckForUpdates = false;
+            settings.RefreshReleaseAsync(automatic: true).GetAwaiter().GetResult();
+            if (settings.UpdateBusy || settings.DownloadUpdatesAutomatically || core.Settings.Current.LastUpdateCheck != null)
+                throw new InvalidOperationException("Disabled update checks must not request a release.");
+            settings.CheckForUpdates = true;
+            Shot("updates");
+            if (only is ["updates-live"])
+            {
+                if (!OperatingSystem.IsWindows() || !settings.IsUpdatePreview || WindowsPackageUpdate.IsSupported)
+                    throw new InvalidOperationException("Only run the live test from the isolated Windows preview.");
+                void WaitForUpdate(Task task)
+                {
+                    Await(task, 180000);
+                    if (!task.IsCompleted) throw new TimeoutException("GitHub update check timed out.");
+                    task.GetAwaiter().GetResult();
+                    Console.WriteLine(settings.ReleaseStatus);
+                }
+                WaitForUpdate(settings.CheckReleaseCommand.ExecuteAsync(null));
+                if (!settings.CanDownloadUpdate || Directory.Exists(settings.UpdateDirectory))
+                    throw new InvalidOperationException("Expected a check without automatic download.");
+                Shot("updates-check");
+                var transfer = settings.DownloadUpdateCommand.ExecuteAsync(null);
+                for (int i = 0; i < 300 && !transfer.IsCompleted && settings.UpdateProgress < 1; i++) Pump(100);
+                if (settings.DownloadingUpdate)
+                {
+                    Shot("updates-download");
+                    settings.CancelUpdateCommand.Execute(null);
+                }
+                WaitForUpdate(transfer);
+                if (Directory.Exists(settings.UpdateDirectory) && Directory.EnumerateFiles(settings.UpdateDirectory, "*.part", SearchOption.AllDirectories).Any())
+                    throw new InvalidOperationException("Cancelled download was not cleaned up.");
+                if (!settings.UpdateReady)
+                {
+                    settings.DownloadUpdatesAutomatically = true;
+                    for (int i = 0; i < 1800 && settings.UpdateBusy; i++) Pump(100);
+                }
+                if (!settings.UpdateReady || settings.OpenPackageLabel != "Show download" || settings.CanDownloadUpdate)
+                    throw new InvalidOperationException("Expected a verified, non-installing preview download. " + settings.ReleaseStatus);
+                Shot("updates-verified");
+                var zip = Directory.EnumerateFiles(settings.UpdateDirectory, "*.zip", SearchOption.AllDirectories).Single();
+                WindowsPackageUpdateChecks.RunArchive(zip, Path.GetFileName(Path.GetDirectoryName(zip))![5..],
+                    SettingsViewModel.ParseTag(core.Settings.Current.LatestReleaseTag!)!);
+                Console.WriteLine("PASS live GitHub feed, Windows ZIP, opt-in download and preview isolation.");
+            }
+        }
+        else if (only is ["carto"]) CartoChecks.Run(win, vm, Pump, Shot);
         else if (only is ["badge-stability"]) BadgeStabilityChecks.Run(win, vm, Pump);
         else if (only is ["chat-features"]) ChatFeatureChecks.Run(win, vm, Pump);
         else if (only is ["chat-navigation"]) ChatNavigationChecks.Run(win, vm, Pump);

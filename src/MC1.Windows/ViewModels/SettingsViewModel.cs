@@ -43,6 +43,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         });
         Core.Settings.Changed += settingsChanged;
         Track(() => Core.Settings.Changed -= settingsChanged);
+        Track(CancelUpdate);
         _selectedCategory = Categories[0];
         main.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainWindowViewModel.NavCollapsed)) OnPropertyChanged(nameof(CompactSidebar)); };
         OnStatus(() => Ui(RefreshRadioState));
@@ -517,6 +518,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             case nameof(Accent): s.AccentColor = Accent.Hex; break;
             case nameof(AdvancedMode): s.AdvancedMode = AdvancedMode; break;
             case nameof(CheckForUpdates): s.CheckForUpdates = CheckForUpdates; break;
+            case nameof(DownloadUpdatesAutomatically): s.DownloadUpdatesAutomatically = DownloadUpdatesAutomatically; break;
             case nameof(CompactLayout): s.CompactLayout = CompactLayout; break;
             case nameof(StartOnHome): s.StartOnHome = StartOnHome; break;
             case nameof(InterfaceScale) when InterfaceScale != null: s.FontScale = InterfaceScale.Factor; break;

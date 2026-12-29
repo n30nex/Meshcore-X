@@ -188,6 +188,7 @@ public sealed class AppSettings
     public bool NavCollapsed { get; set; }
     public List<string>? PinnedTools { get; set; }
     public bool CheckForUpdates { get; set; } = true;
+    public bool DownloadUpdatesAutomatically { get; set; }
     public DateTimeOffset? LastUpdateCheck { get; set; }
     public string? LatestReleaseTag { get; set; }
 
@@ -379,7 +380,9 @@ public sealed class SettingsStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_UI_PREVIEW
+#if XCAN_UPDATER_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-UpdaterPreview";
+#elif XCAN_UI_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-UiPreview8";
 #elif XCAN_CARTO_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-165Preview2";

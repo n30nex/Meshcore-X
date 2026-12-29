@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Media;
 using MC1.Core.Services;
+using MC1.Windows.Services;
+using System.Diagnostics;
 
 namespace MC1.Windows;
 
@@ -19,7 +21,10 @@ public static class Program
         }
         try
         {
-            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+            var exit = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+            if (exit == 0 && isFirst && OperatingSystem.IsWindows() && App.PendingUpdate is { } update)
+                RestartWithUpdate(update.Path, update.Package);
+            return exit;
         }
         catch (Exception ex)
         {
@@ -32,6 +37,40 @@ public static class Program
             catch { /* ignore */ }
             throw;
         }
+    }
+
+    private static void RestartWithUpdate(string path, ReleasePackage package)
+    {
+        var executable = Environment.ProcessPath!;
+        string? backup = null;
+        try
+        {
+            backup = WindowsPackageUpdate.Apply(path, package.Sha256, ReleaseUpdates.ParseTag(package.Tag)!, package.Size);
+        }
+        catch (Exception ex)
+        {
+            LogUpdateFailure(ex);
+        }
+        // The successor must acquire a new instance mutex, not signal the just-closed window.
+        _singleInstance!.ReleaseMutex();
+        _singleInstance.Dispose();
+        if (backup != null)
+        {
+            try
+            {
+                using var started = Process.Start(new ProcessStartInfo(executable) { UseShellExecute = false });
+                if (started != null && (!started.WaitForExit(10000) || started.ExitCode == 0)) return;
+            }
+            catch (Exception ex) { LogUpdateFailure(ex); }
+            WindowsPackageUpdate.Rollback(backup);
+        }
+        using var restored = Process.Start(new ProcessStartInfo(executable, "--update-failed") { UseShellExecute = false });
+    }
+
+    private static void LogUpdateFailure(Exception ex)
+    {
+        try { File.AppendAllText(Path.Combine(AppPaths.Logs, "update.log"), $"{DateTime.Now:O} {ex.GetType().Name} (0x{ex.HResult:X8}){Environment.NewLine}"); }
+        catch { /* A read-only install may also have restricted logging. */ }
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

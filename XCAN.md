@@ -4,6 +4,16 @@
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
+## Updater preview
+
+Open **Settings → About → Updates**. **Check now** looks up the latest public [XCAN release](https://github.com/n30nex/Meshcore-X/releases/latest). **Test download** verifies the Windows ZIP without installing anything. The Windows updater preview uses its own profile and leaves your existing radio and chat settings alone.
+
+- **Check automatically** checks daily on launch and while the desktop app stays open. **Download automatically** is off by default. Turning it on can download a full package immediately, including on a metered connection. You can cancel a download.
+- The updater checks the package size and SHA-256 against GitHub’s release metadata and the matching checksum file. Both come from the same repository. These checks detect corrupt or mismatched downloads. They do not provide an independent publisher signature.
+- **Windows** — In public builds with the updater, **Install and restart** asks before disconnecting your radio. It replaces only the standard `MeshCore-XCAN-x64.exe` in a writable local folder. Keep a profile backup. If necessary, close XCAN and use the saved `MeshCore-XCAN-previous-*.exe` to restore the prior executable. For a renamed or elevated app, use **Show download** and extract the ZIP into a new folder.
+- **Mac and Linux** — Choose **Show download**, quit XCAN and install the verified package using the [platform instructions](packaging/unix/README.md). XCAN selects a Debian package for an installation under `/opt/meshcore-xcan` and a portable archive for other Linux installs.
+- **Android** — Choose **Save APK**, then open the saved file to confirm installation in Android. A public APK updates only the matching public app. It cannot replace a development preview.
+
 ## What's new in 1.11
 
 - **Startup** traces a packet around the maple leaf while XCAN loads. Animation and sound have separate controls. If you turned off the animation in an earlier version, check your saved preference.
@@ -80,7 +90,7 @@ Windows checks the active Bluetooth notification subscription if the device brie
 - **Map → Coverage → Heard & Reach** can plot a stationary survey, record GPS observations on Windows or Android with permission, or match a timestamped GPX track to RX logs on desktop. Save only when you want local history. Saved surveys include location, observation times and signal data. Review or delete them on the same device. Each radio can keep up to 20 surveys with up to 2,000 points each.
 - In **Settings → Notifications**, choose alerts for mentions, favourites, watched repeaters and coverage changes. Coverage changes compare successive windows of five signals, with a six-decibel threshold and a fifteen-minute cooldown. Quiet hours still apply.
 - In **Settings → Workspace**, choose Compact or Comfortable spacing and pin tools. Look for the shortcuts in the wide desktop header, the radio menu or More on Android.
-- **Settings → About** has a quick tour, release notes and an optional daily GitHub check when the app opens. It never downloads or installs an update automatically. The check sends no radio or location data.
+- **Settings → About** has a quick tour, release notes and update controls. The updater is available in the new preview. Public 1.11 still links to releases for manual installation.
 
 ## What's new in 1.7
 
@@ -246,7 +256,7 @@ After a power cycle the T1000-E may start behind. Let XCAN reconnect and verify 
 - Opening the picker requests [the Canadian directory](https://live.meshcore.ca/api/v1/iatas). The public Beacon API is `https://live.meshcore.ca/api/v1/`. An open Public or standard hashtag chat checks the regional packet index periodically when relevant local receptions exist. Manual refresh fetches a fresh sample.
 - A hashtag channel must use the standard key derived from its name. XCAN excludes channels with custom keys even when their names start with `#`. Beacon matching does not send the channel name.
 - Contact or repeater lookups use a public key. Packet requests use IDs already published by Beacon. These features never upload your message text, RX database, contact list or channel secrets. Private channels and direct messages are excluded from Beacon matching.
-- When enabled, the daily update check requests the latest public release from GitHub. GitHub receives the network request, including your IP address. The check sends no radio, message or survey data. You can disable it in **Settings → About**.
+- The optional daily release check contacts GitHub. Downloads request a platform-specific package and checksum from GitHub and its asset servers. The requests include your IP address and app version. They contain no radio, message, location or survey data. Disable automatic checks and downloads in **Settings → About**.
 - **Suggest by IP** sends a request to [ipwho.is](https://ipwhois.io/privacy) only when you press it. The provider sees your public IP. XCAN compares the approximate location with available Canadian region centres locally. A VPN or mobile connection can make the suggestion inaccurate. No region is applied without your confirmation. The IP and estimated coordinates are not saved by XCAN.
 - Map tiles may be requested for the displayed area. **Check terrain** sends sampled coordinates along the selected link to Open-Meteo. Other optional services, such as link previews, are separate from Beacon.
 - On Windows, local history is in `%APPDATA%\MeshCore-XCAN`. WebView data uses `%LOCALAPPDATA%\MeshCore-XCAN`. The download contains no user data. To return to a previous client, disconnect and exit XCAN, then reconnect the radio in that client.

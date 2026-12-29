@@ -46,6 +46,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         {
             var context = Android.App.Application.Context;
             core.Secrets.UseProtection(new KeystorePasswordProtection());
+            MC1.Windows.ViewModels.AppHost.PublicAndroidPackage = context.PackageName == "org.canadaverse.meshcore.xcan";
             MC1.Windows.ViewModels.AppHost.MobileVersion = typeof(MainActivity).Assembly
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
             AndroidBluetooth.Initialize(core, context, AskForBluetoothAsync);

@@ -203,7 +203,7 @@ internal sealed class MobileDialogs : Grid, IDialogService
     private static string Mime(string ext) => ext switch
     {
         "png" => "image/png", "json" => "application/json", "csv" => "text/csv",
-        "txt" => "text/plain", _ => "application/octet-stream",
+        "txt" => "text/plain", "apk" => "application/vnd.android.package-archive", _ => "application/octet-stream",
     };
 
     public void ReleaseExport(string path)
@@ -218,6 +218,18 @@ internal sealed class MobileDialogs : Grid, IDialogService
     });
 
     public Task WriteBytes(string path, byte[] bytes) => WriteDocument(path, output => output.WriteAsync(bytes, 0, bytes.Length));
+
+    internal async Task<bool> SaveUpdateAsync(string package)
+    {
+        var destination = await PickSaveFile("Save update", Path.GetFileName(package), "apk", "Android app");
+        if (destination == null) return false;
+        await WriteDocument(destination, async output =>
+        {
+            await using var input = File.OpenRead(package);
+            await input.CopyToAsync(output);
+        });
+        return true;
+    }
 
     private async Task WriteDocument(string path, Func<Stream, Task> write)
     {

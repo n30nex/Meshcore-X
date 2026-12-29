@@ -168,6 +168,7 @@ public static class AppHost
     /// <summary>Tests the system notification even while the app is in the foreground.</summary>
     public static Action? TestSystemNotification { get; set; }
     public static string? MobileVersion { get; set; }
+    public static bool PublicAndroidPackage { get; set; }
 
     /// <summary>False when Windows' "Animation effects" is off (then the start-up animation is skipped).</summary>
     private static readonly Func<bool> NoAnimations = static () => false;
