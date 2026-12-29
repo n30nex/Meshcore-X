@@ -74,19 +74,44 @@ internal static class CartoFeed
     private static CancellationTokenSource? _session;
     private static IDisposable? _pendingStop;
 
-    internal static void Subscribe(Action<Hop[], string?, Station?> changed)
+    // A trails-only mini needs stations and new hops, not the previous day's
+    // route table. Promote the shared session once if a viewer requests history.
+    // Keep a promoted session until all viewers leave (including Home -> Chats).
+    private static bool _history;
+
+    internal static void Subscribe(Action<Hop[], string?, Station?> changed, bool history)
     {
         _pendingStop?.Dispose();
         _pendingStop = null;
         _changed += changed;
-        if (_session != null) return;
+        if (_session != null)
+        {
+            if (history) RequireHistory();
+            return;
+        }
+        Start(history);
+    }
+
+    internal static void RequireHistory()
+    {
+        if (_history || _session == null) return;
+        _session.Cancel();
+        // Retain the current map while a full snapshot and its matching cursor
+        // load. Old dispatcher callbacks are rejected by their cancelled token.
+        Current.Ready = false;
+        Start(true);
+    }
+
+    private static void Start(bool history)
+    {
+        _history = history;
         var source = _session = new CancellationTokenSource();
         _ = Task.Run(async () =>
         {
             try
             {
                 await Single.WaitAsync(source.Token);
-                try { await FollowAsync(source.Token); }
+                try { await FollowAsync(source.Token, history); }
                 finally { Single.Release(); }
             }
             catch (OperationCanceledException) when (source.IsCancellationRequested) { }
@@ -149,7 +174,7 @@ internal static class CartoFeed
 
     // Deserialize the large initial snapshot from the response stream. A DOM
     // keeps a second multi-megabyte copy and metadata for every unused field.
-    private sealed class Snapshot
+    private class Stations
     {
         public int SchemaVersion { get; set; }
         public string? BootId { get; set; }
@@ -157,6 +182,12 @@ internal static class CartoFeed
         public long Seq { get; set; } = -1;
         public JsonElement Status { get; set; }
         public List<SnapshotStation>? Nodes { get; set; }
+    }
+
+    // Unknown JSON properties are skipped while streaming, without building a
+    // JsonElement, strings, or a temporary list for the routes on mini startup.
+    private sealed class Snapshot : Stations
+    {
         public List<SnapshotLink>? Routes { get; set; }
     }
 
@@ -167,13 +198,16 @@ internal static class CartoFeed
 
     private static readonly JsonSerializerOptions SnapshotOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    internal static async Task<(Network World, string Boot, long Cursor)> ReadStateAsync(Stream input, CancellationToken token)
+    internal static async Task<(Network World, string Boot, long Cursor)> ReadStateAsync(Stream input, CancellationToken token, bool history = true)
     {
         static string Required(string? value) => !string.IsNullOrEmpty(value) ? value : throw new InvalidDataException();
         static long Time(long? value) => value is >= 0 and <= 9007199254740991 ? value.Value : throw new InvalidDataException();
 
-        var state = await JsonSerializer.DeserializeAsync<Snapshot>(input, SnapshotOptions, token).ConfigureAwait(false);
-        if (state is not { SchemaVersion: 2, Nodes: { } nodes, Routes: { } routes })
+        var state = history
+            ? await JsonSerializer.DeserializeAsync<Snapshot>(input, SnapshotOptions, token).ConfigureAwait(false)
+            : await JsonSerializer.DeserializeAsync<Stations>(input, SnapshotOptions, token).ConfigureAwait(false);
+        var routes = (state as Snapshot)?.Routes;
+        if (state is not { SchemaVersion: 2, Nodes: { } nodes } || (history && routes == null))
             throw new InvalidDataException();
         var boot = Required(state.BootId);
         long cursor = Time(state.Seq);
@@ -183,13 +217,13 @@ internal static class CartoFeed
             Connected = state.Status.ValueKind == JsonValueKind.Object && Text(state.Status, "feed") == "connected"
         };
         world.Nodes.EnsureCapacity(nodes.Count);
-        // Avoid repeatedly growing and copying the large route dictionary.
-        world.Links.EnsureCapacity(routes.Count);
+        if (routes != null) world.Links.EnsureCapacity(routes.Count);
         // Share repeated IDs and kinds within this snapshot only. Never intern
         // values from the network in the process-wide string pool.
-        var names = new HashSet<string>(nodes.Count, StringComparer.Ordinal);
+        var names = history ? new HashSet<string>(nodes.Count, StringComparer.Ordinal) : null;
         string Shared(string value)
         {
+            if (names == null) return value;
             if (names.TryGetValue(value, out var known)) return known;
             names.Add(value);
             return value;
@@ -202,6 +236,7 @@ internal static class CartoFeed
             world.Nodes[Shared(Required(node.Id))] = new(node.Lat.Value, node.Lng.Value, node.Observer,
                 node.Label is { Length: <= 100 } label ? label : "", node.Role == "repeater");
         }
+        if (routes == null) return (world, boot, cursor);
         foreach (var route in routes)
         {
             token.ThrowIfCancellationRequested();
@@ -213,7 +248,7 @@ internal static class CartoFeed
         return (world, boot, cursor);
     }
 
-    private static void Apply(string type, JsonElement data, bool replay, CancellationToken cancel)
+    private static void Apply(string type, JsonElement data, bool replay, CancellationToken cancel, bool history)
     {
         if (type == "node")
         {
@@ -253,6 +288,9 @@ internal static class CartoFeed
         else
         {
             if (!Has(data, "segments", JsonValueKind.Array)) throw new InvalidDataException();
+            // Backlog segments cannot start animations. Station and feed
+            // updates above still apply even without a history consumer.
+            if (!history && replay) return;
             var at = Stamp(data, "at");
             var kind = Label(data, "payloadType");
             var segments = data.GetProperty("segments");
@@ -260,7 +298,7 @@ internal static class CartoFeed
             int step = 0;
             foreach (var s in segments.EnumerateArray())
             {
-                parts[step] = new(Text(s, "routeId"), new(Text(s, "fromId"), Text(s, "toId"), at, kind, Step: step));
+                parts[step] = new(history ? Text(s, "routeId") : "", new(Text(s, "fromId"), Text(s, "toId"), at, kind, Step: step));
                 step++;
             }
             Publish(cancel, () =>
@@ -269,7 +307,7 @@ internal static class CartoFeed
                 int count = 0;
                 foreach (var (id, link) in parts)
                 {
-                    Current.Record(id, link);
+                    if (history) Current.Record(id, link);
                     if (!replay && Current.Nodes.TryGetValue(link.From, out var a) && Current.Nodes.TryGetValue(link.To, out var b))
                         (hops ??= new Hop[parts.Length])[count++] = new(a, b, link);
                 }
@@ -280,7 +318,7 @@ internal static class CartoFeed
         }
     }
 
-    private static async Task FollowAsync(CancellationToken cancel)
+    private static async Task FollowAsync(CancellationToken cancel, bool history)
     {
         string? boot = null;
         long cursor = 0;
@@ -297,7 +335,7 @@ internal static class CartoFeed
                     using var snapshot = await Client.GetAsync("api/state", HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                     snapshot.EnsureSuccessStatusCode();
                     using var input = await snapshot.Content.ReadAsStreamAsync(timeout.Token);
-                    var state = await ReadStateAsync(input, timeout.Token);
+                    var state = await ReadStateAsync(input, timeout.Token, history);
                     timeout.Token.ThrowIfCancellationRequested();
                     cursor = state.Cursor;
                     boot = state.Boot;
@@ -343,7 +381,7 @@ internal static class CartoFeed
                     if (seq <= cursor) continue;
                     if (seq != cursor + 1 || (type != "packet" && !Has(data, type, JsonValueKind.Object)))
                         throw new InvalidDataException();
-                    Apply(type, data, seq <= replayThrough, cancel);
+                    Apply(type, data, seq <= replayThrough, cancel, history);
                     cursor = seq;
                     delay = 500;
                 }

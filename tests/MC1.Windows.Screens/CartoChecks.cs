@@ -292,6 +292,11 @@ internal static class CartoChecks
         check(active.Count == 0, "Idle trail queue empties");
         Route("ABCD", 5000);
         for (int i = 0; i < 28; i++) Route("AB", 5000, local: true);
+        check(queue.FrameDelay(5100, false, false, false) == CartoTrailQueue.FlightMs / 5 &&
+              queue.FrameDelay(5100, false, true, false) == 40 &&
+              queue.FrameDelay(5100, true, false, false) == 84 &&
+              queue.FrameDelay(5100, false, false, true) == 54,
+            "Crowded desktop minis share paints without slowing the full map, wallpaper or phone");
         queue.TrimMini(5800);
         check(active.Count == 28 && active[0].Start == 5700 && active[1].Start == 6400,
             "A crowded mini preserves moving and scheduled branches before fading tails");
@@ -312,6 +317,11 @@ internal static class CartoChecks
                        {"id":"old","fromId":"a","toId":"b","lastHeard":1}]}
             """;
         static MemoryStream Input(string value) => new(System.Text.Encoding.UTF8.GetBytes(value));
+        using var miniStream = Input(data);
+        var mini = await CartoFeed.ReadStateAsync(miniStream, default, history: false).ConfigureAwait(false);
+        if (mini.World.Links.Count != 0 || mini.World.Nodes.Count != 2 || !mini.World.Connected ||
+            !mini.World.Nodes["a"].Relay || !mini.World.Nodes["b"].Observer || mini.Boot != "boot" || mini.Cursor != 9)
+            throw new InvalidOperationException("Live-only mini must load stations and cursor without route history");
         using var stream = Input(data);
         var (world, boot, cursor) = await CartoFeed.ReadStateAsync(stream, default).ConfigureAwait(false);
         if (!world.Connected || boot != "boot" || cursor != 9 || world.Nodes.Count != 2 ||

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
@@ -153,7 +154,12 @@ public sealed partial class CartoSurface : Control
             // Selecting a history layer can wake a static low-power mini map.
             bool running = _running;
             UpdateActivity();
-            if (running && _running) { RefreshHistory(); Schedule(); }
+            if (running && _running)
+            {
+                if (!Follow && Hours > 0) CartoFeed.RequireHistory();
+                RefreshHistory();
+                Schedule();
+            }
         }
     }
 
@@ -515,16 +521,16 @@ public sealed partial class CartoSurface : Control
     private static readonly IBrush Sky = Brush.Parse("#2807182A");
     private static readonly IBrush Glow = Brush.Parse("#39FFB939");
     private static readonly IBrush Amber = Brush.Parse("#FFC351");
-    private static readonly IBrush Head = Brush.Parse("#FFFFFF");
+    private static readonly IImmutableBrush Head = new ImmutableSolidColorBrush(Colors.White);
     private static readonly IPen Outline = new Pen(Brush.Parse("#BD062C48"), 1.3);
     // Materialise each gradient once. The frame loop reuses brushes and pens
     // for all three surface sizes, including in the light and terrain themes.
     private sealed class Ink
     {
-        public readonly IBrush Body, Glow;
-        public readonly IPen Halo, Pulse;
-        public readonly IPen[] Ribbon = new IPen[8];
-        public readonly IPen[] Rings = new IPen[5];
+        public readonly IImmutableBrush Body, Glow;
+        public readonly ImmutablePen Halo, Pulse;
+        public readonly ImmutablePen[] Ribbon = new ImmutablePen[8];
+        public readonly ImmutablePen[] Rings = new ImmutablePen[5];
 
         public readonly IPen[] Dark, Light;
 
@@ -532,15 +538,15 @@ public sealed partial class CartoSurface : Control
         {
             var rgb = Color.Parse(bright);
             var contrast = Color.Parse(deep);
-            static IBrush Tint(Color c, byte a) => new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+            static IImmutableBrush Tint(Color c, byte a) => new ImmutableSolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
             Body = Tint(rgb, 255);
             Glow = Tint(rgb, 60);
-            Halo = new Pen(Glow, 7);
-            Pulse = new Pen(Body, 1.6);
+            Halo = new ImmutablePen(Glow, 7);
+            Pulse = new ImmutablePen(Body, 1.6);
             for (int i = 0; i < Rings.Length; i++)
-                Rings[i] = new Pen(Tint(rgb, (byte)(220 - 44 * i)), 1.3);
+                Rings[i] = new ImmutablePen(Tint(rgb, (byte)(220 - 44 * i)), 1.3);
             for (int i = 0; i < Ribbon.Length; i++)
-                Ribbon[i] = new Pen(Tint(rgb, (byte)(38 + i * 31)), 1.5 + i * .25);
+                Ribbon[i] = new ImmutablePen(Tint(rgb, (byte)(38 + i * 31)), 1.5 + i * .25);
             Dark = [new Pen(Tint(rgb, 112), 1.2), new Pen(Tint(rgb, 68), 1.1), new Pen(Tint(rgb, 41), 1), Pulse];
             Light = [new Pen(Tint(contrast, 156), 1.2), new Pen(Tint(contrast, 106), 1.1),
                      new Pen(Tint(contrast, 69), 1), new Pen(Tint(contrast, 255), 1.6)];
@@ -598,6 +604,8 @@ public sealed partial class CartoSurface : Control
         long now = Environment.TickCount64;
         int life = TrailLife;
         const int flight = CartoTrailQueue.FlightMs;
+        if (_trails.Active.Count == 0) return;
+        bool compact = CompactMotion;
         foreach (var trail in _trails.Active)
         {
             long elapsed = now - trail.Start;
@@ -608,7 +616,7 @@ public sealed partial class CartoSurface : Control
             var hop = trail.Hop;
             var a = Project(hop.From);
             var b = hop.From == hop.To ? a : Project(hop.To);
-            if (CompactMotion) DrawCompact(context, a, b, t, ForKind(hop.Link.Kind), trail.Parent > 0);
+            if (compact) DrawCompact(context, a, b, t, ForKind(hop.Link.Kind), trail.Parent > 0);
             else DrawTrail(context, a, b, t, hop.Link.Kind, trail.Parent > 0);
         }
     }

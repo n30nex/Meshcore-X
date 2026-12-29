@@ -18,7 +18,7 @@ public sealed partial class MainWindowViewModel
 #elif XCAN_15_PREVIEW
     public string ProductCaption => "1.5 Preview 3";
 #elif XCAN_PERFORMANCE_PREVIEW
-    public string ProductCaption => "Perf Preview 3";
+    public string ProductCaption => "Perf Preview 4";
 #else
     public string ProductCaption => AppHost.BuildVersion;
 #endif

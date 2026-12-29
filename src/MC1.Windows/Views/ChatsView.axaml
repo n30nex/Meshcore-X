@@ -86,7 +86,7 @@
       <Setter Property="Margin" Value="0"/>
     </Style>
   </UserControl.Styles>
-  <Grid x:Name="Split" ColumnDefinitions="310,8,*" Margin="12,6,12,12">
+  <ctl:LayoutGrid x:Name="Split" ColumnDefinitions="310,8,*" Margin="12,6,12,12">
     <!-- Conversation list -->
     <Border x:Name="ChatListPane" Classes="glass" ClipToBounds="True" Padding="2,0,2,8">
       <DockPanel>
@@ -247,5 +247,5 @@
         </StackPanel>
       </Border>
     </Panel>
-  </Grid>
+  </ctl:LayoutGrid>
 </UserControl>

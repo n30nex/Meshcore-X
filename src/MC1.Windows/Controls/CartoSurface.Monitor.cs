@@ -89,6 +89,7 @@ public sealed partial class CartoSurface
     internal void EnableMonitor()
     {
         _monitor = true;
+        if (_running && !Follow) CartoFeed.RequireHistory();
         var prefs = AppHost.Core.Settings.Current;
         Persistence = Math.Clamp(prefs.CartoTrailSeconds, 1, 8);
         ShowNight = prefs.CartoNight;
@@ -159,7 +160,7 @@ public sealed partial class CartoSurface
             AppHost.Core.RxLog.EntryAdded += Received;
             _ = LoadRadioAsync();
         }
-        else CartoFeed.Subscribe(Changed);
+        else CartoFeed.Subscribe(Changed, _monitor || Hours > 0);
     }
 
     private void StopSource()

@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $version = ([xml](Get-Content -LiteralPath "$root\Directory.Build.props" -Raw)).Project.PropertyGroup[0].Version
 $name = if ($env:XcanUpdaterPreview -eq 'true') { 'MeshCore-XCAN-Updater-Preview' }
-    elseif ($env:PerformancePreview -eq 'true') { 'MeshCore-XCAN-Performance-Preview-3' }
+    elseif ($env:PerformancePreview -eq 'true') { 'MeshCore-XCAN-Performance-Preview-4' }
     elseif ($env:XcanUiPreview -eq 'true') { 'MeshCore-XCAN-UI-Preview-8' }
     elseif ($version -like '1.5.0-xcan.preview.*') { 'MeshCore-XCAN-1.5-Preview-3' }
     else { 'MeshCore-XCAN' }

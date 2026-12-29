@@ -16,7 +16,11 @@ internal sealed class CartoTrailQueue
     {
         // Full map and replay keep the original cadence. The much smaller
         // desktop map needs fewer paints, particularly during the fading tail.
-        int travel = wallpaper ? 84 : fullMap ? 40 : mobile ? 54 : 112;
+        // When a desktop card is crowded, share five frames per flight
+        // across the burst. Use wall time for motion and branch starts so a
+        // busy map still reaches each repeater at the same time.
+        int travel = wallpaper ? 84 : fullMap ? 40 : mobile ? 54 :
+            Active.Count >= 12 ? FlightMs / 5 : 112;
         int delay = 900;
         foreach (var item in Active)
         {

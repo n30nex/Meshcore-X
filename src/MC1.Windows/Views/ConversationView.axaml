@@ -277,7 +277,7 @@
       <Setter Property="IsVisible" Value="False"/>
     </Style>
   </UserControl.Styles>
-  <Grid x:Name="Workspace" ColumnDefinitions="*,0,0">
+  <ctl:LayoutGrid x:Name="Workspace" ColumnDefinitions="*,0,0">
   <Border x:Name="ThreadCanvas" ClipToBounds="True" CornerRadius="24" Background="{DynamicResource Glass.Thread}">
   <Panel>
     <!-- Keep the shell backdrop visible unless the user selected a custom chat canvas. -->
@@ -840,5 +840,5 @@
       </Panel>
     </DockPanel>
   </Border>
-  </Grid>
+  </ctl:LayoutGrid>
 </UserControl>

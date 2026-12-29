@@ -236,7 +236,7 @@
           </Button>
         </Grid>
       </Border>
-      <Grid x:Name="Activity" ColumnDefinitions="*,*" ColumnSpacing="12">
+      <ctl:LayoutGrid x:Name="Activity" ColumnDefinitions="*,*" ColumnSpacing="12">
         <StackPanel x:Name="Conversations" Spacing="12">
           <Border x:Name="ChatsCard" Classes="card" IsVisible="{Binding HasRadio}">
             <StackPanel>
@@ -433,7 +433,7 @@
             </StackPanel>
           </Border>
         </StackPanel>
-      </Grid>
+      </ctl:LayoutGrid>
     </StackPanel>
   </ScrollViewer>
 </UserControl>
