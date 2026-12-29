@@ -173,6 +173,7 @@ internal static class ChatNavigationChecks
             Check(!menu.IsOpen && row.ContextMenu is null && reaction.Command is null,
                 $"Leaving channel {slot} dismisses the menu and releases its message command");
         }
+        CheckReplaySwitch(window, main, pump, Check);
         var composer = Named<TextBox>("Composer");
         composer.Text = "Public draft";
         Paint(window);
@@ -377,6 +378,69 @@ internal static class ChatNavigationChecks
             "Sending from history follows the latest row and keeps the reply visible after the composer shrinks");
         main.Navigate(Page.Home);
         main.Chats.CloseActive();
+    }
+
+    private static void CheckReplaySwitch(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<bool, string> check)
+    {
+        void Select(int slot) => main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == $"ch:{slot}");
+        void WaitForPacket()
+        {
+            for (var i = 0; i < 80 && main.Chats.Active?.Reception is not { Busy: false, Timeline.Count: 2 }; i++) pump(25);
+            check(main.Chats.Active is { InspectedMessage.Id: "m3", Reception: { Busy: false, Timeline.Count: 2 } },
+                "The #ykf panel shows its own two local arrivals");
+        }
+
+        Select(2);
+        Paint(window);
+        var chat = main.Chats.Active!;
+        var viewer = window.GetVisualDescendants().OfType<ScrollViewer>().Single(c => c.Name == "Scroller" && c.IsEffectivelyVisible);
+        var list = viewer.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+        chat.OpenReceptionCommand.Execute(chat.Messages.Single(m => m.Id == "m3"));
+        WaitForPacket();
+        Paint(window);
+        viewer.ScrollToEnd();
+        Paint(window);
+        var packet = chat.Reception!;
+        var restores = 0;
+        chat.ReadingRestored += () => restores++;
+        ShellView.ShowReplayAsync(viewer, packet.CreateReplay()).GetAwaiter().GetResult();
+        Paint(window);
+        check(chat.ReadingPosition is { Id: null, SelectedId: "m3" }, "Replay remembers the selected packet at the live end");
+        window.GetVisualDescendants().OfType<PropagationView>().Single().FindControl<Button>("Return")!
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Paint(window);
+        check(restores == 0 && chat.Reception == packet && viewer.Extent.Height - viewer.Offset.Y - viewer.Viewport.Height <= 1,
+            "Returning from replay keeps the mounted tail without repeating virtual list placement");
+
+        var timer = Stopwatch.StartNew();
+        Select(0);
+        Paint(window);
+        Console.WriteLine($"Public after #ykf replay {timer.Elapsed.TotalMilliseconds:F1} ms");
+        CheckRowIndices(list, main);
+        var attached = list.GetRealizedContainers().ToHashSet();
+        void Detached(object? sender, EventArgs _) { if (sender is Control row) attached.Remove(row); }
+        var original = attached.ToArray();
+        foreach (var row in original) row.DetachedFromVisualTree += Detached;
+        try
+        {
+            Select(2);
+            Paint(window);
+            WaitForPacket();
+            Paint(window);
+            CheckRowIndices(list, main);
+            check(list.GetRealizedContainers().Any(attached.Contains) && list.ContainerFromIndex(list.ItemCount - 1) != null,
+                "Restoring a saved packet keeps live tail rows attached and correctly indexed");
+        }
+        finally { foreach (var row in original) row.DetachedFromVisualTree -= Detached; }
+        // A second selection before idle cancels the deferred packet read.
+        Select(0);
+        Select(2);
+        var superseded = main.Chats.Active!;
+        Select(0);
+        Paint(window);
+        check(!superseded.InspectionOpen && superseded.Reception == null && main.Chats.Active is { Key: "ch:0", InspectionOpen: false },
+            "Rapid switching cannot publish a retired #ykf packet in Public");
+        main.Chats.ReadingPositions.Clear();
     }
 
     private static void CheckRowIndices(ItemsControl list, MainWindowViewModel main)

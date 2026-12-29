@@ -253,6 +253,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public void SetOpen(bool open, bool forReplay = false)
     {
         bool returning = open && !_open;
+        bool fromReplay = returning && _coveredByReplay;
         if (_open && !open) LeavingChat?.Invoke();
         // A full-screen replay temporarily covers this chat. Pause reads and
         // network activity as usual but keep the mounted inspector and its scroll.
@@ -284,8 +285,13 @@ public sealed partial class ConversationViewModel : ViewModelBase
         }
         if (returning && _active && SearchMatch == null && ReadingPosition is { } saved)
         {
+            // The replay overlays the existing viewport. Re-priming its virtual
+            // list here forces layout of a page that is already in place.
+            if (fromReplay && unread == 0 && !HasNewDivider && saved.Id is null &&
+                InspectedMessage is { } current && current.Id == saved.SelectedId && _followingLatest)
+                return;
             if (!InspectionOpen && saved.SelectedId != null && Messages.FirstOrDefault(m => m.Id == saved.SelectedId) is { } selected)
-                _ = LoadReception(selected);
+                _ = LoadReception(selected, restoring: true);
             ReadingRestored?.Invoke();
         }
     }

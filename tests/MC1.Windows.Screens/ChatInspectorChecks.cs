@@ -87,6 +87,7 @@ internal static class ChatInspectorChecks
         Check(inspector.Status == "Outside the recent Beacon window",
             "An old capture cannot be ruled out by the rolling index");
         CheckHistory(message, local);
+        CheckQueuedPublic(message, local);
         var fresh = local with { Receptions = [local.Receptions[0] with { ReceivedAt = now.AddSeconds(-2) }] };
         Check(feed.Notice(fresh, false, now) == "Checking Beacon…" &&
               feed.Delay([fresh], now) > TimeSpan.FromSeconds(5) &&
@@ -125,6 +126,33 @@ internal static class ChatInspectorChecks
             "Rate limits keep prior matches, mark failures and stop rapid retries");
         feed.RefreshAsync(true, default).GetAwaiter().GetResult();
         Check(feed.RecentPacket(summary, fresh.ChannelHash) == null, "Explicit refresh discards saved packet details");
+    }
+
+    private static void CheckQueuedPublic(MessageItemViewModel message, BeaconChatLocal local)
+    {
+        var at = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var fresh = local with { Receptions = [local.Receptions[0] with { ReceivedAt = at }] };
+        using var handler = new Archive(fresh);
+        using var client = new HttpClient(handler);
+        var feed = new BeaconChatFeed(new BeaconService("YKF", client));
+        var candidate = new BeaconQueuedMessage("BADDBADDBADDBADD", fresh.PacketHash, fresh.ChannelHash, at);
+        Check(feed.ResolveQueued(candidate) == null && handler.Details == 0,
+            "No lookup of a locally reconstructed hash");
+        feed.RefreshAsync(false, default).GetAwaiter().GetResult();
+        Check(feed.ResolveQueued(candidate with { SentAt = at.AddSeconds(-121) }) == null &&
+              feed.ResolveQueued(candidate with { WithSpaceHash = "0000000000000000" }) == null &&
+              handler.Details == 0, "Time alone or a different timestamp cannot identify a packet");
+        var resolved = feed.ResolveQueued(candidate)!;
+        var panel = new MessageReceptionViewModel(message, resolved, feed.FindSummary(resolved), feed.Service);
+        panel.LoadAsync(default, feed, null).GetAwaiter().GetResult();
+        Check(panel.HasBeacon && panel.LocalCount == 0 && panel.ReceptionSummary.Contains("No local recording") &&
+            panel.Timeline.Count == 1 && !panel.Timeline[0].Local && panel.CreateReplay().Entries.Count == 1 &&
+            handler.Indexes == 1 && handler.Details == 1, "A queued Public replay contains only the Beacon observations");
+        var wrong = candidate with { ChannelHash = (byte)(candidate.ChannelHash ^ 1) };
+        var different = feed.ResolveQueued(wrong)!;
+        var invalid = new MessageReceptionViewModel(message, different, feed.FindSummary(different), feed.Service);
+        invalid.LoadAsync(default, feed, null).GetAwaiter().GetResult();
+        Check(!invalid.HasBeacon && invalid.Timeline.Count == 0, "Reject detail from a different channel");
     }
 
     private static void CheckHistory(MessageItemViewModel message, BeaconChatLocal local)

@@ -1,6 +1,6 @@
 # MeshCore-XCAN 1.10
 
-> **[1.11 Preview 2](XCAN-1.11-PREVIEW.md)** adds new themes, icons and startup motion in a separate test profile. The stable download links below still point to 1.10.
+> **[1.11 Preview 3](XCAN-1.11-PREVIEW.md)** updates Windows Bluetooth startup, queued Public messages and chat switching after replay. It runs in a separate test profile. The stable download links below still point to 1.10.
 
 **Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10)
 

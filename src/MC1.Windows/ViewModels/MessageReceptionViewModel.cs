@@ -423,7 +423,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             Status = "Checking…";
             var packet = restored ?? await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);
             ct.ThrowIfCancellationRequested();
-            if (packet?.Receptions is not { Count: > 0 } receipts)
+            if (packet?.Receptions is not { Count: > 0 } receipts ||
+                (_local.Queued is { } queued && !receipts.Any(r => queued.Near(r.HeardAt))))
             {
                 Status = "No Beacon paths reported";
                 return;
@@ -484,7 +485,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         SharedRelayCounts = ReceptionPath.SharedRelays(Paths);
         OnPropertyChanged(nameof(SharedLabel));
         RestoreFocus(FocusedPath, Selected);
-        var local = LocalCount == 0 ? "" : _outgoing ? $"{LocalLabel} locally" :
+        var local = _local.Queued != null ? "No local recording" : LocalCount == 0 ? "" : _outgoing ? $"{LocalLabel} locally" :
             LocalCount == 1 ? "Heard locally" : $"{LocalCount - 1} local repeat{(LocalCount == 2 ? "" : "s")}";
         ReceptionSummary = rows.Count == 0 ? "No receptions" :
             string.Join("  ·  ", new[] { local, HasBeacon ? $"{receivers} on Beacon ({_service.Region})" : "" }

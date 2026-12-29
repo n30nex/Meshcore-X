@@ -151,7 +151,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
                     .ConfigureAwait(false);
                 stable = check.Stable;
                 log.Info("BLE", $"Session stable={stable}, drops={check.Drops}, idle={check.Idle}");
-                if (!stable && check.Drops > 0)
+                if (!stable && (check.Drops > 0 || Volatile.Read(ref setupDrops) > 0))
                     throw new BluetoothUnavailableException(L.T("Bluetooth disconnected. Close other radio apps, move closer and try Reconnect."), pairedLinkDropped: true);
                 if (check.Idle)
                 {
@@ -174,7 +174,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         var phase = "service";
         try
         {
-            (_service, discovery) = await FindServiceAsync(discovery, confirmLateLink, ct).ConfigureAwait(false);
+            _service = await FindServiceAsync(discovery, confirmLateLink, ct).ConfigureAwait(false);
             phase = "write characteristic";
             stage("Characteristic discovery");
             _write = await FindCharacteristicAsync(_service, WriteUuid, discovery, ct).ConfigureAwait(false);
@@ -349,11 +349,10 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         BluetoothDiscovery.CachedFirst => [BluetoothCacheMode.Cached, BluetoothCacheMode.Uncached],
         BluetoothDiscovery.UncachedFirst => [BluetoothCacheMode.Uncached, BluetoothCacheMode.Cached],
         BluetoothDiscovery.UncachedOnly => [BluetoothCacheMode.Uncached],
-        BluetoothDiscovery.SavedService => [BluetoothCacheMode.Cached],
         _ => throw new ArgumentOutOfRangeException(nameof(discovery))
     };
 
-    private async Task<(GattDeviceService Service, BluetoothDiscovery Discovery)> FindServiceAsync(
+    private async Task<GattDeviceService> FindServiceAsync(
         BluetoothDiscovery discovery, Func<Task<bool>>? confirmLateLink, CancellationToken ct)
     {
         foreach (var mode in DiscoveryModes(discovery))
@@ -368,22 +367,19 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
                 if (await confirmLateLink().ConfigureAwait(false))
                 {
                     ct.ThrowIfCancellationRequested();
-                    // Only a confirmed link may use saved services. No parallel queries,
-                    // repeated subscription or radio commands. A miss uses a fresh handle.
+                    // Only use the saved service as a locator on a confirmed late
+                    // link. Both characteristics still require live discovery.
                     var saved = await device.GetGattServicesForUuidAsync(ServiceUuid, BluetoothCacheMode.Cached)
                         .AsTask(ct).ConfigureAwait(false);
                     CheckStatus("Service lookup (late link)", saved.Status, saved.ProtocolError);
-                    if (saved.Services.Count > 0)
-                        return (saved.Services[0], BluetoothDiscovery.CachedFirst);
+                    if (saved.Services.Count > 0) return saved.Services[0];
                 }
             }
             CheckStatus($"Service lookup ({mode})", r.Status, r.ProtocolError);
-            // A cached UUID is a locator only. Before subscribing we still need
-            // fresh RX and TX characteristics from the radio on this connection.
-            if (r.Services.Count > 0) return (r.Services[0], BluetoothConnectRetry.ForCharacteristics(discovery));
+            if (r.Services.Count > 0) return r.Services[0];
         }
-        // A missing saved service gets the normal, counted retry on a new handle.
-        if (discovery is BluetoothDiscovery.UncachedOnly or BluetoothDiscovery.SavedService)
+        // A live query with no results gets a counted retry on a fresh handle.
+        if (discovery == BluetoothDiscovery.UncachedOnly)
             throw new BluetoothUnavailableException(L.T("Windows couldn’t find the MeshCore service."));
         throw new TransportException(L.T("This Bluetooth device doesn't offer the MeshCore service. Is it running companion BLE firmware?"));
     }

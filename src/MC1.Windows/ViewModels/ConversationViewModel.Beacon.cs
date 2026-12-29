@@ -159,12 +159,13 @@ public sealed partial class ConversationViewModel
         try
         {
             var batch = Messages.Select(m => m.Record).OfType<MC1.Core.Models.MessageRecord>().ToArray();
-            var local = await Task.Run(() => Core.Db.GetBeaconChatIndex(channel.RadioId, channel.Idx, batch, ct), ct);
+            var queued = QueuedCandidates();
+            var local = await Task.Run(() => Core.Db.GetBeaconChatIndex(channel.RadioId, channel.Idx, batch, ct, queued), ct);
             ct.ThrowIfCancellationRequested();
             if (!CanScanBeacon) return;
             // Show local paths and cached receiver counts before waiting for any network traffic.
-            ShowBeaconMatches(local);
-            if (Feed.Service.Region.Length > 0 && local.Count > 0)
+            ShowBeaconMatches(local, queued);
+            if (Feed.Service.Region.Length > 0 && (local.Count > 0 || queued is { Count: > 0 }))
             {
                 if (force || Feed.Delay(local.Values, DateTimeOffset.UtcNow) <= TimeSpan.Zero)
                 {
@@ -191,7 +192,7 @@ public sealed partial class ConversationViewModel
                     // Packet detail can trail the summary. Retry it on a successful
                     // index refresh, never on every unrelated local RX event.
                     var retry = force || Reception?.MissingPacket == true;
-                    ShowBeaconMatches(local, retry && Feed.Error == null);
+                    ShowBeaconMatches(local, queued, retry && Feed.Error == null);
                 }
                 ArmBeaconTimer(Feed.Delay(local.Values, DateTimeOffset.UtcNow));
             }
@@ -212,14 +213,20 @@ public sealed partial class ConversationViewModel
         }
     }
 
-    private void ShowBeaconMatches(IReadOnlyDictionary<string, BeaconChatLocal> local, bool force = false)
+    private Dictionary<string, BeaconQueuedMessage>? QueuedCandidates() =>
+        _logging && Channel?.IsPublic == true && Feed.Service.Region.Length > 0 ? new() : null;
+
+    private void ShowBeaconMatches(IReadOnlyDictionary<string, BeaconChatLocal> local,
+        IReadOnlyDictionary<string, BeaconQueuedMessage>? queued, bool force = false)
     {
+        BeaconChatLocal? Resolve(string id) => local.GetValueOrDefault(id) ??
+            (_logging && queued != null ? Feed.ResolveQueued(queued.GetValueOrDefault(id)) : null);
         MessageItemViewModel? latest = null;
         int captured = 0, matched = 0;
         var now = DateTimeOffset.UtcNow;
         foreach (var item in Messages)
         {
-            if (!local.TryGetValue(item.Id, out var packet))
+            if (Resolve(item.Id) is not { } packet)
             {
                 item.SetMissingReception(_logging);
                 continue;
@@ -242,7 +249,7 @@ public sealed partial class ConversationViewModel
         // preserve the inspector's scroll position, route selection and network cache.
         if (InspectedMessage is { } selected)
         {
-            var evidence = local.GetValueOrDefault(selected.Id);
+            var evidence = Resolve(selected.Id);
             var summary = evidence == null ? null : Feed.FindSummary(evidence);
             // A cold selection can precede the first index. Only then do we know
             // whether the 1,600-entry limit shortened the recent window.
@@ -298,6 +305,7 @@ public sealed partial class ConversationViewModel
 
     private static string LocalDescription(MessageItemViewModel item, BeaconChatLocal packet)
     {
+        if (packet.Queued != null) return "Synced from the radio. No local path recorded.";
         var count = packet.Receptions.Count;
         var kind = item.IsOutgoing ? (count == 1 ? "echo" : "echoes") : (count == 1 ? "reception" : "receptions");
         return $"{count} verified local {kind}.";
@@ -327,7 +335,7 @@ public sealed partial class ConversationViewModel
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task OpenReception(MessageItemViewModel? item) => LoadReception(item);
 
-    private Task LoadReception(MessageItemViewModel? item) => Guard(async () =>
+    private Task LoadReception(MessageItemViewModel? item, bool restoring = false) => Guard(async () =>
     {
         if (item?.Record is not { ContactId: null } message || item.Conversation != this) return;
         bool Current() => CanScanBeacon && message.RadioId == Core.RadioId && message.ChannelIndex == Channel?.Idx &&
@@ -346,8 +354,19 @@ public sealed partial class ConversationViewModel
         InspectionError = null;
         try
         {
-            var local = await Task.Run(() => Core.Db.GetBeaconChatLocal(message), ct);
+            // Reserve the panel width immediately, but let the new chat paint its
+            // rows before restoring maps. A quick second switch can skip this read.
+            if (restoring)
+            {
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
+                    Avalonia.Threading.DispatcherPriority.ApplicationIdle);
+                if (ct.IsCancellationRequested || !Current()) return;
+            }
+            var queued = QueuedCandidates();
+            var local = await Task.Run(() => Core.Db.GetBeaconChatLocal(message, queued), ct);
             if (ct.IsCancellationRequested || !Current()) return;
+            if (local == null && queued != null && _logging)
+                local = Feed.ResolveQueued(queued.GetValueOrDefault(message.Id));
             if (local is null)
             {
                 item.SetMissingReception(_logging);

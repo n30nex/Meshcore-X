@@ -16,7 +16,7 @@ namespace Xcan.Mobile;
 #if XCAN_16_PREVIEW
 [Activity(Label = "XCAN 1.6 Preview", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #else
-[Activity(Label = "XCAN 1.11 P2", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+[Activity(Label = "XCAN 1.11 P3", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #endif
     LaunchMode = LaunchMode.SingleTop, WindowSoftInputMode = SoftInput.AdjustResize,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |

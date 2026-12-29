@@ -185,13 +185,15 @@ internal static class BluetoothLinkCheck
     }
 }
 
-internal enum BluetoothDiscovery { CachedFirst, UncachedFirst, UncachedOnly, SavedService }
+internal enum BluetoothDiscovery { CachedFirst, UncachedFirst, UncachedOnly }
 
 /// <summary>Retry discovery and subscription only, before the session sends any commands.</summary>
 internal static class BluetoothConnectRetry
 {
-    // On a fresh process use the paired UART as a locator, then discover both
-    // characteristics live. Keep direct discovery for a working in-app reconnect.
+    // A fresh advertisement confirms the radio is nearby, not that the saved
+    // UART is connected. On cold start let the maintained session settle first,
+    // then discover the service and both characteristics live. A known working
+    // in-process reconnect can go straight to live discovery after the scan.
     internal static async Task<(BluetoothDiscovery Discovery, bool SessionFirst)> PlanAsync(
         int attempt, bool paired, Func<bool> disconnected, Func<CancellationToken, Task<bool>> advertising,
         CancellationToken ct, bool connectedPreviously = false)
@@ -202,7 +204,7 @@ internal static class BluetoothConnectRetry
             var seen = await advertising(ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (seen && disconnected())
-                return (connectedPreviously ? BluetoothDiscovery.UncachedOnly : BluetoothDiscovery.SavedService, false);
+                return (BluetoothDiscovery.UncachedOnly, !connectedPreviously);
         }
         return (paired, attempt) switch
         {
@@ -216,9 +218,6 @@ internal static class BluetoothConnectRetry
 
     internal static BluetoothDiscovery ForLink(BluetoothDiscovery planned, bool stable) =>
         planned == BluetoothDiscovery.CachedFirst && !stable ? BluetoothDiscovery.UncachedOnly : planned;
-
-    internal static BluetoothDiscovery ForCharacteristics(BluetoothDiscovery discovery) =>
-        discovery == BluetoothDiscovery.SavedService ? BluetoothDiscovery.UncachedOnly : discovery;
 
     private static bool IsTransient(Exception error) =>
         error is BluetoothUnavailableException || BluetoothFailure.HandleLost(error) ||
