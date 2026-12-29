@@ -12,7 +12,7 @@ import tarfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "MeshCore-XCAN-110Preview3"
+NAME = "MeshCore-XCAN"
 PACKAGE = NAME.lower()
 ICON = ROOT / "src/MC1.Windows/Assets/Xcan.png"
 HERE = Path(__file__).resolve().parent
@@ -152,7 +152,7 @@ def build(rid, *, from_intel=False):
         if file.startswith("licenses/") or file in ("LICENSE", "THIRD-PARTY-NOTICES.md", "XCAN.md"):
             (payload / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, payload / file)
-    shutil.copyfile(ROOT / "XCAN-1.10-PREVIEW.md", payload / "START-HERE.md")
+    shutil.copyfile(HERE / "README.md", payload / "START-HERE.md")
     build_note = "Built for Apple silicon on an Intel Mac. Requires an Apple silicon launch test.\n" if from_intel else ""
     (payload / "BUILD.txt").write_text(
         f"{NAME} {version} desktop ({rid})\nSource commit {revision}\n"

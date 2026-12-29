@@ -45,18 +45,10 @@ internal static class ChatFeatureChecks
               !SettingsViewModel.NewerThanBuild("1.7") && !SettingsViewModel.NewerThanBuild("1.8") &&
               !SettingsViewModel.NewerThanBuild("1.8.1") && !SettingsViewModel.NewerThanBuild("1.8.2") && !SettingsViewModel.NewerThanBuild("1.9") &&
               !SettingsViewModel.NewerThanBuild("v1.9.0-xcan.1") &&
-#if XCAN_110_PREVIEW
               !SettingsViewModel.NewerThanBuild("1.9.1") && !SettingsViewModel.NewerThanBuild("1.9.2") &&
+              !SettingsViewModel.NewerThanBuild("1.10") && !SettingsViewModel.NewerThanBuild("v1.10.0-xcan.1") &&
               SettingsViewModel.NewerThanBuild("1.10.1") &&
-#else
-#if XCAN_UI_PREVIEW
-              SettingsViewModel.NewerThanBuild("1.9.1") &&
-#else
-              !SettingsViewModel.NewerThanBuild("1.9.1") && !SettingsViewModel.NewerThanBuild("v1.9.1-xcan.1") &&
-#endif
-              SettingsViewModel.NewerThanBuild("1.9.2") &&
-#endif
-              SettingsViewModel.NewerThanBuild("1.10"), "Public update tags compare numerically and exclude drafts");
+              SettingsViewModel.NewerThanBuild("1.11"), "Public update tags compare numerically and exclude drafts");
         var pin = main.Settings.ToolShortcuts.Single(t => t.Title == main.Tools.Items.Single(i => i.Id == "rxlog").Title);
         pin.IsPinned = true;
         Check(main.Settings.HasPins && main.Settings.Pins.Contains(pin) &&

@@ -1,27 +1,27 @@
-> **1.10 Preview 3** · Quicker channel switching and lower memory use · [Preview guide and installation](XCAN-1.10-PREVIEW.md) · The release links below point to stable builds.
-
 # MeshCore-XCAN
 
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
-[**See 1.9.1 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.9.1) · [Setup and privacy](XCAN.md)
+[**See 1.10 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10) · [Setup and privacy](XCAN.md)
 
 | Platform | Download | Setup |
 | --- | --- | --- |
-| Windows x64 | [1.9.1 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.9.1/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
-| Linux x64 and ARM64 | [1.9.1 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.9.1) | [Linux instructions](packaging/unix/README.md#linux) |
-| Android 8+ | [1.9.1 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.9.1/MeshCore-XCAN-1.9.1-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
-| macOS 14+ | [1.8.1 Apple silicon and Intel downloads](https://github.com/n30nex/Meshcore-X/releases/tag/1.8.1) | [Mac instructions](packaging/unix/README.md#mac) |
+| Windows x64 | [1.10 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.10/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
+| Linux x64 and ARM64 | [1.10 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.10) | [Linux instructions](packaging/unix/README.md#linux) |
+| Android 8+ | [1.10 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.10/MeshCore-XCAN-1.10-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
+| macOS 14+ | [Apple silicon](https://github.com/n30nex/Meshcore-X/releases/download/1.10/MeshCore-XCAN-osx-arm64.zip) · [Intel](https://github.com/n30nex/Meshcore-X/releases/download/1.10/MeshCore-XCAN-osx-x64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
 
-## What's new in 1.9.1
+## What's new in 1.10
 
-Open a message to see which routes reached your radio and which ones Beacon stations heard. Pick a path to follow its arrivals. CartoMini now colours traffic by packet type and shows branches where observed routes split.
+Open **Network Pulse** on Home to see which stations are active and how traffic has changed in the past 15 minutes. Choose a station in **Network explorer** to follow its neighbours and routes. Open a message to see which repeaters its paths have in common.
 
-Choose **Nodes**, **Radio**, **Coverage** or **Paths** on the map. Manage Repeater puts common requests on its first screen. Windows users can also turn on **Start with Windows** and reconnect to a paired radio with improved Bluetooth discovery.
+Chats switch faster and start matching Beacon reports as soon as the conversation opens. Tap a sender to mention them, reply with a swipe on a phone, or choose a quick reaction. Set **Smart alerts** to hear about the changes you care about.
 
-[See the changes and setup tips](XCAN.md#whats-new-in-191)
+[Explore the eight new features and upgrade tips](XCAN.md#whats-new-in-110)
 
 ## Earlier releases
+
+**[1.9.1](XCAN.md#whats-new-in-191)** introduced grouped reception paths, branching CartoMini trails, simpler map controls and Start with Windows.
 
 **[1.9](XCAN.md#whats-new-in-19)** added saved messages, mentions, Mesh insights, CartoMini history, Repeater Studio, Field mode, share cards and encrypted radio profile transfers.
 
