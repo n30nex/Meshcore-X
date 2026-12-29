@@ -12,8 +12,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Tracked build inputs changed after checkout.' 
 
 $name = 'MeshCore-XCAN'
 $product = $name
-$version = ([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-if ($env:XcanUiPreview -eq 'true') {
+$props = [xml](Get-Content -LiteralPath Directory.Build.props -Raw)
+$version = $props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+if ($env:XcanUpdaterPreview -eq 'true') {
+    $preview = $props.SelectSingleNode('/Project/PropertyGroup[@Label="UpdaterPreview"]')
+    $product = $preview.Product
+    $name = $product.Replace(' ', '-')
+    $version = $preview.Version
+} elseif ($env:XcanUiPreview -eq 'true') {
     $name = 'MeshCore-XCAN-UI-Preview-8'
     $product = 'MeshCore-XCAN UI Preview 8'
     $version = '1.9.1-xcan.preview.8'

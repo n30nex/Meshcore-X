@@ -25,7 +25,9 @@ public partial class App : Application
             InitializeMobile(mobile);
         else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-#if XCAN_UI_PREVIEW
+#if XCAN_UPDATER_PREVIEW
+            Name = "MeshCore-XCAN Updater Preview";
+#elif XCAN_UI_PREVIEW
             Name = "MeshCore-XCAN UI Preview 8";
 #elif XCAN_CARTO_PREVIEW
             Name = "MeshCore-XCAN 1.6.5 Preview 2";
@@ -117,13 +119,25 @@ public partial class App : Application
             AppHost.Main = vm;
             _window.DataContext = vm;
             _ = vm.AutoConnectOnLaunch();
+            // Launching into the tray skips onboarding. Keep long-running companions current too.
+            var checks = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+            void CheckUpdates()
+            {
+                if (!_quitting && AppHost.Main is { } main) _ = main.Settings.RefreshReleaseAsync(automatic: true);
+            }
+            checks.Tick += (_, _) => CheckUpdates();
+            checks.Start();
+            desktop.Exit += (_, _) => checks.Stop();
+            Dispatcher.UIThread.Post(CheckUpdates, DispatcherPriority.Background);
             if (link is not null) Dispatcher.UIThread.Post(() => _ = DeepLinks.HandleAsync(link, vm), DispatcherPriority.Background);
             if (showWindow)
             {
                 Dispatcher.UIThread.Post(() =>
                 {
                     _core.Log.Info("App", $"Ready in {started.ElapsedMilliseconds} ms");
-                    _ = AppHost.Main?.StartFirstRunAsync();
+                    if (desktop.Args?.Contains("--update-failed") == true)
+                        _ = dialogs.ShowError("Update didn’t finish", "XCAN is still using the previous version. Open Settings → About to try again or download the ZIP from release notes.");
+                    else _ = AppHost.Main?.StartFirstRunAsync();
                 }, DispatcherPriority.Background);
             }
         }
@@ -199,11 +213,24 @@ public partial class App : Application
         if (_core is not null) _core.Messages.AppIsForeground = true;
     }
 
+    // Only a confirmed in-app action can queue a replacement. No package paths are accepted on the command line.
+    internal static (string Path, ReleasePackage Package)? PendingUpdate { get; private set; }
+
+    internal async Task RestartForUpdateAsync(string path, ReleasePackage package)
+    {
+        if (_quitting || !WindowsPackageUpdate.IsSupported || ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime)
+            return;
+        AppHost.Main?.Chats.Active?.Deactivate();
+        PendingUpdate = (path, package);
+        await QuitAsync();
+    }
+
     private async Task QuitAsync()
     {
         AppHost.Main?.Home.RememberAway();
         if (_quitting) return;
         _quitting = true;
+        AppHost.Main?.Settings.CancelUpdate();
         try
         {
             _window?.SavePlacement();

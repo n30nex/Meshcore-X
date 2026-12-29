@@ -12,7 +12,7 @@ public static class AutoStart
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     // Never read or replace another companion's "MeshCore" startup entry.
-    private const string ValueName = AppPaths.ProfileName;
+    private static readonly string ValueName = AppPaths.ActiveProfile;
     public const string Argument = "--autostart";
 
     private static string? Command => Environment.ProcessPath is { } exe ? $"\"{exe}\" {Argument}" : null;

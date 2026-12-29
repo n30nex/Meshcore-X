@@ -2,7 +2,7 @@ name: MeshCore-XCAN Windows x64
 
 on:
   push:
-    branches: [codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*']
+    branches: [codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater]
   pull_request:
     branches: [main]
 
@@ -16,6 +16,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       XcanUiPreview: ${{ startsWith(github.ref, 'refs/heads/codex/xcan-ui') }}
+      XcanUpdaterPreview: ${{ github.ref == 'refs/heads/codex/xcan-updater' }}
       DOTNET_NOLOGO: '1'
     defaults:
       run:
@@ -34,6 +35,8 @@ jobs:
         run: dotnet test tests/MC1.Core.Tests -c Release
       - name: Check chat refresh, packet matching and route replay offline
         run: dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-performance
+      - name: Check update selection, archive validation and rollback offline
+        run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/updates" Dark updates
       - name: Exercise the workspace with simulated traffic and no network requests
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark workspace
       - name: Check appearance, day and night switching and startup
@@ -60,10 +63,17 @@ jobs:
         run: ./packaging/xcan.ps1
 
       - name: Check packaged app startup on the clean Windows runner
+        id: smoke
         run: |
-          $preview = $env:XcanUiPreview -eq 'true'
-          $name = if ($preview) { 'MeshCore-XCAN-UI-Preview-8' } else { 'MeshCore-XCAN' }
-          $profileDir = Join-Path $env:APPDATA $(if ($preview) { 'MeshCore-XCAN-UiPreview8' } else { 'MeshCore-XCAN' })
+          $name = $profileName = 'MeshCore-XCAN'
+          if ($env:XcanUpdaterPreview -eq 'true') {
+            $name = 'MeshCore-XCAN-Updater-Preview'
+            $profileName = 'MeshCore-XCAN-UpdaterPreview'
+          } elseif ($env:XcanUiPreview -eq 'true') {
+            $name = 'MeshCore-XCAN-UI-Preview-8'
+            $profileName = 'MeshCore-XCAN-UiPreview8'
+          }
+          $profileDir = Join-Path $env:APPDATA $profileName
           if (Test-Path -LiteralPath $profileDir) { throw 'Expected a clean runner profile' }
           $exe = (Resolve-Path "artifacts/xcan/$name/$name-x64.exe").Path
           $app = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
@@ -81,13 +91,21 @@ jobs:
           } finally {
             if (!$app.HasExited) { $app.Kill() }
           }
+          if ($env:XcanUpdaterPreview -eq 'true' -and (Test-Path -LiteralPath "$env:APPDATA/MeshCore-XCAN")) {
+            throw 'Updater preview created a public profile'
+          }
+          $zip = "dist/$name-x64.zip"
+          if (!(Test-Path -LiteralPath $zip -PathType Leaf) -or !(Test-Path -LiteralPath "$zip.sha256" -PathType Leaf)) {
+            throw 'The checked package or its checksum is missing'
+          }
+          "zip=$zip" >> $env:GITHUB_OUTPUT
       - name: Upload the verified ZIP and its checksum
         if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: MeshCore-XCAN-win-x64
           path: |
-            dist/MeshCore-XCAN*-x64.zip
-            dist/MeshCore-XCAN*-x64.zip.sha256
+            ${{ steps.smoke.outputs.zip }}
+            ${{ steps.smoke.outputs.zip }}.sha256
           if-no-files-found: error
           compression-level: 0

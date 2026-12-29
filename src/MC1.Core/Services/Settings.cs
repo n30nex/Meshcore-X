@@ -188,6 +188,7 @@ public sealed class AppSettings
     public bool NavCollapsed { get; set; }
     public List<string>? PinnedTools { get; set; }
     public bool CheckForUpdates { get; set; } = true;
+    public bool DownloadUpdatesAutomatically { get; set; }
     public DateTimeOffset? LastUpdateCheck { get; set; }
     public string? LatestReleaseTag { get; set; }
 
@@ -379,7 +380,9 @@ public sealed class SettingsStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_UI_PREVIEW
+#if XCAN_UPDATER_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-UpdaterPreview";
+#elif XCAN_UI_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-UiPreview8";
 #elif XCAN_CARTO_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-165Preview2";
@@ -397,6 +400,14 @@ public static class AppPaths
 #else
     public const string ProfileName = "MeshCore-XCAN";
 #endif
+    // A public binary updated in the isolated Windows folder keeps that folder's profile and instance identity.
+    public const string UpdaterExecutable = "MeshCore-XCAN-Updater-Preview-x64.exe";
+    public const string UpdaterProfile = "MeshCore-XCAN-UpdaterPreview";
+    public static string ActiveProfile { get; } = ProfileForExecutable(ProfileName, OperatingSystem.IsWindows() ? Environment.ProcessPath : null);
+    internal static string ProfileForExecutable(string profile, string? path) =>
+        profile == "MeshCore-XCAN" && string.Equals(Path.GetFileName(path), UpdaterExecutable, StringComparison.OrdinalIgnoreCase)
+            ? UpdaterProfile : profile;
+
     public static string Root { get; set; } = ProfileDirectory(Environment.SpecialFolder.ApplicationData);
     public static string LocalRoot => ProfileDirectory(Environment.SpecialFolder.LocalApplicationData);
 
@@ -405,7 +416,7 @@ public static class AppPaths
     {
         var parent = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.Create);
         if (!Path.IsPathFullyQualified(parent)) throw new IOException("Could not locate the user data folder.");
-        return Path.Combine(parent, ProfileName);
+        return Path.Combine(parent, ActiveProfile);
     }
 
     internal static void EnsureRoot()
