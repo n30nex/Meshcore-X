@@ -49,7 +49,7 @@ public sealed partial class ReceptionRow(string receiver, string? observerId, Da
     public string SignalTag { get; internal set; } = "";
     public bool HasTag => SignalTag.Length > 0;
     public bool Uncertain { get; } = hops.Any(h => h.VerifiedKey == null);
-    [ObservableProperty] private bool _highlighted;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ArrivalLabel))] private bool _highlighted;
     public string Time => At.LocalDateTime.ToString("HH:mm:ss");
     public string Clock => At.LocalDateTime.ToString("HH:mm:ss.fff");
     public string HopCount => Hops.Count switch { 0 => "Direct", 1 => "1 hop", _ => $"{Hops.Count} hops" };
@@ -57,7 +57,10 @@ public sealed partial class ReceptionRow(string receiver, string? observerId, Da
     public bool Local => ObserverId is null;
     public string Route { get; } = hops.Count == 0 ? "Direct" : string.Join(" → ", hops.Select(h => h.Name));
     public string TimeHint => At.LocalDateTime.ToString("ddd, MMM d · HH:mm:ss.fff");
-    public string ArrivalLabel => $"{Receiver}, {Clock}, {Route}";
+    // Expose every visible field, including the time offset and disclosure state,
+    // in one navigation stop. The expanded route and signal details are siblings.
+    public string ArrivalLabel => $"{Receiver}, {Clock} {Delay}, {Route}, " +
+        (Highlighted ? (HasHops ? $"{HopCount}, expanded" : "expanded") : "collapsed");
 
     // Rank final-hop levels only within one receiver. RSSI measures strength,
     // SNR describes clarity. No badge for a tie, missing data or a sole sample.
@@ -420,7 +423,8 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
             Status = "Checking…";
             var packet = restored ?? await _service.GetChannelPacketAsync(_summary.PacketHash, _local.ChannelHash, ct);
             ct.ThrowIfCancellationRequested();
-            if (packet?.Receptions is not { Count: > 0 } receipts)
+            if (packet?.Receptions is not { Count: > 0 } receipts ||
+                (_local.Queued is { } queued && !receipts.Any(r => queued.Near(r.HeardAt))))
             {
                 Status = "No Beacon paths reported";
                 return;
@@ -481,7 +485,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         SharedRelayCounts = ReceptionPath.SharedRelays(Paths);
         OnPropertyChanged(nameof(SharedLabel));
         RestoreFocus(FocusedPath, Selected);
-        var local = LocalCount == 0 ? "" : _outgoing ? $"{LocalLabel} locally" :
+        var local = _local.Queued != null ? "No local recording" : LocalCount == 0 ? "" : _outgoing ? $"{LocalLabel} locally" :
             LocalCount == 1 ? "Heard locally" : $"{LocalCount - 1} local repeat{(LocalCount == 2 ? "" : "s")}";
         ReceptionSummary = rows.Count == 0 ? "No receptions" :
             string.Join("  ·  ", new[] { local, HasBeacon ? $"{receivers} on Beacon ({_service.Region})" : "" }

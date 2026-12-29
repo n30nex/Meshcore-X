@@ -21,18 +21,22 @@ public sealed partial class MainWindowViewModel
     public string ProductCaption => AppHost.BuildVersion;
 #endif
 
+    public string AccessibleConnection => HasBattery
+        ? $"Radio and Beacon, {ConnectionSummary}, {BatteryText}, {RegionCode}"
+        : $"Radio and Beacon, {ConnectionSummary}, {RegionCode}";
+
     [ObservableProperty] private bool _connectionOpen;
     [ObservableProperty] private bool _radioReady;
     [ObservableProperty] private bool _canRetryConnection;
     [RelayCommand] private void RetryConnection() => Core.RetryConnectionNow();
     [ObservableProperty] private string _clockSummary = "";
-    [ObservableProperty] private string _connectionSummary = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleConnection))] private string _connectionSummary = "";
     [ObservableProperty] private bool _needsAttention;
     [ObservableProperty] private bool _buzzerAvailable;
     [ObservableProperty] private bool _buzzerBusy;
     [ObservableProperty] private string _buzzerLabel = "";
     [ObservableProperty] private string _buzzerAction = "";
-    [ObservableProperty] private string _regionCode = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleConnection))] private string _regionCode = "";
     private MeshCoreSession? _buzzerSession;
     private string? _confirmedBuzzer;
     private int _request;

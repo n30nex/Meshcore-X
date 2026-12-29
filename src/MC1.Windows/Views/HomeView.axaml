@@ -177,10 +177,16 @@
       <Border x:Name="OverviewCard" Classes="card" IsVisible="{Binding HasRadio}">
         <Grid x:Name="Overview" ColumnDefinitions="1.15*,*" ColumnSpacing="22" RowSpacing="5">
           <StackPanel Spacing="4" VerticalAlignment="Center">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="h3" Text="Network pulse" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Grid.Column="1" Classes="caption" VerticalAlignment="Center" Text="Last 15 min"/>
-            </Grid>
+            <Border ClipToBounds="True" CornerRadius="13">
+              <Grid MinHeight="58">
+                <ctl:PulseLandscape IsHitTestVisible="False"/>
+                <ctl:RadioFlare Receiving="{Binding Receiving}" IsHitTestVisible="False"/>
+                <StackPanel VerticalAlignment="Center" Margin="12,6,0,6" HorizontalAlignment="Left">
+                  <TextBlock Classes="h3" Text="Network pulse" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Classes="caption" Text="Last 15 min"/>
+                </StackPanel>
+              </Grid>
+            </Border>
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
               <Button Grid.Column="0" Classes="homeRow" Padding="2,4" MinHeight="48"
                       Command="{Binding ExploreNetworkCommand}" CommandParameter="Stations" ToolTip.Tip="Identified stations in local reception history">

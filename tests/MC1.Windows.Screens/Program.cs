@@ -69,7 +69,7 @@ AppBuilder.Configure<App>()
 
 void Pump(int ms)
 {
-    if (only is ["workspace"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["carto"])
+    if (only is ["workspace"] or ["appearance"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["carto"])
     {
         // Run the dispatcher including timers used by the live feed and local RX matcher.
         using var timeout = new CancellationTokenSource(ms);
@@ -101,9 +101,9 @@ core.Notifier = new InAppNotifier();
 AppHost.ApplyTheme = t => Application.Current!.RequestedThemeVariant = t == "Dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
 AppHost.ApplyTheme(theme);
 AppHost.Widget = new PreviewWidget();
-core.Settings.Update(s => { s.ShowLinkPreviews = false; s.ShowInlineImages = false; });
+core.Settings.Update(s => { s.Theme = theme; s.ShowLinkPreviews = false; s.ShowInlineImages = false; });
 WorkspaceAccent.Attach(core.Settings);
-var workspaceCheck = only is ["workspace"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["repeater"] or ["carto"];
+var workspaceCheck = only is ["workspace"] or ["appearance"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["repeater"] or ["carto"];
 if (workspaceCheck)
 {
     TileService.Instance.OfflineOnly = true;
@@ -179,6 +179,7 @@ if (workspaceCheck)
         else if (only is ["badge-stability"]) BadgeStabilityChecks.Run(win, vm, Pump);
         else if (only is ["chat-features"]) ChatFeatureChecks.Run(win, vm, Pump);
         else if (only is ["chat-navigation"]) ChatNavigationChecks.Run(win, vm, Pump);
+        else if (only is ["appearance"]) AppearanceChecks.Run(vm, Shot);
         else WorkspaceChecks.Run(win, vm, Pump, Shot);
     }
     finally
@@ -249,30 +250,71 @@ if (only is null || only.Contains("00a-startup"))
     while (win.GetVisualDescendants().OfType<StartupSplash>().Any() && DateTime.UtcNow - t0 < TimeSpan.FromSeconds(6)) Pump(20);
     Console.WriteLine($"skipped: gone after {(DateTime.UtcNow - t0).TotalMilliseconds:0} ms");
 }
-// The real start-up order: the window and the animation's dark first frame, then the pages are built behind it, then
-// the animation starts; refreshes wait until it's over.
+// Startup must never hold a view refresh or leave an invisible input shield.
 if (only is not null && only.Contains("00b-startup-order"))
 {
+    static void Dispatch(int ms)
+    {
+        using var timeout = new CancellationTokenSource(ms);
+        Dispatcher.UIThread.MainLoop(timeout.Token);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+    }
+    var priorMotion = AppHost.SystemAnimationsEnabled;
+    var priorAudio = StartupSplash.PlayWav;
     var w2 = new MainWindow { Width = 1280, Height = 820 };
-    w2.Show();
-    var sp = w2.ShowStartupSplash(autoStart: false)!;
-    Pump(200);
-    w2.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "00b-startup-first-frame.png"));
-    var sw2 = System.Diagnostics.Stopwatch.StartNew();
-    var vm2 = new MainWindowViewModel();
-    w2.DataContext = vm2;
-    Pump(300);
-    var nav = w2.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(l => l.Classes.Contains("navrail"))?.ItemCount ?? -1;
-    Console.WriteLine($"start-up order: pages built in {sw2.ElapsedMilliseconds} ms, nav items bound={nav}, splash waiting={sp.Parent is not null}");
-    var reloadsBefore = vm2.Chats.Conversations.Count;
-    sp.Start();
-    core.Notify(MC1.Core.Services.DataKind.Conversations);
-    Pump(400);
-    var t0 = DateTime.UtcNow;
-    while (sp.Parent is not null && DateTime.UtcNow - t0 < TimeSpan.FromSeconds(6)) Pump(50);
-    Pump(400);
-    Console.WriteLine($"start-up order: animation finished={sp.Parent is null}, chats after release={vm2.Chats.Conversations.Count}");
-    w2.Close();
+    try
+    {
+        AppHost.SystemAnimationsEnabled = () => true;
+        var audio = 0;
+        StartupSplash.PlayWav = _ => audio++;
+        w2.Show();
+        var sp = w2.ShowStartupSplash(autoStart: false)!;
+        if (w2.ShowStartupSplash() is not null)
+            throw new InvalidOperationException("Two launch overlays opened");
+        w2.DataContext = new MainWindowViewModel();
+        var refreshed = false;
+        new Debouncer(TimeSpan.FromMilliseconds(10), () => refreshed = true).Trigger();
+        Dispatch(350);
+        if (!refreshed || sp.Parent is null)
+            throw new InvalidOperationException("Launch held a refresh or lost the first frame");
+        w2.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "00b-startup-first-frame.png"));
+        // A software-rendered frame on a busy runner can take longer than the cue itself.
+        sp.FrozenTime = 510;
+        sp.InvalidateVisual();
+        Dispatch(60);
+        w2.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "00b-startup-maple.png"));
+        sp.FrozenTime = null;
+        sp.Start();
+        core.Notify(DataKind.Conversations);
+        Dispatch(1350);
+        if (StartupSplash.TotalDuration != 1100 || sp.Parent is not null)
+            throw new InvalidOperationException("Launch overlay did not clear");
+
+        var skipped = w2.ShowStartupSplash()!;
+        var finished = 0;
+        skipped.Finished += () => finished++;
+        skipped.Skip();
+        skipped.Skip();
+        Dispatch(60);
+        if (finished != 1 || skipped.Parent is not null)
+            throw new InvalidOperationException("Skip before first frame was not final");
+
+        AppHost.SystemAnimationsEnabled = () => false;
+        audio = 0;
+        var still = w2.ShowStartupSplash(autoStart: false)!;
+        still.Sound = true;
+        still.Start();
+        Dispatch(600);
+        if (Appearance.StartupEnabled || still.Parent is not null || audio != 0)
+            throw new InvalidOperationException("Reduced-motion replay was not brief and silent");
+        Console.WriteLine("PASS startup refresh, singleton, dismissal, skip and reduced motion");
+    }
+    finally
+    {
+        AppHost.SystemAnimationsEnabled = priorMotion;
+        StartupSplash.PlayWav = priorAudio;
+        w2.Close();
+    }
 }
 // First run on this PC (the harness always starts with a fresh data folder): the welcome guide, then — once the
 // first radio connects — "Set up your radio".

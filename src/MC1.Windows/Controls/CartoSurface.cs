@@ -110,6 +110,7 @@ public sealed partial class CartoSurface : Control
     {
         base.OnAttachedToVisualTree(e);
         if (!CartoViewModel.Available) return;
+        Appearance.Changed += UpdateActivity;
         _host = TopLevel.GetTopLevel(this);
         // The Chats host can stay mounted while another page is selected.
         _ancestors = this.GetVisualAncestors().ToArray();
@@ -119,6 +120,7 @@ public sealed partial class CartoSurface : Control
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Appearance.Changed -= UpdateActivity;
         // Navigation can remove Home before the wheel debounce timer fires.
         SaveView();
         BindCamera(null);
@@ -146,7 +148,13 @@ public sealed partial class CartoSurface : Control
             p == LayerIdProperty || p == WallpaperProperty || p == DataContextProperty) Configure();
         else if (p == IsVisibleProperty || p == ActiveProperty || p == PausedProperty)
             UpdateActivity();
-        else if (p == HoursProperty) RefreshHistory();
+        else if (p == HoursProperty)
+        {
+            // Selecting a history layer can wake a static low-power mini map.
+            bool running = _running;
+            UpdateActivity();
+            if (running && _running) RefreshHistory();
+        }
     }
 
     private void Configure()
@@ -247,11 +255,17 @@ public sealed partial class CartoSurface : Control
         if (_visit == null && _owner != null && _owner.Region == _code) _owner.SaveMini();
     }
 
+    // With motion and history both off a mini map only displays the tile layer.
+    // Do not stream, decode or schedule network traffic that cannot be displayed.
+    internal static bool StaticMini(bool lowPower, bool monitor, bool follow, int hours) =>
+        lowPower && !monitor && !follow && hours == 0;
+
     private void UpdateActivity()
     {
         // The Android host has no Window. MobileShell supplies foreground state via Active.
         var window = _host as Window;
         bool visible = _host is { IsVisible: true } && window?.WindowState != WindowState.Minimized &&
+            (!Wallpaper || (Appearance.Brightness > 0 && !Appearance.LowPower)) &&
             Active && IsEffectivelyVisible && !_outside && Bounds.Width > 0 && Bounds.Height > 0;
         _map.IsVisible = visible && _hasCentre;
         if (!visible || !_hasCentre || (window?.IsActive == false && (!_monitor || window.WindowState != WindowState.FullScreen)) || (!Follow && TileService.Instance.OfflineOnly))
@@ -261,7 +275,13 @@ public sealed partial class CartoSurface : Control
                 window?.IsActive == false ? "Paused" : "Offline");
             return;
         }
-        _animate = !Paused && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true);
+        if (StaticMini(Appearance.LowPower, _monitor, Follow, Hours))
+        {
+            Stop();
+            SetStatus("Low power");
+            return;
+        }
+        _animate = !Paused && Appearance.MotionEnabled;
         if (!_animate) ClearTrails();
         if (!_running)
         {

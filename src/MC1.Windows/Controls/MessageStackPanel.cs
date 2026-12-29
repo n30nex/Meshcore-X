@@ -87,10 +87,12 @@ public sealed class MessageStackPanel : VirtualizingStackPanel
 
     private bool TryRebindTail(IReadOnlyList<object?> items, int oldCount)
     {
+        // A packet can be selected while following the tail. Only an actual
+        // history anchor, search result or unread divider needs another page.
         if (ItemsControl is not MessageRows rows || FirstRealizedIndex < 0 ||
             rows.GetRealizedContainers().LastOrDefault()?.DataContext is not MessageItemViewModel last ||
             items.Count == 0 || items[^1] is not MessageItemViewModel next ||
-            next.Conversation is not { ReadingPosition: null, SearchMatch: null, HasNewDivider: false } chat ||
+            next.Conversation is not { SearchMatch: null, HasNewDivider: false } chat || chat.ReadingPosition?.Id != null ||
             last.Conversation == chat || rows.ItemsSource != chat.Messages) return false;
 
         var previous = last.Conversation.Messages;

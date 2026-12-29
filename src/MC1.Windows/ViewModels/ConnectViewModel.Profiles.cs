@@ -37,6 +37,13 @@ public sealed partial class ConnectViewModel
     public IReadOnlyList<RadioProfileIcon> ProfileIcons { get; } =
         MeshApp.RadioProfileIcons.Select(key => new RadioProfileIcon(key)).ToArray();
 
+    private bool _refreshingProfiles;
+
+    partial void OnProfileChanged(RadioProfileRow? value)
+    {
+        if (!_refreshingProfiles) SelectProfileBluetooth();
+    }
+
     private void RefreshProfiles(string? prefer = null)
     {
         List<RadioProfileRow> rows = [];
@@ -56,8 +63,18 @@ public sealed partial class ConnectViewModel
             var icon = ProfileIcons.FirstOrDefault(i => i.Name == saved.Icon) ?? ProfileIcons[0];
             rows.Add(new RadioProfileRow(radio.Id, radio.Name, saved.Nickname ?? "", icon, links));
         }
-        Profiles = rows;
-        Profile = rows.FirstOrDefault(row => row.Id == (prefer ?? Core.RadioId)) ?? rows.FirstOrDefault();
+        // A profile refresh after editing or a failed connection must not replace
+        // a device chosen explicitly in the scanner.
+        var manual = SelectedBle is { SavedProfile: null } ? SelectedBle : null;
+        _refreshingProfiles = true;
+        try
+        {
+            Profiles = rows;
+            Profile = rows.FirstOrDefault(row => row.Id == (prefer ?? Core.RadioId));
+        }
+        finally { _refreshingProfiles = false; }
+        SelectProfileBluetooth();
+        if (manual != null) SelectedBle = manual;
     }
 
     [RelayCommand]

@@ -97,9 +97,18 @@ internal sealed class BeaconChatFeed(BeaconService service)
         _lastAttempt = DateTimeOffset.UtcNow;
     }
 
+    // Check the completed public index only. A second candidate may still be on
+    // a later page. The detail endpoint always receives the published ID.
+    internal BeaconChatLocal? ResolveQueued(BeaconQueuedMessage? queued) =>
+        queued?.Match(_reports) is { } report
+            ? new BeaconChatLocal(report.PacketHash, [], queued.ChannelHash) { Queued = queued }
+            : null;
+
     // Never request a packet from an unverified local ID or just a similar time.
     internal BeaconChannelSummary? FindSummary(BeaconChatLocal local)
     {
+        if (local.Queued is { } queued)
+            return queued.Match(_reports) is { } report && report.PacketHash == local.PacketHash ? report : null;
         if (_incoming != null && Match(_incoming, local) is { } early) return early;
         if (Match(_reports, local) is { } live) return live;
         return local.Receptions.Count != 0 && _history.TryGetValue(Block(local), out var history) &&
@@ -150,6 +159,7 @@ internal sealed class BeaconChatFeed(BeaconService service)
     // Recheck early matches once for late observers. Only misses get the last two probes.
     private DateTimeOffset? NextProbe(BeaconChatLocal packet, DateTimeOffset now)
     {
+        if (packet.Receptions.Count == 0) return null;
         var first = packet.Receptions[0].ReceivedAt;
         if (first > now || now - first > Normal) return null;
         if (Fetched < first.AddSeconds(3)) return first.AddSeconds(3);

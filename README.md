@@ -2,24 +2,26 @@
 
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
-[**See 1.10 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10) · [Setup and privacy](XCAN.md)
+[**See 1.11 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11) · [Setup and privacy](XCAN.md)
 
 | Platform | Download | Setup |
 | --- | --- | --- |
-| Windows x64 | [1.10 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.10/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
-| Linux x64 and ARM64 | [1.10 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.10) | [Linux instructions](packaging/unix/README.md#linux) |
-| Android 8+ | [1.10 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.10/MeshCore-XCAN-1.10-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
-| macOS 14+ | [Apple silicon](https://github.com/n30nex/Meshcore-X/releases/download/1.10/MeshCore-XCAN-osx-arm64.zip) · [Intel](https://github.com/n30nex/Meshcore-X/releases/download/1.10/MeshCore-XCAN-osx-x64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
+| Windows x64 | [1.11 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
+| Linux x64 and ARM64 | [1.11 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.11) | [Linux instructions](packaging/unix/README.md#linux) |
+| Android 8+ | [1.11 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-1.11-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
+| macOS 14+ | [Apple silicon](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-osx-arm64.zip) · [Intel](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-osx-x64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
 
-## What's new in 1.10
+## What's new in 1.11
 
-Open **Network Pulse** on Home to see which stations are active and how traffic has changed in the past 15 minutes. Choose a station in **Network explorer** to follow its neighbours and routes. Open a message to see which repeaters its paths have in common.
+A packet traces the maple leaf as XCAN opens. Under **Settings → Appearance**, choose Canadaverse Aurora, Classic or one of 18 Beacon palettes. Pick an icon style, adjust chat spacing and set different looks for day and night.
 
-Chats switch faster and start matching Beacon reports as soon as the conversation opens. Tap a sender to mention them, reply with a swipe on a phone, or choose a quick reaction. Set **Smart alerts** to hear about the changes you care about.
+Return from packet replay and switch chats without losing your place. For some Public messages received during sync, XCAN can show Beacon routes even when the radio has no local recording. On Windows, reconnecting to a saved radio now gives the Bluetooth link time to settle before service discovery.
 
-[Explore the eight new features and upgrade tips](XCAN.md#whats-new-in-110)
+[Explore appearance controls and upgrade tips](XCAN.md#whats-new-in-111)
 
 ## Earlier releases
+
+**[1.10](XCAN.md#whats-new-in-110)** introduced Network Pulse, Network explorer, smart alerts and chat shortcuts.
 
 **[1.9.1](XCAN.md#whats-new-in-191)** introduced grouped reception paths, branching CartoMini trails, simpler map controls and Start with Windows.
 

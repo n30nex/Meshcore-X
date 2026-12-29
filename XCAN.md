@@ -1,8 +1,20 @@
-# MeshCore-XCAN 1.10
+# MeshCore-XCAN 1.11
 
-**Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.10)
+**Windows x64 · Mac Intel and Apple silicon · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.11
+
+- **Startup** traces a packet around the maple leaf while XCAN loads. Animation and sound have separate controls. If you turned off the animation in an earlier version, check your saved preference.
+- **Appearance** includes Canadaverse Aurora, Classic and 18 palettes from [MeshCore Canada Beacon](https://live.meshcore.ca/themes.json). Colours are bundled for offline use. Adjust accents, outgoing bubbles, glass and brightness. Set a day and night schedule or choose OLED black on Android.
+- **Icons and readability** include outline and two-tone styles, spacing controls and clearer screen reader labels for chat and reception.
+- **Lower background activity** lets the desktop horizon rest after 12 seconds without input. Low power keeps the mini map visible while reducing animation work. Radio messages and alerts continue.
+- **Chats and replay** reuse visible messages and defer map loading when switching channels. Returning to a conversation restores the selected packet and reading position.
+- **Beacon reception** can fill a gap for Public messages received during sync. XCAN looks for a unique match on your device in the recent regional Beacon index. It uses a published packet ID to fetch routes. The panel identifies missing local recordings. Some messages have no match.
+- **Windows Bluetooth** now starts a fresh session when reconnecting to a saved radio. On the connection screen, check the selected radio and choose **Connect**. Wait for the latest sync time to update before using the radio.
+
+A public update keeps the existing public profile. Test builds use separate profiles. Disconnect the radio in a preview before opening the public version.
 
 ## What's new in 1.10
 
@@ -188,7 +200,7 @@ XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf
 
 ## Windows Bluetooth, history and time
 
-When you select a paired radio, XCAN listens for it for up to 1.5 seconds. If it hears the radio, XCAN waits for Windows to finish scanning. On the first connection after launch, XCAN uses the saved MeshCore service to find the radio’s data channels and checks both directly with the radio. Reconnecting in the same app uses live discovery. If the radio is quiet or scanning is unavailable, XCAN checks the Windows connection first. XCAN can retry twice. Cancelling stops further attempts. Replacing a saved pairing always requires your confirmation.
+When a paired radio is disconnected, XCAN listens for it for up to 1.5 seconds. If it hears the radio, XCAN asks Windows to establish a fresh connection before checking the services directly on the radio. This applies both at startup and after you disconnect and reconnect. If Windows reports no activity for about two seconds, XCAN starts the live check to wake the connection. If the radio is quiet or scanning is unavailable, XCAN checks the Windows connection before using saved services. XCAN can retry twice. Cancelling stops further attempts. Replacing a saved pairing always requires your confirmation.
 
 To read messages from a previous radio identity, open **Radio → Radios used on this PC → View history**. Check the firmware and last connection time if two entries have the same name. This read-only window shows up to 5,000 recent messages. It leaves the current radio connected and preserves unread counts. **Forget** deletes that identity's local history.
 

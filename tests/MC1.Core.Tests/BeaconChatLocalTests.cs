@@ -33,6 +33,73 @@ public sealed class BeaconChatLocalTests
         };
     }
 
+    [Fact]
+    public async Task QueuedPublicNeedsOneExactPublishedHashAndNeverAddsARadioReception()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        db.UpsertChannel(Public());
+        var message = Message();
+        message.Status = (int)MessageStatus.Delivered;
+        message.SortDate = Stamp * 1000L;
+        var queued = new Dictionary<string, BeaconQueuedMessage>();
+        Assert.Null(db.GetBeaconChatLocal(message, queued));
+        var candidate = Assert.Single(queued).Value;
+        Assert.Equal("390C9B9F78AB6E60", candidate.Hash);
+        Assert.Equal(BeaconChatLocal.GroupHash(Packet("Alice: Hello ").PacketPayload), candidate.WithSpaceHash);
+        var at = DateTimeOffset.FromUnixTimeSeconds(Stamp);
+        var regular = new BeaconChannelSummary(candidate.Hash, 2, at, at);
+        var spaced = new BeaconChannelSummary(candidate.WithSpaceHash, 11, at, at);
+        var reports = new Dictionary<string, BeaconChannelSummary> { [candidate.WithSpaceHash] = spaced };
+        Assert.Equal(spaced, candidate.Match(reports));
+        reports[candidate.Hash] = regular;
+        Assert.Null(candidate.Match(reports));
+        reports.Remove(candidate.WithSpaceHash);
+        Assert.Equal(regular, candidate.Match(reports));
+        reports[candidate.Hash] = regular with { FirstHeard = at.AddSeconds(121) };
+        Assert.Null(candidate.Match(reports));
+        reports[candidate.Hash] = spaced;
+        Assert.Null(candidate.Match(reports));
+        Assert.Empty(db.GetRxLog(Radio));
+
+        db.SaveRxLog(Packet("Different: Hello"));
+        Assert.Null(db.GetBeaconChatLocal(message, queued));
+        Assert.Empty(queued);
+        db.SaveRxLog(Packet());
+        Assert.Single(db.GetBeaconChatLocal(message, queued)!.Receptions);
+        Assert.Empty(queued);
+    }
+
+    [Fact]
+    public async Task QueuedRecoveryExcludesPrivateOutgoingAndPreviouslyRecordedMessages()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        db.UpsertChannel(Public());
+        var queued = new Dictionary<string, BeaconQueuedMessage>();
+        var messages = Enumerable.Range(0, 6).Select(_ => Message()).ToArray();
+        foreach (var m in messages)
+        {
+            m.Status = (int)MessageStatus.Delivered;
+            m.SortDate = Stamp * 1000L;
+        }
+        messages[0].Direction = (int)MessageDirection.Outgoing;
+        messages[1].ContactId = "dm";
+        messages[2].PathNodes = [];
+        messages[3].SortDate++;
+        messages[4].TextType = 1;
+        messages[5].TimestampCorrected = true;
+        Assert.Empty(db.GetBeaconChatIndex(Radio, Slot, messages, queued: queued));
+        Assert.Empty(queued);
+        var channel = Public();
+        channel.Name = "Public";
+        channel.Secret = new byte[16];
+        db.UpsertChannel(channel);
+        messages[0].Direction = (int)MessageDirection.Incoming;
+        Assert.Null(db.GetBeaconChatLocal(messages[0], queued));
+        Assert.Empty(queued);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

@@ -119,10 +119,10 @@
           <TextBlock Classes="caption" Text="{Binding Status}" TextWrapping="Wrap"
                      IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         </StackPanel>
-        <Button Classes="icon" Grid.Column="1" Height="44" Width="44" Command="{Binding Conversation.RefreshBeaconCommand}"
+        <ctl:SummaryButton Classes="icon" Grid.Column="1" Height="44" Width="44" Command="{Binding Conversation.RefreshBeaconCommand}"
                 IsEnabled="{Binding !Conversation.BeaconBusy}" ToolTip.Tip="Refresh Beacon" AutomationProperties.Name="Refresh Beacon">
           <PathIcon Classes="small" Data="{StaticResource Icon.XcanRefresh}"/>
-        </Button>
+        </ctl:SummaryButton>
       </Grid>
       <ProgressBar Height="2" IsVisible="{Binding Busy}" IsIndeterminate="{Binding Busy}"/>
       <Border CornerRadius="16" IsVisible="{Binding HasRoutes}" ClipToBounds="True" Background="{DynamicResource Glass.Field}"
@@ -137,24 +137,24 @@
                        TextTrimming="CharacterEllipsis" MaxLines="1"/>
           </Grid>
           <UniformGrid Rows="1" IsEnabled="{Binding !Busy}">
-            <Button Classes="action" Click="OpenReplay" AutomationProperties.Name="Replay" ToolTip.Tip="Replay on the full map">
+            <ctl:SummaryButton Classes="action" Click="OpenReplay" AutomationProperties.Name="Replay" ToolTip.Tip="Replay on the full map">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanReplay}" Foreground="{DynamicResource Glass.Ink}"/>
                 <TextBlock Text="Replay" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </StackPanel>
-            </Button>
-            <Button Classes="action" Command="{Binding RepeatersCommand}" AutomationProperties.Name="Repeaters" ToolTip.Tip="Inspect repeaters">
+            </ctl:SummaryButton>
+            <ctl:SummaryButton Classes="action" Command="{Binding RepeatersCommand}" AutomationProperties.Name="Repeaters" ToolTip.Tip="Inspect repeaters">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.RadioTower}" Foreground="{DynamicResource Glass.Ink}"/>
                 <TextBlock Text="Repeaters" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </StackPanel>
-            </Button>
-            <Button Classes="action" Command="{Binding ShareCardCommand}" AutomationProperties.Name="Share packet card" ToolTip.Tip="Save a reception card">
+            </ctl:SummaryButton>
+            <ctl:SummaryButton Classes="action" Command="{Binding ShareCardCommand}" AutomationProperties.Name="Share packet card" ToolTip.Tip="Save a reception card">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.ShareVariant}" Foreground="{DynamicResource Glass.Ink}"/>
                 <TextBlock Text="Share" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </StackPanel>
-            </Button>
+            </ctl:SummaryButton>
           </UniformGrid>
         </StackPanel>
       </Border>
@@ -182,7 +182,7 @@
         <ItemsControl ItemsSource="{Binding RouteChoices}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ReceptionPath">
-              <Button Classes="row path" AutomationProperties.Name="{Binding Summary}"
+              <ctl:SummaryButton Classes="row path" AutomationProperties.Name="{Binding Summary}"
                       AutomationProperties.HelpText="View the route and its arrivals"
                       Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).PickRouteCommand}"
                       CommandParameter="{Binding}" ToolTip.Tip="{Binding Summary}" Margin="0,0,0,4">
@@ -198,7 +198,7 @@
                   <PathIcon Grid.Column="2" Grid.RowSpan="2" Width="14" Height="14" Data="{StaticResource Icon.ChevronRight}"
                             Foreground="{DynamicResource App.TextSecondary}"/>
                 </Grid>
-              </Button>
+              </ctl:SummaryButton>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -214,7 +214,7 @@
         <StackPanel.Resources>
           <DataTemplate x:Key="ArrivalTemplate" x:DataType="vm:ReceptionRow">
             <StackPanel Margin="0,0,0,1">
-              <Button Classes="row" Classes.active="{Binding Highlighted}" ToolTip.Tip="{Binding TimeHint}"
+              <ctl:SummaryButton Classes="row" Classes.active="{Binding Highlighted}" ToolTip.Tip="{Binding TimeHint}"
                       AutomationProperties.Name="{Binding ArrivalLabel}" AutomationProperties.HelpText="Show or hide this route"
                       Click="OnArrivalClick">
                 <Grid ColumnDefinitions="11,*,Auto,14" RowDefinitions="Auto,Auto" ColumnSpacing="7" RowSpacing="2">
@@ -232,7 +232,7 @@
                   <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding HopCount}" Classes="hint" IsVisible="{Binding Highlighted}"/>
                   <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Delay}" Classes="caption" HorizontalAlignment="Right"/>
                 </Grid>
-              </Button>
+              </ctl:SummaryButton>
               <ContentControl Classes="readings" HorizontalContentAlignment="Stretch">
                 <ContentControl.ContentTemplate>
                   <DataTemplate x:DataType="vm:ReceptionRow">
@@ -265,7 +265,7 @@
                                 <DataTemplate x:DataType="vm:ReceptionHop">
                                   <Grid ColumnDefinitions="11,*" ColumnSpacing="7">
                                     <Ellipse Width="7" Height="7" Fill="{DynamicResource App.TextSecondary}"/>
-                                    <Button Grid.Column="1" Classes="link" IsVisible="{Binding CanOpen}" Command="{Binding OpenCommand}"
+                                    <ctl:SummaryButton Grid.Column="1" Classes="link" IsVisible="{Binding CanOpen}" Command="{Binding OpenCommand}"
                                             ToolTip.Tip="{Binding Hint}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                             AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Hint}">
                                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
@@ -273,7 +273,7 @@
                                         <PathIcon Grid.Column="1" Data="{StaticResource Icon.ChevronRight}" Width="14" Height="14"
                                                   Foreground="{DynamicResource Glass.Ink}"/>
                                       </Grid>
-                                    </Button>
+                                    </ctl:SummaryButton>
                                     <TextBlock Grid.Column="1" Text="{Binding Name}" IsVisible="{Binding !CanOpen}" ToolTip.Tip="{Binding Label}"
                                                FontSize="13" TextWrapping="Wrap" Margin="0,4" Foreground="{DynamicResource App.StatusAlert}"/>
                                   </Grid>
@@ -287,14 +287,14 @@
                           </StackPanel>
                         </Grid>
                       </Border>
-                      <Button Classes="link" IsVisible="{Binding HasHops}" Margin="26,0,0,0" AutomationProperties.Name="Terrain"
+                      <ctl:SummaryButton Classes="link" IsVisible="{Binding HasHops}" Margin="26,0,0,0" AutomationProperties.Name="Terrain"
                               Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).InspectArrivalCommand}"
                               CommandParameter="{Binding}">
                         <StackPanel Orientation="Horizontal" Spacing="5">
                           <PathIcon Classes="small" Data="{StaticResource Icon.XcanTerrain}" Foreground="{DynamicResource Glass.Ink}"/>
                           <TextBlock Text="Terrain" VerticalAlignment="Center"/>
                         </StackPanel>
-                      </Button>
+                      </ctl:SummaryButton>
                     </StackPanel>
                   </DataTemplate>
                 </ContentControl.ContentTemplate>

@@ -17,6 +17,12 @@ internal static class CartoChecks
     public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<string> shot)
     {
         int count = 0;
+        Check(CartoSurface.StaticMini(true, false, false, 0) &&
+              !CartoSurface.StaticMini(false, false, false, 0) &&
+              !CartoSurface.StaticMini(true, true, false, 0) &&
+              !CartoSurface.StaticMini(true, false, true, 0) &&
+              !CartoSurface.StaticMini(true, false, false, 1),
+            "Only a static low-power mini map can skip live traffic");
         void Check(bool ok, string label)
         {
             if (!ok) throw new InvalidOperationException(label);

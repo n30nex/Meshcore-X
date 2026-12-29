@@ -125,12 +125,12 @@
             </Flyout>
           </Button.Flyout>
         </Button>
-        <Button Classes="icon" ToolTip.Tip="{Binding BookmarkAction}" AutomationProperties.Name="{Binding BookmarkAction}" Command="{Binding Conversation.ToggleSavedCommand}" CommandParameter="{Binding}">
+        <ctl:SummaryButton Classes="icon" ToolTip.Tip="{Binding BookmarkAction}" AutomationProperties.Name="{Binding BookmarkAction}" Command="{Binding Conversation.ToggleSavedCommand}" CommandParameter="{Binding}">
           <PathIcon Classes="small" Data="{Binding BookmarkGlyph, Converter={x:Static conv:IconConverter.Instance}}"/>
-        </Button>
-        <Button Classes="icon" ToolTip.Tip="{l:T 'Reply'}" AutomationProperties.Name="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}">
+        </ctl:SummaryButton>
+        <ctl:SummaryButton Classes="icon" ToolTip.Tip="{l:T 'Reply'}" AutomationProperties.Name="{l:T 'Reply'}" Command="{Binding Conversation.ReplyCommand}" CommandParameter="{Binding}">
           <PathIcon Classes="small" Data="{StaticResource Icon.Reply}" />
-        </Button>
+        </ctl:SummaryButton>
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
@@ -290,10 +290,10 @@
   <DockPanel x:Name="ThreadDock">
     <Border DockPanel.Dock="Top" x:Name="ThreadHeader" IsVisible="{Binding !Finding}" Classes="glassChrome chathead" Padding="8,5" Margin="0,0,0,3">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <Button x:Name="BackToChats" Classes="icon" IsVisible="{Binding $parent[views:ChatsView].IsNarrow}"
+        <ctl:SummaryButton x:Name="BackToChats" Classes="icon" IsVisible="{Binding $parent[views:ChatsView].IsNarrow}"
                 Click="BackToChats_OnClick" ToolTip.Tip="Back to chats (Esc)" AutomationProperties.Name="Back to chats">
           <PathIcon Data="{StaticResource Icon.ChevronLeft}" Foreground="{DynamicResource Glass.Ink}" Width="22" Height="22"/>
-        </Button>
+        </ctl:SummaryButton>
         <Button Grid.Column="1" Classes="row" HorizontalContentAlignment="Stretch" Command="{Binding OpenInfoCommand}"
                 Padding="4,1" CornerRadius="22" ToolTip.Tip="{l:T 'Conversation details'}" AutomationProperties.Name="{Binding Title}">
           <Grid ColumnDefinitions="Auto,*">
@@ -312,13 +312,13 @@
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
           <Button Classes="accent" Content="{l:T 'Sign in'}" Margin="0,0,6,0" IsVisible="{Binding IsRoom}" IsEnabled="{Binding !IsRoomSignedIn}"
                   Command="{Binding SignInToRoomCommand}" />
-          <Button Classes="icon" IsVisible="{Binding IsBeaconChannel}" IsEnabled="{Binding !BeaconBusy}"
+          <ctl:SummaryButton Classes="icon" IsVisible="{Binding IsBeaconChannel}" IsEnabled="{Binding !BeaconBusy}"
                   ToolTip.Tip="{Binding BeaconStatus}" AutomationProperties.Name="Refresh Beacon" Command="{Binding RefreshBeaconCommand}">
             <PathIcon Data="{StaticResource Icon.XcanRefresh}" Foreground="{DynamicResource App.Beacon}" />
-          </Button>
-          <Button Classes="icon" Command="{Binding OpenFindCommand}" ToolTip.Tip="{l:T 'Find in chat'}" AutomationProperties.Name="{l:T 'Find in chat'}">
+          </ctl:SummaryButton>
+          <ctl:SummaryButton Classes="icon" Command="{Binding OpenFindCommand}" ToolTip.Tip="{l:T 'Find in chat'}" AutomationProperties.Name="{l:T 'Find in chat'}">
             <PathIcon Data="{StaticResource Icon.Magnify}" Foreground="{DynamicResource Glass.Ink}" />
-          </Button>
+          </ctl:SummaryButton>
           <Button x:Name="MoreButton" Classes="icon" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}" Background="{DynamicResource Glass.Field}">
             <PathIcon Data="{StaticResource Icon.DotsHorizontal}" Foreground="{DynamicResource Glass.Ink}" />
             <Button.Flyout>
@@ -357,18 +357,18 @@
                  ToolTip.Tip="Search message text and sender names in the latest 5,000 messages" />
         <TextBlock Grid.Column="1" Text="{Binding FindCounter}" FontSize="12" VerticalAlignment="Center" Margin="5,0,2,0"
                    ToolTip.Tip="Position among matching messages, oldest to newest" />
-        <Button Grid.Column="2" Classes="icon" Command="{Binding FindOlderCommand}" IsEnabled="{Binding CanStep}"
+        <ctl:SummaryButton Grid.Column="2" Classes="icon" Command="{Binding FindOlderCommand}" IsEnabled="{Binding CanStep}"
                 ToolTip.Tip="{l:T 'Older match'}" AutomationProperties.Name="{l:T 'Older match'}">
           <PathIcon Data="{StaticResource Icon.ChevronUp}" />
-        </Button>
-        <Button Grid.Column="3" Classes="icon" Command="{Binding FindNewerCommand}" IsEnabled="{Binding CanStep}"
+        </ctl:SummaryButton>
+        <ctl:SummaryButton Grid.Column="3" Classes="icon" Command="{Binding FindNewerCommand}" IsEnabled="{Binding CanStep}"
                 ToolTip.Tip="{l:T 'Newer match'}" AutomationProperties.Name="{l:T 'Newer match'}">
           <PathIcon Data="{StaticResource Icon.ChevronDown}" />
-        </Button>
-        <Button Grid.Column="4" Classes="icon" Command="{Binding CloseFindCommand}"
+        </ctl:SummaryButton>
+        <ctl:SummaryButton Grid.Column="4" Classes="icon" Command="{Binding CloseFindCommand}"
                 ToolTip.Tip="{l:T 'Close search'}" AutomationProperties.Name="{l:T 'Close search'}">
           <PathIcon Data="{StaticResource Icon.Close}" />
-        </Button>
+        </ctl:SummaryButton>
       </Grid>
     </Border>
 
@@ -414,9 +414,9 @@
               <TextBlock Classes="chatName" Text="{Binding ReplyingTo.SenderDisplay, StringFormat={l:T 'Replying to {0}'}}" FontWeight="SemiBold" FontSize="12" />
               <TextBlock Text="{Binding ReplyingTo.Body}" Classes="caption" TextTrimming="CharacterEllipsis" MaxLines="1" />
             </StackPanel>
-            <Button Grid.Column="2" Classes="icon" Command="{Binding CancelReplyCommand}" ToolTip.Tip="{l:T 'Cancel reply'}" AutomationProperties.Name="{l:T 'Cancel reply'}">
+            <ctl:SummaryButton Grid.Column="2" Classes="icon" Command="{Binding CancelReplyCommand}" ToolTip.Tip="{l:T 'Cancel reply'}" AutomationProperties.Name="{l:T 'Cancel reply'}">
               <PathIcon Classes="small" Data="{StaticResource Icon.Close}" />
-            </Button>
+            </ctl:SummaryButton>
           </Grid>
         </Border>
         <!-- Mention suggestions -->
@@ -589,12 +589,12 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
-              <Button Grid.Column="3" x:Name="SendButton" Classes="accent sendbutton" Width="42" Height="42" CornerRadius="21"
+              <ctl:SummaryButton Grid.Column="3" x:Name="SendButton" Classes="accent sendbutton" Width="42" Height="42" CornerRadius="21"
                       Background="{DynamicResource Glass.Blue}" BorderThickness="0" VerticalAlignment="Bottom"
                       Command="{Binding SendCommand}" IsEnabled="{Binding CanPost}" ToolTip.Tip="{l:T 'Send (Enter)'}"
                       AutomationProperties.Name="{l:T 'Send'}">
                 <PathIcon Data="{StaticResource Icon.ArrowUp}" Foreground="White" Width="21" Height="21"/>
-              </Button>
+              </ctl:SummaryButton>
             </Grid>
           </Border>
         </Grid>
@@ -743,7 +743,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:ReactionChip">
-                            <Button Classes="reaction" Content="{Binding Text}" Margin="0,0,4,0"
+                            <ctl:SummaryButton Classes="reaction" Content="{Binding Text}" AutomationProperties.Name="{Binding Text}" Margin="0,0,4,0"
                                     Command="{Binding $parent[ItemsControl].((vm:MessageItemViewModel)DataContext).ReactCommand}" CommandParameter="{Binding Emoji}" />
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -814,16 +814,16 @@
                   AutomationProperties.Name="React with thumbs up" ToolTip.Tip="React with thumbs up"/>
           <Button Classes="icon" MinHeight="44" MinWidth="44" Content="❤️" FontSize="17" Click="QuickReaction_OnClick"
                   AutomationProperties.Name="React with a heart" ToolTip.Tip="React with a heart"/>
-          <Button Classes="icon" MinHeight="44" MinWidth="44" Click="PacketReply_OnClick"
+          <ctl:SummaryButton Classes="icon" MinHeight="44" MinWidth="44" Click="PacketReply_OnClick"
                   AutomationProperties.Name="Reply to this message" ToolTip.Tip="Reply to this message">
             <PathIcon Classes="small" Data="{StaticResource Icon.Reply}"/>
-          </Button>
+          </ctl:SummaryButton>
         </StackPanel>
-        <Button x:Name="CloseReception" Grid.Column="2" Classes="icon" MinHeight="42" MinWidth="42" CornerRadius="21"
+        <ctl:SummaryButton x:Name="CloseReception" Grid.Column="2" Classes="icon" MinHeight="42" MinWidth="42" CornerRadius="21"
                 Background="{DynamicResource Glass.Field}" Command="{Binding CloseInspectionCommand}"
                 AutomationProperties.Name="Close reception panel" ToolTip.Tip="Close reception panel (Esc)">
           <PathIcon Data="{StaticResource Icon.Close}" Foreground="{DynamicResource Glass.Ink}" Width="16" Height="16"/>
-        </Button>
+        </ctl:SummaryButton>
       </Grid>
       <Panel>
         <ScrollViewer IsVisible="{Binding Reception, Converter={x:Static ObjectConverters.IsNull}}">

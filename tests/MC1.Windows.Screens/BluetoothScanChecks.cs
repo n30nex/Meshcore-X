@@ -36,5 +36,6 @@ internal static class BluetoothScanChecks
                 "A late advertisement cannot change the selection after scanning ends");
         }
         finally { AppHost.Bluetooth = previous; }
+        SavedBluetoothChecks.Run(check);
     }
 }

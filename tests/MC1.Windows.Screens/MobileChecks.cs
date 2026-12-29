@@ -83,6 +83,18 @@ internal sealed class MobileChecks(MainWindow window, MainWindowViewModel main, 
             settings.BackgroundIndex = 0;
             pump(100);
             check(sky.HorizonRunning == window.IsActive, "Playback follows foreground activation");
+            var saver = settings.LowPowerMode;
+            try
+            {
+                settings.LowPowerMode = true;
+                sky.YieldForInput();
+                pump(80);
+                check(!sky.HorizonRunning && !MC1.Windows.Services.Appearance.MotionEnabled,
+                    "Input cannot wake low-power scenery");
+            }
+            finally { settings.LowPowerMode = saver; }
+            pump(80);
+            check(sky.HorizonRunning == window.IsActive, "Restoring motion resumes only in the active window");
             var testSky = new CanadaverseHorizon();
             check(testSky.TryAdvanceFrame(42) && !testSky.TryAdvanceFrame(250) && testSky.TryAdvanceFrame(292),
                 "Horizon skips a late frame and resumes on the next regular tick");

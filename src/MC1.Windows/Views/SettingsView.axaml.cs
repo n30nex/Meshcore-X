@@ -45,6 +45,15 @@ public partial class SettingsView : UserControl
         e.Handled = true;
     }
 
+    // UniformGrid keeps the targets equal but does not provide directional navigation.
+    private void InlineChoiceKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not ListBox choices || e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right)) return;
+        choices.SelectedIndex = e.Key == Key.Left ? 0 : 1;
+        choices.ContainerFromIndex(choices.SelectedIndex)?.Focus(NavigationMethod.Directional);
+        e.Handled = true;
+    }
+
     private void SettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SettingsViewModel.SearchQuery)) PageScroller.Offset = default;
@@ -72,6 +81,18 @@ public partial class SettingsView : UserControl
                 PageScroller.Offset = new Vector(0, Math.Max(0, point.Y + PageHost.Margin.Top - PageScroller.Viewport.Height * 0.16));
             else row.BringIntoView();
         }, DispatcherPriority.Loaded);
+    }
+
+    private void PalettesSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (sender is not ItemsControl themes ||
+            themes.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>().FirstOrDefault() is not { } grid) return;
+        // On wide screens balance the six quick picks in two rows and the full set in five.
+        grid.Columns = e.NewSize.Width switch
+        {
+            < 250 => 1, < 480 => 2, < 680 => 3,
+            _ => themes.ItemCount > 6 ? 4 : 3
+        };
     }
 
     private void ApplyLayout(double width)

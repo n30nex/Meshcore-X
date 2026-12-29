@@ -59,6 +59,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public IReadOnlyList<SettingsCategory> Categories { get; } =
     [
         new("general", L.T("General"), "Icon.CogOutline"),
+        new("appearance", L.T("Appearance"), "Icon.PaletteOutline"),
         new("workspace", L.T("Workspace"), "Icon.Tune"),
         new("chats", L.T("Chats"), "Icon.ChatOutline"),
         new("filters", L.T("Blocks & filters"), "Icon.FilterVariant"),
@@ -75,7 +76,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     {
         SearchQuery = "";
         RequestedSettingId = null;
-        foreach (var n in (string[])[nameof(IsGeneral), nameof(IsWorkspace), nameof(IsChats), nameof(IsFilters), nameof(IsLooks), nameof(IsNotifications), nameof(IsData), nameof(IsDiagnostics), nameof(IsAbout)])
+        foreach (var n in (string[])[nameof(IsGeneral), nameof(IsAppearance), nameof(VisiblePalettes), nameof(IsWorkspace), nameof(IsChats), nameof(IsFilters), nameof(IsLooks), nameof(IsNotifications), nameof(IsData), nameof(IsDiagnostics), nameof(IsAbout)])
             OnPropertyChanged(n);
         Message = null;
         if (value.Id == "notifications")
@@ -86,6 +87,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
 
     public bool IsGeneral => SelectedCategory?.Id == "general";
+    public bool IsAppearance => SelectedCategory?.Id == "appearance";
     public bool IsWorkspace => SelectedCategory?.Id == "workspace";
     public bool IsChats => SelectedCategory?.Id == "chats";
     public bool IsFilters => SelectedCategory?.Id == "filters";
@@ -133,8 +135,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
 
     /// <summary>The theme values stored in settings (English); <see cref="Themes"/> are the same in the app's language.</summary>
-    private static readonly string[] ThemeValues = ["System", "Light", "Dark"];
-    private readonly string[] _themeLabels = [L.T("System"), L.T("Light"), L.T("Dark")];
+    private static readonly string[] ThemeValues = ["System", "Light", "Dark", "Auto"];
+    private readonly string[] _themeLabels = [L.T("System"), L.T("Light"), L.T("Dark"), "Day & night"];
 
     /// <summary>The theme picker's options (shown text, same order as <see cref="ThemeValues"/>).</summary>
     public IReadOnlyList<string> Themes => _themeLabels;
@@ -169,7 +171,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <summary>The theme picked, as shown (one of <see cref="Themes"/>); <see cref="ThemeValue"/> is what's stored.</summary>
     [ObservableProperty] private string _theme = "";
 
-    /// <summary>The stored value ("System", "Light" or "Dark") of the theme shown in the picker.</summary>
+    /// <summary>The stored value ("System", "Light", "Dark" or "Auto") of the theme shown in the picker.</summary>
     private string ThemeValue => ThemeValues[Math.Max(0, Array.IndexOf(_themeLabels, Theme))];
 
     private string ThemeLabel(string? value) => _themeLabels[Math.Max(0, Array.IndexOf(ThemeValues, value))];
@@ -400,7 +402,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private void OpenRadioPage() => _main.Navigate(Page.Radio);
 
     [RelayCommand]
-    private void PlayStartupAnimation() => AppHost.PlayStartupAnimation?.Invoke();
+    private void PlayStartupAnimation() => Appearance.ReplayStartup();
 
     private void RefreshRadioState()
     {
@@ -432,6 +434,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         CartoChats = s.CartoChats;
         AndroidHorizonMotion = s.AndroidHorizonMotion;
         Accent = WorkspaceAccent.Resolve(s.AccentColor);
+        LoadAppearance(s);
         AdvancedMode = s.AdvancedMode;
         CompactLayout = s.CompactLayout;
         StartOnHome = s.StartOnHome;
@@ -501,6 +504,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 AppHost.UnreadChanged?.Invoke(Core.RadioId is null ? 0 : Core.Messages.TotalUnread());
                 break;
             case nameof(Theme): s.Theme = ThemeValue; break;
+            case nameof(OledBlack): s.OledBlack = OledBlack; break;
+            case nameof(GlassIntensity): s.GlassIntensity = Math.Clamp(GlassIntensity, 0, 100); break;
+            case nameof(BackgroundBrightness): s.BackgroundBrightness = Math.Clamp(BackgroundBrightness, 0, 100); break;
+            case nameof(DuotoneIcons): s.DuotoneIcons = DuotoneIcons; break;
+            case nameof(ReduceMotion): s.ReduceMotion = ReduceMotion; break;
+            case nameof(LowPowerMode): s.LowPowerMode = LowPowerMode; break;
             case nameof(BackgroundStyle): s.BackgroundStyle = BackgroundStyle; break;
             case nameof(CartoHome): s.CartoHome = CartoHome; break;
             case nameof(CartoChats): s.CartoChats = CartoChats; break;
@@ -553,7 +562,6 @@ public sealed partial class SettingsViewModel : ViewModelBase
             default: return;
         }
         Core.Settings.Save();
-        if (e.PropertyName == nameof(Theme)) AppHost.ApplyTheme?.Invoke(ThemeValue);
         if (e.PropertyName == nameof(DebugLogging)) Core.Log.DebugEnabled = DebugLogging;
         if (e.PropertyName is nameof(CompactChatList) or nameof(UseTwentyFourHourTime)) _main.Chats.Reload();
     }

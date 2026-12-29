@@ -7,16 +7,18 @@ namespace MC1.Core.Data;
 
 public sealed partial class AppDatabase
 {
-    public BeaconChatLocal? GetBeaconChatLocal(MessageRecord message) =>
+    public BeaconChatLocal? GetBeaconChatLocal(MessageRecord message, Dictionary<string, BeaconQueuedMessage>? queued = null) =>
         message.ChannelIndex is { } idx && message.ContactId is null
-            ? GetBeaconChatIndex(message.RadioId, idx, [message]).GetValueOrDefault(message.Id)
+            ? GetBeaconChatIndex(message.RadioId, idx, [message], queued: queued).GetValueOrDefault(message.Id)
             : null;
 
     /// <summary>Return uniquely identified Public and standard hashtag packets from the RX log.</summary>
     public IReadOnlyDictionary<string, BeaconChatLocal> GetBeaconChatIndex(
-        string radioId, int channelIndex, IEnumerable<MessageRecord> messages, CancellationToken ct = default)
+        string radioId, int channelIndex, IEnumerable<MessageRecord> messages, CancellationToken ct = default,
+        Dictionary<string, BeaconQueuedMessage>? queued = null)
     {
         ct.ThrowIfCancellationRequested();
+        queued?.Clear();
         var result = new Dictionary<string, BeaconChatLocal>();
         if (string.IsNullOrWhiteSpace(radioId) || channelIndex is < 0 or > byte.MaxValue) return result;
 
@@ -57,7 +59,7 @@ public sealed partial class AppDatabase
                 SELECT MessageId, RxLogEntryId FROM MessageRepeats
                 WHERE MessageId IN @ids AND RxLogEntryId IS NOT NULL
                 """, new { ids = batch.Select(m => m.Id).ToArray() }, buffered: false);
-            BeaconChatLocal.MatchBatch(channel.Secret, batch, rows, ReadLinks, result, ct);
+            BeaconChatLocal.MatchBatch(channel.Secret, batch, rows, ReadLinks, result, ct, queued);
         }
         return result;
     }

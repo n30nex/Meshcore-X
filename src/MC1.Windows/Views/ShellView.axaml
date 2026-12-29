@@ -12,16 +12,18 @@
         <!-- The tab's transparent grid owns the whole hit area, even during icon animation. -->
         <StackPanel VerticalAlignment="Center" Spacing="1" IsHitTestVisible="False">
           <Panel Height="26">
-            <Border Classes="navHalo"/>
+            <ctl:IconHalo Classes="navHalo"/>
             <PathIcon Classes="navGlyph" Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}"/>
           </Panel>
           <TextBlock Classes="navlabel" Text="{Binding Label}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
         </StackPanel>
-        <Border Classes="badge" IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,1,0"
-                Background="{DynamicResource App.Danger}" BoxShadow="0 0 7 1 #70F64B73"
-                IsVisible="{Binding Badge, Converter={x:Static conv:PositiveConverter.Instance}}">
-          <TextBlock Text="{Binding Badge}"/>
-        </Border>
+        <Panel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,1,0" IsHitTestVisible="False">
+          <ctl:IconHalo Background="{DynamicResource Xcan.Cyan}" Opacity="0" CornerRadius="12" Count="{Binding Badge}"/>
+          <Border Classes="badge" Background="{DynamicResource Xcan.Cyan}"
+                  IsVisible="{Binding Badge, Converter={x:Static conv:PositiveConverter.Instance}}">
+            <TextBlock Foreground="{DynamicResource Xcan.OnCyan}" Text="{Binding Badge}"/>
+          </Border>
+        </Panel>
         <Ellipse Width="9" Height="9" IsHitTestVisible="False" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
                  IsVisible="{Binding Alert}"/>
       </ctl:SummaryGrid>
@@ -40,8 +42,8 @@
       <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
     </Style>
     <Style Selector="Border.tabStrip PathIcon.navGlyph">
-      <Setter Property="Width" Value="19"/>
-      <Setter Property="Height" Value="19"/>
+      <Setter Property="Width" Value="21"/>
+      <Setter Property="Height" Value="21"/>
       <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
       <Setter Property="RenderTransform" Value="scale(1)"/>
     </Style>
@@ -50,7 +52,6 @@
       <Setter Property="CornerRadius" Value="14"/>
       <Setter Property="Width" Value="38"/>
       <Setter Property="Height" Value="23"/>
-      <Setter Property="BoxShadow" Value="0 0 9 3 #B875CFFF"/>
       <Setter Property="Opacity" Value="0"/>
     </Style>
     <Style Selector="Border.tabStrip.motion PathIcon.navGlyph">
@@ -66,7 +67,7 @@
       </Setter>
     </Style>
     <Style Selector="ListBoxItem:selected Border.navHalo, Button#More.chosen Border.navHalo">
-      <Setter Property="Opacity" Value="0.19"/>
+      <Setter Property="Opacity" Value="0.17"/>
     </Style>
     <Style Selector="ListBoxItem:selected PathIcon.navGlyph, Button#More.chosen PathIcon.navGlyph">
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
@@ -76,11 +77,20 @@
       <Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
     </Style>
+    <Style Selector="PathIcon.linkState">
+      <Setter Property="Foreground" Value="{DynamicResource App.TextSecondary}"/>
+    </Style>
+    <Style Selector="PathIcon.linkState.ready">
+      <Setter Property="Foreground" Value="{DynamicResource App.Success}"/>
+    </Style>
+    <Style Selector="PathIcon.linkState.attention">
+      <Setter Property="Foreground" Value="{DynamicResource App.Warning}"/>
+    </Style>
   </UserControl.Styles>
   <Grid ClipToBounds="True">
-  <Grid IsVisible="{Binding !Carto.Expanded}">
+  <Grid IsVisible="{Binding !Carto.Expanded}" Background="{DynamicResource App.Background}">
     <!-- Fixed vector light field. No backdrop captures or per-frame blur on chat/map scroll. -->
-    <Viewbox Stretch="Fill" IsHitTestVisible="False">
+    <Viewbox x:Name="Backdrop" Stretch="Fill" IsHitTestVisible="False">
       <Grid Width="1440" Height="900">
       <Canvas x:Name="SkyArtwork" Width="1440" Height="900" Background="{DynamicResource Glass.Sky}">
         <Ellipse Canvas.Left="-370" Canvas.Top="-670" Width="1180" Height="1100" Fill="{DynamicResource Glass.Light}"/>
@@ -116,7 +126,7 @@
         </MultiBinding>
       </DockPanel.IsEnabled>
       <Grid x:Name="Header" DockPanel.Dock="Top" Height="54" Margin="16,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto">
-        <Image x:Name="BrandMark" Source="/Assets/Xcan.png" Width="32" Height="32" Margin="0,0,10,0"/>
+        <ctl:NetworkLeaf x:Name="BrandMark" IsHitTestVisible="False" Width="32" Height="32" Margin="0,0,10,0"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <TextBlock x:Name="FullName" Text="MeshCore-XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
           <TextBlock x:Name="ShortName" IsVisible="False" Text="XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
@@ -127,10 +137,10 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ToolShortcut">
-                <Button Width="38" Height="38" CornerRadius="19" Classes="topControl" Padding="0"
+                <ctl:SummaryButton Width="38" Height="38" CornerRadius="19" Classes="topControl" Padding="0"
                         Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
                   <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Width="18" Height="18"/>
-                </Button>
+                </ctl:SummaryButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -143,18 +153,15 @@
             <TextBlock x:Name="SearchHint" Text="Search   Ctrl+K" Classes="caption" VerticalAlignment="Center"/>
           </StackPanel>
         </ctl:SummaryButton>
-        <Button x:Name="ConnectionButton" Grid.Column="3" Classes="topControl"
-                Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="Radio and Beacon"
+        <ctl:SummaryButton x:Name="ConnectionButton" Grid.Column="3" Classes="topControl"
+                Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="{Binding AccessibleConnection}"
                 ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">
           <StackPanel x:Name="ConnectionDetails" Orientation="Horizontal" Spacing="8">
-            <Panel VerticalAlignment="Center">
-              <Panel Width="9" Height="9">
-                <Border Margin="-4" CornerRadius="9" Background="{DynamicResource App.Success}" Opacity="0.2" IsVisible="{Binding RadioReady}"/>
-                <Border Margin="-4" CornerRadius="9" Background="{DynamicResource App.Warning}" Opacity="0.2" IsVisible="{Binding NeedsAttention}"/>
-              </Panel>
-              <Ellipse Width="9" Height="9" Fill="{DynamicResource App.TextTertiary}"/>
-              <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Success}" IsVisible="{Binding RadioReady}"/>
-              <Ellipse Width="9" Height="9" Fill="{DynamicResource App.Warning}" IsVisible="{Binding NeedsAttention}"/>
+            <Panel Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False">
+              <ctl:IconHalo Background="{DynamicResource App.Local}" CornerRadius="10" Opacity="0"
+                            Link="{Binding StatusIcon}" Receiving="{Binding Home.Receiving}"/>
+              <PathIcon Classes="linkState" Classes.ready="{Binding RadioReady}" Classes.attention="{Binding NeedsAttention}"
+                        Width="16" Height="16" Data="{Binding StatusIcon, Converter={x:Static conv:IconConverter.Instance}}"/>
             </Panel>
             <TextBlock x:Name="StatusCaption" MaxWidth="159" Text="{Binding ConnectionSummary}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
             <StackPanel x:Name="HeaderBattery" VerticalAlignment="Center">
@@ -165,7 +172,7 @@
             <TextBlock x:Name="RegionCaption" Text="{Binding RegionCode}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <PathIcon x:Name="ConnectionArrow" Classes="tiny" Data="{StaticResource Icon.ChevronDown}" Foreground="{DynamicResource App.TextSecondary}"/>
           </StackPanel>
-        </Button>
+        </ctl:SummaryButton>
       </Grid>
 
       <!-- Reserve space for the dock so it never covers the composer or map controls. -->
@@ -190,7 +197,7 @@
                 VerticalContentAlignment="Center" AutomationProperties.Name="More">
           <StackPanel Spacing="1">
             <Panel Height="26">
-              <Border Classes="navHalo"/>
+              <ctl:IconHalo Classes="navHalo"/>
               <PathIcon Classes="navGlyph" Data="{StaticResource Icon.DotsHorizontal}"/>
             </Panel>
             <TextBlock Classes="navlabel" Text="{l:T 'More'}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
