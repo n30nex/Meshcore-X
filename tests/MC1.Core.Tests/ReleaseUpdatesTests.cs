@@ -108,6 +108,16 @@ public sealed class ReleaseUpdatesTests : IDisposable
     }
 
     [Fact]
+    public void StableUpgradePreservesTheSeparateWindowsProfile()
+    {
+        Assert.Equal(AppPaths.UpdaterProfile,
+            AppPaths.ProfileForExecutable("MeshCore-XCAN", AppPaths.UpdaterExecutable));
+        Assert.Equal("MeshCore-XCAN", AppPaths.ProfileForExecutable("MeshCore-XCAN", "MeshCore-XCAN-x64.exe"));
+        Assert.Equal("MeshCore-XCAN", AppPaths.ProfileForExecutable("MeshCore-XCAN", null));
+        Assert.Equal("OtherPreview", AppPaths.ProfileForExecutable("OtherPreview", AppPaths.UpdaterExecutable));
+    }
+
+    [Fact]
     public async Task RequiresOneUnambiguousAsset()
     {
         using var feed = Client(Feed().Replace("\"assets\":[", "\"assets\":[" + JsonSerializer.Serialize(Asset(Windows, Payload)) + ","));

@@ -30,14 +30,10 @@ public sealed partial class SettingsViewModel
     [ObservableProperty] private string _updateHint = "";
 
     public bool SupportsDownloads => _target != UpdateTarget.Unsupported;
-    public bool IsUpdatePreview => AppPaths.ProfileName != "MeshCore-XCAN" ||
-        (OperatingSystem.IsAndroid() && !AppHost.PublicAndroidPackage);
-    private bool CanReplaceWindows => !IsUpdatePreview && WindowsPackageUpdate.IsSupported &&
+    public bool CanReplaceWindows { get; } = WindowsPackageUpdate.IsSupported &&
         !Environment.GetCommandLineArgs().Contains("--allow-multiple");
-    public string OpenPackageLabel => CanReplaceWindows ? "Install and restart" :
-        OperatingSystem.IsAndroid() ? "Save APK" : "Show download";
-    public string AutoDownloadHint => IsUpdatePreview ? "Test the public download. This preview stays separate." :
-        "Save verified updates on this device. You choose when to install.";
+    public string OpenPackageLabel => OperatingSystem.IsAndroid() ? "Save APK" : "Show download";
+    public string AutoDownloadHint => "Save verified updates on this device. You choose when to install.";
 
     internal static UpdateTarget CurrentTarget()
     {
@@ -82,12 +78,18 @@ public sealed partial class SettingsViewModel
         _notesPage = Releases + "/tag/" + tag;
         var newer = NewerThanBuild(tag);
         ReleaseStatus = newer ? $"XCAN {tag} is available." :
-            IsUpdatePreview ? $"Public release · {tag}" : $"You're up to date · {AppHost.BuildVersion}";
-        CanDownloadUpdate = SupportsDownloads && (newer || IsUpdatePreview);
-        DownloadLabel = IsUpdatePreview ? "Test download" : "Download";
+            $"You're up to date · {AppHost.BuildVersion}";
+        CanDownloadUpdate = SupportsDownloads && newer && !CanReplaceWindows;
+        DownloadLabel = "Download";
         if (package != null) DownloadLabel += $" · {package.Size / 1_000_000d:0.#} MB";
-        UpdateHint = "";
+        UpdateHint = CanReplaceWindows ? RestartHint : "";
     }
+
+    private const string RestartHint = "If a newer release is available, XCAN will disconnect the radio and restart.";
+    [RelayCommand]
+    private Task UpdateAndRestart() => CanReplaceWindows
+        ? RefreshReleaseAsync(automatic: false, download: true)
+        : Task.CompletedTask;
 
     private void ViewUpdate()
     {
@@ -121,11 +123,11 @@ public sealed partial class SettingsViewModel
             bool notify = automatic && NewerThanBuild(tag) && settings.LatestReleaseTag != tag;
             ShowRelease(tag, release.Package);
             Core.Settings.Update(s => { s.LatestReleaseTag = tag; s.LastUpdateCheck = now; });
-            if (!CanDownloadUpdate || release.Package is not { } package)
+            if (!NewerThanBuild(tag) || release.Package is not { } package)
             {
                 _verified = null;
                 UpdateReady = false;
-                if (CanDownloadUpdate || NewerThanBuild(tag))
+                if (NewerThanBuild(tag))
                     UpdateHint = "No verified package for this device. See release notes.";
                 CanDownloadUpdate = false;
             }
@@ -153,6 +155,16 @@ public sealed partial class SettingsViewModel
                     ShowReady(package, file);
                     notify = automatic;
                 }
+            }
+            // Only the explicit Windows action can restart. Scheduled checks may prefetch, never install.
+            if (!automatic && download && CanReplaceWindows && _verified is { } install &&
+                _main == AppHost.Main && Avalonia.Application.Current is App app)
+            {
+                job.Token.ThrowIfCancellationRequested();
+                DownloadingUpdate = false;
+                ReleaseStatus = $"Installing XCAN {tag}…";
+                await app.RestartForUpdateAsync(install.Path, install.Package);
+                return;
             }
             if (notify && _main.WorkspaceVisible && AppHost.Main == _main && _main.CurrentPage != this) _main.ShowToast(ReleaseStatus, "View update", ViewUpdate);
         }
@@ -182,11 +194,10 @@ public sealed partial class SettingsViewModel
     private void ShowReady(ReleasePackage package, string path)
     {
         _verified = (package, path);
-        UpdateReady = true;
+        UpdateReady = !CanReplaceWindows;
         CanDownloadUpdate = false;
         ReleaseStatus = $"XCAN {package.Tag} downloaded and verified.";
-        UpdateHint = IsUpdatePreview ? "Test complete. Your preview and public app are unchanged." :
-            CanReplaceWindows ? "Restart when you’re ready to disconnect your radio." : _target switch
+        UpdateHint = CanReplaceWindows ? "Updating will disconnect your radio and restart XCAN." : _target switch
             {
                 UpdateTarget.Android => "Save the APK, then open it to confirm the update in Android.",
                 UpdateTarget.MacArm64 or UpdateTarget.MacX64 => "Quit XCAN, unzip the download and replace XCAN in Applications.",
@@ -198,7 +209,7 @@ public sealed partial class SettingsViewModel
     [RelayCommand]
     private async Task OpenUpdate()
     {
-        if (UpdateBusy || _verified is not { } ready || _main != AppHost.Main) return;
+        if (CanReplaceWindows || UpdateBusy || _verified is not { } ready || _main != AppHost.Main) return;
         UpdateBusy = true;
         try
         {
@@ -212,14 +223,7 @@ public sealed partial class SettingsViewModel
                 return;
             }
             if (AppHost.Main != _main) return;
-            if (CanReplaceWindows && NewerThanBuild(ready.Package.Tag) && Avalonia.Application.Current is App app)
-            {
-                if (await AppHost.Dialogs.Confirm($"Install XCAN {ready.Package.Tag}?",
-                    "XCAN will disconnect your radio and restart. Your current executable will be kept as a backup. This Windows build is unsigned.",
-                    "Install and restart") && AppHost.Main == _main)
-                    await app.RestartForUpdateAsync(ready.Path, ready.Package);
-            }
-            else if (AppHost.Dialogs is MobileDialogs mobile)
+            if (AppHost.Dialogs is MobileDialogs mobile)
             {
                 if (await mobile.SaveUpdateAsync(ready.Path))
                     UpdateHint = "Open the saved APK to finish in Android.";

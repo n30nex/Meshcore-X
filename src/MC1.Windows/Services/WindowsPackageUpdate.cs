@@ -20,13 +20,23 @@ internal static class WindowsPackageUpdate
     private static readonly string? Current = Environment.ProcessPath;
     private static string? _previous;
 
+    internal static bool IsInstallPath(string profile, string executable)
+    {
+        string? expected = profile switch
+        {
+            Product => Executable,
+            AppPaths.UpdaterProfile => AppPaths.UpdaterExecutable,
+            _ => null
+        };
+        return expected != null && string.Equals(Path.GetFileName(executable), expected, StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static bool IsSupported
     {
         get
         {
             if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64 ||
-                !string.Equals(AppPaths.ProfileName, Product, StringComparison.Ordinal) || Current == null ||
-                !string.Equals(Path.GetFileName(Current), Executable, StringComparison.OrdinalIgnoreCase) ||
+                Current == null || !IsInstallPath(AppPaths.ActiveProfile, Current) ||
                 Current.StartsWith(@"\\", StringComparison.Ordinal)) return false;
             try
             {

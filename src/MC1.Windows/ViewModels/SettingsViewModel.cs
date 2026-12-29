@@ -18,6 +18,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public SettingsViewModel(MainWindowViewModel main)
     {
         _main = main;
+        if (CanReplaceWindows) UpdateHint = RestartHint;
         Load();
         SearchTargets = BuildSearchTargets();
         Version = AppHost.MobileVersion ?? typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?

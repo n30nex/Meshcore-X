@@ -20,6 +20,13 @@ internal static class WindowsPackageUpdateChecks
 
     public static void Run()
     {
+        Check(WindowsPackageUpdate.IsInstallPath("MeshCore-XCAN", Exe), "Public app is eligible.");
+        const string separate = "MeshCore-XCAN-UpdaterPreview";
+        const string updater = "MeshCore-XCAN-Updater-Preview-x64.exe";
+        Check(WindowsPackageUpdate.IsInstallPath(separate, updater), "Isolated app is eligible.");
+        Check(!WindowsPackageUpdate.IsInstallPath(separate, Exe) &&
+            !WindowsPackageUpdate.IsInstallPath("MeshCore-XCAN", updater) &&
+            !WindowsPackageUpdate.IsInstallPath("OtherPreview", updater), "App and profile must match.");
         var installed = new Version(1, 11, 0, 0);
         var offered = new Version(1, 11, 1);
         WindowsPackageUpdate.RequireUpgrade(installed, offered);

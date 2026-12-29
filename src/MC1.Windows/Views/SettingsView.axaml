@@ -838,9 +838,10 @@
                   <TextBlock Grid.Column="1" Text="{Binding UpdateProgress, StringFormat={}{0}%}"/>
                 </Grid>
                 <WrapPanel IsVisible="{Binding !UpdateBusy}">
+                  <Button Command="{Binding UpdateAndRestartCommand}" Content="Update and restart" IsVisible="{Binding CanReplaceWindows}" Classes="accent" Margin="0,0,8,4"/>
                   <Button Command="{Binding OpenUpdateCommand}" Content="{Binding OpenPackageLabel}" IsVisible="{Binding UpdateReady}" Classes="accent" Margin="0,0,8,4"/>
                   <Button Command="{Binding DownloadUpdateCommand}" Content="{Binding DownloadLabel}" IsVisible="{Binding CanDownloadUpdate}" Classes="accent" Margin="0,0,8,4"/>
-                  <Button Command="{Binding CheckReleaseCommand}" Content="Check now" Margin="0,0,8,4"/>
+                  <Button Command="{Binding CheckReleaseCommand}" IsVisible="{Binding !CanReplaceWindows}" Content="Check now" Margin="0,0,8,4"/>
                   <Button Command="{Binding ReleaseNotesCommand}" Content="Release notes ↗" Classes="link" Margin="0,0,0,4"/>
                 </WrapPanel>
                 <Button Command="{Binding CancelUpdateCommand}" Content="Cancel" IsVisible="{Binding DownloadingUpdate}"/>

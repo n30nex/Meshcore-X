@@ -400,6 +400,14 @@ public static class AppPaths
 #else
     public const string ProfileName = "MeshCore-XCAN";
 #endif
+    // A public binary updated in the isolated Windows folder keeps that folder's profile and instance identity.
+    public const string UpdaterExecutable = "MeshCore-XCAN-Updater-Preview-x64.exe";
+    public const string UpdaterProfile = "MeshCore-XCAN-UpdaterPreview";
+    public static string ActiveProfile { get; } = ProfileForExecutable(ProfileName, OperatingSystem.IsWindows() ? Environment.ProcessPath : null);
+    internal static string ProfileForExecutable(string profile, string? path) =>
+        profile == "MeshCore-XCAN" && string.Equals(Path.GetFileName(path), UpdaterExecutable, StringComparison.OrdinalIgnoreCase)
+            ? UpdaterProfile : profile;
+
     public static string Root { get; set; } = ProfileDirectory(Environment.SpecialFolder.ApplicationData);
     public static string LocalRoot => ProfileDirectory(Environment.SpecialFolder.LocalApplicationData);
 
@@ -408,7 +416,7 @@ public static class AppPaths
     {
         var parent = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.Create);
         if (!Path.IsPathFullyQualified(parent)) throw new IOException("Could not locate the user data folder.");
-        return Path.Combine(parent, ProfileName);
+        return Path.Combine(parent, ActiveProfile);
     }
 
     internal static void EnsureRoot()

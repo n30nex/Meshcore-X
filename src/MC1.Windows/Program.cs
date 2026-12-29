@@ -13,7 +13,7 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        _singleInstance = new Mutex(true, AppPaths.ProfileName + ".SingleInstance", out var isFirst);
+        _singleInstance = new Mutex(true, AppPaths.ActiveProfile + ".SingleInstance", out var isFirst);
         if (!isFirst && !args.Contains("--allow-multiple"))
         {
             SingleInstance.SignalExistingInstance(args);
@@ -98,7 +98,7 @@ public static class Program
 /// <summary>Brings the running instance to the front when the app is launched a second time.</summary>
 internal static class SingleInstance
 {
-    private const string PipeName = AppPaths.ProfileName + ".Activate";
+    private static readonly string PipeName = AppPaths.ActiveProfile + ".Activate";
     public static event Action<string[]>? ActivationRequested;
 
     public static void SignalExistingInstance(string[] args)

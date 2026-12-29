@@ -4,15 +4,15 @@
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
-## Updater preview
+## Updating XCAN
 
-Open **Settings → About → Updates**. **Check now** looks up the latest public [XCAN release](https://github.com/n30nex/Meshcore-X/releases/latest). **Test download** verifies the Windows ZIP without installing anything. The Windows updater preview uses its own profile and leaves your existing radio and chat settings alone.
+Open **Settings → About → Updates**. On Windows, choose **Update and restart** once. XCAN checks the latest [public release](https://github.com/n30nex/Meshcore-X/releases/latest), downloads and verifies a newer version, disconnects the radio and restarts. If you already have the current version, XCAN stays open. You can cancel a download.
 
-- **Check automatically** checks daily on launch and while the desktop app stays open. **Download automatically** is off by default. Turning it on can download a full package immediately, including on a metered connection. You can cancel a download.
-- The updater checks the package size and SHA-256 against GitHub’s release metadata and the matching checksum file. Both come from the same repository. These checks detect corrupt or mismatched downloads. They do not provide an independent publisher signature.
-- **Windows** — In public builds with the updater, **Install and restart** asks before disconnecting your radio. It replaces only the standard `MeshCore-XCAN-x64.exe` in a writable local folder. Keep a profile backup. If necessary, close XCAN and use the saved `MeshCore-XCAN-previous-*.exe` to restore the prior executable. For a renamed or elevated app, use **Show download** and extract the ZIP into a new folder.
+- **Check automatically** checks daily on launch and while the desktop app stays open. **Download automatically** is off by default. Turning it on can download a full package immediately, including on a metered connection. Background checks and downloads never restart XCAN.
+- XCAN checks size and SHA-256 against GitHub’s release metadata and matching checksum file. Both come from the same repository. These checks detect corrupt or mismatched downloads. They do not provide an independent publisher signature.
+- **Windows** — Run the app under its original name in a writable local folder. The updater keeps the previous executable alongside the new one as `MeshCore-XCAN-previous-*.exe`. Close XCAN before restoring a backup. The separate preview retains its own profile across updates. For a renamed or elevated app, choose **Show download** and extract the ZIP into a new folder.
 - **Mac and Linux** — Choose **Show download**, quit XCAN and install the verified package using the [platform instructions](packaging/unix/README.md). XCAN selects a Debian package for an installation under `/opt/meshcore-xcan` and a portable archive for other Linux installs.
-- **Android** — Choose **Save APK**, then open the saved file to confirm installation in Android. A public APK updates only the matching public app. It cannot replace a development preview.
+- **Android** — Choose **Save APK**, then open the saved file to confirm installation in Android. A public APK updates only the matching public app.
 
 ## What's new in 1.11
 
