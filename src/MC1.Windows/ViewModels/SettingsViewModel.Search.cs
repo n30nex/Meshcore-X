@@ -79,6 +79,8 @@ public sealed partial class SettingsViewModel
         Add("appearance", "DuotoneIcons", "Icon style", "outline duotone icons");
         Add("appearance", "ReduceMotion", "Reduce motion", "animations pulse less");
         Add("appearance", "LowPowerMode", "Low power mode", "battery saver energy performance");
+        if (HasWindowsIntegration)
+            Add("appearance", "WindowsHardwareAcceleration", "Hardware acceleration", "graphics gpu memory ram performance renderer");
         Add("appearance", "BubbleColour", "Outgoing bubble colour", "color messages chat sent default");
         Add("appearance", "BackgroundStyle", "Background", "appearance animated background animation Canadaverse still horizon glass waves wallpaper reduced motion");
         if (HasCarto)

@@ -512,6 +512,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             case nameof(DuotoneIcons): s.DuotoneIcons = DuotoneIcons; break;
             case nameof(ReduceMotion): s.ReduceMotion = ReduceMotion; break;
             case nameof(LowPowerMode): s.LowPowerMode = LowPowerMode; break;
+            case nameof(WindowsHardwareAcceleration): s.WindowsHardwareAcceleration = WindowsHardwareAcceleration; break;
             case nameof(BackgroundStyle): s.BackgroundStyle = BackgroundStyle; break;
             case nameof(CartoHome): s.CartoHome = CartoHome; break;
             case nameof(CartoChats): s.CartoChats = CartoChats; break;

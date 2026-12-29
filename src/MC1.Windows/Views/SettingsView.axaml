@@ -481,6 +481,10 @@
               <ctl:SettingRow x:Name="Setting_ReduceMotion" Title="Reduce motion" Hint="Limit decorative animations.">
                 <ToggleSwitch IsChecked="{Binding ReduceMotion}"/>
               </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_WindowsHardwareAcceleration" IsVisible="{Binding HasWindowsIntegration}"
+                              Title="Hardware acceleration" Hint="Can help on large displays. Uses more RAM. Restart XCAN to apply.">
+                <ToggleSwitch IsChecked="{Binding WindowsHardwareAcceleration}"/>
+              </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_LowPowerMode" Title="Low power mode" Hint="Reduce graphics work to save battery.">
                 <ToggleSwitch IsChecked="{Binding LowPowerMode}"/>
               </ctl:SettingRow>

@@ -21,7 +21,8 @@ public sealed class DesktopProfileTests
     [Fact]
     public void PerformancePreviewStartsWithItsOwnDataAndNoRadioConnection()
     {
-        const string expected = "MeshCore-XCAN-1111PerformancePreview4";
+        const string expected = "MeshCore-XCAN-1111PerformancePreview5";
+        Assert.False(new AppSettings().WindowsHardwareAcceleration);
         Assert.Equal(expected, AppPaths.ProfileName);
         Assert.Equal(expected, AppPaths.ActiveProfile);
         Assert.Equal(expected, Path.GetFileName(AppPaths.LocalRoot));

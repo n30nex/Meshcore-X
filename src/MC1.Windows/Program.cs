@@ -21,7 +21,8 @@ public static class Program
         }
         try
         {
-            var exit = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+            var settings = OperatingSystem.IsWindows() ? new SettingsStore(AppPaths.Settings) : null;
+            var exit = ConfigureDesktop(settings).StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
             if (exit == 0 && isFirst && OperatingSystem.IsWindows() && App.PendingUpdate is { } update)
                 RestartWithUpdate(update.Path, update.Package);
             return exit;
@@ -73,12 +74,20 @@ public static class Program
         catch { /* A read-only install may also have restricted logging. */ }
     }
 
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
+    public static AppBuilder BuildAvaloniaApp() => ConfigureDesktop(null);
+
+    // The Windows GPU driver and swap chain outlive the mini map. Prefer
+    // software rendering and retain Avalonia's automatic fallback when opted in.
+    internal static Win32PlatformOptions WindowsOptions(bool accelerated) => accelerated
+        ? new() { OverlayPopups = true }
+        : new() { OverlayPopups = true, RenderingMode = [Win32RenderingMode.Software] };
+
+    internal static AppBuilder ConfigureDesktop(SettingsStore? settings) =>
+        AppBuilder.Configure(() => new App { StartupSettings = settings })
             .UsePlatformDetect()
             .WithInterFont()
             .With(FontOptions)
-            .With(new Win32PlatformOptions { OverlayPopups = true })
+            .With(WindowsOptions(settings?.Current.WindowsHardwareAcceleration == true))
             .LogToTrace();
 
     /// <summary>Emoji in names and messages come from the colour emoji font rather than a monochrome symbol font.</summary>

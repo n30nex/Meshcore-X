@@ -13,6 +13,7 @@ namespace MC1.Windows;
 
 public partial class App : Application
 {
+    internal SettingsStore? StartupSettings { get; init; }
     private MainWindow? _window;
     private MeshApp? _core;
     private bool _quitting;
@@ -40,9 +41,9 @@ public partial class App : Application
 #elif XCAN_WORKSPACE_PREVIEW
             Name = "MeshCore-XCAN · Workspace Preview";
 #elif XCAN_PERFORMANCE_PREVIEW
-            Name = "MeshCore-XCAN 1.11.1 Performance Preview 4";
+            Name = "MeshCore-XCAN 1.11.1 Performance Preview 5";
 #endif
-            _core = new MeshApp();
+            _core = new MeshApp(startupSettings: StartupSettings);
             if (UnixPasswordProtection.IsAvailable)
                 _core.Secrets.UseProtection(new UnixPasswordProtection(AppPaths.Root));
             AppHost.Core = _core;
