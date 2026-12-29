@@ -1,15 +1,23 @@
-# MeshCore-XCAN 1.11 Preview 1
+# MeshCore-XCAN 1.11 Preview 2
 
 This is a test build for Windows, macOS, Linux and Android. [XCAN 1.10](https://github.com/n30nex/Meshcore-X/releases/tag/1.10) remains the stable release.
 
+## Preview 2 changes
+
+- Connect now selects the current profile’s saved Bluetooth radio when the address matches. Click **Connect** to begin. A scan keeps a radio you chose manually.
+- Switch icon style and spacing directly on the Appearance page. The controls stay in place while you scroll.
+- The desktop horizon reuses frames and rests after 12 seconds without input. Click, scroll or use the keyboard to resume it.
+- Low power keeps the mini map visible without streaming unused animations. Selecting a route history layer or opening the live map still loads data. Radio messages and alerts continue.
+- Screen readers get shorter lists of controls with named actions for settings, chat and reception.
+
 ## Get started
 
-- **Windows x64** · Unzip to a new folder and run `MeshCore-XCAN-1.11-Preview-1-x64.exe`.
+- **Windows x64** · Unzip to a new folder and run `MeshCore-XCAN-1.11-Preview-2-x64.exe`.
 - **Mac** · Choose the ZIP for your Intel or Apple silicon Mac. Extract the app and keep it separate from the stable app.
 - **Linux** · Choose the x64 or ARM64 portable archive or Debian package. The preview has its own launcher.
-- **Android** · Install the signed preview APK. Look for **XCAN 1.11 P1**. Android keeps the two apps' storage separate.
+- **Android** · Install the signed preview APK. Look for **XCAN 1.11 P2**. Android keeps the two apps' storage separate.
 
-Desktop builds use the profile `MeshCore-XCAN-111Preview1`. Android uses `org.canadaverse.meshcore.xcan.preview111p1`. Packages contain no contacts, chats or radio records. An existing installation stays separate. When testing with a real companion, disconnect it in the other app first. Radio changes affect that device regardless of which app you use.
+Desktop builds use the profile `MeshCore-XCAN-111Preview2`. Android uses `org.canadaverse.meshcore.xcan.preview111p2`. Packages contain no contacts, chats or radio records. An existing installation stays separate. When testing with a real companion, disconnect it in the other app first. Radio changes affect that device regardless of which app you use.
 
 ## Try the new look
 

@@ -15,6 +15,8 @@ public sealed record SerialPortRow(string Port, string Description)
 public sealed partial class BleDeviceRow : ObservableObject
 {
     public required string Address { get; init; }
+    internal bool Seen { get; set; }
+    internal string? SavedProfile { get; set; }
     // A service advertisement may arrive before or after the named scan response.
     // Keep the placeholder on the row so a nameless packet never replaces a real name.
     [ObservableProperty] private string _name = L.T("MeshCore radio");
@@ -64,7 +66,8 @@ public sealed partial class ConnectViewModel : ViewModelBase
         }
         HasRecent = Recent.Count > 0;
         BluetoothPin = Core.Settings.Current.BluetoothPin;
-        var last = Core.Settings.Current.LastConnection;
+        var last = Core.ReconnectTarget ?? Profile?.Links.FirstOrDefault(l => l.Target.Kind == ConnectionKind.Bluetooth)?.Target
+            ?? Core.Settings.Current.LastConnection;
         if (last is { Kind: ConnectionKind.Tcp }) { Host = last.Address; Port = last.Port.ToString(); }
         TabIndex = last?.Kind switch
         {
@@ -94,7 +97,8 @@ public sealed partial class ConnectViewModel : ViewModelBase
         if (!value) RecentExpanded = false;
     }
     [ObservableProperty] private SerialPortRow? _selectedPort;
-    [ObservableProperty] private BleDeviceRow? _selectedBle;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConnectBluetoothCommand))]
+    private BleDeviceRow? _selectedBle;
     [ObservableProperty] private string _host = "";
     [ObservableProperty] private string _port = "5000";
     [ObservableProperty] private string _bluetoothPin = "123456";
@@ -104,6 +108,48 @@ public sealed partial class ConnectViewModel : ViewModelBase
     [ObservableProperty] private bool _isConnecting;
     [ObservableProperty] private string? _status;
     [ObservableProperty] private string? _error;
+
+    // A saved endpoint is selectable before scanning. It isn't evidence of a live
+    // advertisement or OS pairing. Never choose by display name or recents order.
+    private void SelectProfileBluetooth()
+    {
+        if (!BluetoothSupported) return;
+        var old = BleDevices.FirstOrDefault(d => d.SavedProfile != null);
+        if (old != null)
+        {
+            old.SavedProfile = null;
+            if (!old.Seen) BleDevices.Remove(old);
+        }
+        SelectedBle = null;
+        if (Profile is not { } profile ||
+            profile.Links.FirstOrDefault(l => l.Target.Kind == ConnectionKind.Bluetooth)?.Target is not { } target ||
+            !OwnsBluetooth(profile.Id, target)) return;
+
+        var row = FindBluetooth(target.Address);
+        if (row == null)
+        {
+            row = new BleDeviceRow { Address = target.Address, Signal = L.T("Saved"),
+                Name = string.IsNullOrWhiteSpace(target.DisplayName) ? profile.Title : target.DisplayName };
+            BleDevices.Insert(0, row);
+        }
+        row.SavedProfile = profile.Id;
+        SelectedBle = row;
+    }
+
+    private static bool OwnsBluetooth(string id, ConnectionTarget target) =>
+        !string.IsNullOrWhiteSpace(target.Address) && Core.RadioIdFor(target) == id &&
+        RadioLinkRules.SameEndpoint(Core.RadioLinksFor(id)?.Bluetooth, target) &&
+        !Core.Settings.Current.RadioLinks.Any(link => link.Key != id && link.Value.Contains(target));
+
+    private BleDeviceRow? FindBluetooth(string address) =>
+        BleDevices.FirstOrDefault(d => string.Equals(d.Address, address, StringComparison.OrdinalIgnoreCase));
+
+    private string? ScanSummary(bool finished)
+    {
+        var count = BleDevices.Count(d => d.Seen);
+        if (count > 0) return L.Plural(count, "Found {0} radio.", "Found {0} radios.");
+        return finished ? L.T("No radios found. Check Bluetooth and disconnect other phones or apps using this companion, then scan again.") : null;
+    }
 
     partial void OnTabIndexChanged(int value)
     {
@@ -150,14 +196,16 @@ public sealed partial class ConnectViewModel : ViewModelBase
             await bt.ScanAsync(d => Ui(() =>
             {
                 if (scan.IsCancellationRequested || _scanCts != scan) return;
-                var row = BleDevices.FirstOrDefault(x => x.Address == d.Address);
+                var row = FindBluetooth(d.Address);
                 if (row is null)
                 {
                     row = new BleDeviceRow { Address = d.Address };
                     BleDevices.Add(row);
                     SelectedBle ??= row;
                 }
-                if (!string.IsNullOrWhiteSpace(d.Name)) row.Name = d.Name;
+                if (!row.Seen) row.Signal = "";
+                row.Seen = true;
+                if (!string.IsNullOrWhiteSpace(d.Name) && (row.SavedProfile == null || d.Name != "MeshCore")) row.Name = d.Name;
                 if (d.Rssi is { } rssi) row.Signal = $"{rssi} dBm";
                 row.IsPaired |= d.IsPaired;
             }), scan.Token);
@@ -172,7 +220,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
                 _scanCts = null;
                 IsScanning = false;
                 if (BleStatus == scanning)
-                    BleStatus = BleDevices.Count == 0 ? L.T("No radios found. Check Bluetooth and disconnect other phones or apps using this companion, then scan again.") : L.Plural(BleDevices.Count, "Found {0} radio.", "Found {0} radios.");
+                    BleStatus = ScanSummary(true);
             }
         }
     }
@@ -184,15 +232,24 @@ public sealed partial class ConnectViewModel : ViewModelBase
         _scanCts?.Cancel();
         _scanCts = null;
         IsScanning = false;
-        BleStatus = BleDevices.Count == 0 ? null : L.Plural(BleDevices.Count, "Found {0} radio.", "Found {0} radios.");
+        BleStatus = ScanSummary(false);
     }
 
-    [RelayCommand]
+    private bool CanConnectBluetooth() => SelectedBle != null;
+
+    [RelayCommand(CanExecute = nameof(CanConnectBluetooth))]
     private Task ConnectBluetooth()
     {
-        if (SelectedBle is not { } d) { Error = L.T("Pick a radio from the list."); return Task.CompletedTask; }
+        if (SelectedBle is not { } d || !BleDevices.Contains(d)) { Error = L.T("Pick a radio from the list."); return Task.CompletedTask; }
+        var target = new ConnectionTarget(ConnectionKind.Bluetooth, d.Address, string.IsNullOrWhiteSpace(d.Name) ? d.AddressText : d.Name);
+        if (d.SavedProfile is { } id && (id != Profile?.Id || !OwnsBluetooth(id, target)))
+        {
+            SelectedBle = null;
+            Error = L.T("This connection is no longer saved for the selected radio.");
+            return Task.CompletedTask;
+        }
         if (UsesSavedPin && BluetoothPin.Trim() != Core.Settings.Current.BluetoothPin) Core.Settings.Update(s => s.BluetoothPin = BluetoothPin.Trim());
-        return Connect(new ConnectionTarget(ConnectionKind.Bluetooth, d.Address, string.IsNullOrWhiteSpace(d.Name) ? d.AddressText : d.Name));
+        return Connect(target, d.SavedProfile);
     }
 
     [RelayCommand]

@@ -137,10 +137,10 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ToolShortcut">
-                <Button Width="38" Height="38" CornerRadius="19" Classes="topControl" Padding="0"
+                <ctl:SummaryButton Width="38" Height="38" CornerRadius="19" Classes="topControl" Padding="0"
                         Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
                   <PathIcon Data="{Binding IconKey, Converter={x:Static conv:IconConverter.Instance}}" Width="18" Height="18"/>
-                </Button>
+                </ctl:SummaryButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -153,8 +153,8 @@
             <TextBlock x:Name="SearchHint" Text="Search   Ctrl+K" Classes="caption" VerticalAlignment="Center"/>
           </StackPanel>
         </ctl:SummaryButton>
-        <Button x:Name="ConnectionButton" Grid.Column="3" Classes="topControl"
-                Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="Radio and Beacon"
+        <ctl:SummaryButton x:Name="ConnectionButton" Grid.Column="3" Classes="topControl"
+                Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="{Binding AccessibleConnection}"
                 ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">
           <StackPanel x:Name="ConnectionDetails" Orientation="Horizontal" Spacing="8">
             <Panel Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -172,7 +172,7 @@
             <TextBlock x:Name="RegionCaption" Text="{Binding RegionCode}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <PathIcon x:Name="ConnectionArrow" Classes="tiny" Data="{StaticResource Icon.ChevronDown}" Foreground="{DynamicResource App.TextSecondary}"/>
           </StackPanel>
-        </Button>
+        </ctl:SummaryButton>
       </Grid>
 
       <!-- Reserve space for the dock so it never covers the composer or map controls. -->

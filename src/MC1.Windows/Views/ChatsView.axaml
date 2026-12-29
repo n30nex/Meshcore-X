@@ -98,15 +98,15 @@
               <TextBlock Text="{Binding TotalUnread}" FontSize="12" />
             </Border>
           </StackPanel>
-          <Button Grid.Column="1" Classes="icon chatAction"
+          <ctl:SummaryButton Grid.Column="1" Classes="icon chatAction"
                   ToolTip.Tip="{l:T 'Mark all as read'}" AutomationProperties.Name="{l:T 'Mark all as read'}" Command="{Binding MarkAllReadCommand}">
             <PathIcon Data="{StaticResource Icon.CheckAll}" Foreground="{DynamicResource Glass.Ink}" />
-          </Button>
-          <Button Grid.Column="2" Classes="icon chatAction"
+          </ctl:SummaryButton>
+          <ctl:SummaryButton Grid.Column="2" Classes="icon chatAction"
                   Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1"
                   AutomationProperties.Name="{l:T 'New chat'}" ToolTip.Tip="{l:T 'New chat or channel (Ctrl+N)'}" Command="{Binding NewChatCommand}">
             <PathIcon Data="{StaticResource Icon.Plus}" Foreground="{DynamicResource Glass.Ink}" Width="20" Height="20"/>
-          </Button>
+          </ctl:SummaryButton>
         </Grid>
         <Grid ColumnDefinitions="*,Auto,Auto" DockPanel.Dock="Top" Margin="10,1,5,6">
         <TextBox x:Name="ChatSearch" Padding="10,6"
@@ -116,19 +116,19 @@
             <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="12,0,0,0" Foreground="{DynamicResource App.TextSecondary}" />
           </TextBox.InnerLeftContent>
           <TextBox.InnerRightContent>
-            <Button Classes="icon" Width="40" Height="40" CornerRadius="20" Padding="0"
+            <ctl:SummaryButton Classes="icon" Width="40" Height="40" CornerRadius="20" Padding="0"
                     IsVisible="{Binding Search, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                     Click="ClearChatSearch" ToolTip.Tip="Clear search (Esc)" AutomationProperties.Name="Clear search">
               <PathIcon Width="14" Height="14" Data="{StaticResource Icon.Close}" Foreground="{DynamicResource App.TextSecondary}"/>
-            </Button>
+            </ctl:SummaryButton>
           </TextBox.InnerRightContent>
         </TextBox>
-        <Button Grid.Column="1" Classes="icon chatAction" Command="{Binding OpenSavedCommand}" ToolTip.Tip="Saved messages" AutomationProperties.Name="Saved messages">
+        <ctl:SummaryButton Grid.Column="1" Classes="icon chatAction" Command="{Binding OpenSavedCommand}" ToolTip.Tip="Saved messages" AutomationProperties.Name="Saved messages">
           <PathIcon Data="{StaticResource Icon.StarOutline}"/>
-        </Button>
-        <Button Grid.Column="2" Classes="icon chatAction" Command="{Binding OpenMentionsCommand}" ToolTip.Tip="Mentions" AutomationProperties.Name="Mentions">
+        </ctl:SummaryButton>
+        <ctl:SummaryButton Grid.Column="2" Classes="icon chatAction" Command="{Binding OpenMentionsCommand}" ToolTip.Tip="Mentions" AutomationProperties.Name="Mentions">
           <PathIcon Data="{StaticResource Icon.At}"/>
-        </Button>
+        </ctl:SummaryButton>
         </Grid>
         <Border DockPanel.Dock="Top" Classes="chatFilters" CornerRadius="21" Background="{DynamicResource Glass.Field}" Padding="3">
           <ListBox x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Filter chats"

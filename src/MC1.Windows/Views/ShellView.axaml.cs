@@ -341,7 +341,7 @@ public partial class ShellView : UserControl
 
     private static void RevealMobile(Control target)
     {
-        if (AppHost.SystemAnimationsEnabled?.Invoke() != true || !target.IsEffectivelyVisible) return;
+        if (!Services.Appearance.MotionEnabled || !target.IsEffectivelyVisible) return;
         target.Transitions = null;
         target.Opacity = .78;
         target.Transitions = new Transitions

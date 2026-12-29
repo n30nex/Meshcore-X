@@ -171,9 +171,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private bool _isSyncing;
     [ObservableProperty] private double _syncProgress;
     [ObservableProperty] private bool _syncIndeterminate;
-    [ObservableProperty] private string? _batteryText;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleConnection))] private string? _batteryText;
     [ObservableProperty] private string _batteryIcon = "Icon.BatteryOutline";
-    [ObservableProperty] private bool _hasBattery;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleConnection))] private bool _hasBattery;
     [ObservableProperty] private bool _contactsFull;
     [ObservableProperty] private int _unreadTotal;
     [ObservableProperty] private string _connectButtonText = L.T("Connect");

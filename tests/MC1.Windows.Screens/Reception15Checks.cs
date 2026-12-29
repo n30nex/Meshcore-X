@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
@@ -47,6 +49,13 @@ internal static class Reception15Checks
         var shared = original.Paths.First(p => p.HeardLocally && p.Stations == 2);
         var pathButton = summary.GetVisualDescendants().OfType<Button>().Single(b =>
             b.Classes.Contains("path") && ReferenceEquals(b.DataContext, shared));
+        static void CheckSummary(Button button, string label)
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(button);
+            if (peer.GetName() != label || peer.GetChildren().Count != 0 || peer.GetProvider<IInvokeProvider>() == null)
+                throw new InvalidOperationException("A reception row needs one named, invokable automation stop");
+        }
+        CheckSummary(pathButton, shared.Summary);
         pathButton.Command!.Execute(pathButton.CommandParameter);
         if (!original.TimelineExpanded || original.DisplayRows.Count != 2 ||
             !original.DisplayRows.Any(r => r.Local) || !original.DisplayRows.Any(r => !r.Local))
@@ -60,6 +69,7 @@ internal static class Reception15Checks
         var offset = viewer.Offset.Y;
         var firstButton = viewer.GetVisualDescendants().OfType<Button>()
             .Single(b => b.Classes.Contains("row") && b.DataContext == original.DisplayRows[0]);
+        CheckSummary(firstButton, original.DisplayRows[0].ArrivalLabel);
         var end = DateTime.UtcNow.AddSeconds(8);
         while (!loading.IsCompleted && DateTime.UtcNow < end) pump(35);
         if (!loading.IsCompleted) throw new TimeoutException("Reception fixture refresh timed out");
@@ -75,6 +85,7 @@ internal static class Reception15Checks
         if (Viewer(refresh) != viewer || firstButton.DataContext != refresh.DisplayRows[0] ||
             viewer.GetVisualDescendants().OfType<Button>().Any(b => b.DataContext is ReceptionRow r && !refresh.DisplayRows.Contains(r)))
             throw new InvalidOperationException("Panel must reuse controls and release rows from the previous report");
+        CheckSummary(firstButton, refresh.DisplayRows[0].ArrivalLabel);
         // Exercise the real overlay and its Back button, with a scrolled,
         // filtered view. Merely testing RestoreState misses the close/reopen path.
         var replayButton = viewer.GetVisualDescendants().OfType<Button>().Single(b =>

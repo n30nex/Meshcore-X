@@ -27,7 +27,7 @@ internal sealed class ReceptionTrace : Control
         IsHitTestVisible = false;
         _timer.Tick += (_, _) =>
         {
-            if (!IsEffectivelyVisible || Environment.TickCount64 - _started >= _duration)
+            if (!IsEffectivelyVisible || !Services.Appearance.AllowMotion || Environment.TickCount64 - _started >= _duration)
             {
                 _timer.Stop();
                 _legs = [];
@@ -62,7 +62,7 @@ internal sealed class ReceptionTrace : Control
             _shared = rows.SelectMany(r => r.Hops)
                 .Where(h => h.VerifiedKey is { } key && shared.ContainsKey(key) && h.Point.Located)
                 .Select(h => h.Point.Location).Distinct().ToArray();
-        if (!focused || !(AppHost.SystemAnimationsEnabled?.Invoke() ?? true)) return;
+        if (!focused || !Services.Appearance.MotionEnabled) return;
         // A path can fan out to many receivers. Bound per-frame drawing work.
         _legs = routes.Select(ConnectedLegs).Where(p => p.Length > 0).Take(12).ToArray();
         if (_legs.Length == 0) return;

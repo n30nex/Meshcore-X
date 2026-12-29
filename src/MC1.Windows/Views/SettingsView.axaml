@@ -164,10 +164,45 @@
     <Style Selector="Button.themeTile.selected">
       <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Xcan.Cyan}"/>
+      <Setter Property="AutomationProperties.ItemStatus" Value="Selected"/>
     </Style>
     <Style Selector="Grid.phone Button.themeTile">
       <Setter Property="Padding" Value="6,5"/>
       <Setter Property="Margin" Value="2"/>
+    </Style>
+    <!-- Two choices stay in the row, even near the edge of the scrolled page. -->
+    <Style Selector="ListBox.inlineChoice">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+      </Setter>
+      <Setter Property="AutoScrollToSelectedItem" Value="False"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="MinWidth" Value="228"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="Background" Value="{DynamicResource App.Background}"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="Padding" Value="2"/>
+    </Style>
+    <Style Selector="Grid.phone ListBox.inlineChoice">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBox.inlineChoice ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="48"/>
+      <Setter Property="Padding" Value="7,4"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Foreground" Value="{DynamicResource App.Text}"/>
+    </Style>
+    <Style Selector="ListBox.inlineChoice ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass.Selection}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Xcan.Cyan}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="ListBox.inlineChoice ListBoxItem:selected">
+      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="ColorPicker.appearance">
       <Setter Property="MinWidth" Value="92"/>
@@ -309,31 +344,33 @@
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding SelectedPalette.Name}" VerticalAlignment="Center" FontWeight="SemiBold"
                            Foreground="{DynamicResource Xcan.Cyan}" TextWrapping="Wrap"/>
-                <Button Grid.Column="1" Content="Replay startup" Command="{Binding PlayStartupAnimationCommand}"
-                        MinHeight="42" Margin="5,0,0,0" Padding="10,4" CornerRadius="18"/>
+                <ctl:SummaryButton Grid.Column="1" Content="Replay startup" AutomationProperties.Name="Replay startup"
+                                   Command="{Binding PlayStartupAnimationCommand}" MinHeight="42" Margin="5,0,0,0"
+                                   Padding="10,4" CornerRadius="18"/>
               </Grid>
-              <StackPanel Spacing="{Binding PreviewSpacing}">
+              <ctl:SummaryGrid RowDefinitions="Auto,Auto" RowSpacing="{Binding PreviewSpacing}"
+                               AutomationProperties.Name="Chat preview. How's the signal? Loud and clear!">
                 <Border Classes="previewBubble" HorizontalAlignment="Left" Background="{DynamicResource App.BubbleIn}" CornerRadius="4,12,12,12">
                   <TextBlock FontSize="{Binding ChatFontSize}" Text="How's the signal?" TextWrapping="Wrap"/>
                 </Border>
-                <Border Classes="previewBubble" HorizontalAlignment="Right" Background="{DynamicResource App.BubbleOut}" CornerRadius="12,4,12,12">
+                <Border Grid.Row="1" Classes="previewBubble" HorizontalAlignment="Right" Background="{DynamicResource App.BubbleOut}" CornerRadius="12,4,12,12">
                   <TextBlock FontSize="{Binding ChatFontSize}" Foreground="{DynamicResource App.BubbleOutText}" Text="Loud and clear!" TextWrapping="Wrap"/>
                 </Border>
-              </StackPanel>
+              </ctl:SummaryGrid>
             </StackPanel>
           </Border>
 
           <Grid ColumnDefinitions="*,Auto" Margin="4,0">
             <TextBlock x:Name="Setting_Palette" Text="Colour theme" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-            <Button Grid.Column="1" Content="{Binding PaletteToggleLabel}" MinHeight="42" Padding="12,4" CornerRadius="18"
-                    Command="{Binding TogglePalettesCommand}"/>
+            <ctl:SummaryButton Grid.Column="1" Content="{Binding PaletteToggleLabel}" AutomationProperties.Name="{Binding PaletteToggleLabel}"
+                               MinHeight="42" Padding="12,4" CornerRadius="18" Command="{Binding TogglePalettesCommand}"/>
           </Grid>
           <ItemsControl ItemsSource="{Binding VisiblePalettes}" SizeChanged="PalettesSizeChanged">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PaletteChoice">
-                <Button Classes="themeTile" Classes.selected="{Binding Selected}" AutomationProperties.Name="{Binding Name}"
-                        Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ChoosePaletteCommand}" CommandParameter="{Binding}">
+                <ctl:SummaryButton Classes="themeTile" Classes.selected="{Binding Selected}" AutomationProperties.Name="{Binding Name}"
+                                   Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ChoosePaletteCommand}" CommandParameter="{Binding}">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                     <Grid Width="21" Height="21" ColumnDefinitions="*,*" VerticalAlignment="Center">
                       <Border Background="{Binding Primary}" CornerRadius="11,0,0,11"/>
@@ -343,7 +380,7 @@
                     <PathIcon Grid.Column="2" Width="14" Height="14" IsVisible="{Binding Selected}" Data="{StaticResource Icon.Check}"
                               Foreground="{DynamicResource Xcan.Cyan}" VerticalAlignment="Center"/>
                   </Grid>
-                </Button>
+                </ctl:SummaryButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -364,15 +401,15 @@
               <ctl:SettingRow x:Name="Setting_Accent" Title="Accent colour" WrapWidth="370">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <ColorPicker Classes="appearance" Color="{Binding AccentColour, Mode=TwoWay}" AutomationProperties.Name="Accent colour"/>
-                  <Button Content="{l:T 'Reset'}" Command="{Binding ResetAccentCommand}" IsEnabled="{Binding AccentIsCustom}"
-                          AutomationProperties.Name="Reset accent colour"/>
+                  <ctl:SummaryButton Content="{l:T 'Reset'}" Command="{Binding ResetAccentCommand}" IsEnabled="{Binding AccentIsCustom}"
+                                     AutomationProperties.Name="Reset accent colour"/>
                 </StackPanel>
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_BubbleColour" Title="Outgoing bubble colour" Hint="Individual chat colours take priority." WrapWidth="370">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <ColorPicker Classes="appearance" Color="{Binding BubbleColour, Mode=TwoWay}" AutomationProperties.Name="Outgoing bubble colour"/>
-                  <Button Content="{l:T 'Reset'}" Command="{Binding ResetBubbleCommand}" IsEnabled="{Binding BubbleIsCustom}"
-                          AutomationProperties.Name="Reset outgoing bubble colour"/>
+                  <ctl:SummaryButton Content="{l:T 'Reset'}" Command="{Binding ResetBubbleCommand}" IsEnabled="{Binding BubbleIsCustom}"
+                                     AutomationProperties.Name="Reset outgoing bubble colour"/>
                 </StackPanel>
               </ctl:SettingRow>
             </StackPanel>
@@ -405,11 +442,13 @@
           <TextBlock Classes="groupname" Text="Icons and spacing"/>
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_DuotoneIcons" Title="Icon style">
-                <ComboBox ItemsSource="{Binding IconStyles}" SelectedIndex="{Binding IconStyleIndex, Mode=TwoWay}" MinWidth="145"/>
+              <ctl:SettingRow x:Name="Setting_DuotoneIcons" Title="Icon style" WrapWidth="420">
+                <ListBox Classes="inlineChoice" AutomationProperties.Name="Icon style" KeyDown="InlineChoiceKeyDown"
+                         ItemsSource="{Binding IconStyles}" SelectedIndex="{Binding IconStyleIndex, Mode=TwoWay}"/>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Display density">
-                <ComboBox ItemsSource="{Binding DensityOptions}" SelectedIndex="{Binding DensityIndex, Mode=TwoWay}" MinWidth="145"/>
+              <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Display density" WrapWidth="420">
+                <ListBox Classes="inlineChoice" AutomationProperties.Name="Display density" KeyDown="InlineChoiceKeyDown"
+                         ItemsSource="{Binding DensityOptions}" SelectedIndex="{Binding DensityIndex, Mode=TwoWay}"/>
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_InterfaceScale" Title="Interface size" Hint="{Binding ScaleHint}">
                 <ComboBox ItemsSource="{Binding InterfaceScales}" SelectedItem="{Binding InterfaceScale}"

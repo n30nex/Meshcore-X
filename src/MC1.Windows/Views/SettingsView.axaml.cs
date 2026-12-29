@@ -45,6 +45,15 @@ public partial class SettingsView : UserControl
         e.Handled = true;
     }
 
+    // UniformGrid keeps the targets equal but does not provide directional navigation.
+    private void InlineChoiceKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not ListBox choices || e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right)) return;
+        choices.SelectedIndex = e.Key == Key.Left ? 0 : 1;
+        choices.ContainerFromIndex(choices.SelectedIndex)?.Focus(NavigationMethod.Directional);
+        e.Handled = true;
+    }
+
     private void SettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SettingsViewModel.SearchQuery)) PageScroller.Offset = default;

@@ -15,7 +15,7 @@
     <StackPanel IsVisible="{Binding !!Profiles.Count}" Spacing="5">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsEnabled="{Binding !EditingProfile}">
         <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile, Mode=TwoWay}"
-                  AutomationProperties.Name="{l:T 'Radio profiles'}" MinHeight="44">
+                  PlaceholderText="{l:T 'Radio profiles'}" AutomationProperties.Name="{l:T 'Radio profiles'}" MinHeight="44">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="vm:RadioProfileRow">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
@@ -26,7 +26,7 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <Button Grid.Column="1" Width="44" MinHeight="44" Command="{Binding EditProfileCommand}"
+        <Button Grid.Column="1" Width="44" MinHeight="44" Command="{Binding EditProfileCommand}" IsEnabled="{Binding Profile, Converter={x:Static ObjectConverters.IsNotNull}}"
                 AutomationProperties.Name="{l:T 'Edit radio profile'}" ToolTip.Tip="{l:T 'Edit radio profile'}">
           <PathIcon Classes="small" Data="{StaticResource Icon.Pencil}"/>
         </Button>
@@ -115,7 +115,7 @@
                        Text="{l:T 'Enter the radio PIN when prompted.'}" IsVisible="{Binding !UsesSavedPin}" />
             <Button Grid.Column="2" Classes="accent" Content="{l:T 'Connect'}" Command="{Binding ConnectBluetoothCommand}" />
           </Grid>
-          <ListBox Classes="plain" ItemsSource="{Binding BleDevices}" SelectedItem="{Binding SelectedBle}" Margin="0,8,0,0" MinHeight="56" MaxHeight="280" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox Classes="plain" ItemsSource="{Binding BleDevices}" SelectedItem="{Binding SelectedBle, Mode=TwoWay}" Margin="0,8,0,0" MinHeight="56" MaxHeight="280" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:BleDeviceRow">
                 <Grid ColumnDefinitions="Auto,*,Auto">

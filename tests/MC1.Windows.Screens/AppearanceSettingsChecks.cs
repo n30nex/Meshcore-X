@@ -1,6 +1,15 @@
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MC1.Windows;
+using MC1.Windows.Controls;
 using MC1.Windows.ViewModels;
+using MC1.Windows.Views;
 
 internal static class AppearanceSettingsChecks
 {
@@ -51,6 +60,7 @@ internal static class AppearanceSettingsChecks
             vm.OledBlack = true;
             check(!saved.DuotoneIcons && saved.CompactLayout && saved.GlassIntensity == 35 &&
                   saved.BackgroundBrightness == 55 && saved.OledBlack, "Style, density and surface controls save");
+            CheckInlineChoices(vm, check);
             vm.StartupAnimation = false;
             vm.ReduceMotion = true;
             vm.LowPowerMode = true;
@@ -76,5 +86,82 @@ internal static class AppearanceSettingsChecks
             else vm.ResetBubbleCommand.Execute(null);
             vm.ShowCategory(original.SelectedCategory.Id);
         }
+    }
+
+    private static void CheckInlineChoices(SettingsViewModel settings, Action<bool, string> check)
+    {
+        settings.ShowCategory("appearance");
+        var view = new SettingsView { DataContext = settings };
+        var host = new Window { Width = 1024, Height = 640, Content = view };
+        host.Show();
+        void Layout()
+        {
+            Dispatcher.UIThread.RunJobs();
+            host.UpdateLayout();
+        }
+        try
+        {
+            Layout();
+            var prior = settings.SelectedPalette;
+            var priorTheme = settings.Theme;
+            settings.ShowAllPalettes = true;
+            Layout();
+            var swatches = view.GetVisualDescendants().OfType<SummaryButton>()
+                .Where(button => button.DataContext is PaletteChoice).ToArray();
+            check(swatches.Length == settings.PaletteOptions.Count && swatches.All(button =>
+                    ControlAutomationPeer.CreatePeerForElement(button).GetName() == ((PaletteChoice)button.DataContext!).Name),
+                "Every swatch exposes its theme name");
+            foreach (var id in new[] { "meshmapper_light", "aurora" })
+            {
+                var tile = swatches.Single(b => ((PaletteChoice)b.DataContext!).Id == id);
+                tile.Focus();
+                host.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+                host.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+                Layout();
+                check(settings.SelectedPalette.Id == id && tile.Classes.Contains("selected") && tile.Bounds.Height >= 48,
+                    "Keyboard activates the styled swatch for " + id);
+                SummaryChecks.Run(host, check);
+            }
+            settings.ChoosePaletteCommand.Execute(prior);
+            settings.Theme = priorTheme;
+            settings.ShowAllPalettes = false;
+            Layout();
+            var scroll = view.FindControl<ScrollViewer>("PageScroller")!;
+            var icons = (ListBox)view.FindControl<SettingRow>("Setting_DuotoneIcons")!.Content!;
+            var density = (ListBox)view.FindControl<SettingRow>("Setting_CompactLayout")!.Content!;
+            foreach (var width in new[] { 1024, 320 })
+            {
+                host.Width = width;
+                Layout();
+                var y = icons.TranslatePoint(default, scroll)!.Value.Y;
+                scroll.Offset = new Vector(0, scroll.Offset.Y + y - 110);
+                Layout();
+                var before = icons.TranslatePoint(default, host)!.Value.Y;
+                var second = icons.ContainerFromIndex(1)!;
+                var point = second.TranslatePoint(new Point(second.Bounds.Width / 2, second.Bounds.Height / 2), host)!.Value;
+                host.MouseMove(point);
+                host.MouseDown(point, MouseButton.Left);
+                host.MouseUp(point, MouseButton.Left);
+                Layout();
+                check(scroll.Offset.Y > 0 && settings.DuotoneIcons && icons.SelectedIndex == 1 &&
+                      Math.Abs(icons.TranslatePoint(default, host)!.Value.Y - before) < 2,
+                    $"Choosing Duotone keeps the scrolled row in place at {width}");
+                second.Focus();
+                host.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.None, null);
+                host.KeyRelease(Key.Left, RawInputModifiers.None, PhysicalKey.None, null);
+                Layout();
+                check(!settings.DuotoneIcons && icons.SelectedIndex == 0 && density.SelectedIndex == 1,
+                    "Left arrow selects Outline without changing density");
+                foreach (var list in new[] { icons, density })
+                {
+                    var items = list.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
+                    check(items.Length == 2 && !list.AutoScrollToSelectedItem && items.All(item =>
+                        item.Bounds.Height >= 48 && item.TranslatePoint(default, host) is { } p &&
+                        p.X >= 0 && p.X + item.Bounds.Width <= host.ClientSize.Width + 1),
+                        $"Both inline choices fit at {width}");
+                }
+            }
+        }
+        finally { host.Close(); }
     }
 }

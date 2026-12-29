@@ -49,14 +49,23 @@ public sealed class CanadaverseHorizon : Control
     // Invalidating a translucent backdrop composites every card above it. Keep the
     // phone cadence. Desktop chat gets a lower idle cadence for long reading sessions.
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / 12);
-    private static readonly TimeSpan Ambient = TimeSpan.FromMilliseconds(320);
-    private static readonly TimeSpan Reading = TimeSpan.FromMilliseconds(700);
+    private static readonly TimeSpan Ambient = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan Reading = TimeSpan.FromMilliseconds(950);
     private long _ambientAfter;
     private long _yieldUntil;
+    private long _restAfter;
+    private bool _resting;
+    private const int IdleDelay = 12_000;
+    internal static bool ShouldRest(bool mobile, long now, long until) => !mobile && now >= until;
+
     internal void YieldForInput()
     {
         // No queued frames or restartable timers during a scroll or channel switch.
-        if (!Mobile) _yieldUntil = Environment.TickCount64 + 250;
+        if (Mobile) return;
+        var now = Environment.TickCount64;
+        _yieldUntil = now + 250;
+        _restAfter = now + IdleDelay;
+        if (_resting) UpdatePlayback();
     }
 
     internal static TimeSpan FrameInterval(bool mobile, bool ambient, bool reading = false) =>
@@ -123,6 +132,7 @@ public sealed class CanadaverseHorizon : Control
 
     private void UpdatePlayback()
     {
+        _resting = false;
         var window = _host as Window;
         if (_host == null || SampleSeconds.HasValue || !InForeground ||
             !Services.Appearance.AllowMotion || Services.Appearance.Brightness == 0 ||
@@ -140,7 +150,8 @@ public sealed class CanadaverseHorizon : Control
             if (!_elapsed.IsRunning)
             {
                 _lastTick = _elapsed.ElapsedMilliseconds;
-                _ambientAfter = Environment.TickCount64 + 3000;
+                _ambientAfter = Environment.TickCount64 + 2000;
+                _restAfter = Environment.TickCount64 + IdleDelay;
             }
             _elapsed.Start();
         }
@@ -153,7 +164,17 @@ public sealed class CanadaverseHorizon : Control
 
     private void Tick(object? sender, EventArgs args)
     {
-        if (Environment.TickCount64 >= _checkAfter) UpdatePlayback();
+        var now = Environment.TickCount64;
+        // Stop the clock itself when a desktop is left reading. Pointer/key input,
+        // navigation and activation wake it. No wake-up polls or catch-up frames.
+        if (_elapsed.IsRunning && ShouldRest(Mobile, now, _restAfter))
+        {
+            _timer.Stop();
+            _elapsed.Stop();
+            _resting = true;
+            return;
+        }
+        if (now >= _checkAfter) UpdatePlayback();
         if (_elapsed.IsRunning && TryAdvanceFrame(_elapsed.ElapsedMilliseconds) &&
             Environment.TickCount64 >= _yieldUntil) InvalidateVisual();
     }
@@ -202,7 +223,7 @@ public sealed class CanadaverseHorizon : Control
     // Bound both CPU particle blending and the texture upload per frame. Only
     // the translucent particle texture is subsampled, never the text or glass.
     private static readonly int Batch = Mobile ? 112 : 224;
-    private static readonly int MaxPixels = Mobile ? 540_000 : 960_000;
+    private static readonly int MaxPixels = Mobile ? 540_000 : 700_000;
     private static readonly float[] Noise = MakeNoise();
     private static readonly (float Angle, float Sin, float Cos)[] Angles = MakeAngles();
 
@@ -252,6 +273,7 @@ public sealed class CanadaverseHorizon : Control
         private readonly float _w, _h;
         private readonly bool _dark;
         private float _time = float.NaN;
+        private SKImage? _snapshot;
 
         public bool Matches(int width, int height, float w, float h, bool dark) =>
             _frame.Width == width && _frame.Height == height && _w == w && _h == h && _dark == dark;
@@ -286,14 +308,19 @@ public sealed class CanadaverseHorizon : Control
                 var density = _frame.Width / _w;
                 DrawParticles(pixels, _frame.Width, _frame.Height, _w, density, seconds, _dark);
                 _frame.NotifyPixelsChanged();
+                // Reusing a mutable bitmap makes Skia copy it for every unrelated
+                // repaint. Give the compositor one immutable image per sky frame.
+                _snapshot?.Dispose();
+                _snapshot = SKImage.FromBitmap(_frame);
                 _time = seconds;
             }
-            canvas.DrawBitmap(_frame, new SKRect(0, 0, _w, _h), _blit);
+            canvas.DrawImage(_snapshot!, new SKRect(0, 0, _w, _h), _blit);
             return refresh;
         }
 
         public void Dispose()
         {
+            _snapshot?.Dispose();
             _basePixels.Dispose();
             _pixels.Dispose();
             _frame.Dispose();
