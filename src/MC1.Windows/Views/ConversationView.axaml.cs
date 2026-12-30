@@ -163,6 +163,23 @@ public partial class ConversationView : UserControl
             CloseReception.CornerRadius = new CornerRadius(24);
         PlusMenu.MaxWidth = ContactPanel.MaxWidth = EmojiPanel.MaxWidth = 256;
 
+        // Reuse the avatar slot on a phone. An overlay covers the last visible
+        // line, and an extra button in the composer crowds out long drafts.
+        var jump = JumpButton;
+        ((Panel)jump.Parent!).Children.Remove(jump);
+        Grid.SetColumn(jump, 1);
+        jump.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        jump.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        jump.Width = 48;
+        jump.Margin = default;
+        jump.Padding = new Thickness(2);
+        JumpContent.Orientation = Avalonia.Layout.Orientation.Vertical;
+        JumpContent.Spacing = 0;
+        JumpText.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+        JumpText.FontSize = 12;
+        ThreadHeading.Children.Add(jump);
+        UpdateJump(Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y);
+
         // Dock the composer before optional banners so it still fits above the keyboard.
         // Long drafts and suggestions scroll inside their own controls in a short viewport.
         ThreadDock.Children.Move(ThreadDock.Children.IndexOf(ComposerBar), 0);
@@ -654,11 +671,13 @@ public partial class ConversationView : UserControl
         // Even a partly clipped last bubble needs a way to catch up when
         // opening at unread. A small manual scroll should stay unobstructed.
         JumpButton.IsVisible = _newMessages > 0 || distance > (_openedAtDivider ? 1 : 120);
+        if (_phoneLayout) ThreadAvatar.Opacity = JumpButton.IsVisible ? 0 : 1;
         if (!JumpButton.IsVisible) return;
-        var compact = Scroller.Viewport.Height < 190;
+        var compact = _phoneLayout || Scroller.Viewport.Height < 190;
         var label = _newMessages > 0 ? L.Plural(_newMessages, "{0} new message", "{0} new messages") : L.T("Jump to latest");
         JumpText.IsVisible = !compact || _newMessages > 0;
-        JumpText.Text = compact ? _newMessages.ToString() : label;
+        var count = _phoneLayout && _newMessages > 99 ? "99+" : _newMessages.ToString();
+        JumpText.Text = compact ? count : label;
         Avalonia.Automation.AutomationProperties.SetName(JumpButton, label);
         ToolTip.SetTip(JumpButton, label);
     }
