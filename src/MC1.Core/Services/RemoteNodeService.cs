@@ -20,7 +20,7 @@ public sealed partial class RemoteNodeService(MeshApp app)
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _cliSlots = new();
     private int _cliCounter;
 
-    private sealed record PendingCli(string Id, string Command, string WirePrefix, bool AcceptAny, TaskCompletionSource<string> Tcs);
+    private sealed record PendingCli(string WirePrefix, TaskCompletionSource<string> Tcs);
 
     public event Action<string, bool>? SessionStateChanged;
 
@@ -332,7 +332,7 @@ public sealed partial class RemoteNodeService(MeshApp app)
     // MARK: CLI
 
     /// <summary>Sends a CLI command to an admin session and waits for the textual reply.</summary>
-    public async Task<string> SendCliAsync(ContactRecord contact, string command, TimeSpan? timeout = null, bool acceptAny = true, CancellationToken ct = default)
+    public async Task<string> SendCliAsync(ContactRecord contact, string command, TimeSpan? timeout = null, bool acceptAny = true, CancellationToken ct = default, bool requireAdmin = false)
     {
         var session = app.RequireSession();
         command = CliResponse.RewriteCommand(command);
@@ -341,8 +341,16 @@ public sealed partial class RemoteNodeService(MeshApp app)
         await slot.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            ct.ThrowIfCancellationRequested();
+            if (session != app.Session || app.RadioId != contact.RadioId)
+                throw new RemoteNodeException(L.T("Connection changed. Reload settings."));
+            if (requireAdmin && (app.Db.GetRemoteSessionByKey(contact.RadioId, contact.PublicKey) is not
+                    { IsConnected: true, IsAdmin: true } ||
+                app.Db.GetContactByKey(contact.RadioId, contact.PublicKey) is not { IsBlocked: false } current ||
+                current.ContactType != contact.ContactType))
+                throw new RemoteNodeException(L.T("Sign in as admin first."));
             var wirePrefix = $"{(byte)Interlocked.Increment(ref _cliCounter):X2}|";
-            var pending = new PendingCli(Guid.NewGuid().ToString(), command, wirePrefix, acceptAny, new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously));
+            var pending = new PendingCli(wirePrefix, new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously));
             _pendingCli[prefix] = pending;
             try
             {
@@ -359,8 +367,11 @@ public sealed partial class RemoteNodeService(MeshApp app)
                 var deadline = DateTime.UtcNow + effective;
                 while (!pending.Tcs.Task.IsCompleted && DateTime.UtcNow < deadline)
                 {
+                    ct.ThrowIfCancellationRequested();
+                    if (app.Session != session) throw new RemoteNodeException(L.T("Connection changed. Reload settings."));
                     // Replies arrive as queued messages; nudge the radio in case no "messages waiting" push came.
-                    try { await session.GetMessageAsync(TimeSpan.FromMilliseconds(500), ct).ConfigureAwait(false); } catch { /* ignore */ }
+                    try { await session.GetMessageAsync(TimeSpan.FromMilliseconds(500), ct).ConfigureAwait(false); }
+                    catch (Exception) when (!ct.IsCancellationRequested) { /* a late push can still arrive */ }
                     await Task.WhenAny(pending.Tcs.Task, Task.Delay(300, ct)).ConfigureAwait(false);
                 }
                 if (!pending.Tcs.Task.IsCompleted) throw new RemoteNodeException(L.T("No reply from the node (timed out)."));
@@ -391,7 +402,7 @@ public sealed partial class RemoteNodeService(MeshApp app)
         {
             // The text isn't logged: a radio's reply can hold a WiFi password or a PIN.
             app.Log.Debug("Remote", $"Unmatched CLI reply from {prefix} ({text.Length} chars)");
-            CliOutput?.Invoke(prefix, text);
+            if (echo == null) CliOutput?.Invoke(prefix, text);
             return;
         }
         if (echo is not null && echo != pending.WirePrefix)
@@ -399,13 +410,12 @@ public sealed partial class RemoteNodeService(MeshApp app)
             app.Log.Debug("Remote", $"Stale CLI reply ({echo}) ignored");
             return;
         }
+        // The caller owns a matched reply. Mirroring it into another open terminal can
+        // leak credentials, duplicate output or make automatic settings reads look like commands.
         pending.Tcs.TrySetResult(text);
-        // The initiating CLI already renders its own masked response. Do not mirror a
-        // password change or other potentially sensitive reply to a second open console.
-        if (RepeaterCommands.IsQuery(pending.Command)) CliOutput?.Invoke(prefix, text);
     }
 
-    /// <summary>Read-only query responses and unsolicited replies, keyed by 6-byte hex prefix.</summary>
+    /// <summary>Unsolicited, untagged replies keyed by 6-byte hex prefix.</summary>
     public event Action<string, string>? CliOutput;
 
     /// <summary>Reads the common repeater/room settings via CLI "get" commands.</summary>

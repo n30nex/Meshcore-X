@@ -1,10 +1,14 @@
 #requires -Version 7.4
-# Package an x64 build from the checked-out Actions commit. This step has no publishing credentials.
+# Only the isolated 1.11.3 preview may also be packaged from a local checkout.
+param([switch]$LocalPreview)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $revision = git rev-parse --verify HEAD
-if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40}$' -or $revision -ne $env:GITHUB_SHA) {
+if ($LocalPreview -and ($env:XcanPatchPreview -ne 'true' -or $env:GITHUB_ACTIONS)) {
+    throw 'Local packaging is restricted to an isolated 1.11.3 preview outside Actions.'
+}
+if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40}$' -or (!$LocalPreview -and $revision -ne $env:GITHUB_SHA)) {
     throw 'The checkout does not match the Actions commit.'
 }
 git diff --quiet HEAD --
@@ -14,8 +18,9 @@ $name = 'MeshCore-XCAN'
 $product = $name
 $props = [xml](Get-Content -LiteralPath Directory.Build.props -Raw)
 $version = $props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-if ($env:XcanUpdaterPreview -eq 'true' -or $env:PerformancePreview -eq 'true') {
-    $label = if ($env:XcanUpdaterPreview -eq 'true') { 'UpdaterPreview' } else { 'PerformancePreview' }
+if ($env:XcanPatchPreview -eq 'true' -or $env:XcanUpdaterPreview -eq 'true' -or $env:PerformancePreview -eq 'true') {
+    $label = if ($env:XcanPatchPreview -eq 'true') { 'XcanPatchPreview' }
+        elseif ($env:XcanUpdaterPreview -eq 'true') { 'UpdaterPreview' } else { 'PerformancePreview' }
     $preview = $props.SelectSingleNode("/Project/PropertyGroup[@Label='$label']")
     $product = $preview.Product
     $name = $product.Replace(' ', '-')
@@ -58,8 +63,12 @@ Copy-Item -LiteralPath licenses -Recurse -Destination $work
     'Unsigned community build. See LICENSE and THIRD-PARTY-NOTICES.md.'
     "Source commit $revision"
     "Source archive $name-source.zip"
-    "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$revision"
-    "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+    if ($LocalPreview) {
+        'Local preview. Uses MeshCore-XCAN-1113Preview2. Disconnect any other app before connecting the same radio.'
+    } else {
+        "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$revision"
+        "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+    }
 ) | Set-Content -LiteralPath "$work/BUILD.txt" -Encoding utf8NoBOM
 
 # Hash each payload file and check the actual compressed entries before upload.
@@ -86,6 +95,11 @@ $checksum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvar
 "$checksum  $name-x64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
 Write-Output "$name $version ($revision) SHA-256 $checksum"
 
+# The isolated 1.11.3 preview already carries its version in the archive name.
+if ($env:XcanPatchPreview -eq 'true') {
+    if ($env:GITHUB_OUTPUT) { "download=dist/$name-x64.zip" >> $env:GITHUB_OUTPUT }
+    return
+}
 # The updater still needs the original ZIP and checksum under their exact names.
 $download = python -IB "$PSScriptRoot/zip_download.py" $zip $version
 if ($LASTEXITCODE -ne 0 -or !$download) { throw 'Failed to prepare versioned Windows download.' }

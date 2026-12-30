@@ -100,6 +100,11 @@
             <TextBlock Text="{Binding TypeText}" Classes="caption" Foreground="{DynamicResource Glass.Ink}" Margin="0,0,10,0"/>
             <TextBlock Text="{Binding RouteText}" Classes="caption" />
           </WrapPanel>
+          <WrapPanel IsVisible="{Binding IsRepeater}">
+            <TextBlock Text="{Binding ShortKey}" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <Button Classes="link" Content="{Binding CommandModeLabel}" FontSize="12" Padding="10,4" MinHeight="36"
+                    ToolTip.Tip="{l:T 'Repeater commands'}" IsEnabled="{Binding !Busy}" Command="{Binding CommandSettingsCommand}"/>
+          </WrapPanel>
         </StackPanel>
         <Grid x:Name="Session" Grid.Column="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
           <TextBlock Text="{Binding SessionText}" Classes="caption" VerticalAlignment="Center" MaxWidth="230" Margin="0,0,10,0"/>
@@ -210,7 +215,7 @@
       </TabItem>
 
       <!-- History -->
-      <TabItem Header="{l:T 'History'}">
+      <TabItem x:Name="HistorySection" Header="{l:T 'History'}">
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8">
             <Grid ColumnDefinitions="*,Auto">
@@ -295,10 +300,25 @@
         <ScrollViewer>
           <StackPanel Margin="6,10" Spacing="8" MaxWidth="760">
             <TextBlock Classes="hint" IsVisible="{Binding !IsAdmin}" Text="{l:T 'Sign in as admin to load settings.'}" />
-            <Grid ColumnDefinitions="Auto,*">
-              <Button Classes="accent" IsVisible="{Binding IsAdmin}" Content="{l:T 'Load settings'}" Command="{Binding LoadSettingsCommand}" IsEnabled="{Binding !Busy}" />
-              <TextBlock Grid.Column="1" Text="{Binding SettingsProgress}" Classes="caption" Margin="8,0,0,0" VerticalAlignment="Center" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding IsAdmin}">
+              <Button Classes="accent" IsVisible="{Binding !ReadingSettings}" Content="{l:T 'Load settings'}"
+                      Command="{Binding LoadSettingsCommand}" IsEnabled="{Binding !Busy}"/>
+              <Button x:Name="StopReading" IsVisible="{Binding ReadingSettings}" Content="{l:T 'Stop'}"
+                      Command="{Binding StopReadingCommand}" AutomationProperties.Name="{l:T 'Stop reading settings'}"/>
+              <TextBlock Grid.Column="1" Text="{Binding SettingsProgress}" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" />
             </Grid>
+            <ItemsControl x:Name="ReadingChecks" ItemsSource="{Binding SettingChecks}" IsVisible="{Binding CanEditSettings}" IsEnabled="{Binding !Busy}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:NodeSettingCheck">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="4,2">
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Content="{Binding Action}" AutomationProperties.HelpText="{Binding Description}"
+                            Command="{Binding $parent[ItemsControl].((vm:RemoteAdminWorkspace)DataContext).RetrySettingCommand}"
+                            CommandParameter="{Binding Query}"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <Expander Header="{l:T 'Configuration snapshots'}" IsVisible="{Binding IsRepeater}" HorizontalAlignment="Stretch">
               <StackPanel Spacing="6">
                 <TextBlock Text="{l:T 'Save the last reading, including location. Reload settings after a change to compare. This device keeps the latest 12.'}" Classes="caption" TextWrapping="Wrap"/>
@@ -314,7 +334,7 @@
                 <TextBlock Text="{Binding Comparison}" TextWrapping="Wrap"/>
               </StackPanel>
             </Expander>
-            <StackPanel IsVisible="{Binding CanEditSettings}" Spacing="6">
+            <StackPanel IsVisible="{Binding CanEditSettings}" IsEnabled="{Binding !Busy}" Spacing="6">
               <TextBlock Text="{Binding NodeVersion, StringFormat={l:T 'Firmware: {0}'}}" Classes="caption"
                          IsVisible="{Binding NodeVersion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Text="{Binding NodeClock, StringFormat={l:T 'Node clock: {0}'}}" Classes="caption"
@@ -322,20 +342,20 @@
               <TextBlock Classes="section" Text="{l:T 'IDENTITY'}" />
               <Border Classes="group">
                 <StackPanel>
-                  <ctl:SettingRow Title="{l:T 'Name'}" ShowDivider="False">
+                  <ctl:SettingRow Title="{l:T 'Name'}" ShowDivider="False" IsVisible="{Binding KnowsName}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBox Grid.Column="0" AutomationProperties.Name="{l:T 'Name'}" Text="{Binding SetName}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyNameCommand}" VerticalAlignment="Center" />
                     </Grid>
                   </ctl:SettingRow>
-                  <ctl:SettingRow Title="{l:T 'Location (lat, lon)'}">
+                  <ctl:SettingRow Title="{l:T 'Location (lat, lon)'}" IsVisible="{Binding KnowsLocation}">
                     <Grid ColumnDefinitions="*,*,Auto">
                       <TextBox Grid.Column="0" AutomationProperties.Name="Latitude" Text="{Binding SetLat}" Margin="0,0,4,0" VerticalAlignment="Center" />
                       <TextBox Grid.Column="1" AutomationProperties.Name="Longitude" Text="{Binding SetLon}" Margin="4,0,0,0" VerticalAlignment="Center" />
                       <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyLocationCommand}" VerticalAlignment="Center" />
                     </Grid>
                   </ctl:SettingRow>
-                  <ctl:SettingRow Title="{l:T 'Owner info'}">
+                  <ctl:SettingRow Title="{l:T 'Owner info'}" IsVisible="{Binding KnowsOwner}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBox Grid.Column="0" AutomationProperties.Name="{l:T 'Owner info'}" Text="{Binding SetOwnerInfo}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyOwnerInfoCommand}" VerticalAlignment="Center" />
@@ -346,7 +366,7 @@
               <TextBlock Classes="section" Text="{l:T 'RADIO'}" />
               <Border Classes="group">
                 <StackPanel>
-                  <ctl:SettingRow Title="{l:T 'Freq / BW / SF / CR'}" ToolTip.Tip="{x:Static vm:RadioHints.Preset}" ShowDivider="False">
+                  <ctl:SettingRow Title="{l:T 'Freq / BW / SF / CR'}" ToolTip.Tip="{x:Static vm:RadioHints.Preset}" ShowDivider="False" IsVisible="{Binding KnowsRadio}">
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
                       <TextBox AutomationProperties.Name="Frequency (MHz)" ToolTip.Tip="{x:Static vm:RadioHints.Frequency}" Text="{Binding SetFrequency}" Watermark="MHz"/>
                       <TextBox AutomationProperties.Name="Bandwidth (kHz)" ToolTip.Tip="{x:Static vm:RadioHints.Bandwidth}" Grid.Column="1" Text="{Binding SetBandwidth}" Watermark="kHz"/>
@@ -354,19 +374,19 @@
                       <TextBox AutomationProperties.Name="Coding rate" ToolTip.Tip="{x:Static vm:RadioHints.CodingRate}" Grid.Row="1" Grid.Column="1" Text="{Binding SetCr}" Watermark="CR"/>
                     </Grid>
                   </ctl:SettingRow>
-                  <WrapPanel HorizontalAlignment="Right">
+                  <WrapPanel HorizontalAlignment="Right" IsVisible="{Binding KnowsRadio}">
                     <Button Content="{l:T 'Use my radio\'s settings'}" Command="{Binding UseMyRadioSettingsCommand}" Margin="0,0,8,6"/>
                     <Button Content="{l:T 'Apply radio…'}" Command="{Binding ApplyRadioCommand}" Margin="0,0,0,6"/>
                   </WrapPanel>
-                  <ctl:SettingRow ToolTip.Tip="{x:Static vm:RadioHints.TxPower}" Title="{l:T 'TX power (dBm)'}">
+                  <ctl:SettingRow ToolTip.Tip="{x:Static vm:RadioHints.TxPower}" Title="{l:T 'TX power (dBm)'}" IsVisible="{Binding KnowsTx}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBox ToolTip.Tip="{x:Static vm:RadioHints.TxPower}" Grid.Column="0" Text="{Binding SetTx}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyTxCommand}" VerticalAlignment="Center" />
                     </Grid>
                   </ctl:SettingRow>
-                  <ctl:SettingRow Title="{l:T 'Repeat packets'}" IsVisible="{Binding IsRepeater}">
+                  <ctl:SettingRow Title="{l:T 'Repeat packets'}" IsVisible="{Binding KnowsRepeat}">
                     <Grid ColumnDefinitions="*,Auto">
-                      <ToggleSwitch Grid.Column="0" AutomationProperties.Name="{l:T 'Repeat packets'}" IsChecked="{Binding SetRepeat}" VerticalAlignment="Center" />
+                      <ToggleSwitch x:Name="RepeatSwitch" Grid.Column="0" AutomationProperties.Name="{l:T 'Repeat packets'}" IsChecked="{Binding SetRepeat}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyRepeatCommand}" VerticalAlignment="Center" />
                     </Grid>
                   </ctl:SettingRow>
@@ -375,13 +395,13 @@
               <TextBlock Classes="section" Text="{l:T 'ADVERTS &amp; ROUTING'}" />
               <Border Classes="group">
                 <StackPanel>
-                  <ctl:SettingRow ToolTip.Tip="{x:Static vm:RadioHints.ZeroHop}" Title="{l:T 'Zero-hop advert interval (min)'}" ShowDivider="False">
+                  <ctl:SettingRow ToolTip.Tip="{x:Static vm:RadioHints.ZeroHop}" Title="{l:T 'Zero-hop advert interval (min)'}" ShowDivider="False" IsVisible="{Binding KnowsAdvert}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBox ToolTip.Tip="{x:Static vm:RadioHints.ZeroHop}" Grid.Column="0" Text="{Binding SetAdvertInterval}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyAdvertIntervalCommand}" VerticalAlignment="Center" />
                     </Grid>
                   </ctl:SettingRow>
-                  <ctl:SettingRow ToolTip.Tip="{x:Static vm:RadioHints.FloodAdvert}" Title="{l:T 'Flood advert interval (hours)'}">
+                  <ctl:SettingRow ToolTip.Tip="{x:Static vm:RadioHints.FloodAdvert}" Title="{l:T 'Flood advert interval (hours)'}" IsVisible="{Binding KnowsFloodAdvert}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBox ToolTip.Tip="{x:Static vm:RadioHints.FloodAdvert}" Grid.Column="0" Text="{Binding SetFloodAdvertInterval}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyFloodAdvertIntervalCommand}" VerticalAlignment="Center" />
@@ -389,7 +409,7 @@
                   </ctl:SettingRow>
                   <TextBlock Classes="caption" Margin="14,0,14,6" TextWrapping="Wrap" IsVisible="{Binding HiddenFromDiscovery}"
                              Text="{l:T 'With both advert intervals set to 0, this repeater won\'t respond to the discovery ping.'}" />
-                  <ctl:SettingRow ToolTip.Tip="Maximum number of repeater hops allowed for a flood packet." Title="{l:T 'Max flood hops'}" IsVisible="{Binding IsRepeater}">
+                  <ctl:SettingRow ToolTip.Tip="Maximum number of repeater hops allowed for a flood packet." Title="{l:T 'Max flood hops'}" IsVisible="{Binding KnowsFloodMax}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBox ToolTip.Tip="Maximum number of repeater hops allowed for a flood packet." Grid.Column="0" Text="{Binding SetFloodMax}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyFloodMaxCommand}" VerticalAlignment="Center" />
@@ -407,7 +427,7 @@
                         <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyGuestPasswordCommand}" IsEnabled="{Binding SetGuestPassword, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
                       </Grid>
                     </ctl:SettingRow>
-                    <ctl:SettingRow Title="{l:T 'Allow read-only guests'}">
+                    <ctl:SettingRow Title="{l:T 'Allow read-only guests'}" IsVisible="{Binding KnowsReadOnly}">
                       <Grid ColumnDefinitions="*,Auto">
                         <ToggleSwitch Grid.Column="0" AutomationProperties.Name="{l:T 'Allow read-only guests'}" IsChecked="{Binding SetAllowReadOnly}" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyAllowReadOnlyCommand}" VerticalAlignment="Center" />
@@ -506,7 +526,7 @@
                     Command="{Binding ToggleFavouriteCommand}" IsEnabled="{Binding CanFavourite}"/>
           </Grid>
           <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,8,0,0">
-            <TextBox x:Name="CliBox" Text="{Binding CliInput}" IsUndoEnabled="False" Classes="mono" Watermark="{l:T 'Command, e.g. get radio'}" />
+            <TextBox x:Name="CliBox" AutomationProperties.Name="{l:T 'Command'}" Text="{Binding CliInput}" IsUndoEnabled="False" Classes="mono" Watermark="{l:T 'Command, e.g. get radio'}" />
             <Button Grid.Column="1" Classes="accent" Content="{l:T 'Send'}" Margin="8,0,0,0" Command="{Binding SendCliCommand}" IsEnabled="{Binding !Busy}"/>
             <Button x:Name="Terminal" Grid.Column="2" Content="{l:T 'Open full terminal'}" Margin="8,0,0,0" Command="{Binding OpenFullCliCommand}" />
           </Grid>

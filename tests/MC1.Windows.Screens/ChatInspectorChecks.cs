@@ -145,7 +145,7 @@ internal static class ChatInspectorChecks
         var resolved = feed.ResolveQueued(candidate)!;
         var panel = new MessageReceptionViewModel(message, resolved, feed.FindSummary(resolved), feed.Service);
         panel.LoadAsync(default, feed, null).GetAwaiter().GetResult();
-        Check(panel.HasBeacon && panel.LocalCount == 0 && panel.ReceptionSummary.Contains("No local recording") &&
+        Check(panel.HasBeacon && panel.LocalCount == 0 && panel.ReceptionSummary.Contains(L.T("Beacon only · No local recording")) &&
             panel.Timeline.Count == 1 && !panel.Timeline[0].Local && panel.CreateReplay().Entries.Count == 1 &&
             handler.Indexes == 1 && handler.Details == 1, "A queued Public replay contains only the Beacon observations");
         var wrong = candidate with { ChannelHash = (byte)(candidate.ChannelHash ^ 1) };

@@ -4,7 +4,9 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using MC1.Core.Models;
 using MC1.Core.Services;
+using MC1.Core.Utilities;
 using MC1.Windows;
 using MC1.Windows.Services;
 using MC1.Windows.ViewModels;
@@ -37,19 +39,16 @@ internal static class NodeManagementChecks
         admin.PacketRows.Add(new("Packets sent", "785 (flood 621 · direct 164)"));
         admin.TelemetryRows.Add(new("Temperature", "18.5 °C"));
         admin.Neighbours.Add(new("Pine Ridge", "3400", "2 minutes ago", 8.5, "8.5 dB", "#22A06B"));
-        admin.SettingsLoaded = admin.SetRepeat = true;
-        admin.SetName = admin.Title;
-        admin.SetLat = "43.4600";
-        admin.SetLon = "-80.5100";
-        admin.SetOwnerInfo = "Waterloo Region";
-        admin.SetFrequency = "910.525";
-        admin.SetBandwidth = "62.5";
-        admin.SetSf = "7";
-        admin.SetCr = "5";
-        admin.SetTx = "20";
-        admin.SetAdvertInterval = "60";
-        admin.SetFloodAdvertInterval = "12";
-        admin.SetFloodMax = "4";
+        void SeedReadings()
+        {
+            string[] replies = ["v1.19.0", admin.Title, "910.525,62.5,7,5", "20", "on", "60", "12", "4",
+                "43.4600", "-80.5100", "Waterloo Region", "14:32 - 15/12/2026 UTC"];
+            foreach (var (query, reply) in RemoteNodeService.RepeaterSettingQueries.Zip(replies))
+                if (!admin.AcceptReading(query, CliResponse.Parse(reply, query)))
+                    throw new InvalidOperationException($"Unreadable fixture value for {query}");
+            admin.ShowReadings();
+        }
+        if (admin.BatterySeries.Count != 0) throw new InvalidOperationException("Overview loaded history");
         admin.CliLines.Add(new("> get radio", CliLineKind.Input));
         admin.CliLines.Add(new("910.525,62.5,7,5", CliLineKind.Output));
 
@@ -84,6 +83,7 @@ internal static class NodeManagementChecks
                 if (actions.IsEffectivelyVisible || !reads.IsEffectivelyVisible || admin.CanEditSettings)
                     throw new InvalidOperationException("Guest controls expose admin shortcuts");
                 admin.IsAdmin = true;
+                SeedReadings();
                 admin.Busy = true;
                 pump(50);
                 if (reads.IsEnabled || actions.IsEnabled) throw new InvalidOperationException("Busy shortcuts enabled");
@@ -114,6 +114,32 @@ internal static class NodeManagementChecks
                     if (tabs.SelectedIndex != index)
                         throw new InvalidOperationException($"Cannot open section {index} at {width}");
                     if (index == 1 && mobile == null) CheckHistoryPicker(window, view, admin, pump);
+                    if (index == 2 && (admin.BatterySeries.Count != 0 || admin.PastTelemetry.Count != 0))
+                        throw new InvalidOperationException("Inactive charts retained");
+                    if (index == 4)
+                    {
+                        admin.AcceptReading("get repeat", new CliResponse.Error("timeout"));
+                        admin.ShowReadings();
+                        pump(60);
+                        var toggle = view.FindControl<ToggleSwitch>("RepeatSwitch")!;
+                        if (admin.KnowsRepeat || toggle.IsEffectivelyVisible || admin.SettingChecks.Single().Query != "get repeat")
+                            throw new InvalidOperationException("Unknown repeat state has an editable switch");
+                        if (width == 360)
+                        {
+                            using var partial = window.CaptureRenderedFrame()!;
+                            partial.Save(Path.Combine(outDir, $"repeater-retry-{theme.ToLowerInvariant()}.png"));
+                        }
+                        admin.AcceptReading("get repeat", new CliResponse.RepeatMode(false));
+                        admin.ShowReadings();
+                        pump(60);
+                        if (!toggle.IsEffectivelyVisible || toggle.IsChecked != false || admin.SettingChecks.Count != 0)
+                            throw new InvalidOperationException("An explicit off value must be editable");
+                        admin.MarkForVerification("set repeat on");
+                        if (admin.SettingChecks.Single().Action != L.T("Verify")) throw new InvalidOperationException("Missing verification");
+                        SeedReadings();
+                        admin.Message = null;
+                        pump(60);
+                    }
                     if (index == 5) CheckAccessList(view, admin, pump);
                     var controls = view.GetVisualDescendants().OfType<Control>()
                         .Where(c => c.IsEffectivelyVisible && c is Button { Command: not null } or Button { Name: "QuickTelemetry" or "QuickNeighbours" } or TextBox).ToArray();
@@ -150,6 +176,7 @@ internal static class NodeManagementChecks
                 window.Close();
             }
         }
+        CheckClosedHistory(relay);
         // A repeater before 1.14 interprets the zero-hop command as a regular flood.
         foreach (var version in new[] { "v1.13.0 (Build: 2025)", "v1.14.0-beta", "ERR: unknown command", "", "1.14" })
             if (RemoteAdminWorkspace.SupportsLocalAdvert(version))
@@ -218,6 +245,57 @@ internal static class NodeManagementChecks
         finally { login.Close(); }
     }
 
+    private static void CheckClosedHistory(ContactRecord relay)
+    {
+        var db = AppHost.Core.Db;
+        var now = DateTimeOffset.UtcNow;
+        var contacts = new List<ContactRecord>();
+        for (byte i = 1; i <= 20; i++)
+        {
+            var key = Enumerable.Repeat(i, 32).ToArray();
+            key[0] = 0xa7;
+            var node = new ContactRecord { RadioId = relay.RadioId, Name = $"Archive {i}",
+                PublicKey = key, Type = relay.Type, TypeRaw = relay.TypeRaw };
+            db.UpsertContact(node);
+            contacts.Add(node);
+            for (int day = 0; day < 30; day++)
+                db.SaveSnapshot(new() { RadioId = node.RadioId, PublicKey = key, BatteryMv = 3950 - day,
+                    NoiseFloor = -111, LastRssi = -97, LastSnr = 10, CapturedAt = now.AddDays(-day).ToUnixTimeMilliseconds() });
+        }
+        var memory = GC.GetTotalMemory(true);
+        var timer = new System.Diagnostics.Stopwatch();
+        foreach (bool warm in new[] { false, true })
+        {
+            timer.Reset();
+            foreach (var node in contacts)
+            {
+                timer.Start();
+                var model = new NodeManagementViewModel(node);
+                timer.Stop();
+                var admin = model.Admin;
+                void AssertReleased()
+                {
+                    if (admin.BatterySeries.Count + admin.SnrSeries.Count + admin.NoiseSeries.Count + admin.PastTelemetry.Count != 0)
+                        throw new InvalidOperationException("Idle manager retained chart data");
+                }
+                AssertReleased();
+                if (warm && (admin.HistoryWindow != 2 || admin.CliInput != "get name"))
+                    throw new InvalidOperationException("A reopened manager lost its range or draft");
+                admin.HistoryWindow = 2;
+                admin.CliInput = "get name";
+                AssertReleased();
+                var before = admin.Revision;
+                admin.ShowHistory(true);
+                admin.ShowHistory(true);
+                if (admin.Revision != before + 1 || admin.BatterySeries.Single().Points.Count != 30)
+                    throw new InvalidOperationException("Expected one 30-day chart load");
+                model.Detached();
+                AssertReleased();
+            }
+            Console.WriteLine($"PASS {(warm ? "Warm" : "Cold")} 20 managers × 30 days · overview model {timer.Elapsed.TotalMilliseconds / contacts.Count:F2} ms mean · retained managed delta {(GC.GetTotalMemory(true) - memory) / 1024} KiB · no retained chart points");
+        }
+    }
+
     private static void CheckHistoryPicker(Window window, NodeManagementView view, RemoteAdminWorkspace admin, Action<int> pump)
     {
         var picker = view.FindControl<ComboBox>("HistoryRangePicker")!;
@@ -245,6 +323,8 @@ internal static class NodeManagementChecks
             var tabs = view.FindControl<TabControl>("Sections")!;
             tabs.SelectedIndex = 5;
             pump(100);
+            if (admin.BatterySeries.Count != 0 || admin.SnrSeries.Count != 0 || admin.NoiseSeries.Count != 0)
+                throw new InvalidOperationException("Hidden History retains charts");
             tabs.SelectedIndex = 1;
             pump(100);
             if (!picker.IsEffectivelyVisible || picker.SelectedIndex != index || admin.HistoryWindow != index ||

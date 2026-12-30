@@ -620,8 +620,12 @@ public sealed class SimulatedRadio : IMeshTransport
         }
     }
 
+    // Simulated traffic only. Count sends without retaining command text or credentials.
+    public int RemoteCommandCount { get; private set; }
+
     private void HandleCli(Node node, string text)
     {
+        RemoteCommandCount++;
         string? prefix = null;
         var body = text;
         if (CliResponse.SplitEchoedPrefix(text) is { } s) { prefix = s.Prefix; body = s.Body; }

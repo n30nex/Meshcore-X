@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>1.11.2-xcan.1</Version>
+    <Version>1.11.3-xcan.1</Version>
     <Authors>MeshCore contributors</Authors>
     <Product>MeshCore-XCAN</Product>
   </PropertyGroup>
@@ -26,6 +26,11 @@
   <PropertyGroup Condition="'$(WorkspacePreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_WORKSPACE_PREVIEW</DefineConstants>
     <Product>MeshCore-XCAN Workspace Preview</Product>
+  </PropertyGroup>
+  <PropertyGroup Label="XcanPatchPreview" Condition="'$(XcanPatchPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_PATCH_PREVIEW</DefineConstants>
+    <Version>1.11.3-xcan.preview.2</Version>
+    <Product>MeshCore-XCAN 1.11.3 Preview 2</Product>
   </PropertyGroup>
   <PropertyGroup Label="PerformancePreview" Condition="'$(PerformancePreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PERFORMANCE_PREVIEW</DefineConstants>

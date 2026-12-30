@@ -27,7 +27,9 @@ public partial class App : Application
 #if !XCAN_ANDROID_SHARED
         else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-#if XCAN_UPDATER_PREVIEW
+#if XCAN_PATCH_PREVIEW
+            Name = "MeshCore-XCAN 1.11.3 Preview 2";
+#elif XCAN_UPDATER_PREVIEW
             Name = "MeshCore-XCAN Updater Preview";
 #elif XCAN_UI_PREVIEW
             Name = "MeshCore-XCAN UI Preview 8";

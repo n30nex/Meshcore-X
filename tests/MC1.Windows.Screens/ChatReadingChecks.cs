@@ -81,6 +81,107 @@ internal static class ChatReadingChecks
             && main.Chats.Active?.InspectionOpen == false, "Following the end clears stale reading positions");
 
         if (minimumRows < 150) return;
+
+        // Opening at the unread divider differs from scrolling there manually.
+        // Moving that divider on the next arrival changes the virtual row heights.
+        Open("ch:2");
+        main.Chats.ReadingPositions.Clear();
+        void Receive(int n)
+        {
+            var stamp = now.AddSeconds(n).ToUnixTimeSeconds();
+            var read = AppHost.Core.Messages.IsSeenOnArrival("ch:3");
+            db.SaveMessage(new() { RadioId = "demo", ChannelIndex = 3, Id = $"boundary{n}",
+                SenderName = $"Station {n % 3}", Text = n % 3 == 1 ? "One\nTwo\nThree" : $"Row {n}",
+                Timestamp = stamp, CreatedAt = stamp * 1000, SortDate = stamp * 1000, IsRead = read });
+            if (!read) db.IncrementChannelUnread("demo", 3, false);
+        }
+        for (int i = 40; i < 52; i++) Receive(i);
+        Open("ch:3");
+        chat = main.Chats.Active!;
+        view = Viewer();
+        var boundary = FirstVisible();
+        double? BubbleTop()
+        {
+            var rows = view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+            var first = chat.Messages.Single(m => m.Id == "boundary40");
+            return rows.ContainerFromIndex(chat.Messages.IndexOf(first))?.GetVisualDescendants().OfType<Border>()
+                .First(b => b.Classes.Contains("bubble")).TranslatePoint(default, view)?.Y;
+        }
+        var textTop = BubbleTop();
+        check(textTop.HasValue && chat.HasNewDivider && !AppHost.Core.Messages.IsSeenOnArrival(chat.Key) &&
+              view.Extent.Height - view.Offset.Y > view.Viewport.Height + 10, "Unread line opens above the latest row");
+        var jump = view.FindAncestorOfType<ConversationView>()!.FindControl<Button>("JumpButton")!;
+        for (int i = 52; i <= 54; i++)
+        {
+            Receive(i);
+            chat.LoadMessages();
+            if (i == 54)
+            {
+                // Leave before the arrival's queued layout pass has run.
+                Open("ch:2");
+                Open("ch:3");
+                chat = main.Chats.Active!;
+                view = Viewer();
+                jump = view.FindAncestorOfType<ConversationView>()!.FindControl<Button>("JumpButton")!;
+            }
+            ChatNavigationChecks.Paint(window);
+            var held = FirstVisible();
+            var textNow = BubbleTop();
+            check(textTop is double y && textNow is double y2 && Math.Abs(y2 - y) <= 2 &&
+                  chat.Messages.Single(m => m.ShowNewDivider).Id == "boundary40",
+                $"Unread bubble stays in place during arrival {i} and channel changes ({textTop} → {textNow})");
+            check(held.Id == boundary.Id && Math.Abs(held.Top - boundary.Top) <= 2 &&
+                  AppHost.Core.Messages.UnreadCount(chat.Key) == i - 51 && jump.IsEffectivelyVisible,
+                $"Arrival while reading the unread line keeps the same row and pending count ({boundary} → {held})");
+        }
+        jump.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        ChatNavigationChecks.Paint(window);
+        Receive(55);
+        chat.LoadMessages();
+        ChatNavigationChecks.Paint(window);
+        check(view.Extent.Height - view.Offset.Y - view.Viewport.Height <= 1 && !jump.IsEffectivelyVisible &&
+              !AppHost.Core.Messages.IsUnread(chat.Key) && chat.Messages[^1].Id == "boundary55",
+              "Jumping from the unread line clears the count and follows the next arrival");
+
+        // On a short window, timing a packet between selection and the first
+        // completed layout must not move the target to the newer divider.
+        var originalSize = (window.Width, window.Height);
+        window.Width = 1060;
+        window.Height = 636;
+        Open("ch:2");
+        main.Chats.ReadingPositions.Clear();
+        for (int i = 56; i < 64; i++) Receive(i);
+        main.Chats.OpenByKeyForce("ch:3");
+        chat = main.Chats.Active!;
+        Receive(64);
+        chat.LoadMessages();
+        ChatNavigationChecks.Paint(window);
+        view = Viewer();
+        var start = view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+        var firstUnread = start.ContainerFromIndex(chat.Messages.Count - 9);
+        var top = firstUnread?.TranslatePoint(default, view)?.Y;
+        check(firstUnread?.DataContext is MessageItemViewModel { Id: "boundary56", ShowNewDivider: true } &&
+              top is >= 0 and < 100 &&
+              AppHost.Core.Messages.UnreadCount(chat.Key) == 1 && !AppHost.Core.Messages.IsSeenOnArrival(chat.Key),
+            $"A packet during first layout keeps the original unread page in a short window (top {top}, " +
+            $"pending {AppHost.Core.Messages.UnreadCount(chat.Key)})");
+        view.FindAncestorOfType<ConversationView>()!.FindControl<Button>("JumpButton")!
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        (window.Width, window.Height) = originalSize;
+        ChatNavigationChecks.Paint(window);
+
+        // A single short unread message fits. It must not leave an invisible
+        // reading anchor or stop the next packet from following the end.
+        Open("ch:2");
+        Receive(65);
+        Open("ch:3");
+        view = Viewer();
+        chat = main.Chats.Active!;
+        check(AppHost.Core.Messages.IsSeenOnArrival(chat.Key) && !AppHost.Core.Messages.IsUnread(chat.Key) &&
+              view.Extent.Height - view.Offset.Y - view.Viewport.Height <= 1 &&
+              !view.FindAncestorOfType<ConversationView>()!.FindControl<Button>("JumpButton")!.IsEffectivelyVisible,
+              "A short unread tail opens caught up without a stale jump button");
+
         // Start a caught-up switch independently of the earlier search anchor.
         main.Chats.ReadingPositions.Clear();
         db.ClearChannelUnread("demo", 2);

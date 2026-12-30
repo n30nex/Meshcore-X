@@ -13,8 +13,13 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 PERFORMANCE = os.environ.get("PerformancePreview", "").lower() == "true"
-NAME = "MeshCore-XCAN-Performance-Preview-8" if PERFORMANCE else "MeshCore-XCAN"
-PROFILE = "MeshCore-XCAN-1111PerformancePreview8" if PERFORMANCE else NAME
+PATCH = os.environ.get("XcanPatchPreview", "").lower() == "true"
+if PATCH and PERFORMANCE:
+    raise SystemExit("Choose one preview profile")
+NAME = ("MeshCore-XCAN-1.11.3-Preview-2" if PATCH else
+        "MeshCore-XCAN-Performance-Preview-8" if PERFORMANCE else "MeshCore-XCAN")
+PROFILE = ("MeshCore-XCAN-1113Preview2" if PATCH else
+           "MeshCore-XCAN-1111PerformancePreview8" if PERFORMANCE else NAME)
 PACKAGE = NAME.lower()
 ICON = ROOT / "src/MC1.Windows/Assets/Xcan.png"
 HERE = Path(__file__).resolve().parent
@@ -123,7 +128,8 @@ def build(rid, *, from_intel=False):
     if revision != os.environ.get("GITHUB_SHA", revision):
         raise SystemExit("Wrong checkout")
     run("git", "diff", "--quiet", "HEAD", "--")
-    group = "./PropertyGroup[@Label='PerformancePreview']" if PERFORMANCE else "./PropertyGroup"
+    group = ("./PropertyGroup[@Label='XcanPatchPreview']" if PATCH else
+             "./PropertyGroup[@Label='PerformancePreview']" if PERFORMANCE else "./PropertyGroup")
     version = ET.parse("Directory.Build.props").findtext(group + "/Version")
     numeric = version.split("-")[0]
     tracked = git("ls-files").splitlines()
@@ -155,9 +161,9 @@ def build(rid, *, from_intel=False):
         if file.startswith("licenses/") or file in ("LICENSE", "THIRD-PARTY-NOTICES.md", "XCAN.md"):
             (payload / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, payload / file)
-    if PERFORMANCE:
+    if PERFORMANCE or PATCH:
         (payload / "START-HERE.md").write_text(
-            f"# XCAN Performance Preview 8\n\nThis build keeps a separate {PROFILE} data folder. "
+            f"# {NAME}\n\nThis build keeps a separate {PROFILE} data folder. "
             "Close any other copy before connecting to the same radio.\n\n"
             + (f"Extract the ZIP and drag {NAME}.app into Applications. This Mac build is signed locally "
                "and has no Apple notarization. Verify the download checksum before opening it.\n" if mac else
@@ -184,7 +190,7 @@ def build(rid, *, from_intel=False):
             checksum = f"{sha(path)}  {path.name}\n"
             (DIST / (path.name + ".sha256")).write_text(checksum)
             print(checksum, end="")
-    if mac:
+    if mac and not PATCH:
         run(sys.executable, "-IB", HERE.parent / "zip_download.py", DIST / (prefix + ".zip"), version)
 
 

@@ -104,6 +104,7 @@ AppHost.Widget = new PreviewWidget();
 core.Settings.Update(s => { s.Theme = theme; s.ShowLinkPreviews = false; s.ShowInlineImages = false; });
 WorkspaceAccent.Attach(core.Settings);
 var workspaceCheck = only is ["updates"] or ["workspace"] or ["appearance"] or ["android-shell"] or ["chat-navigation"] or ["chat-features"] or ["badge-stability"] or ["repeater"] or ["carto"];
+if (only is ["repeater-sends"]) TileService.Instance.OfflineOnly = true;
 if (workspaceCheck)
 {
     TileService.Instance.OfflineOnly = true;
@@ -119,11 +120,12 @@ AppHost.Main = vm;
 // The interactive app does this in AutoConnectOnLaunch. Load the same snapshot
 // here without starting a connection to real hardware.
 if (workspaceCheck) vm.Chats.Reload();
-if (only is ["android-shell"] or ["repeater"])
+if (only is ["android-shell"] or ["repeater"] or ["repeater-sends"])
 {
     try
     {
-        if (only is ["repeater"]) NodeManagementChecks.Run(outDir, theme, Pump);
+        if (only is ["repeater-sends"]) RepeaterSendChecks.Run(vm, Pump, outDir);
+        else if (only is ["repeater"]) NodeManagementChecks.Run(outDir, theme, Pump);
         else AndroidShellChecks.Run(vm, Pump, outDir);
     }
     finally

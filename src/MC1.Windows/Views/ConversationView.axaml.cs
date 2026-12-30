@@ -16,6 +16,7 @@ public partial class ConversationView : UserControl
     private ConversationViewModel? _vm;
     private bool _stickToBottom = true;
     private int _newMessages;
+    private bool _openedAtDivider;
     private MessageItemViewModel? _anchor;
     private int _scrollRequest;
     private int _restoringRequest = -1;
@@ -119,6 +120,7 @@ public partial class ConversationView : UserControl
 
     private void StartUserScroll(bool towardsHistory = false)
     {
+        _openedAtDivider = false;
         if (_readingAnchor != null || _placingMessage)
         {
             _readingAnchor = null;
@@ -160,6 +162,23 @@ public partial class ConversationView : UserControl
         QuickButton.CornerRadius = JumpButton.CornerRadius = SendButton.CornerRadius = PlusButton.CornerRadius =
             CloseReception.CornerRadius = new CornerRadius(24);
         PlusMenu.MaxWidth = ContactPanel.MaxWidth = EmojiPanel.MaxWidth = 256;
+
+        // Reuse the avatar slot on a phone. An overlay covers the last visible
+        // line, and an extra button in the composer crowds out long drafts.
+        var jump = JumpButton;
+        ((Panel)jump.Parent!).Children.Remove(jump);
+        Grid.SetColumn(jump, 1);
+        jump.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        jump.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        jump.Width = 48;
+        jump.Margin = default;
+        jump.Padding = new Thickness(2);
+        JumpContent.Orientation = Avalonia.Layout.Orientation.Vertical;
+        JumpContent.Spacing = 0;
+        JumpText.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+        JumpText.FontSize = 12;
+        ThreadHeading.Children.Add(jump);
+        UpdateJump(Scroller.Extent.Height - Scroller.Viewport.Height - Scroller.Offset.Y);
 
         // Dock the composer before optional banners so it still fits above the keyboard.
         // Long drafts and suggestions scroll inside their own controls in a short viewport.
@@ -226,7 +245,7 @@ public partial class ConversationView : UserControl
     // estimate can land halfway up the thread. Avoid binding a throwaway page.
     internal void PositionLatestPage()
     {
-        if (!IsEffectivelyVisible || _readingAnchor != null || Scroller is not { Viewport.Height: > 0 } ||
+        if (!IsEffectivelyVisible || (_readingAnchor != null && !_openedAtDivider) || Scroller is not { Viewport.Height: > 0 } ||
             MessageList is not { ItemCount: > 0 } list || _vm is not { SearchMatch: null } chat ||
             list.ItemsSource != chat.Messages || chat.ReadingPosition is { Id: not null }) return;
         var index = list.ItemCount - 1;
@@ -234,8 +253,10 @@ public partial class ConversationView : UserControl
         {
             // Prime the correct page even in short threads. ScrollToDivider
             // still owns the precise inset and the final following/read state.
-            if (chat.Messages.FirstOrDefault(m => m.ShowNewDivider) is not { } divider) return;
+            var divider = _readingAnchor?.Message ?? chat.Messages.FirstOrDefault(m => m.ShowNewDivider);
+            if (divider == null) return;
             index = chat.Messages.IndexOf(divider);
+            if (index < 0) return;
         }
         else if (!_stickToBottom || _placingMessage) return;
         if (list.ContainerFromIndex(index) == null) list.ScrollIntoView(index);
@@ -244,6 +265,7 @@ public partial class ConversationView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        _openedAtDivider = false;
         _scrollRequest++;
         _placingMessage = false;
         _readingAnchor = null;
@@ -262,7 +284,7 @@ public partial class ConversationView : UserControl
             _vm.ReadingRestored -= RestoreSavedReading;
             _vm.FocusComposerRequested -= FocusComposer;
             _vm.DividerPlaced -= OnDividerPlaced;
-            _vm.HistoryReplacing -= PreserveReading;
+            _vm.HistoryChanging -= PreserveReading;
             _vm.RevealRequested -= Reveal;
             _vm.PropertyChanged -= OnVmPropertyChanged;
         }
@@ -282,7 +304,7 @@ public partial class ConversationView : UserControl
         _vm.MessagesAppended += OnMessagesAppended;
         _vm.FocusComposerRequested += FocusComposer;
         _vm.DividerPlaced += OnDividerPlaced;
-        _vm.HistoryReplacing += PreserveReading;
+        _vm.HistoryChanging += PreserveReading;
         _vm.RevealRequested += Reveal;
         RestoreReading();
         // A touch user opens a chat to read it. Bring up the keyboard only on explicit input.
@@ -299,12 +321,14 @@ public partial class ConversationView : UserControl
     {
         if (_vm is null) return;
         _stickToBottom = true;
+        _openedAtDivider = false;
         if (_vm.SearchMatch is { } match) Reveal(match);
         else if (_vm.ReadingPosition is { Id: not null } saved && _vm.Messages.FirstOrDefault(m => m.Id == saved.Id) is { } anchor)
         {
             _stickToBottom = false;
             // Saved.Pending already includes arrivals seen by this viewport before
             // leaving. Only add incoming rows after the saved tail on return.
+            _openedAtDivider = saved.DividerId == saved.Id && anchor.ShowNewDivider;
             _newMessages = saved.Pending;
             int added = 0;
             for (var i = _vm.Messages.Count - 1; i >= 0; i--)
@@ -430,7 +454,8 @@ public partial class ConversationView : UserControl
         PlaceMessage(message, 40);
     }
 
-    // Capture the row before a prepend or out-of-order arrival resets the virtual list.
+    // A tail append can change the estimated height of every virtual row above
+    // us. Keep the first visible message at its current inset while reading.
     private void PreserveReading()
     {
         if (!_stickToBottom && !_placingMessage && VisibleAnchor() is { } anchor)
@@ -440,7 +465,10 @@ public partial class ConversationView : UserControl
     private void RememberPosition()
     {
         _previousRows = MessageList.ItemCount;
-        if (_vm == null || _placingMessage || Scroller.Viewport.Height <= 0 || _vm.Finding && !_savingFindOrigin) return;
+        // An arrival may still be restoring the viewport when the user
+        // switches chats. Its saved anchor is more reliable than that layout.
+        if (_vm == null || (_placingMessage && _readingAnchor == null) ||
+            Scroller.Viewport.Height <= 0 || _vm.Finding && !_savingFindOrigin) return;
         if (_vm.Messages.Count == 0) { _vm.RememberPosition(null); return; }
         var selected = _vm.InspectedMessage;
         var depth = selected == null ? 0 : _vm.Messages.Count - _vm.Messages.IndexOf(selected);
@@ -483,6 +511,7 @@ public partial class ConversationView : UserControl
         int request = ++_scrollRequest;
         _readingAnchor = restoring ? (message, y) : null;
         if (restoring) _restoringRequest = request;
+        else _openedAtDivider = false;
         _placingMessage = true;
         void Place()
         {
@@ -497,7 +526,7 @@ public partial class ConversationView : UserControl
             var target = Math.Clamp(Scroller.Offset.Y + point.Y - top, 0, max);
             Scroller.Offset = new Vector(Scroller.Offset.X, target);
         }
-        Dispatcher.UIThread.Post(Place, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(Place, _openedAtDivider ? DispatcherPriority.Render : DispatcherPriority.Background);
         Dispatcher.UIThread.Post(() =>
         {
             Place();
@@ -534,40 +563,25 @@ public partial class ConversationView : UserControl
         else if (arriving > 0) OnMessagesAppended(false, arriving);
         // A long unread divider can already have been placed by the hidden
         // Home preload. Publish its position now that the viewport is open.
+        else if (_openedAtDivider) _vm?.ReadFromDivider();
         else if (!_placingMessage) _vm?.SetFollowingLatest(false);
     }
 
     /// <summary>Scrolls so the "New messages" line sits near the top (or to the end if everything new fits).</summary>
     private void ScrollToDivider()
     {
-        if (_vm?.SearchMatch != null) return;
-        _readingAnchor = null;
-        int request = ++_scrollRequest;
-        _placingMessage = true;
-        _stickToBottom = false;
-        void Go()
+        if (_vm is not { SearchMatch: null } chat) return;
+        if (chat.Messages.FirstOrDefault(m => m.ShowNewDivider) is not { } start)
         {
-            if (request != _scrollRequest || _vm is null || _vm.SearchMatch != null) return;
-            var index = -1;
-            for (var i = 0; i < _vm.Messages.Count; i++)
-                if (_vm.Messages[i].ShowNewDivider) { index = i; break; }
-            if (index < 0 || MessageContainer(_vm.Messages[index], realize: true) is not { } container || Scroller.Content is not Visual content)
-            {
-                ScrollToEnd();
-                return;
-            }
-            var p = container.TranslatePoint(new Point(0, 0), content);
-            if (p is null) { ScrollToEnd(); return; }
-            var max = Math.Max(0, Scroller.Extent.Height - Scroller.Viewport.Height);
-            var target = Math.Clamp(p.Value.Y - 56, 0, max);
-            Scroller.Offset = new Vector(Scroller.Offset.X, target);
+            ScrollToEnd();
+            return;
         }
-        Dispatcher.UIThread.Post(Go, DispatcherPriority.Background);
-        Dispatcher.UIThread.Post(() =>
-        {
-            Go();
-            FinishPlacement(request);
-        }, DispatcherPriority.ContextIdle);
+        // An arrival can move the divider while the list is still measuring.
+        // Keep the original message, and only resume reads if the end fits.
+        _stickToBottom = false;
+        _openedAtDivider = true;
+        chat.ReadFromDivider();
+        PlaceMessage(start, 56, restoring: true);
     }
 
     private Avalonia.Styling.Styles? _appearanceStyles;
@@ -646,6 +660,7 @@ public partial class ConversationView : UserControl
         if (_stickToBottom)
         {
             _newMessages = 0;
+            _openedAtDivider = false;
             _readingAnchor = null;
         }
         UpdateJump(distance);
@@ -653,12 +668,16 @@ public partial class ConversationView : UserControl
 
     private void UpdateJump(double distance)
     {
-        JumpButton.IsVisible = distance > 120 || _newMessages > 0;
+        // Even a partly clipped last bubble needs a way to catch up when
+        // opening at unread. A small manual scroll should stay unobstructed.
+        JumpButton.IsVisible = _newMessages > 0 || distance > (_openedAtDivider ? 1 : 120);
+        if (_phoneLayout) ThreadAvatar.Opacity = JumpButton.IsVisible ? 0 : 1;
         if (!JumpButton.IsVisible) return;
-        var compact = Scroller.Viewport.Height < 190;
+        var compact = _phoneLayout || Scroller.Viewport.Height < 190;
         var label = _newMessages > 0 ? L.Plural(_newMessages, "{0} new message", "{0} new messages") : L.T("Jump to latest");
         JumpText.IsVisible = !compact || _newMessages > 0;
-        JumpText.Text = compact ? _newMessages.ToString() : label;
+        var count = _phoneLayout && _newMessages > 99 ? "99+" : _newMessages.ToString();
+        JumpText.Text = compact ? count : label;
         Avalonia.Automation.AutomationProperties.SetName(JumpButton, label);
         ToolTip.SetTip(JumpButton, label);
     }

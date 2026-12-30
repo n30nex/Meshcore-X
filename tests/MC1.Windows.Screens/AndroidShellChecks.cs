@@ -175,6 +175,29 @@ internal static class AndroidShellChecks
             chat.Draft = "";
             window.Height = 740;
             pump(100);
+            var avatar = Named("ThreadAvatar");
+            var jump = Named("JumpButton");
+            var scroll = (ScrollViewer)Named("Scroller");
+            var composerWidth = Named("Composer").Bounds.Width;
+            var samples = Enumerable.Range(1, 20).Select(i => Sample("Trail", $"Update {i}", false, 1)).ToList();
+            pump(300);
+            var point = scroll.TranslatePoint(new Point(30, 80), window)!.Value;
+            window.MouseMove(point);
+            window.MouseWheel(point, new Vector(0, 10));
+            pump(220);
+            Check(jump.IsEffectivelyVisible && jump.Bounds.Width >= 48 && jump.Bounds.Height >= 48 &&
+                  jump.TranslatePoint(new Point(0, jump.Bounds.Height), scroll) is { Y: <= 0 } &&
+                  avatar.Opacity == 0 && Math.Abs(Named("Composer").Bounds.Width - composerWidth) <= 1,
+                "Jump to latest fits in the phone header without covering messages or shrinking the composer");
+            window.MouseWheel(point, new Vector(0, 500));
+            pump(200);
+            Check(scroll.Offset.Y <= 1 && jump.IsEffectivelyVisible, "The phone jump button remains available at the start of history");
+            Tap(jump);
+            pump(180);
+            Check(!jump.IsVisible && avatar.Opacity == 1 && scroll.Extent.Height - scroll.Offset.Y - scroll.Viewport.Height <= 1,
+                "Tapping the phone header arrow catches up and restores the channel icon");
+            foreach (var sample in samples) chat.Messages.Remove(sample);
+            pump(100);
             Check(shell.HandleBack() && vm.Chats.Active == null, "Back closes the thread");
 
             Dock(Page.Contacts);

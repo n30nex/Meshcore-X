@@ -8,7 +8,7 @@ namespace MC1.Core.Services;
 public sealed record BeaconChatReception(
     DateTimeOffset ReceivedAt, IReadOnlyList<string> Hops, double? Snr, int? Rssi);
 
-/// <summary>A Public message retrieved from a companion queue without a recorded RF frame.
+/// <summary>A Public or standard hashtag message retrieved from a companion queue without a recorded RF frame.
 /// Candidates stay local. Only an exact, unambiguous result from Beacon's published index
 /// can supply a packet ID for the detail request.</summary>
 public sealed record BeaconQueuedMessage(string Hash, string WithSpaceHash, byte ChannelHash, DateTimeOffset SentAt)
@@ -25,27 +25,6 @@ public sealed record BeaconQueuedMessage(string Hash, string WithSpaceHash, byte
             report.PacketHash.Equals(found ? Hash : WithSpaceHash, StringComparison.OrdinalIgnoreCase) ? report : null;
     }
 
-    internal static BeaconQueuedMessage? FromSync(MessageRecord message, byte[] secret, byte channelHash)
-    {
-        // Initial sync sorts by sender time. Live messages sort by arrival. Never try
-        // this for a send, a DM, or a previously recorded path whose log was cleared.
-        if (message is not { Direction: (int)MessageDirection.Incoming, Status: (int)MessageStatus.Delivered,
-                ContactId: null, ChannelIndex: not null, PathNodes: null, RouteType: -1, TextType: 0,
-                TimestampCorrected: false, SenderTimestamp: null, SenderName.Length: > 0 and <= 64,
-                Text.Length: > 0 and <= 255 } || message.SortDate != message.Timestamp * 1000 ||
-            !secret.AsSpan().SequenceEqual(ChannelSecrets.PublicChannelSecret)) return null;
-
-        // ChannelMessageFormat.Parse trims both fields. Some keyboards append a
-        // space. Never loosen sender, body, timestamp, type or channel matching.
-        var body = $"{message.SenderName}: {message.Text}";
-        string Candidate(string text)
-        {
-            var encrypted = ChannelCrypto.Encrypt(message.WireTimestamp, 0, text, secret);
-            return BeaconChatLocal.GroupHash([channelHash, .. encrypted]);
-        }
-        return new(Candidate(body), Candidate(body + " "), channelHash,
-            DateTimeOffset.FromUnixTimeSeconds(message.WireTimestamp));
-    }
 }
 
 /// <summary>Local evidence for one Public or hashtag packet. No sender, text or key leaves the matcher.</summary>
@@ -130,10 +109,37 @@ public sealed record BeaconChatLocal(
     internal readonly record struct Capture(string Id, long ReceivedAt, long? SenderTimestamp,
         byte[] PacketPayload, int PathLength, byte[] PathNodes, double? Snr, int? Rssi);
 
-    internal static void MatchBatch(byte[] secret, IEnumerable<MessageRecord> messages, IEnumerable<Capture> rows,
+    private static BeaconQueuedMessage? FromSync(MessageRecord message, ChannelRecord channel, byte channelHash)
+    {
+        // MatchBatch validates the name and key once per batch. Keep this method scoped to
+        // the channel that was actually read, never a caller-supplied hash or private key.
+        var secret = channel.Secret;
+        // Initial sync sorts by sender time. Live messages sort by arrival. Never try
+        // this for a send, a DM, or a previously recorded path whose log was cleared.
+        if (message is not { Direction: (int)MessageDirection.Incoming, Status: (int)MessageStatus.Delivered,
+                ContactId: null, ChannelIndex: not null, PathNodes: null, RouteType: -1, TextType: 0,
+                TimestampCorrected: false, SenderTimestamp: null, SenderName.Length: > 0 and <= 64,
+                Text.Length: > 0 and <= 255 } || message.SortDate != message.Timestamp * 1000 ||
+            channel.RadioId != message.RadioId || channel.Idx != message.ChannelIndex) return null;
+
+        // ChannelMessageFormat.Parse trims both fields. Some keyboards append a
+        // space. Never loosen sender, body, timestamp, type or channel matching.
+        var body = $"{message.SenderName}: {message.Text}";
+        string Candidate(string text)
+        {
+            var encrypted = ChannelCrypto.Encrypt(message.WireTimestamp, 0, text, secret);
+            return BeaconChatLocal.GroupHash([channelHash, .. encrypted]);
+        }
+        return new BeaconQueuedMessage(Candidate(body), Candidate(body + " "), channelHash,
+            DateTimeOffset.FromUnixTimeSeconds(message.WireTimestamp));
+    }
+
+    internal static void MatchBatch(ChannelRecord channel, IEnumerable<MessageRecord> messages, IEnumerable<Capture> rows,
         Func<IEnumerable<MessageRepeatRecord>> readLinks, Dictionary<string, BeaconChatLocal> result, CancellationToken ct,
         Dictionary<string, BeaconQueuedMessage>? queued = null)
     {
+        if (!IsEligible(channel)) return;
+        var secret = channel.Secret;
         var channelHash = ChannelCrypto.ChannelHash(secret);
         HashSet<long>? recorded = queued == null ? null : [];
         var decoded = new Dictionary<byte[], Packet?>(PayloadComparer);
@@ -166,7 +172,7 @@ public sealed record BeaconChatLocal(
             {
                 // Invalid or conflicting RX evidence must never become a fallback match.
                 if (queued != null && recorded?.Contains(message.WireTimestamp) == false &&
-                    BeaconQueuedMessage.FromSync(message, secret, channelHash) is { } candidate)
+                    FromSync(message, channel, channelHash) is { } candidate)
                     queued[message.Id] = candidate;
                 continue;
             }

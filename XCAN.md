@@ -1,14 +1,24 @@
-# MeshCore-XCAN 1.11.2
+# MeshCore-XCAN 1.11.3
 
-**Windows x64 · Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2)
+**Windows x64 · Apple silicon and Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.3)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
+## What's new in 1.11.3
+
+- Keep your place in **Chats** as messages arrive or you switch channels. The unread divider stays with the original message. Tap the count or scroll down to catch up. On Android, the down arrow takes the place of the channel icon while you read older messages.
+- Choose how to send repeater commands in **Settings → General → Repeater commands**. **Confirm command sends** is on by default. **No confirmation** sends immediately on every repeater, including restarts and resets.
+- Save favourite read commands per radio and repeater. Pick one to fill the console, then press Enter to send. Use ↑ and ↓ to recall commands or Escape to clear a draft.
+- In **Manage Repeater**, stop a settings read, retry a missing value or verify a change. Unavailable values show **Unknown**. History loads when you open its tab.
+- After sync, **Beacon only** identifies an unambiguous Beacon match in Public or a standard hashtag channel when there’s no local reception to show. Direct messages and custom-key channels stay private. CartoMini now tells you how recently it saw a packet.
+
+Both repeater consoles share favourites. Selecting a favourite only fills the input. If you cancel an ordinary command, the text stays editable. XCAN clears passwords. The confirmation setting leaves background reads and local radio prompts unchanged.
+
 ## Updating XCAN
 
-Already on 1.11.1? Use the in-app updater. On a Mac, follow the [Mac installation instructions](packaging/unix/README.md#mac).
+Already on 1.11.1 or 1.11.2? Use the in-app updater. On a Mac, follow the [Mac installation instructions](packaging/unix/README.md#mac).
 
-**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.11.2 manually once. The new updater handles future downloads.
+**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.11.3 manually once. The new updater handles future downloads.
 
 Open **Settings → About → Updates**. On Windows, choose **Update and restart** once. XCAN checks the latest [public release](https://github.com/n30nex/Meshcore-X/releases/latest), downloads and verifies a newer version, disconnects the radio and restarts. If you already have the current version, XCAN stays open. You can cancel a download.
 
@@ -213,7 +223,7 @@ Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hash
 - **Replay** animates the recorded routes. Hop timing is illustrative. Switch to **Route list** for missing positions. Gaps stay unconnected on the map.
 - **View on map** distinguishes the paths in solid blue and dashed orange. Verified shared links appear in green. Local estimates are optional and never count as verified matches.
 
-XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf** leaves that setting unchanged. The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies each packet locally using the current channel key and matches a packet hash and nearby reception time. Messages need a matching RX capture, including an echo for outgoing messages. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
+XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf** leaves that setting unchanged. The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies each packet locally using the current channel key and matches a packet hash and nearby reception time. Outgoing messages need a matching RX echo. A synced incoming message without a local recording may still match one exact packet in the published index. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
 
 
 ## Windows Bluetooth, history and time

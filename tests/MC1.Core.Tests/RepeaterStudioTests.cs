@@ -10,6 +10,25 @@ namespace MC1.Core.Tests;
 public sealed class RepeaterStudioTests
 {
     [Fact]
+    public void ConfirmationDefaultsOnAndExplicitChoicePersists()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"xcan-sends-{Guid.NewGuid():N}.json");
+        try
+        {
+            Assert.True(new SettingsStore(file).Current.ConfirmRepeaterCommands);
+            File.WriteAllText(file, "{}");
+            var previous = new SettingsStore(file);
+            Assert.True(previous.Current.ConfirmRepeaterCommands);
+            previous.Update(s => s.ConfirmRepeaterCommands = false);
+            var immediate = new SettingsStore(file);
+            Assert.False(immediate.Current.ConfirmRepeaterCommands);
+            immediate.Update(s => s.ConfirmRepeaterCommands = true);
+            Assert.True(new SettingsStore(file).Current.ConfirmRepeaterCommands);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public async Task NotebookSurvivesReopenAndIsScopedToRadioAndFullKey()
     {
         await using var fixture = new AppFixture();

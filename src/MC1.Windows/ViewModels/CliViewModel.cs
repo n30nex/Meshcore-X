@@ -40,7 +40,7 @@ public sealed partial class CliViewModel : ToolPage
 
     internal static readonly string[] RemoteCommands =
     [
-        "ver", "board", "clock", "clock sync", "time ", "reboot", "advert", "neighbors", "stats-core", "stats-radio", "stats-packets",
+        "ver", "board", "clock", "clock sync", "time ", "reboot", "advert", "advert.zerohop", "neighbors", "stats-core", "stats-radio", "stats-packets",
         "get name", "set name ", "get radio", "set radio ", "get freq", "set freq ", "get tx", "set tx ", "get repeat", "set repeat on", "set repeat off",
         "get advert.interval", "set advert.interval ", "get flood.advert.interval", "set flood.advert.interval ", "get flood.max", "set flood.max ",
         "get lat", "set lat ", "get lon", "set lon ", "get owner.info", "set owner.info ", "get af", "set af ", "get rxdelay", "set rxdelay ",
@@ -63,12 +63,19 @@ public sealed partial class CliViewModel : ToolPage
     public CliViewModel(MainWindowViewModel main)
     {
         _main = main;
-        Action<string, string> onOutput = (prefix, text) => Ui(() =>
+        void onOutput(string prefix, string text)
         {
-            // Unsolicited replies (e.g. late answers) for the selected node.
-            if (Target?.Contact is { } c && Convert.ToHexString(c.PublicKey, 0, 6).Equals(prefix, StringComparison.OrdinalIgnoreCase) && !_awaiting)
-                Append(text, CliLineKind.Output);
-        });
+            // Only untagged, unsolicited output reaches this path.
+            if (_awaiting) return;
+            Ui(() =>
+            {
+                if (Target?.Contact is { } c && Convert.ToHexString(c.PublicKey, 0, 6).Equals(prefix, StringComparison.OrdinalIgnoreCase))
+                    Append(c.ContactType == ContactType.Repeater ? $"[{RepeaterCommandUi.Label(c)}] {text}" : text, CliLineKind.Output);
+            });
+        }
+        void OnPreferenceChanged() => Ui(() => OnPropertyChanged(nameof(CommandModeLabel)));
+        Core.Settings.Changed += OnPreferenceChanged;
+        Track(() => Core.Settings.Changed -= OnPreferenceChanged);
         Core.Remote.CliOutput += onOutput;
         Track(() => Core.Remote.CliOutput -= onOutput);
         // Contact radios become targets once a 1.18 radio is connected (and leave when it isn't).
@@ -86,7 +93,7 @@ public sealed partial class CliViewModel : ToolPage
     [ObservableProperty] private string _prompt = "radio>";
     [ObservableProperty] private string? _sessionStatus;
     [ObservableProperty] private bool _needsLogin;
-    private bool _awaiting;
+    private volatile bool _awaiting;
 
     public event Action? LinesAppended;
 
@@ -94,28 +101,40 @@ public sealed partial class CliViewModel : ToolPage
 
     private void ReloadTargets()
     {
-        var selected = Target?.Contact?.Id;
+        var selected = Target?.Contact;
         _contactRadioTargets = Core.Device.SupportsRadioCli;
         Targets.Clear();
         Targets.Add(new CliTarget(L.T("This radio (local)"), null));
         foreach (var c in Core.Contacts.GetAll().Where(c => c.ContactType is ContactType.Repeater or ContactType.Room or ContactType.Sensor).OrderBy(c => c.DisplayName))
-            Targets.Add(new CliTarget($"{c.DisplayName} · {Formatters.TypeName(c.ContactType)}", c));
+            Targets.Add(new CliTarget(c.ContactType == ContactType.Repeater
+                ? RepeaterCommandUi.Label(c) : $"{c.DisplayName} · {Formatters.TypeName(c.ContactType)}", c));
         // Firmware 1.18: a contact's own radio runs CLI commands when its owner allowed this radio Remote CLI.
         if (_contactRadioTargets)
             foreach (var c in Core.Contacts.GetAll().Where(c => c.TypeRaw == (int)ContactType.Chat && !c.IsBlocked).OrderBy(c => c.DisplayName))
                 Targets.Add(new CliTarget(L.F("{0} · contact's radio", c.DisplayName), c));
-        Target = Targets.FirstOrDefault(t => t.Contact?.Id == selected) ?? Targets[0];
+        var next = selected == null ? Targets[0] : Targets.FirstOrDefault(t => t.Contact is { } node &&
+            node.RadioId == selected.RadioId && node.PublicKey.AsSpan().SequenceEqual(selected.PublicKey)) ?? Targets[0];
+        if (Equals(Target, next))
+        {
+            // Reopening a retained terminal can bypass OnTargetChanged.
+            RefreshFavourites();
+            UpdateSuggestions();
+        }
+        else Target = next;
     }
 
     public void SelectTarget(ContactRecord contact)
     {
         ReloadTargets();
-        Target = Targets.FirstOrDefault(t => t.Contact?.Id == contact.Id) ?? Target;
+        Target = Targets.FirstOrDefault(t => t.Contact is { } node && node.RadioId == contact.RadioId &&
+            node.PublicKey.AsSpan().SequenceEqual(contact.PublicKey));
     }
 
     partial void OnTargetChanged(CliTarget? value)
     {
         _pendingConfirm = null;
+        OnPropertyChanged(nameof(IsRepeater));
+        RefreshFavourites();
         if (value is null) return;
         if (_history.Select(Core.RadioId, value.Contact?.PublicKey)) Input = "";
         if (value.IsLocal)
@@ -151,8 +170,48 @@ public sealed partial class CliViewModel : ToolPage
         UpdateSuggestions();
     }
 
+    public bool IsRepeater => Target?.Contact?.ContactType == ContactType.Repeater;
+    public string CommandModeLabel => RepeaterCommandUi.ModeLabel;
+    [ObservableProperty] private string[] _favourites = [];
+    public bool CanFavourite => IsRepeater && RepeaterCommands.IsQuery(Input);
+    public string FavouriteLabel => Favourites.Contains(Input.Trim(), StringComparer.OrdinalIgnoreCase) ? "★" : "☆";
+
+    private void RefreshFavourites()
+    {
+        Favourites = [];
+        if (Target?.Contact is { ContactType: ContactType.Repeater } node && node.RadioId == Core.RadioId)
+        {
+            try
+            {
+                Favourites = Core.Db.RepeaterNotes(node.RadioId, node.PublicKey).Favourites
+                    .Where(RepeaterCommands.IsQuery).Take(12).ToArray();
+            }
+            catch { Append(L.T("Couldn’t open local repeater notes."), CliLineKind.Error); }
+        }
+        OnPropertyChanged(nameof(FavouriteLabel));
+        OnPropertyChanged(nameof(CanFavourite));
+    }
+
+    [RelayCommand]
+    private void ToggleFavourite()
+    {
+        if (!CanFavourite || Target?.Contact is not { } node || node.RadioId != Core.RadioId) return;
+        try
+        {
+            var book = Core.Db.RepeaterNotes(node.RadioId, node.PublicKey);
+            var next = RepeaterCommandUi.Toggle(book.Favourites, Input);
+            if (next == null) { Append(L.T("Remove a favourite first. You can save up to 12."), CliLineKind.Info); return; }
+            Core.Db.SaveRepeaterNotes(node.RadioId, node.PublicKey, book with { Favourites = next });
+            RefreshFavourites();
+            UpdateSuggestions();
+        }
+        catch { Append(L.T("Couldn’t save local repeater data."), CliLineKind.Error); }
+    }
+
     partial void OnInputChanged(string value)
     {
+        OnPropertyChanged(nameof(CanFavourite));
+        OnPropertyChanged(nameof(FavouriteLabel));
         _history.Edited(value);
         UpdateSuggestions();
     }
@@ -167,7 +226,7 @@ public sealed partial class CliViewModel : ToolPage
             return Core.Device.SupportsRadioCli ? local.Concat(RadioCliCompletion.LocalRadioLines()) : local;
         }
         // A room never offers repeat mode.
-        IEnumerable<string> remote = RemoteCommands;
+        IEnumerable<string> remote = IsRepeater ? Favourites.Concat(RemoteCommands) : RemoteCommands;
         if (Target.Contact?.ContactType == ContactType.Room) remote = remote.Where(s => !s.Contains(" repeat", StringComparison.Ordinal));
         return remote.Concat(SessionCommands);
     }
@@ -185,10 +244,10 @@ public sealed partial class CliViewModel : ToolPage
     }
 
     /// <summary>Tab completion: completes to the longest common prefix of all matches.</summary>
-    public void Complete()
+    public bool Complete()
     {
-        if (_matches.Count == 0) return;
-        if (_matches.Count == 1) { Input = _matches[0]; return; }
+        if (_matches.Count == 0) return false;
+        if (_matches.Count == 1) { Input = _matches[0]; return true; }
         var prefix = _matches[0];
         foreach (var s in _matches.Skip(1))
         {
@@ -196,7 +255,9 @@ public sealed partial class CliViewModel : ToolPage
             while (i < prefix.Length && i < s.Length && char.ToLowerInvariant(prefix[i]) == char.ToLowerInvariant(s[i])) i++;
             prefix = prefix[..i];
         }
-        if (prefix.Length > Input.Length) Input = prefix;
+        if (prefix.Length <= Input.Length) return false;
+        Input = prefix;
+        return true;
     }
 
     internal InputEntry? Recall(bool older, int caret)
@@ -247,10 +308,31 @@ public sealed partial class CliViewModel : ToolPage
     [RelayCommand]
     private async Task Submit()
     {
+        if (IsBusy || Target == null) return;
         var original = Input;
         var command = original.Trim();
-        Input = "";
         if (command.Length == 0) return;
+        if (_pendingConfirm == null && Target?.Contact is { ContactType: ContactType.Repeater } repeater &&
+            !command.Equals("clear", StringComparison.OrdinalIgnoreCase) && !IsSessionCommand(command))
+        {
+            if (CommandHistory.Sensitive(command)) Input = "";
+            IsBusy = true;
+            _awaiting = true;
+            try
+            {
+                await RepeaterCommandUi.Run(repeater, command, () =>
+                    Target?.Contact is { } node && node.RadioId == repeater.RadioId &&
+                    node.PublicKey.AsSpan().SequenceEqual(repeater.PublicKey), () =>
+                {
+                    _history.Select(repeater.RadioId, repeater.PublicKey);
+                    Append($"{RepeaterCommandUi.Label(repeater)}> {_history.Record(command)}", CliLineKind.Input);
+                    if (Input == original) Input = "";
+                }, Append);
+            }
+            finally { _awaiting = false; IsBusy = false; }
+            return;
+        }
+        Input = "";
 
         if (_pendingConfirm is not null)
         {
@@ -274,6 +356,14 @@ public sealed partial class CliViewModel : ToolPage
 
     /// <summary>Switches targets by number (1 = this radio, then the list above) or name. Like the iPhone app, a
     /// number that isn't a session (0, negative, past the end) is rejected.</summary>
+    private static bool IsSessionCommand(string command)
+    {
+        var verb = command.Split(' ', 2)[0];
+        return verb.Equals("session", StringComparison.OrdinalIgnoreCase) ||
+            (verb.Length > 1 && verb[0] is 's' or 'S' &&
+             int.TryParse(verb[1..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _));
+    }
+
     private bool TryHandleSession(string command)
     {
         var parts = command.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
@@ -312,7 +402,17 @@ public sealed partial class CliViewModel : ToolPage
             if (number >= 1 && number <= Targets.Count) found = Targets[number - 1];
         }
         else
-            found = Targets.FirstOrDefault(t => t.Contact is { } c && (c.DisplayName.Equals(arg, StringComparison.CurrentCultureIgnoreCase) || c.Name.Equals(arg, StringComparison.CurrentCultureIgnoreCase)));
+        {
+            var candidates = Targets.Where(t => t.Contact is { } c &&
+                (c.DisplayName.Equals(arg, StringComparison.CurrentCultureIgnoreCase) ||
+                 c.Name.Equals(arg, StringComparison.CurrentCultureIgnoreCase))).Take(2).ToArray();
+            if (candidates.Length > 1)
+            {
+                Append(L.T("More than one match. Select a device or use the session number."), CliLineKind.Error);
+                return;
+            }
+            found = candidates.FirstOrDefault();
+        }
         if (found is null) { Append(L.F("Session not found: {0}", arg), CliLineKind.Error); return; }
         Append(L.F("Switched to {0}", found.IsLocal ? (Core.SelfName is { Length: > 0 } n ? n : "radio") : found.Contact!.DisplayName), CliLineKind.Info);
         Target = found;
@@ -337,26 +437,9 @@ public sealed partial class CliViewModel : ToolPage
     private async Task ExecuteRemote(ContactRecord contact, string command, bool confirmed, bool contactRadio)
     {
         var lower = command.Trim().ToLowerInvariant();
-        if (contact.ContactType == ContactType.Repeater)
-        {
-            var session = Core.Session;
-            if (command.Any(char.IsControl)) { Append(L.T("Enter one command at a time."), CliLineKind.Error); return; }
-            if (!RepeaterCommands.IsQuery(command))
-            {
-                var action = CommandHistory.Transcript(command, command);
-                var description = $"{contact.DisplayName} · {contact.PublicKeyHex[..10]}\n\n{action}";
-                if (lower is "reboot" or "erase" || lower.StartsWith("set radio") || lower.StartsWith("set freq"))
-                    description += "\n\n" + L.T("This command can take the repeater off the air.");
-                if (!await AppHost.Dialogs.Confirm(L.T("Send repeater command?"), description, L.T("Send"), true)) return;
-                confirmed = true;
-            }
-            if (Core.Session != session || Core.RadioId != contact.RadioId || Target?.Contact?.Id != contact.Id ||
-                Core.Db.GetContactByKey(contact.RadioId, contact.PublicKey) is not { ContactType: ContactType.Repeater, IsBlocked: false })
-            {
-                Append(L.T("Repeater or connection changed. Command cancelled."), CliLineKind.Error);
-                return;
-            }
-        }
+        // Repeater submissions are handled before recording history, above. This confirmation
+        // is for other remote targets only. Never fall through to another target after a switch.
+        if (contact.ContactType == ContactType.Repeater) return;
         if (!confirmed && (lower == "reboot" || lower.StartsWith("set radio") || lower.StartsWith("set freq") || lower == "erase"
                            || (contactRadio && lower is "poweroff" or "shutdown")))
         {

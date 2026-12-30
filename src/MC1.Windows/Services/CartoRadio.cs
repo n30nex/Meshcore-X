@@ -15,6 +15,7 @@ internal sealed class CartoRadio
     internal readonly HashSet<string> Channels = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Network World = new() { Ready = true, Connected = true };
     internal int Count => _seen.Count;
+    internal long LastHeard { get; private set; }
 
     internal CartoRadio(IEnumerable<LocalRelay> relays)
     {
@@ -58,6 +59,7 @@ internal sealed class CartoRadio
     internal Hop[] Add(RxLogRecord row, bool live)
     {
         if (!_seen.Add(row.Id)) return [];
+        if (row.ReceivedAt <= World.Now + 60_000) LastHeard = Math.Max(LastHeard, row.ReceivedAt);
         var channel = row.ChannelName is { Length: > 0 and <= 100 } value ? value : null;
         if (channel != null) Channels.Add(channel);
         string kind = row.Payload switch

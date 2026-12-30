@@ -70,6 +70,19 @@ internal static class ChatNavigationChecks
             var timer = Stopwatch.StartNew();
             action();
             var handler = timer.Elapsed.TotalMilliseconds;
+            // Include layout and a rendered frame containing this channel's visible message.
+            // Do not report the navigation callback time as a completed render.
+            double firstBubble;
+            do
+            {
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                if (timer.Elapsed > TimeSpan.FromSeconds(10))
+                    throw new InvalidOperationException("Timed out painting the selected chat");
+            } while (main.Chats.Active?.Key != $"ch:{slot}" || !InView($"bench{slot}-239"));
+            using (var rendered = window.GetLastRenderedFrame() ?? throw new InvalidOperationException("No rendered chat frame"))
+                firstBubble = timer.Elapsed.TotalMilliseconds;
             Paint(window);
             timer.Stop();
             var view = Named<ScrollViewer>("Scroller");
@@ -78,7 +91,7 @@ internal static class ChatNavigationChecks
             var bottom = last?.TranslatePoint(new Point(0, last.Bounds.Height), view)?.Y;
             var count = list.GetRealizedContainers().Count();
             maxRows = Math.Max(maxRows, count);
-            Console.WriteLine($"{description} {timer.Elapsed.TotalMilliseconds:F1} ms (handler {handler:F1} ms), rows {count}/{list.ItemCount}, end {bottom:F1}/{view.Viewport.Height:F1}");
+            Console.WriteLine($"{description} {timer.Elapsed.TotalMilliseconds:F1} ms (handler {handler:F1} ms, visible frame {firstBubble:F1} ms), rows {count}/{list.ItemCount}, end {bottom:F1}/{view.Viewport.Height:F1}");
             if (main.Chats.Active?.Key != $"ch:{slot}" || list.ItemCount != 200 || !InView($"bench{slot}-239") ||
                 bottom is null || bottom > view.Viewport.Height + 2 || bottom < view.Viewport.Height - 32)
                 throw new InvalidOperationException("Expected the latest message at the bottom of the selected channel");

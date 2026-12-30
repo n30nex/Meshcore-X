@@ -1,4 +1,4 @@
-# MeshCore-XCAN 1.11.2 for Linux and Mac
+# MeshCore-XCAN 1.11.3 for Linux and Mac
 
 These community builds include the .NET runtime, a matching source archive and licences. They use the same Home, chat, Beacon, reception map and route timeline as the Windows edition. The first launch asks for your Canadian region. To explore without a radio, select **Demo** in the connection dialog.
 
@@ -6,19 +6,24 @@ Upgrading from earlier public versions uses the existing public profile. Quit th
 
 ## Linux updates
 
-After installing 1.11.2, open **Settings → About → Updates** to check for new releases. Choose **Download** and then **Show download**. XCAN checks the package against the GitHub release and its SHA-256 file. Quit XCAN and install the downloaded package as described below.
+After installing 1.11.3, open **Settings → About → Updates** to check for new releases. Choose **Download** and then **Show download**. XCAN checks the package against the GitHub release and its SHA-256 file. Quit XCAN and install the downloaded package as described below.
 
 ## Mac
 
-[Download Intel Mac 1.11.2](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-osx-x64.zip). For Apple silicon, check the [1.11.2 release](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2) for a native **osx-arm64** ZIP. If it is missing, use the [last native Apple silicon download](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-osx-arm64.zip).
+Open **Apple menu → About This Mac**. Choose the ZIP for your processor. Both downloads below are the current public 1.11.3 builds and require macOS 14 or later.
 
-Choose **osx-arm64** for Apple silicon or **osx-x64** for an Intel Mac. If two ZIPs are listed for your chip, choose the one with the version number and its matching **.sha256** file. The updater uses the identical ZIP without the version number. Use macOS 14 or newer. Extract the ZIP, then drag **MeshCore-XCAN.app** to Applications. Keep the app bundle intact.
+| About This Mac | Download | Checksum |
+| --- | --- | --- |
+| Apple M-series chip | [Apple silicon · ARM64](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-osx-arm64.zip) | [SHA-256](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-osx-arm64.zip.sha256) |
+| Intel processor | [Intel · x64](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-osx-x64.zip) | [SHA-256](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-osx-x64.zip.sha256) |
+
+Extract the ZIP and drag **MeshCore-XCAN.app** into Applications. Keep the app bundle intact. GitHub also lists identical unversioned ZIPs for the updater.
 
 These builds have a local ad hoc signature only. Apple has not notarized them. Check the ZIP against its SHA-256 file before opening it. If Gatekeeper blocks the app, follow [Apple’s guidance on opening apps](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). Keep system security enabled.
 
 ## Linux
 
-[Download Linux 1.11.2](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2).
+[Download Linux 1.11.3](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.3).
 
 Choose **linux-x64** for an Intel or AMD desktop or **linux-arm64** for 64-bit ARM. Use a glibc desktop with X11 or XWayland. The test environment is Ubuntu 24.04.
 

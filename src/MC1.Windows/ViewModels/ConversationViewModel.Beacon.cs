@@ -160,7 +160,7 @@ public sealed partial class ConversationViewModel
         {
             var batch = Messages.Select(m => m.Record).OfType<MC1.Core.Models.MessageRecord>().ToArray();
             var queued = QueuedCandidates();
-            var local = await Task.Run(() => Core.Db.GetBeaconChatIndex(channel.RadioId, channel.Idx, batch, ct, queued), ct);
+            var local = await Task.Run(() => Core.Db.GetBeaconChatIndex(channel.RadioId, channel.Idx, batch, ct, queued, channel.Id), ct);
             ct.ThrowIfCancellationRequested();
             if (!CanScanBeacon) return;
             // Show local paths and cached receiver counts before waiting for any network traffic.
@@ -214,7 +214,7 @@ public sealed partial class ConversationViewModel
     }
 
     private Dictionary<string, BeaconQueuedMessage>? QueuedCandidates() =>
-        _logging && Channel?.IsPublic == true && Feed.Service.Region.Length > 0 ? new() : null;
+        _logging && IsBeaconChannel && Feed.Service.Region.Length > 0 ? new() : null;
 
     private void ShowBeaconMatches(IReadOnlyDictionary<string, BeaconChatLocal> local,
         IReadOnlyDictionary<string, BeaconQueuedMessage>? queued, bool force = false)
@@ -305,7 +305,7 @@ public sealed partial class ConversationViewModel
 
     private static string LocalDescription(MessageItemViewModel item, BeaconChatLocal packet)
     {
-        if (packet.Queued != null) return "Synced from the radio. No local path recorded.";
+        if (packet.Queued != null) return L.T("Beacon only · No local recording");
         var count = packet.Receptions.Count;
         var kind = item.IsOutgoing ? (count == 1 ? "echo" : "echoes") : (count == 1 ? "reception" : "receptions");
         return $"{count} verified local {kind}.";
@@ -363,7 +363,8 @@ public sealed partial class ConversationViewModel
                 if (ct.IsCancellationRequested || !Current()) return;
             }
             var queued = QueuedCandidates();
-            var local = await Task.Run(() => Core.Db.GetBeaconChatLocal(message, queued), ct);
+            var channelId = Channel?.Id;
+            var local = await Task.Run(() => Core.Db.GetBeaconChatLocal(message, queued, channelId), ct);
             if (ct.IsCancellationRequested || !Current()) return;
             if (local == null && queued != null && _logging)
                 local = Feed.ResolveQueued(queued.GetValueOrDefault(message.Id));

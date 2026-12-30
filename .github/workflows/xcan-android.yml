@@ -42,8 +42,8 @@ jobs:
           $tools = "$env:ANDROID_HOME/build-tools/36.0.0"
           $preview = $env:PerformancePreview -eq 'true'
           $appId = if ($preview) { 'org.canadaverse.meshcore.xcan.perf8' } else { 'org.canadaverse.meshcore.xcan' }
-          $code = if ($preview) { '1110118' } else { '1110210' }
-          $version = if ($preview) { '1.11.1-perf.8' } else { '1.11.2' }
+          $code = if ($preview) { '1110118' } else { '1110310' }
+          $version = if ($preview) { '1.11.1-perf.8' } else { '1.11.3' }
           dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage "-p:XcanPublicPreview=$(!$preview)" -p:XcanAndroidBuild=true "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # Publish only the unsigned package. Never distribute an SDK debug signature.

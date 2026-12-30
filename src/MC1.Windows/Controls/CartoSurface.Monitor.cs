@@ -131,6 +131,8 @@ public sealed partial class CartoSurface
 
     private void Refilter()
     {
+        ResetPacketAge();
+        if (_running) UpdateStatus();
         ClearTrails();
         if (ReplayHours != 0) Capture(Playing || _resume);
         RefreshHistory();
@@ -188,6 +190,7 @@ public sealed partial class CartoSurface
         Dispatcher.UIThread.Post(() =>
         {
             if (!_running || !Follow || record.RadioId != _radioId || record.RadioId != AppHost.Core.RadioId) return;
+            if (!HasFilters) NotePacket(record.ReceivedAt);
             if (_radio == null)
             {
                 if (_load != null && _waiting.Count < 512) _waiting.Add(record);
@@ -196,6 +199,7 @@ public sealed partial class CartoSurface
             int channels = _radio.Channels.Count;
             int links = _radio.World.Links.Count;
             var hops = _radio.Add(record, true);
+            if (HasFilters && hops.Any(h => Matches(h.Link))) NotePacket(record.ReceivedAt);
             // Unmapped packets still count as RX. Redraw only if the route
             // layer gained observations or an old entry was evicted.
             if (ReplayHours == 0 && (hops.Length != 0 || links != _radio.World.Links.Count)) Changed(hops);
@@ -211,6 +215,7 @@ public sealed partial class CartoSurface
         _loadError = null;
         _waiting.Clear();
         if (_radioId != AppHost.Core.RadioId) _focus = _channel = null;
+        ResetPacketAge();
         var id = _radioId = AppHost.Core.RadioId;
         Playback(0);
         if (id == null) return;
@@ -222,6 +227,7 @@ public sealed partial class CartoSurface
             if (_load != source || id != app.RadioId) return;
             foreach (var row in _waiting) map.Add(row, false);
             _radio = map;
+            if (!HasFilters) NotePacket(map.LastHeard);
             if (ReplayHours != 0) Capture(_resume);
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }

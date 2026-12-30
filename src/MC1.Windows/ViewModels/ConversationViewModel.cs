@@ -29,7 +29,12 @@ public sealed partial class ConversationViewModel : ViewModelBase
         positions.Remove(ReadingKey);
         if (position is null) return;
         if (positions.Count >= 64) positions.Remove(positions.Keys.First());
-        positions[ReadingKey] = position.Value;
+        // The marker is part of a bubble's height. Restoring just the row
+        // would move the text by one full divider on a quick channel switch.
+        positions[ReadingKey] = position.Value with
+        {
+            DividerId = position.Value.Id != null && _keepDivider ? _dividerId : null
+        };
     }
     private readonly Debouncer _reload;
     private int _limit = PageSize;
@@ -64,6 +69,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
         {
             // Activation can run before the restored viewport has been laid out.
             vm._followingLatest = saved.Id is null;
+            vm._dividerId = saved.DividerId;
+            vm._keepDivider = saved.DividerId != null;
             vm._limit = Math.Clamp(saved.Depth + unread + 10, PageSize, MC1.Core.Data.AppDatabase.WorkspaceHistoryDepth);
         }
         vm.LoadMessages(unread, initial: true);
@@ -304,13 +311,23 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private bool _followingLatest = true;
     private int _loadedUnread;
 
+    internal void ReadFromDivider()
+    {
+        // Opening the conversation acknowledges its backlog. Keep the marker
+        // above the same text while the reader is still going through it.
+        _keepDivider = true;
+        SetFollowingLatest(false);
+    }
+
     internal void SetFollowingLatest(bool following)
     {
         if (!_active || !_open || _followingLatest == following || _radioId != Core.RadioId) return;
         _followingLatest = following;
         if (_unreadHeld) return;
         Core.Messages.SetConversationOpen(Key, true, following);
-        if (CanReadLatest && Core.Messages.IsUnread(Key)) MarkCaughtUp();
+        if (!CanReadLatest) return;
+        _keepDivider = false;
+        if (Core.Messages.IsUnread(Key)) MarkCaughtUp();
     }
 
     private bool CanReadLatest => _active && _open && !_unreadHeld && _radioId == Core.RadioId &&
@@ -319,7 +336,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private void MarkCaughtUp()
     {
         _loadedUnread = 0;
-        _dividerStillUnseen = false;
+        _keepDivider = false;
         Core.Messages.MarkRead(Key);
     }
 
@@ -347,7 +364,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     /// <summary>Count only new rows here. The unread total may include rows already displayed while inactive.</summary>
     public event Action<int>? DividerPlaced;
-    internal event Action? HistoryReplacing;
+    // Capture a viewport before the collection or its unread divider changes height.
+    internal event Action? HistoryChanging;
 
     [ObservableProperty] private bool _hasNewDivider;
 
@@ -356,12 +374,14 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (_dividerId is null) return;
         _dividerId = null;
+        _keepDivider = false;
         SetDividerRow(null);
     }
 
     private void SetDividerRow(MessageItemViewModel? row)
     {
         if (ReferenceEquals(_dividerRow, row)) return;
+        HistoryChanging?.Invoke();
         if (_dividerRow is not null) _dividerRow.ShowNewDivider = false;
         _dividerRow = row;
         if (row is not null) row.ShowNewDivider = true;
@@ -549,12 +569,13 @@ public sealed partial class ConversationViewModel : ViewModelBase
             var id = items.FirstOrDefault(i => newest.Contains(i.Id))?.Id;
             if (id is not null && id != _dividerId)
             {
-                // While the old line is still unseen (more arrived while minimised), keep whichever is older.
+                // A delayed packet can extend the unread range upwards. A
+                // newer arrival should not steal the current reading marker.
                 var oldIndex = _dividerId is null ? -1 : items.FindIndex(i => i.Id == _dividerId);
                 var newIndex = items.FindIndex(i => i.Id == id);
-                if (oldIndex < 0 || !_dividerStillUnseen || newIndex < oldIndex) _dividerId = id;
+                if (oldIndex < 0 || !_keepDivider || newIndex < oldIndex) _dividerId = id;
             }
-            _dividerStillUnseen = true;
+            _keepDivider = true;
         }
         SetDividerRow(_dividerId is null ? null : Messages.FirstOrDefault(i => i.Id == _dividerId));
         if (LatestBeaconMatch is { } latest && !Messages.Contains(latest)) LatestBeaconMatch = null;
@@ -576,11 +597,14 @@ public sealed partial class ConversationViewModel : ViewModelBase
         else if (appended) MessagesAppended?.Invoke(false, arriving);
     }
 
-    /// <summary>True while the messages below the current line haven't been looked at yet.</summary>
-    private bool _dividerStillUnseen;
+    // Preserve the earliest boundary during an unread backlog or active reading.
+    private bool _keepDivider;
 
     private bool Merge(List<MessageItemViewModel> items)
     {
+        // Receipt refreshes with unchanged rows should not queue a placement.
+        if (Messages.Count == items.Count && Messages.SequenceEqual(items)) return false;
+        HistoryChanging?.Invoke();
         // Messages deleted: take their bubbles out and keep the rest (and the scroll position) as they are.
         if (items.Count < Messages.Count && items.Count > 0 && IsSubsequence(items, Messages))
         {
@@ -609,9 +633,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 return added;
             }
         }
-        if (Messages.Count > items.Count || !Messages.SequenceEqual(items.Take(Messages.Count)))
+        if (Messages.Count >= items.Count || !Messages.SequenceEqual(items.Take(Messages.Count)))
         {
-            HistoryReplacing?.Invoke();
             // A radio drain may deliver an older packet after a newer one. Preserve
             // realized rows outside the change instead of tearing down the entire thread.
             int prefix = 0, suffix = 0;

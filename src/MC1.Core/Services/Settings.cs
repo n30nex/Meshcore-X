@@ -109,6 +109,8 @@ public sealed class AppSettings
     /// <summary>Sign-in, repeater/room commands and contact telemetry: when a direct path gets no reply, clear it and try
     /// once by flood ("Path fallback").</summary>
     public bool RemoteFloodFallback { get; set; } = true;
+    /// <summary>Confirm manual repeater commands on this device. Background reads never prompt.</summary>
+    public bool ConfirmRepeaterCommands { get; set; } = true;
 
     // Blocks & filters
     /// <summary>Word or phrase rules that hide incoming messages, and which chats they apply to.</summary>
@@ -385,7 +387,9 @@ public sealed class SettingsStore
 public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
-#if XCAN_UPDATER_PREVIEW
+#if XCAN_PATCH_PREVIEW
+    public const string ProfileName = "MeshCore-XCAN-1113Preview2";
+#elif XCAN_UPDATER_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-UpdaterPreview";
 #elif XCAN_UI_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-UiPreview8";

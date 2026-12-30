@@ -289,7 +289,7 @@
 
   <DockPanel x:Name="ThreadDock">
     <Border DockPanel.Dock="Top" x:Name="ThreadHeader" IsVisible="{Binding !Finding}" Classes="glassChrome chathead" Padding="8,5" Margin="0,0,0,3">
-      <Grid ColumnDefinitions="Auto,*,Auto">
+      <Grid x:Name="ThreadHeading" ColumnDefinitions="Auto,*,Auto">
         <ctl:SummaryButton x:Name="BackToChats" Classes="icon" IsVisible="{Binding $parent[views:ChatsView].IsNarrow}"
                 Click="BackToChats_OnClick" ToolTip.Tip="Back to chats (Esc)" AutomationProperties.Name="Back to chats">
           <PathIcon Data="{StaticResource Icon.ChevronLeft}" Foreground="{DynamicResource Glass.Ink}" Width="22" Height="22"/>
@@ -298,7 +298,7 @@
                 Padding="4,1" CornerRadius="22" ToolTip.Tip="{l:T 'Conversation details'}" AutomationProperties.Name="{Binding Title}"
                 AutomationProperties.HelpText="{Binding ConversationDetails}">
           <Grid ColumnDefinitions="Auto,*">
-            <ctl:Avatar Classes="threadAvatar" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
+            <ctl:Avatar x:Name="ThreadAvatar" Classes="threadAvatar" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
             <StackPanel Grid.Column="1" Margin="11,0,4,0" VerticalAlignment="Center" Spacing="2">
               <TextBlock Text="{Binding Title}" Classes="h3 headtitle" TextTrimming="CharacterEllipsis" />
               <DockPanel>
@@ -773,7 +773,7 @@
       </StackPanel>
       <ctl:SummaryButton x:Name="JumpButton" Classes="accent" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,12" CornerRadius="18" Height="36"
               Padding="12,4" IsVisible="False" Click="JumpButton_OnClick" ToolTip.Tip="{l:T 'Jump to latest'}" AutomationProperties.Name="{l:T 'Jump to latest'}">
-        <StackPanel Orientation="Horizontal" Spacing="6">
+        <StackPanel x:Name="JumpContent" Orientation="Horizontal" Spacing="6">
           <PathIcon Classes="small" Data="{StaticResource Icon.ChevronDoubleDown}" Foreground="White" />
           <TextBlock x:Name="JumpText" Text="{l:T 'Jump to latest'}" FontSize="13" VerticalAlignment="Center" />
         </StackPanel>
