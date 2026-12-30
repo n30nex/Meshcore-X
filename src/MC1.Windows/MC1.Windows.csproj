@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(XcanSourceRoot)/graphics/Ui.props" Condition="'$(XcanSourceRoot)' != ''" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
@@ -13,7 +14,7 @@
     <Title Condition="'$(Preview16)' == 'true'">$(Product)</Title>
     <Title Condition="'$(MapLab)' == 'true'">MeshCore-XCAN Map Lab (test)</Title>
     <Title Condition="'$(WorkspacePreview)' == 'true'">MeshCore-XCAN 1.4 Preview</Title>
-    <Title Condition="'$(PerformancePreview)' == 'true'">MeshCore-XCAN Performance Preview</Title>
+    <Title Condition="'$(PerformancePreview)' == 'true'">MeshCore-XCAN Performance Preview 8</Title>
     <Title Condition="'$(Preview15)' == 'true'">MeshCore-XCAN 1.5 Preview 3</Title>
     <Title Condition="'$(CartoPreview)' == 'true' Or '$(XcanUiPreview)' == 'true' Or '$(XcanUpdaterPreview)' == 'true'">$(Product)</Title>
     <Product>$(Title)</Product>
@@ -22,6 +23,19 @@
     <Company>Canadaverse</Company>
     <Copyright>GPL-3.0</Copyright>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(XcanAndroidBuild)' == 'true'">
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(XcanAndroidBuild)' == 'true'">
+    <Compile Remove="Program.cs" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Skia/Avalonia.Skia.csproj" Condition="'$(XcanSourceRoot)' != ''" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(XcanFdroid)' == 'true'">
+    <Compile Remove="Services/WindowsPackageUpdate.cs;ViewModels/SettingsViewModel.Updates.cs" />
+    <AvaloniaXaml Remove="Views/UpdateSettings.axaml" />
+  </ItemGroup>
   <PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">
     <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
@@ -30,18 +44,30 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MC1.Windows.Screens" />
     <AvaloniaResource Include="Assets\**" />
+    <!-- App.axaml resolves the tray icon while loading the shared application, even on Android. -->
+    <AvaloniaResource Remove="Assets/AppIcon.ico" Condition="'$(XcanAndroidBuild)' == 'true'" />
   </ItemGroup>
   <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">
     <Compile Remove="Platform\Windows\**" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.22" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="QRCoder" Version="1.8.0" />
+    <PackageReference Include="Avalonia" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Generators/Avalonia.Generators.csproj"
+                      Condition="'$(XcanSourceRoot)' != ''" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" Condition="'$(XcanAndroidBuild)' != 'true'" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Themes.Fluent/Avalonia.Themes.Fluent.csproj" Condition="'$(XcanSourceRoot)' != ''" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Fonts.Inter/Avalonia.Fonts.Inter.csproj" Condition="'$(XcanSourceRoot)' != ''" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Controls.ColorPicker/Avalonia.Controls.ColorPicker.csproj" Condition="'$(XcanSourceRoot)' != ''" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/CommunityToolkit.Mvvm/CommunityToolkit.Mvvm.csproj"
+                      Condition="'$(XcanSourceRoot)' != ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/CommunityToolkit.Mvvm.SourceGenerators/CommunityToolkit.Mvvm.SourceGenerators.csproj"
+                      Condition="'$(XcanSourceRoot)' != ''" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="QRCoder" Version="1.8.0" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/QRCoder/QRCoder.csproj" Condition="'$(XcanSourceRoot)' != ''" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
@@ -66,4 +92,5 @@
       <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf' Or '%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
     </ItemGroup>
   </Target>
+  <Import Project="$(XcanSourceRoot)/graphics/AvaloniaBuildTasks.targets" Condition="'$(XcanSourceRoot)' != ''" />
 </Project>

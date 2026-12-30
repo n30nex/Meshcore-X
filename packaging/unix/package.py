@@ -12,7 +12,9 @@ import tarfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "MeshCore-XCAN"
+PERFORMANCE = os.environ.get("PerformancePreview", "").lower() == "true"
+NAME = "MeshCore-XCAN-Performance-Preview-8" if PERFORMANCE else "MeshCore-XCAN"
+PROFILE = "MeshCore-XCAN-1111PerformancePreview8" if PERFORMANCE else NAME
 PACKAGE = NAME.lower()
 ICON = ROOT / "src/MC1.Windows/Assets/Xcan.png"
 HERE = Path(__file__).resolve().parent
@@ -121,7 +123,8 @@ def build(rid, *, from_intel=False):
     if revision != os.environ.get("GITHUB_SHA", revision):
         raise SystemExit("Wrong checkout")
     run("git", "diff", "--quiet", "HEAD", "--")
-    version = ET.parse("Directory.Build.props").findtext("./PropertyGroup/Version")
+    group = "./PropertyGroup[@Label='PerformancePreview']" if PERFORMANCE else "./PropertyGroup"
+    version = ET.parse("Directory.Build.props").findtext(group + "/Version")
     numeric = version.split("-")[0]
     tracked = git("ls-files").splitlines()
     forbidden = r"(?i)(^|/)(\.tokensave/|\.env($|\.)|settings\.json$|secrets\.bin$|[^/]*\.(db(-.*)?|sqlite3?|mc1backup|log|pfx|p12|pem|key)$)"
@@ -152,7 +155,16 @@ def build(rid, *, from_intel=False):
         if file.startswith("licenses/") or file in ("LICENSE", "THIRD-PARTY-NOTICES.md", "XCAN.md"):
             (payload / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, payload / file)
-    shutil.copyfile(HERE / "README.md", payload / "START-HERE.md")
+    if PERFORMANCE:
+        (payload / "START-HERE.md").write_text(
+            f"# XCAN Performance Preview 8\n\nThis build keeps a separate {PROFILE} data folder. "
+            "Close any other copy before connecting to the same radio.\n\n"
+            + (f"Extract the ZIP and drag {NAME}.app into Applications. This Mac build is signed locally "
+               "and has no Apple notarization. Verify the download checksum before opening it.\n" if mac else
+               f"On Debian or Ubuntu, install the .deb or extract the archive and run ./{NAME}. "
+               "Install python3-bleak for Bluetooth and use a desktop with X11 or XWayland.\n"))
+    else:
+        shutil.copyfile(HERE / "README.md", payload / "START-HERE.md")
     build_note = "Built for Apple silicon on an Intel Mac. Requires an Apple silicon launch test.\n" if from_intel else ""
     (payload / "BUILD.txt").write_text(
         f"{NAME} {version} desktop ({rid})\nSource commit {revision}\n"
@@ -172,6 +184,8 @@ def build(rid, *, from_intel=False):
             checksum = f"{sha(path)}  {path.name}\n"
             (DIST / (path.name + ".sha256")).write_text(checksum)
             print(checksum, end="")
+    if mac:
+        run(sys.executable, "-IB", HERE.parent / "zip_download.py", DIST / (prefix + ".zip"), version)
 
 
 if __name__ == "__main__":

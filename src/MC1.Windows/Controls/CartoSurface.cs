@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
@@ -153,7 +154,12 @@ public sealed partial class CartoSurface : Control
             // Selecting a history layer can wake a static low-power mini map.
             bool running = _running;
             UpdateActivity();
-            if (running && _running) RefreshHistory();
+            if (running && _running)
+            {
+                if (!Follow) CartoFeed.SetHistory(Changed, _monitor || Hours > 0);
+                RefreshHistory();
+                Schedule();
+            }
         }
     }
 
@@ -289,7 +295,6 @@ public sealed partial class CartoSurface : Control
             StartSource();
             RefreshHistory();
             Schedule();
-            _timer.Start();
         }
         UpdateStatus();
     }
@@ -304,8 +309,20 @@ public sealed partial class CartoSurface : Control
         _projected.Clear();
         _points.Clear();
         _links.Clear();
+        ReleaseLargeBuffers();
         SetAndRaise(LinkCountProperty, ref _linkCount, 0);
         _history.InvalidateVisual();
+    }
+
+    // A hidden map can stay attached to the workspace. Retain small buffers
+    // for reuse but release a whole-network viewport when it goes away.
+    private void ReleaseLargeBuffers()
+    {
+        if (_links.Capacity >= 2048) _links.TrimExcess();
+        if (_points.Capacity >= 2048) _points.TrimExcess();
+        if (_projected.EnsureCapacity(0) >= 2048) _projected.TrimExcess();
+        if (_pairs.EnsureCapacity(0) >= 2048) _pairs.TrimExcess();
+        if (_lit.EnsureCapacity(0) >= 2048) _lit.TrimExcess();
     }
 
     private void SetStatus(string value)
@@ -331,9 +348,13 @@ public sealed partial class CartoSurface : Control
             !network.Ready ? "Connecting" : network.Connected ? "Live" : "Feed offline");
     }
 
-    private void Changed(CartoFeed.Hop[] hops)
+    private void Changed(CartoFeed.Hop[] hops, string? station = null, Station? location = null)
     {
         if (!_running) return;
+        // Region-independent station events are frequent. A distant update cannot
+        // change a compact map without history, unless a visible dot just moved away.
+        if (station != null && !_monitor && Hours == 0 && !_projected.ContainsKey(station) &&
+            (location == null || !new Rect(Bounds.Size).Contains(Project(location.Value)))) return;
         if (ReplayHours != 0)
         {
             if (_awaitingNetwork && World.Ready) Capture(_resume);
@@ -343,6 +364,7 @@ public sealed partial class CartoSurface : Control
         {
             _dirty = true;
             UpdateStatus();
+            Schedule();
             return;
         }
         bool play = _animate && World.Ready && World.Connected;
@@ -363,8 +385,9 @@ public sealed partial class CartoSurface : Control
             _trails.Append(hop, start, Follow, ref previous);
             if (++count == 12) break;
         }
-        _trails.Trim(Wallpaper ? 18 : 48);
-        if (count > 0) Schedule();
+        if (CompactMotion) _trails.TrimMini(start);
+        else _trails.Trim(Wallpaper ? 18 : 48);
+        if (count > 0 || _dirty) Schedule();
     }
 
     private void ClearTrails()
@@ -375,8 +398,18 @@ public sealed partial class CartoSurface : Control
         Schedule();
     }
 
+    internal static bool NeedsClock(bool monitor, bool follow, int hours, bool dirty, int trails) =>
+        monitor || follow || hours > 0 || dirty || trails > 0;
+
     private void Schedule()
     {
+        // A clean mini waits for the feed, camera, visibility or preference
+        // events. History, radio and the expanded monitor still age on a clock.
+        if (!_running || !NeedsClock(_monitor, Follow, Hours, _dirty, _trails.Active.Count))
+        {
+            _timer.Stop();
+            return;
+        }
         // Once a hop arrives, only a soft tail fades. Sample that at a lower
         // rate. Wake up in time for the next branch, even on a busy map.
         int delay = _trails.Active.Count == 0
@@ -384,6 +417,7 @@ public sealed partial class CartoSurface : Control
             : _trails.FrameDelay(Environment.TickCount64, Wallpaper, _monitor, OperatingSystem.IsAndroid());
         var interval = TimeSpan.FromMilliseconds(delay);
         if (_timer.Interval != interval) _timer.Interval = interval;
+        if (!_timer.IsEnabled) _timer.Start();
     }
 
     private void Tick()
@@ -405,7 +439,6 @@ public sealed partial class CartoSurface : Control
                     MonitorChanged?.Invoke();
                 }
             }
-            if (!Follow) World.TrimHistory();
         }
         Advance(now);
         if ((_dirty && now - _refresh >= (Playing ? 450 : ReplayHours > 0 ? 75 : 900)) ||
@@ -447,6 +480,7 @@ public sealed partial class CartoSurface : Control
         bool replay = ReplayHours != 0;
         int hours = replay ? ReplayHours : Hours;
         bool lines = hours > 0 || _focus != null;
+        if (!lines && _links.Capacity >= 2048) _links.TrimExcess();
         bool dark = LayerId is "Dark" or "Satellite";
         if (lines || Follow || HasFilters)
         {
@@ -500,15 +534,16 @@ public sealed partial class CartoSurface : Control
     private static readonly IBrush Sky = Brush.Parse("#2807182A");
     private static readonly IBrush Glow = Brush.Parse("#39FFB939");
     private static readonly IBrush Amber = Brush.Parse("#FFC351");
-    private static readonly IBrush Head = Brush.Parse("#FFFFFF");
+    private static readonly IImmutableBrush Head = new ImmutableSolidColorBrush(Colors.White);
     private static readonly IPen Outline = new Pen(Brush.Parse("#BD062C48"), 1.3);
     // Materialise each gradient once. The frame loop reuses brushes and pens
     // for all three surface sizes, including in the light and terrain themes.
     private sealed class Ink
     {
-        public readonly IBrush Body, Glow;
-        public readonly IPen Halo, Pulse;
-        public readonly IPen[] Ribbon = new IPen[8];
+        public readonly IImmutableBrush Body, Glow;
+        public readonly ImmutablePen Halo, Pulse;
+        public readonly ImmutablePen[] Ribbon = new ImmutablePen[8];
+        public readonly ImmutablePen[] Rings = new ImmutablePen[5];
 
         public readonly IPen[] Dark, Light;
 
@@ -516,13 +551,15 @@ public sealed partial class CartoSurface : Control
         {
             var rgb = Color.Parse(bright);
             var contrast = Color.Parse(deep);
-            static IBrush Tint(Color c, byte a) => new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+            static IImmutableBrush Tint(Color c, byte a) => new ImmutableSolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
             Body = Tint(rgb, 255);
             Glow = Tint(rgb, 60);
-            Halo = new Pen(Glow, 7);
-            Pulse = new Pen(Body, 1.6);
+            Halo = new ImmutablePen(Glow, 7);
+            Pulse = new ImmutablePen(Body, 1.6);
+            for (int i = 0; i < Rings.Length; i++)
+                Rings[i] = new ImmutablePen(Tint(rgb, (byte)(220 - 44 * i)), 1.3);
             for (int i = 0; i < Ribbon.Length; i++)
-                Ribbon[i] = new Pen(Tint(rgb, (byte)(38 + i * 31)), 1.5 + i * .25);
+                Ribbon[i] = new ImmutablePen(Tint(rgb, (byte)(38 + i * 31)), 1.5 + i * .25);
             Dark = [new Pen(Tint(rgb, 112), 1.2), new Pen(Tint(rgb, 68), 1.1), new Pen(Tint(rgb, 41), 1), Pulse];
             Light = [new Pen(Tint(contrast, 156), 1.2), new Pen(Tint(contrast, 106), 1.1),
                      new Pen(Tint(contrast, 69), 1), new Pen(Tint(contrast, 255), 1.6)];
@@ -572,12 +609,16 @@ public sealed partial class CartoSurface : Control
         return new(a.X + delta.X * fraction + delta.Y * bend, a.Y + delta.Y * fraction - delta.X * bend);
     }
 
+    private bool CompactMotion => !_monitor && !Wallpaper;
+
     private void DrawMotion(DrawingContext context)
     {
         using var clip = context.PushClip(new Rect(0, 0, Bounds.Width, Math.Max(0, Bounds.Height - (Bounds.Width < 340 ? 29 : 16))));
         long now = Environment.TickCount64;
         int life = TrailLife;
         const int flight = CartoTrailQueue.FlightMs;
+        if (_trails.Active.Count == 0) return;
+        bool compact = CompactMotion;
         foreach (var trail in _trails.Active)
         {
             long elapsed = now - trail.Start;
@@ -586,7 +627,41 @@ public sealed partial class CartoSurface : Control
                 1 + .91 * (elapsed - flight) / (life - flight);
             // Reproject active hops so trails stay attached to their stations during a drag.
             var hop = trail.Hop;
-            DrawTrail(context, Project(hop.From), Project(hop.To), t, hop.Link.Kind, trail.Parent > 0);
+            var a = Project(hop.From);
+            var b = hop.From == hop.To ? a : Project(hop.To);
+            if (compact) DrawCompact(context, a, b, t, ForKind(hop.Link.Kind), trail.Parent > 0);
+            else DrawTrail(context, a, b, t, hop.Link.Kind, trail.Parent > 0);
+        }
+    }
+
+    // A small map needs only three strokes to show the direction of travel.
+    // Reuse tinted pens instead of a group-opacity layer for every hop and
+    // expanding ring. Leave full-size trails and single-packet playback alone.
+    private static void DrawCompact(DrawingContext context, Point a, Point b, double t, Ink ink, bool continuation)
+    {
+        double head = Math.Min(1, t), tail = Math.Max(0, t - .84);
+        var tip = Arc(a, b, head);
+        if (a != b && tail < head)
+        {
+            var start = Arc(a, b, tail);
+            for (int i = 1; i <= 3; i++)
+            {
+                var end = i == 3 ? tip : Arc(a, b, tail + (head - tail) * i / 3);
+                context.DrawLine(ink.Ribbon[i * 3 - 2], start, end);
+                start = end;
+            }
+        }
+        double fade = Math.Clamp((1.91 - t) * 2.3, 0, 1);
+        double size = 3.6 * fade;
+        context.DrawEllipse(ink.Glow, null, tip, size * 2, size * 2);
+        context.DrawEllipse(ink.Body, null, tip, size, size);
+        if (fade > .5) context.DrawEllipse(Head, null, tip, 1.6, 1.6);
+        bool departing = a != b && t < 1;
+        double wave = a == b ? t / 1.5 : departing ? t / .7 : (t - 1) / .55;
+        if ((!continuation || !departing) && wave is >= 0 and < 1)
+        {
+            double r = 4 + 14 * wave;
+            context.DrawEllipse(null, ink.Rings[(int)(wave * ink.Rings.Length)], departing ? a : b, r, r);
         }
     }
 

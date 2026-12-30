@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MC1.Core.Services;
 using MC1.Windows;
 using MC1.Windows.Controls;
 using MC1.Windows.ViewModels;
@@ -23,7 +24,7 @@ internal static class AppearanceSettingsChecks
             vm.SelectedCategory, vm.SelectedPalette, vm.Theme, vm.ShowAllPalettes, vm.OledBlack,
             vm.GlassIntensity, vm.BackgroundBrightness, vm.IconStyleIndex, vm.DensityIndex,
             vm.ReduceMotion, vm.LowPowerMode, vm.StartupAnimation, vm.AccentIsCustom, vm.BubbleIsCustom,
-            vm.AccentColour, vm.BubbleColour
+            vm.AccentColour, vm.BubbleColour, vm.WindowsHardwareAcceleration
         };
         try
         {
@@ -61,6 +62,20 @@ internal static class AppearanceSettingsChecks
             check(!saved.DuotoneIcons && saved.CompactLayout && saved.GlassIntensity == 35 &&
                   saved.BackgroundBrightness == 55 && saved.OledBlack, "Style, density and surface controls save");
             CheckInlineChoices(vm, check);
+            vm.SearchQuery = "hardware acceleration";
+            check(vm.SearchResults.Any(t => t.Id == "WindowsHardwareAcceleration") == OperatingSystem.IsWindows(),
+                "Only Windows offers the graphics setting");
+            vm.SearchQuery = "";
+            foreach (bool enabled in new[] { true, false })
+            {
+                vm.WindowsHardwareAcceleration = enabled;
+                var startup = new SettingsStore(AppPaths.Settings);
+                var options = MC1.Windows.Program.WindowsOptions(startup.Current.WindowsHardwareAcceleration);
+                check(startup.Current.WindowsHardwareAcceleration == enabled && options.OverlayPopups &&
+                    (enabled ? options.RenderingMode is [Win32RenderingMode.AngleEgl, .., Win32RenderingMode.Software]
+                             : options.RenderingMode is [Win32RenderingMode.Software]),
+                    "Saved renderer selection keeps overlays and software fallback");
+            }
             vm.StartupAnimation = false;
             vm.ReduceMotion = true;
             vm.LowPowerMode = true;
@@ -79,6 +94,7 @@ internal static class AppearanceSettingsChecks
             vm.DensityIndex = original.DensityIndex;
             vm.ReduceMotion = original.ReduceMotion;
             vm.LowPowerMode = original.LowPowerMode;
+            vm.WindowsHardwareAcceleration = original.WindowsHardwareAcceleration;
             vm.StartupAnimation = original.StartupAnimation;
             if (original.AccentIsCustom) vm.AccentColour = original.AccentColour;
             else vm.ResetAccentCommand.Execute(null);
@@ -127,6 +143,8 @@ internal static class AppearanceSettingsChecks
             settings.ShowAllPalettes = false;
             Layout();
             var scroll = view.FindControl<ScrollViewer>("PageScroller")!;
+            var graphics = view.FindControl<SettingRow>("Setting_WindowsHardwareAcceleration")!;
+            check(graphics.IsVisible == OperatingSystem.IsWindows(), "Hardware acceleration row follows the platform");
             var icons = (ListBox)view.FindControl<SettingRow>("Setting_DuotoneIcons")!.Content!;
             var density = (ListBox)view.FindControl<SettingRow>("Setting_CompactLayout")!.Content!;
             foreach (var width in new[] { 1024, 320 })

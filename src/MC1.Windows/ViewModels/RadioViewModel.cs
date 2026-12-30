@@ -179,7 +179,7 @@ public sealed partial class RadioViewModel : ViewModelBase
         }
         CanReviewClock = core.CanRepairClock;
         ClockNotice = !core.IsReady ? null : core.ClockRepairStatus ??
-            (CanReviewClock ? L.F("Clock {0} ahead. Review the fix in Radio.", core.ClockReading!.AheadBy) :
+            (CanReviewClock ? L.F("Radio clock is {0} ahead.", core.ClockReading!.AheadBy) :
                 core.IsRadioClockAhead ? core.ClockReading?.Message : null);
         if (core.IsReady && core.ClockRepairStatus is not null) ClockProgress = null;
     }

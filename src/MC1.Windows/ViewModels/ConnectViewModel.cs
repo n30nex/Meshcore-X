@@ -164,6 +164,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
     private void RefreshPorts()
     {
         Error = null;
+#if !XCAN_ANDROID_SHARED
         var names = SerialPortNames.Get();
         var settings = Core.Settings.Current;
         var selected = SelectedPort?.Port ?? (settings.LastConnection is { Kind: ConnectionKind.Serial } last
@@ -175,6 +176,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
         SelectedPort = Ports.FirstOrDefault(p => p.Port == selected)
             ?? Ports.FirstOrDefault(p => p.Description.Contains("USB", StringComparison.OrdinalIgnoreCase) || SerialTransport.IsUsbPort(p.Port))
             ?? (OperatingSystem.IsLinux() ? null : Ports.FirstOrDefault());
+#endif
     }
 
     [RelayCommand]

@@ -17,12 +17,22 @@ internal static class CartoChecks
     public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<string> shot)
     {
         int count = 0;
+        CheckSnapshotAsync().GetAwaiter().GetResult();
+        CheckEventStreamAsync().GetAwaiter().GetResult();
+        CheckHistoryLifetime(Check);
         Check(CartoSurface.StaticMini(true, false, false, 0) &&
               !CartoSurface.StaticMini(false, false, false, 0) &&
               !CartoSurface.StaticMini(true, true, false, 0) &&
               !CartoSurface.StaticMini(true, false, true, 0) &&
               !CartoSurface.StaticMini(true, false, false, 1),
             "Only a static low-power mini map can skip live traffic");
+        Check(!CartoSurface.NeedsClock(false, false, 0, false, 0) &&
+              CartoSurface.NeedsClock(false, false, 0, true, 0) &&
+              CartoSurface.NeedsClock(false, false, 0, false, 1) &&
+              CartoSurface.NeedsClock(false, false, 1, false, 0) &&
+              CartoSurface.NeedsClock(true, false, 0, false, 0) &&
+              CartoSurface.NeedsClock(false, true, 0, false, 0),
+            "Idle mini sleeps between packets while trails, changes, history and playback can wake");
         void Check(bool ok, string label)
         {
             if (!ok) throw new InvalidOperationException(label);
@@ -37,6 +47,11 @@ internal static class CartoChecks
         {
             var view = map.FindAncestorOfType<CartoMiniView>()!;
             var tools = view.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "MiniTools");
+            var reachable = SummaryChecks.Navigation(window, Check);
+            var actions = tools.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
+            Check(actions.Count == 6 && actions.All(reachable.Contains) &&
+                  reachable.Contains(view.FindControl<Border>("Gestures")!),
+                $"{card} exposes map gestures and all six CartoMini buttons");
             var bottom = map.TranslatePoint(new Point(0, map.Bounds.Height), tools);
             Check(tools.IsEffectivelyVisible && tools.Bounds.Height > 0 && map.Bounds.Height > 0 &&
                 bottom is { Y: <= 0.5 }, $"{card} toolbar below map");
@@ -133,6 +148,15 @@ internal static class CartoChecks
               chatMap.FindAncestorOfType<CartoMiniView>()!.ClipToBounds,
             "Chat hides the independent wallpaper while retaining a clipped CartoMini");
         CheckTools(chatMap, "Chats");
+        var tiles = chatMap.GetVisualDescendants().OfType<MapControl>().Single();
+        Check(tiles.VisibleTileCount > 0, "Chat mini map reserves its visible tiles");
+        main.Navigate(Page.Home);
+        pump(180);
+        Check(!tiles.IsEffectivelyVisible && tiles.VisibleTileCount == 0,
+            $"Hidden chats release their tile reservation (visible={tiles.IsEffectivelyVisible}, tiles={tiles.VisibleTileCount})");
+        main.Navigate(Page.Chats);
+        pump(180);
+        Check(tiles.VisibleTileCount > 0, "Returning to chats repaints the existing mini map");
         Check(Centred(chatMap, saved.Latitude, saved.Longitude), "Chats inherits the Home view");
         var chatZoom = chatMap.Zoom;
         settings.Update(s => s.BeaconRegion = "YOW");
@@ -245,6 +269,11 @@ internal static class CartoChecks
         }
 
         Route("ABCD", 100);
+        check(queue.FrameDelay(100, false, false, false) is >= 100 and <= 120 &&
+              queue.FrameDelay(100, false, true, false) == 40 &&
+              queue.FrameDelay(100, false, false, true) == 70 &&
+              queue.FrameDelay(100, false, true, true) == 40,
+            "Phone and desktop cards use fewer paints than the full map");
         Route("ABCE", 170);
         Route("ABCE", 210);
         check(active.Count == 4 && active[2].Parent == active[1].Ticket && active[3].Parent == active[1].Ticket &&
@@ -269,6 +298,135 @@ internal static class CartoChecks
         check(active.Count == 3, "Bound concurrent trails");
         queue.Expire(5000, 1000);
         check(active.Count == 0, "Idle trail queue empties");
+        Route("ABCD", 5000);
+        for (int i = 0; i < 28; i++) Route("AB", 5000, local: true);
+        check(queue.FrameDelay(5100, false, false, false) == CartoTrailQueue.FlightMs / 5 &&
+              queue.FrameDelay(5100, false, true, false) == 40 &&
+              queue.FrameDelay(5100, true, false, false) == 84 &&
+              queue.FrameDelay(5100, false, false, true) == CartoTrailQueue.FlightMs / 7 &&
+              queue.FrameDelay(5100, true, false, true) == 84,
+            "Crowded minis share paints without slowing the full map or wallpaper");
+        queue.TrimMini(5800);
+        check(active.Count == 28 && active[0].Start == 5700 && active[1].Start == 6400,
+            "A crowded mini preserves moving and scheduled branches before fading tails");
+        active.Clear();
+        Route("AB", 6000);
+        check(queue.FrameDelay(6800, false, false, false) > queue.FrameDelay(6000, false, false, false) &&
+              queue.FrameDelay(6800, false, false, true) > queue.FrameDelay(6000, false, false, true),
+            "A visible trail wakes a sleeping mini and slows down for the tail");
+    }
+
+    private static void CheckHistoryLifetime(Action<bool, string> check)
+    {
+        var history = new CartoFeed.HistoryDemand();
+        var net = new CartoFeed.Network { Ready = true, Connected = true };
+        net.Nodes["a"] = new(42, -80, true);
+        for (int i = 0; i < 20_000; i++) net.Record(i.ToString(), new("a", "b", i));
+        static void Card(CartoFeed.Hop[] _, string? __, CartoFeed.Station? ___) { }
+        static void Full(CartoFeed.Hop[] _, string? __, CartoFeed.Station? ___) { }
+        history.Set(Card, true);
+        history.Set(Card, true);
+        history.Set(Full, true);
+        history.Set(Card, false);
+        check(history.Required && net.Links.Count == 20_000, "A second map can still use history");
+        history.Set(Full, false);
+        check(!history.Required, "Closing the last history consumer releases its request");
+        net.ForgetRoutes();
+        check(net.Links.Count == 0 && net.Links.EnsureCapacity(0) == 0 &&
+              net.Ready && net.Connected && net.Nodes.ContainsKey("a"),
+            "Releasing history frees the route table and leaves the live station map intact");
+        history.Set(Card, true);
+        check(history.Required, "A card can request a fresh route snapshot after releasing history");
+    }
+
+    private static async Task CheckEventStreamAsync()
+    {
+        static MemoryStream Input(string value) => new(System.Text.Encoding.UTF8.GetBytes(value));
+        const string hello = "event: hello\ndata: {\"seq\":9}\n\n";
+        const string status = "event: status\ndata: {\"seq\":12}\n\n";
+        var large = new string('x', 20_000);
+        using var feed = Input(hello + "event: other\ndata: ignored\n\n" +
+            "event: node\r\ndata: {\"seq\":10,\r\ndata: \"name\":\"Érable 🗺\"}\r\n\r\n" +
+            "event: packet\ndata: {\"seq\":11,\"name\":\"" + large + "\"}\n\n" + status);
+        var seen = new List<(string, int, string?)>();
+        await CartoFeed.ReadEventsAsync(feed, (type, value) =>
+            seen.Add((type, value.GetProperty("seq").GetInt32(),
+                value.TryGetProperty("name", out var name) ? name.GetString() : null)), default).ConfigureAwait(false);
+        if (!seen.SequenceEqual([("hello", 9, null), ("node", 10, "Érable 🗺"),
+            ("packet", 11, large), ("status", 12, null)]))
+            throw new InvalidOperationException("Lost event data between frames");
+
+        foreach (var invalid in new[] { "data: {} garbage\n\n", "data:\n\n" })
+        {
+            using var broken = Input("event: packet\n" + invalid);
+            try
+            {
+                await CartoFeed.ReadEventsAsync(broken, (_, _) => { }, default).ConfigureAwait(false);
+                throw new InvalidOperationException("Malformed packet accepted");
+            }
+            catch (System.Text.Json.JsonException) { }
+        }
+
+        using var reset = Input("event: reset\ndata: full\n\n" + status);
+        try
+        {
+            await CartoFeed.ReadEventsAsync(reset, (_, _) => { }, default).ConfigureAwait(false);
+            throw new InvalidOperationException("Reset did not request another snapshot");
+        }
+        catch (InvalidDataException) { }
+
+        using var reconnect = Input(hello + status);
+        using var stop = new CancellationTokenSource();
+        int count = 0;
+        try
+        {
+            await CartoFeed.ReadEventsAsync(reconnect, (type, _) =>
+            {
+                if (type != "hello" || ++count != 1) throw new InvalidOperationException("Stale event after disconnect");
+                stop.Cancel();
+            }, stop.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        if (count != 1) throw new InvalidOperationException("Missing hello after reconnect");
+    }
+
+    private static async Task CheckSnapshotAsync()
+    {
+        const string data = """
+            {"schemaVersion":2,"bootId":"boot","seq":9,"serverTime":90000000,"status":{"feed":"connected"},
+             "nodes":[{"id":"a","lat":43,"lng":-80,"role":"repeater"},{"id":"b","lat":45,"lng":-79,"observer":true},
+                      {"id":"skip","lat":93,"lng":-79}],
+             "routes":[{"id":"r1","fromId":"a","toId":"b","lastHeard":90000000,"lastKind":"Text"},
+                       {"id":"r2","fromId":"b","toId":"a","lastHeard":89999000},
+                       {"id":"old","fromId":"a","toId":"b","lastHeard":1}]}
+            """;
+        static MemoryStream Input(string value) => new(System.Text.Encoding.UTF8.GetBytes(value));
+        using var miniStream = Input(data);
+        var mini = await CartoFeed.ReadStateAsync(miniStream, default, history: false).ConfigureAwait(false);
+        if (mini.World.Links.Count != 0 || mini.World.Nodes.Count != 2 || !mini.World.Connected ||
+            !mini.World.Nodes["a"].Relay || !mini.World.Nodes["b"].Observer || mini.Boot != "boot" || mini.Cursor != 9)
+            throw new InvalidOperationException("Live-only mini must load stations and cursor without route history");
+        using var stream = Input(data);
+        var (world, boot, cursor) = await CartoFeed.ReadStateAsync(stream, default).ConfigureAwait(false);
+        if (!world.Connected || boot != "boot" || cursor != 9 || world.Nodes.Count != 2 ||
+            !world.Nodes["a"].Relay || !world.Nodes["b"].Observer || world.Links.Count != 2 ||
+            world.Links["r1"].Kind != "Text" || world.Links["r2"].Kind != "Other" ||
+            !ReferenceEquals(world.Links["r1"].From, world.Links["r2"].To))
+            throw new InvalidOperationException("Snapshot must preserve station roles, event cursor and recent routes");
+        var original = world.Links["r1"];
+        world.Record("r1", new(new string('a', 1), new string('b', 1), original.Heard + 1, "ACK", Step: 3));
+        world.Record("r1", original);
+        var updated = world.Links["r1"];
+        if (!ReferenceEquals(updated.From, original.From) || !ReferenceEquals(updated.To, original.To)
+            || updated.Step != 3 || updated.Kind != "ACK" || updated.Heard != original.Heard + 1)
+            throw new InvalidOperationException("Live updates must keep shared endpoints and the newest route details");
+        using var malformed = Input(data.Replace("schemaVersion", "missing"));
+        try
+        {
+            await CartoFeed.ReadStateAsync(malformed, default).ConfigureAwait(false);
+            throw new InvalidOperationException("Missing schema accepted");
+        }
+        catch (InvalidDataException) { }
     }
 
     private static void CheckSignalAndCache(Action<bool, string> check)

@@ -1,4 +1,3 @@
-using Dapper;
 using MC1.Core.Models;
 using MC1.Core.Services;
 using MeshCore;
@@ -40,46 +39,79 @@ public sealed partial class AppDatabase
         // Avoid loading routes, drafts and other fields or formatting hundreds of
         // public keys on each keystroke when the text cannot be a hex prefix.
         using var db = Open();
+        static string Prefix(string key) => key.Length <= 8 ? key : key[..8];
         bool keyPrefix = q.All(char.IsAsciiHexDigit);
-        foreach (var contact in db.Query<ContactRecord>("""
-            SELECT Id, Name, Nickname, Type, PublicKey FROM Contacts
-            WHERE RadioId=@radioId AND IsBlocked=0 ORDER BY Name COLLATE NOCASE
-            """, new { radioId }, buffered: false))
+        var chats = GetChatPreviews(radioId);
+        bool hasDirect = chats.Keys.Any(k => k.StartsWith("dm:", StringComparison.Ordinal));
+        using (var contacts = db.CreateCommand())
         {
-            ct.ThrowIfCancellationRequested();
-            var title = contact.DisplayName;
-            threads[MessageService.DmKey(contact.Id)] = title;
-            if (!Matches(title) && !Matches(contact.Name) &&
-                !(keyPrefix && contact.PublicKeyHex.StartsWith(q, StringComparison.OrdinalIgnoreCase))) continue;
-            var kind = contact.ContactType == ContactType.Repeater ? WorkspaceKind.Repeater : WorkspaceKind.Contact;
-            nodes.Add(new(kind, contact.Id, title));
+            contacts.CommandText = """
+                SELECT Id, Name, Nickname, Type, PublicKey FROM Contacts
+                WHERE RadioId=@radioId AND IsBlocked=0 ORDER BY Name COLLATE NOCASE
+                """;
+            contacts.Parameters.AddWithValue("@radioId", radioId);
+            using var rows = contacts.ExecuteReader();
+            while (rows.Read())
+            {
+                ct.ThrowIfCancellationRequested();
+                var name = rows.IsDBNull(1) ? "" : rows.GetString(1);
+                var nick = rows.IsDBNull(2) ? null : rows.GetString(2);
+                string? hex = null;
+                string KeyHex() => hex ??= rows.GetFieldValue<byte[]>(4).ToHex();
+                var title = !string.IsNullOrWhiteSpace(nick) ? nick :
+                    !string.IsNullOrWhiteSpace(name) ? name : Prefix(KeyHex());
+                if (hasDirect)
+                {
+                    var dm = MessageService.DmKey(rows.GetString(0));
+                    if (chats.ContainsKey(dm)) threads[dm] = title;
+                }
+                if (!Matches(title) && !Matches(name) &&
+                    !(keyPrefix && KeyHex().StartsWith(q, StringComparison.OrdinalIgnoreCase))) continue;
+                var kind = (ContactType)(byte)rows.GetInt32(3) == ContactType.Repeater
+                    ? WorkspaceKind.Repeater : WorkspaceKind.Contact;
+                nodes.Add(new(kind, rows.GetString(0), title));
+            }
         }
         var blocked = GetBlockedSenders(radioId).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var key in GetChatPreviews(radioId).Keys)
+        // SQLite LIKE folds ASCII by default. Escape its metacharacters so the
+        // search stays literal. Keep Unicode and embedded NULs as candidates
+        // and let the ordinal comparison below decide every final match.
+        // Project a flag so limits, tie order and cancellation cover every row.
+        bool simple = q.Length <= 256 && q.All(c => c is > '\0' and <= '\x7f');
+        string? needle = simple ? "%" + q.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%" : null;
+        const string candidate = """
+            , CASE WHEN Text LIKE @needle ESCAPE '!' OR SenderName LIKE @needle ESCAPE '!'
+                OR length(Text) != length(CAST(Text AS BLOB))
+                OR length(SenderName) != length(CAST(SenderName AS BLOB)) THEN 1 ELSE 0 END
+            """;
+        string? roomCandidate = null;
+        foreach (var key in chats.Keys)
         {
             ct.ThrowIfCancellationRequested();
             if (!threads.TryGetValue(key, out var title)) continue;
             var split = key.IndexOf(':');
             using var cmd = db.CreateCommand();
+            bool filter = simple && messages.Count < resultLimit;
             cmd.CommandText = key[..split] switch
             {
-                "dm" => """
-                    SELECT Id, Text, SenderName, SortDate FROM Messages WHERE RadioId=@radioId AND ContactId=@id
+                "dm" => $"""
+                    SELECT Id, Text, SenderName, SortDate{(filter ? candidate : "")} FROM Messages WHERE RadioId=@radioId AND ContactId=@id
                     ORDER BY SortDate DESC, rowid DESC LIMIT @depth
                     """,
-                "ch" => """
-                    SELECT Id, Text, SenderName, SortDate FROM Messages
+                "ch" => $"""
+                    SELECT Id, Text, SenderName, SortDate{(filter ? candidate : "")} FROM Messages
                     WHERE RadioId=@radioId AND ChannelIndex=@id AND ContactId IS NULL
                     ORDER BY SortDate DESC, rowid DESC LIMIT @depth
                     """,
-                _ => """
-                    SELECT Id, Text, AuthorName AS SenderName, Timestamp * 1000 AS SortDate FROM RoomMessages
+                _ => $"""
+                    SELECT Id, Text, AuthorName AS SenderName, Timestamp * 1000 AS SortDate{(filter ? roomCandidate ??= candidate.Replace("SenderName", "AuthorName") : "")} FROM RoomMessages
                     WHERE SessionId=@id ORDER BY Timestamp DESC, CreatedAt DESC LIMIT @depth
                     """
             };
             cmd.Parameters.AddWithValue("@radioId", radioId);
             cmd.Parameters.AddWithValue("@id", key[(split + 1)..]);
             cmd.Parameters.AddWithValue("@depth", WorkspaceHistoryDepth);
+            if (filter) cmd.Parameters.AddWithValue("@needle", needle!);
             using var reader = cmd.ExecuteReader();
             // Read only search fields for misses. Keep .NET's ordinal Unicode matching and
             // cancellation per row, without allocating models or message IDs for the entire history.
@@ -89,6 +121,7 @@ public sealed partial class AppDatabase
                 // Chats are newest first. Equal dates keep the original conversation/row order.
                 long Date() => reader.IsDBNull(3) ? 0 : reader.GetInt64(3);
                 if (messages.Count == resultLimit && Date() <= messages[^1].SortDate) break;
+                if (filter && !reader.GetBoolean(4)) continue;
                 var sender = reader.IsDBNull(2) ? null : reader.GetString(2);
                 if (sender is not null && blocked.Count != 0 && blocked.Contains(sender)) continue;
                 var text = reader.IsDBNull(1) ? "" : reader.GetString(1);

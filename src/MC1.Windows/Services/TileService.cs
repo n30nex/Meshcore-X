@@ -80,20 +80,13 @@ public sealed class TileService
         private readonly LinkedList<Entry> _lru = new();
         private const long MiB = 1024 * 1024;
         private int _visible;
+        internal int Visible => _visible;
         internal long Bytes { get; private set; }
         internal int Count => _index.Count;
-        // Keep up to a second viewport warm for pans. A small embedded map
-        // needn't keep a desktop-sized cache after returning from fullscreen.
-        // Always fit all active viewports plus at least eight neighbouring tiles.
-        private long Budget
-        {
-            get
-            {
-                if (_visible == 0) return (mobile ? 6 : 12) * MiB;
-                long warm = Math.Clamp(2L * _visible, 16L, mobile ? 16L : 48L);
-                return Math.Max(warm, _visible + 8L) * MiB;
-            }
-        }
+        // Cover every visible 512px tile plus a strip for panning. A second full
+        // viewport is expensive on desktop, especially with several maps open.
+        private int Spare => mobile ? 8 : _visible <= 12 ? 2 : 4;
+        private long Budget => (_visible == 0 ? (mobile ? 4L : 1L) : _visible + (long)Spare) * MiB;
 
         internal bool Resize(int previous, int current)
         {
@@ -124,7 +117,7 @@ public sealed class TileService
 
         private void Trim()
         {
-            while (_lru.Count > 1 && (Bytes > Budget || Count > Math.Max(mobile ? 96 : 400, _visible + 8)))
+            while (_lru.Count > 1 && (Bytes > Budget || Count > Math.Max(mobile ? 96 : 400, _visible + Spare)))
                 Remove(_lru.Last!);
         }
 
@@ -144,9 +137,11 @@ public sealed class TileService
 
     internal void ResizeViewport(int previous, int current)
     {
-        bool idle;
-        lock (_lock) idle = _memory.Resize(previous, current);
-        if (idle) OpenFreeMapSource.TrimParsed();
+        lock (_lock)
+        {
+            _memory.Resize(previous, current);
+            OpenFreeMapSource.Parsed.SetViewport(_memory.Visible);
+        }
     }
 
     // A worker may evict a tile after Render borrowed it but before DrawImage.

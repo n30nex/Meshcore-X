@@ -125,6 +125,7 @@ public sealed partial class SettingsViewModel
     public string BrightnessLabel => $"{BackgroundBrightness}%";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(MotionEnabled))] private bool _reduceMotion;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(MotionEnabled))] private bool _lowPowerMode;
+    [ObservableProperty] private bool _windowsHardwareAcceleration;
     public bool MotionEnabled => !ReduceMotion && !LowPowerMode;
 
     private void LoadAppearance(AppSettings s)
@@ -136,5 +137,6 @@ public sealed partial class SettingsViewModel
         BackgroundBrightness = Math.Clamp(s.BackgroundBrightness, 0, 100);
         ReduceMotion = s.ReduceMotion;
         LowPowerMode = s.LowPowerMode;
+        WindowsHardwareAcceleration = s.WindowsHardwareAcceleration;
     }
 }

@@ -1,0 +1,1 @@
+Search long chat histories with less memory. Packet replay reuses the trail already on screen, and CartoMini releases unused route history. The background slows while you read and gives way while you type. This build leaves out desktop libraries.

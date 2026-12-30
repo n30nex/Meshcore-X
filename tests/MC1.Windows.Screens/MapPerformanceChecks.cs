@@ -9,8 +9,10 @@ internal static class MapPerformanceChecks
     public static void Run()
     {
         CheckVectorDecoding();
-        CheckDecodedTiles(false, 48, 12);
-        CheckDecodedTiles(true, 16, 6);
+        CheckParsedTiles(false);
+        CheckParsedTiles(true);
+        CheckDecodedTiles(false, 28, 1);
+        CheckDecodedTiles(true, 16, 4);
         var queue = new TileService.TileCompletions();
         var tile = new Tile("Dark", "en", 10, 101, 190);
         var first = new MapControl.MissingTiles();
@@ -86,9 +88,50 @@ internal static class MapPerformanceChecks
         var line = MvtReader.Read(longLine);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         var points = line.Layers["m"].Features.Single().Parts.Single();
+        Check(line.DecodeBytes is >= 80_008 and < 130_000, "Cache weight includes decoded geometry");
         Check(points.Count == 10_001 && points[^1] == (10_000f, 10_000f) && allocated < 130_000,
             "A long vector line needs only its final point storage and small metadata");
         Console.WriteLine($"Vector decoder checks passed. 10,001 vertices allocated {allocated:N0} bytes.");
+    }
+
+    private static void CheckParsedTiles(bool mobile)
+    {
+        const long mib = 1024 * 1024;
+        var cache = new OpenFreeMapSource.ParsedTiles(mobile);
+        var size = 4 * mib;
+        Task<VectorTile?> Fetch(string key) =>
+            cache.Get(key, () => Task.FromResult<VectorTile?>(new() { DecodeBytes = size }));
+        var first = Fetch("first");
+        var second = Fetch("second");
+        Check(first == Fetch("first"), "Recently used parents move to the front");
+        Fetch("third");
+        Check(first == Fetch("first") && second != Fetch("second"), "Dense tiles evict the least recent parent by cost");
+        var pending = new TaskCompletionSource<VectorTile?>();
+        cache.Get("busy", () => pending.Task);
+        if (!mobile)
+        {
+            cache.SetViewport(6);
+            Check(Fetch("first") != first, "Desktop chat drops unneeded fullscreen parents");
+            size = mib;
+            var one = Fetch("one");
+            var two = Fetch("two");
+            Check(two == Fetch("two") && one != Fetch("one"), "A small map releases excess vector geometry");
+        }
+        cache.SetViewport(0);
+        Check(Fetch("busy") == pending.Task, "In-flight reads remain shared when maps close");
+        pending.SetResult(new() { DecodeBytes = size });
+        Check(Fetch("busy") != pending.Task && Fetch("first") != first, "Late decodes respect the idle limit");
+        if (!mobile)
+        {
+            var tiny = cache.Get("tiny", () => Task.FromResult<VectorTile?>(new() { DecodeBytes = 1024 }));
+            Check(tiny != Fetch("tiny"), "A hidden desktop map does not retain even small late decodes");
+        }
+        cache.SetViewport(24);
+        var missing = cache.Get("retry", () => Task.FromResult<VectorTile?>(null));
+        Check(Fetch("retry") != missing, "Missing tiles can be retried");
+        var warm = Fetch("clear");
+        cache.Clear();
+        Check(Fetch("clear") != warm, "Clearing tiles also clears geometry");
     }
 
     private static void CheckDecodedTiles(bool mobile, int active, int idle)
@@ -125,10 +168,10 @@ internal static class MapPerformanceChecks
         for (int i = 404; i < 524; i++)
             Check(cache.Find(Key(i), touch: false) != null, "Large visible maps fit without tile churn");
         Check(!cache.Resize(112, 0) && cache.Bytes == active * mib, "Shrinking keeps the other map warm");
-        Check(!cache.Resize(viewport, 8) && cache.Bytes == 16 * mib,
+        Check(!cache.Resize(viewport, 8) && cache.Bytes == (mobile ? 16 : 10) * mib,
             "Returning to a compact panel releases fullscreen tiles");
-        for (int i = 508; i < 524; i++)
-            Check(cache.Find(Key(i), touch: false) != null, "Compact view and a second warm viewport remain decoded");
+        for (int i = mobile ? 508 : 514; i < 524; i++)
+            Check(cache.Find(Key(i), touch: false) != null, "The visible compact map and its pan margin remain decoded");
         Check(cache.Resize(8, 0) && cache.Bytes == idle * mib, "Last map releases idle tiles");
         Store(523);
         Check(cache.Bytes == idle * mib, "Replacing a tile does not count it twice");

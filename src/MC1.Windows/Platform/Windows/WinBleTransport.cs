@@ -50,7 +50,8 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         try
         {
             await BluetoothConnectRetry.RunAsync(
-                (attempt, token) => OpenAsync(attempt, () => Interlocked.Increment(ref drops), value => stage = value, token), CleanupAsync,
+                (attempt, token) => OpenAsync(attempt,
+                    () => Interlocked.Increment(ref drops), value => stage = value, token), CleanupAsync,
                 (attempt, error) => log.Warn("BLE", $"{stage} failed ({BluetoothFailure.Diagnostic(error.InnerException ?? error)}). Retrying {attempt}/3."), ct)
                 .ConfigureAwait(false);
         }
@@ -68,7 +69,8 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         await WinBleEndpoint.OpenAsync(address, ct).ConfigureAwait(false)
             ?? throw new BluetoothUnavailableException(L.T("The radio wasn't found. Make sure it's switched on and in range."));
 
-    private async Task OpenAsync(int attempt, Action noteDrop, Action<string> stage, CancellationToken ct)
+    private async Task OpenAsync(int attempt,
+        Action noteDrop, Action<string> stage, CancellationToken ct)
     {
         stage("Device lookup");
         _device = await OpenDeviceAsync(ct).ConfigureAwait(false);

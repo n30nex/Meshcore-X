@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using MC1.Core.Models;
 using MC1.Core.Services;
 using MC1.Core.Utilities;
+using MC1.Windows.Controls;
 using MeshCore;
 
 namespace MC1.Windows.ViewModels;
@@ -12,7 +13,7 @@ namespace MC1.Windows.ViewModels;
 public enum ChatFilter { All, Unread, Direct, Channels, Rooms }
 
 // Immutable snapshots compare by displayed state, including relative time and badge changes.
-public sealed record ConversationListItem
+public sealed record ConversationListItem : ISummaryRow
 {
     public required string Key { get; init; }
     public required string Title { get; init; }

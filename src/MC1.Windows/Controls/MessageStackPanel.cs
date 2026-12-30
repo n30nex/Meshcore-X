@@ -2,21 +2,26 @@ using System.Collections.Specialized;
 using MC1.Windows.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation.Peers;
 using Avalonia.Threading;
 
 namespace MC1.Windows.Controls;
 
 // Avalonia recycles containers when a channel changes. Keep the visual tree
 // of each realized bubble too. No off-screen conversation is retained.
-public sealed class MessageRows : ItemsControl
+public sealed class MessageRows : LayoutItemsControl
 {
     private readonly HashSet<Control> _recycled = [];
     private bool _clearQueued;
 
-    protected override Type StyleKeyOverride => typeof(ItemsControl);
-
     protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
-        new Border();
+        new MessageContainer();
+
+    private sealed class MessageContainer : Border
+    {
+        protected override Type StyleKeyOverride => typeof(Border);
+        protected override AutomationPeer OnCreateAutomationPeer() => new LayoutPeer(this);
+    }
 
     protected override void PrepareContainerForItemOverride(Control container, object? item, int index)
     {

@@ -42,9 +42,8 @@ public partial class ShellView
             shell._dismissCarto = null;
             state.CloseRequested -= Dismiss;
             state.PropertyChanged -= VisibilityChanged;
-            shell.CartoHost.Content = null;
-            if (shell._restoreState != null) shell.CartoEscape();
-            state.Expanded = false;
+            shell.CloseCartoHost(state);
+            view.ReleaseHost();
             if (shell.IsLoaded && main.SelectedNav.Page == Page.Chats) main.Chats.SetVisible(true);
             if (focus?.IsEffectivelyVisible == true) focus.Focus();
         }

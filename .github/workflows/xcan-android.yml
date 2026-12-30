@@ -2,7 +2,7 @@ name: MeshCore-XCAN Android
 
 on:
   push:
-    branches: [codex/xcan-android-15, 'codex/xcan-release-android-*']
+    branches: [codex/xcan-android-15, 'codex/xcan-release-*', codex/xcan-cross-platform-fdroid]
   pull_request:
     branches: [main]
     paths: ['src/MC1.Android/**', '.github/workflows/xcan-android.yml']
@@ -17,6 +17,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 35
     env:
+      PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' }}
       DOTNET_NOLOGO: '1'
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
     steps:
@@ -34,24 +35,28 @@ jobs:
           dotnet workload install android --skip-manifest-update
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-36" "build-tools;36.0.0"
-      - name: Build and check the public package
+      - name: Build and check the GitHub package
         shell: pwsh
         run: |
           $env:JAVA_HOME = $env:JAVA_HOME_21_X64
           $tools = "$env:ANDROID_HOME/build-tools/36.0.0"
-          dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage -p:XcanPublicPreview=true "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
+          $preview = $env:PerformancePreview -eq 'true'
+          $appId = if ($preview) { 'org.canadaverse.meshcore.xcan.perf8' } else { 'org.canadaverse.meshcore.xcan' }
+          $code = if ($preview) { '1110118' } else { '1110210' }
+          $version = if ($preview) { '1.11.1-perf.8' } else { '1.11.2' }
+          dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage "-p:XcanPublicPreview=$(!$preview)" -p:XcanAndroidBuild=true "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # Publish only the unsigned package. Never distribute an SDK debug signature.
-          $unsigned = "src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.apk"
+          $unsigned = "src/MC1.Android/bin/Release/net10.0-android/$appId.apk"
           New-Item -Type Directory -Path dist/phone -Force | Out-Null
-          $apk = "dist/phone/MeshCore-XCAN-unsigned.apk"
+          $apk = if ($preview) { 'dist/phone/MeshCore-XCAN-Performance-Preview-8-unsigned.apk' } else { 'dist/phone/MeshCore-XCAN-unsigned.apk' }
           & "$tools/zipalign.exe" -P 16 4 $unsigned $apk
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$tools/zipalign.exe" -c -P 16 4 $apk
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $meta = (& "$tools/aapt.exe" dump badging $apk) -join "`n"
-          if ($LASTEXITCODE -or !$meta.Contains("name='org.canadaverse.meshcore.xcan'") -or
-              !$meta.Contains("versionCode='1110110'") -or !$meta.Contains("versionName='1.11.1'") -or
+          if ($LASTEXITCODE -or !$meta.Contains("name='$appId'") -or
+              !$meta.Contains("versionCode='$code'") -or !$meta.Contains("versionName='$version'") -or
               !$meta.Contains("sdkVersion:'26'") -or !$meta.Contains("targetSdkVersion:'36'") -or
               !$meta.Contains("'arm64-v8a'") -or !$meta.Contains("'x86_64'") -or
               $meta.Contains("application-debuggable")) { throw "Unexpected APK metadata" }
@@ -66,3 +71,31 @@ jobs:
           path: dist/phone/
           if-no-files-found: error
           compression-level: 0
+
+  emulator:
+    needs: android
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' || startsWith(github.ref, 'refs/heads/codex/xcan-release-')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: MeshCore-XCAN-android
+          path: ${{ runner.temp }}/phone
+      - name: Verify the GitHub APK launches and restarts on Android 15
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/codex/xcan-cross-platform-fdroid ]]; then
+            bash packaging/fdroid/smoke.sh preview
+          else
+            bash packaging/fdroid/smoke.sh release
+          fi
+      - name: Upload available emulator screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-android-startup
+          path: ${{ runner.temp }}/xcan-*.png
+          if-no-files-found: error

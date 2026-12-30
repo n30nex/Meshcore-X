@@ -7,6 +7,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using MC1.Core.Maps;
 using MC1.Windows.Services;
 
@@ -160,7 +161,27 @@ public sealed class MapControl : Control
 
     private readonly MissingTiles _missingTiles = new();
     private bool _watchingMap;
+    private Visual[] _parents = [];
+
+    // Chats and its mini map can stay mounted on another tab. Don't reserve
+    // decoded tiles or keep a heat surface alive for a hidden viewport.
+    private void VisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property != IsVisibleProperty) return;
+        if (change.GetNewValue<bool>()) InvalidateVisual();
+        else ReleaseViewport();
+    }
+
+    private void ReleaseViewport()
+    {
+        SetTileCount(0);
+        _missingTiles.Clear();
+        _heat?.Dispose();
+        _heat = null;
+    }
+
     private int _visibleTileCount;
+    internal int VisibleTileCount => _visibleTileCount;
     private void SetTileCount(int count)
     {
         if (_visibleTileCount == count) return;
@@ -177,6 +198,8 @@ public sealed class MapControl : Control
     {
         base.OnAttachedToVisualTree(e);
         _watchingMap = true;
+        _parents = this.GetVisualAncestors().ToArray();
+        foreach (var parent in _parents) parent.PropertyChanged += VisibilityChanged;
         Rewire(ref _markersIncc, Markers);
         Rewire(ref _linesIncc, Lines);
         TileService.Instance.TilesLoaded += OnTilesLoaded;
@@ -188,14 +211,13 @@ public sealed class MapControl : Control
         base.OnDetachedFromVisualTree(e);
         TileService.Instance.TilesLoaded -= OnTilesLoaded;
         _watchingMap = false;
+        foreach (var parent in _parents) parent.PropertyChanged -= VisibilityChanged;
+        _parents = [];
         // Long-lived marker and route collections must not pin a closed
         // map, its parent view and the images referenced by that tree.
         Rewire(ref _markersIncc, null);
         Rewire(ref _linesIncc, null);
-        SetTileCount(0);
-        _missingTiles.Clear();
-        _heat?.Dispose();
-        _heat = null;
+        ReleaseViewport();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -203,6 +225,7 @@ public sealed class MapControl : Control
         base.OnPropertyChanged(change);
         if (change.Property == MarkersProperty) Rewire(ref _markersIncc, change.NewValue);
         else if (change.Property == LinesProperty) Rewire(ref _linesIncc, change.NewValue);
+        else if (change.Property == IsVisibleProperty && _watchingMap) VisibilityChanged(this, change);
         else if (change.Property == IsInteractiveProperty && !IsInteractive) CancelGesture();
     }
 
@@ -308,7 +331,9 @@ public sealed class MapControl : Control
         _missingTiles.Clear();
         var w = Bounds.Width;
         var h = Bounds.Height;
-        if (w <= 0 || h <= 0) { SetTileCount(0); return; }
+        // A queued repaint can arrive after a page has been hidden. Standalone
+        // offscreen maps are still allowed to render for exports.
+        if (w <= 0 || h <= 0 || (_watchingMap && !IsEffectivelyVisible)) { ReleaseViewport(); return; }
         var layer = LayerInfo;
         // Overlays follow the basemap: dark labels on the dark map whatever the app's theme.
         var dark = layer.IsDark || ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;

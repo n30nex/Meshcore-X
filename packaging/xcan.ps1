@@ -14,8 +14,9 @@ $name = 'MeshCore-XCAN'
 $product = $name
 $props = [xml](Get-Content -LiteralPath Directory.Build.props -Raw)
 $version = $props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-if ($env:XcanUpdaterPreview -eq 'true') {
-    $preview = $props.SelectSingleNode('/Project/PropertyGroup[@Label="UpdaterPreview"]')
+if ($env:XcanUpdaterPreview -eq 'true' -or $env:PerformancePreview -eq 'true') {
+    $label = if ($env:XcanUpdaterPreview -eq 'true') { 'UpdaterPreview' } else { 'PerformancePreview' }
+    $preview = $props.SelectSingleNode("/Project/PropertyGroup[@Label='$label']")
     $product = $preview.Product
     $name = $product.Replace(' ', '-')
     $version = $preview.Version
@@ -84,3 +85,8 @@ try {
 $checksum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 "$checksum  $name-x64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
 Write-Output "$name $version ($revision) SHA-256 $checksum"
+
+# The updater still needs the original ZIP and checksum under their exact names.
+$download = python -IB "$PSScriptRoot/zip_download.py" $zip $version
+if ($LASTEXITCODE -ne 0 -or !$download) { throw 'Failed to prepare versioned Windows download.' }
+if ($env:GITHUB_OUTPUT) { "download=dist/$download" >> $env:GITHUB_OUTPUT }

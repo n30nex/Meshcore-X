@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation.Peers;
 using Avalonia.Animation;
 using Avalonia.Layout;
 using Avalonia.Input;
@@ -14,8 +15,8 @@ public partial class ShellView : UserControl
 {
     public ShellView() : this(false) { }
 
-    // Rasterize the static vector background once per theme at its design size.
-    // The animated sky, text and controls stay independent at device resolution.
+    // These broad gradients need less resolution than the particles and text.
+    // Keep the full 1440 x 900 layout, but cache it at 2/3 scale once per theme.
     private bool _skyQueued;
 
     private void QueueSky()
@@ -31,12 +32,14 @@ public partial class ShellView : UserControl
             old?.Dispose();
             SkyArtwork.IsVisible = true;
             if (Services.Appearance.Brightness <= 0) return;
-            SkyArtwork.Measure(new Size(1440, 900));
-            SkyArtwork.Arrange(new Rect(0, 0, 1440, 900));
+            var size = new PixelSize(960, 600);
+            var layout = new Size(size.Width, size.Height);
+            SkyArtwork.Measure(layout);
+            SkyArtwork.Arrange(new Rect(layout));
             Avalonia.Media.Imaging.RenderTargetBitmap? image = null;
             try
             {
-                image = new(new PixelSize(1440, 900));
+                image = new(size);
                 image.Render(SkyArtwork);
                 SkyBitmap.Source = image;
                 SkyArtwork.IsVisible = false;
@@ -90,12 +93,12 @@ public partial class ShellView : UserControl
                 RevealMobile(ChatsHost);
         };
         NavigationSize.IsVisible = !mobile;
+        AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+        AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
         if (mobile) ConfigurePhone();
         else
         {
-            AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
-            AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
-            AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
             Loaded += (_, _) => { QueueChats(); QueueSky(); };
             ActualThemeVariantChanged += (_, _) => QueueSky();
             Unloaded += (_, _) =>
@@ -319,9 +322,7 @@ public partial class ShellView : UserControl
                 state.CloseRequested -= Dismiss;
                 live.BackRequested -= Dismiss;
                 live.FullscreenRequested -= Fullscreen;
-                CartoHost.Content = null;
-                if (_restoreState != null) CartoEscape();
-                state.Expanded = false;
+                CloseCartoHost(state);
                 if (IsLoaded && main.SelectedNav.Page == Page.Chats) main.Chats.SetVisible(true);
                 if (focus?.IsEffectivelyVisible == true) focus.Focus();
             }
@@ -337,6 +338,25 @@ public partial class ShellView : UserControl
             live.Open(state, top is Window);
         }
         finally { _openingCarto = false; }
+    }
+
+    private void CloseCartoHost(CartoViewModel state)
+    {
+        CartoHost.Content = null;
+        var presenter = CartoHost.Presenter;
+        presenter?.UpdateChild();
+        if (_restoreState != null) CartoEscape();
+        state.Expanded = false;
+
+        // Invalidation alone leaves the last peer list alive until the next
+        // query. A hidden host may never get another one. Refresh only peers
+        // that already exist, including the shell's flattened child list.
+        if (presenter != null && ControlAutomationPeer.FromElement(presenter) is { } peer)
+        {
+            peer.GetChildren();
+            if (CartoHost.GetVisualParent() is Control parent)
+                ControlAutomationPeer.FromElement(parent)?.GetChildren();
+        }
     }
 
     private static void RevealMobile(Control target)

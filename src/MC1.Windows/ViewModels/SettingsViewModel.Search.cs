@@ -66,7 +66,11 @@ public sealed partial class SettingsViewModel
 
         Add("workspace", "AdvancedMode", "Advanced mode", "simple mode details telemetry radio controls");
         Add("workspace", "PinnedTools", "Pin tools", "navigation shortcuts dock more");
+#if XCAN_FDROID
+        Add("about", "Updates", "Updates", "F-Droid updates");
+#else
         Add("about", "Updates", "Updates", "GitHub automatic release notes update download install restart");
+#endif
         Add("appearance", "CompactLayout", "Compact layout", "density compact comfortable spacing chat list");
         Add("workspace", "CompactSidebar", "Compact tab bar", "bottom navigation dock slim sidebar icons labels Ctrl+B");
         Add("workspace", "ResetPaneWidths", "Reset panel widths", "chat contacts reception sidebar size layout splitter");
@@ -79,6 +83,8 @@ public sealed partial class SettingsViewModel
         Add("appearance", "DuotoneIcons", "Icon style", "outline duotone icons");
         Add("appearance", "ReduceMotion", "Reduce motion", "animations pulse less");
         Add("appearance", "LowPowerMode", "Low power mode", "battery saver energy performance");
+        if (HasWindowsIntegration)
+            Add("appearance", "WindowsHardwareAcceleration", "Hardware acceleration", "graphics gpu memory ram performance renderer");
         Add("appearance", "BubbleColour", "Outgoing bubble colour", "color messages chat sent default");
         Add("appearance", "BackgroundStyle", "Background", "appearance animated background animation Canadaverse still horizon glass waves wallpaper reduced motion");
         if (HasCarto)

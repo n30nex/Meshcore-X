@@ -82,6 +82,8 @@ public sealed class AppSettings
     public bool DuotoneIcons { get; set; } = true;
     public bool ReduceMotion { get; set; }
     public bool LowPowerMode { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WindowsHardwareAcceleration { get; set; }
     public WorkspaceBackdrop BackgroundStyle { get; set; } = WorkspaceBackdrop.Horizon;
     public bool AndroidHorizonMotion { get; set; }
     public string AccentColor { get; set; } = "#06788B";
@@ -187,10 +189,12 @@ public sealed class AppSettings
     /// <summary>Show the navigation rail as a slim icon strip.</summary>
     public bool NavCollapsed { get; set; }
     public List<string>? PinnedTools { get; set; }
+#if !XCAN_FDROID
     public bool CheckForUpdates { get; set; } = true;
     public bool DownloadUpdatesAutomatically { get; set; }
     public DateTimeOffset? LastUpdateCheck { get; set; }
     public string? LatestReleaseTag { get; set; }
+#endif
 
     // Windows start-up
     /// <summary>Start the app when the user signs in to Windows.</summary>
@@ -287,6 +291,7 @@ public sealed class SettingsStore
         if (OperatingSystem.IsAndroid()) Current.ApplyPhoneChatDefaults();
     }
 
+    internal bool IsActiveProfile => _path == AppPaths.Settings;
     public AppSettings Current { get; private set; }
 
     /// <summary>True the very first time MeshCore runs on this PC (no settings were saved before).</summary>
@@ -396,7 +401,7 @@ public static class AppPaths
 #elif XCAN_WORKSPACE_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-WorkspacePreview";
 #elif XCAN_PERFORMANCE_PREVIEW
-    public const string ProfileName = "MeshCore-XCAN-PerformancePreview";
+    public const string ProfileName = "MeshCore-XCAN-1111PerformancePreview8";
 #else
     public const string ProfileName = "MeshCore-XCAN";
 #endif

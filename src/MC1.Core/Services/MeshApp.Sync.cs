@@ -8,17 +8,25 @@ namespace MC1.Core.Services;
 internal readonly record struct ContactCursor(DateTimeOffset? Prior, bool HasLocal, bool AllowPrune)
 {
     // The companion returns contacts modified strictly after the requested second.
-    public DateTimeOffset? Since => Prior?.AddSeconds(-1);
+    // If the radio steps back to true time, include the overlap rather than
+    // skipping contacts written in that interval. Never move the saved watermark.
+    private int LeadSeconds { get; init; }
+    public DateTimeOffset? Since => Prior is { } prior
+        ? DateTimeOffset.FromUnixTimeSeconds(Math.Max(0, prior.ToUnixTimeSeconds() - 1 - LeadSeconds)) : null;
 
     public static ContactCursor Begin(long stored, int count, long latestLocal, DateTimeOffset now,
-        int capacity, bool force, bool clockAhead, bool repairPending, bool recentSnapshot = false)
+        int capacity, bool force, bool clockAhead, bool repairPending, bool recentSnapshot = false, long measuredOffset = 0)
     {
         var seconds = now.ToUnixTimeSeconds();
         // Check raw database values before converting them to a DateTimeOffset or a protocol uint.
         var valid = stored is > 0 and <= uint.MaxValue && stored <= seconds;
         var full = force || repairPending || !valid || (!recentSnapshot && capacity > 0 && count >= capacity);
         var safe = valid && !clockAhead && !repairPending && latestLocal <= seconds + RadioClock.ToleranceSeconds;
-        return new(full ? null : DateTimeOffset.FromUnixTimeSeconds(stored), count > 0, full && safe);
+        return new(full ? null : DateTimeOffset.FromUnixTimeSeconds(stored), count > 0, full && safe)
+        {
+            LeadSeconds = clockAhead && measuredOffset is > RadioClock.ToleranceSeconds and <= RadioClock.SmallLeadSeconds
+                ? (int)measuredOffset : 0
+        };
     }
 
     public (long Watermark, bool Prune, bool Incomplete) Finish(ContactFetchResult result,
@@ -168,7 +176,7 @@ public sealed partial class MeshApp
             var recent = backgroundSession.HasValue && backgroundSession == _lastFullRead.Session &&
                 Environment.TickCount64 - _lastFullRead.At < 300_000;
             var cursor = ContactCursor.Begin(local.Stored, local.Count, local.Latest, DateTimeOffset.UtcNow,
-                local.Capacity, force, IsRadioClockAhead, ClockRepairPending, recent);
+                local.Capacity, force, IsRadioClockAhead, ClockRepairPending, recent, ClockReading?.OffsetSeconds ?? 0);
             var since = cursor.Since;
             if (since is null) _lastFullRead = default;
             var result = await session.GetContactsAsync(since, ct).ConfigureAwait(false);

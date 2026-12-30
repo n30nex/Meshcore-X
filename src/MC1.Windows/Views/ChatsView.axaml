@@ -86,7 +86,7 @@
       <Setter Property="Margin" Value="0"/>
     </Style>
   </UserControl.Styles>
-  <Grid x:Name="Split" ColumnDefinitions="310,8,*" Margin="12,6,12,12">
+  <ctl:LayoutGrid x:Name="Split" ColumnDefinitions="310,8,*" Margin="12,6,12,12">
     <!-- Conversation list -->
     <Border x:Name="ChatListPane" Classes="glass" ClipToBounds="True" Padding="2,0,2,8">
       <DockPanel>
@@ -109,7 +109,7 @@
           </ctl:SummaryButton>
         </Grid>
         <Grid ColumnDefinitions="*,Auto,Auto" DockPanel.Dock="Top" Margin="10,1,5,6">
-        <TextBox x:Name="ChatSearch" Padding="10,6"
+        <ctl:SummaryTextBox x:Name="ChatSearch" Padding="10,6"
                  VerticalContentAlignment="Center" Background="{DynamicResource Glass.Field}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Hairline}"
                  Watermark="Search chats" AutomationProperties.Name="Search chats" Text="{Binding Search}">
           <TextBox.InnerLeftContent>
@@ -122,7 +122,7 @@
               <PathIcon Width="14" Height="14" Data="{StaticResource Icon.Close}" Foreground="{DynamicResource App.TextSecondary}"/>
             </ctl:SummaryButton>
           </TextBox.InnerRightContent>
-        </TextBox>
+        </ctl:SummaryTextBox>
         <ctl:SummaryButton Grid.Column="1" Classes="icon chatAction" Command="{Binding OpenSavedCommand}" ToolTip.Tip="Saved messages" AutomationProperties.Name="Saved messages">
           <PathIcon Data="{StaticResource Icon.StarOutline}"/>
         </ctl:SummaryButton>
@@ -131,14 +131,14 @@
         </ctl:SummaryButton>
         </Grid>
         <Border DockPanel.Dock="Top" Classes="chatFilters" CornerRadius="21" Background="{DynamicResource Glass.Field}" Padding="3">
-          <ListBox x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Filter chats"
+          <ctl:SummaryListBox TextOnlyItems="True" x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Filter chats"
                    Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" VerticalAlignment="Center" TextAlignment="Center" Classes="filterName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               </DataTemplate>
             </ListBox.ItemTemplate>
-          </ListBox>
+          </ctl:SummaryListBox>
         </Border>
         <Border DockPanel.Dock="Bottom" x:Name="ChatMini" IsVisible="False" Height="196" Padding="8,0,8,8">
           <views:CartoMiniView DataContext="{Binding Carto}"/>
@@ -151,7 +151,7 @@
           </StackPanel>
         </Button>
         <Grid>
-          <ListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}"
+          <ctl:SummaryListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}"
                    ContextRequested="ChatMenuRequested">
             <ListBox.Styles>
               <Style Selector="ListBox.chatlist ListBoxItem.sectionheader">
@@ -176,7 +176,7 @@
                 </ctl:SummaryButton>
               </DataTemplate>
               <DataTemplate DataType="vm:ConversationListItem">
-                <ctl:SummaryGrid AutomationProperties.Name="{Binding AccessibleName}" ColumnDefinitions="Auto,*,Auto" Background="Transparent">
+                <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
                   <ctl:Avatar Classes="listAvatar" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
                   <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="2">
                     <DockPanel>
@@ -202,10 +202,10 @@
                       </Border>
                     </StackPanel>
                   </StackPanel>
-                </ctl:SummaryGrid>
+                </Grid>
               </DataTemplate>
             </ListBox.DataTemplates>
-          </ListBox>
+          </ctl:SummaryListBox>
           <StackPanel IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="24">
             <PathIcon Classes="large" Data="{StaticResource Icon.ChatOutline}" Foreground="{DynamicResource App.TextTertiary}" HorizontalAlignment="Center" />
             <Border Classes="initialChats">
@@ -247,5 +247,5 @@
         </StackPanel>
       </Border>
     </Panel>
-  </Grid>
+  </ctl:LayoutGrid>
 </UserControl>

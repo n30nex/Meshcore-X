@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -58,6 +59,12 @@ internal static class PacketReplayChecks
         pump(120);
         var view = shell.GetVisualDescendants().OfType<PropagationView>().Single();
         var trail = view.GetVisualDescendants().OfType<CartoReplayTrail>().Single();
+        var host = shell.FindControl<ContentControl>("CartoHost")!;
+        var presenter = ControlAutomationPeer.CreatePeerForElement(host.Presenter!);
+        var replayPeer = ControlAutomationPeer.CreatePeerForElement(view);
+        check(SummaryChecks.Navigation((Window)TopLevel.GetTopLevel(shell)!, check).Contains(view) &&
+              presenter.GetChildren() is [var child] && child == replayPeer && replayPeer.GetParent() != null,
+            "Replay is available to Windows accessibility clients");
         replay.Position = 1.3;
         check(shell.CartoOpen && !main.Carto.Active && trail.IsEffectivelyVisible && trail.Bounds.Width > 0,
             "Native Carto trail replay opens without a Beacon region");
@@ -67,6 +74,8 @@ internal static class PacketReplayChecks
         check(!replay.Playing, "Replay timer pauses when backgrounded");
         main.Carto.Foreground = true;
         view.FindControl<Button>("Return")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(replayPeer.GetParent() == null && host.Presenter!.Child == null && view.DataContext == null && trail.Map == null &&
+              !view.IsAttachedToVisualTree() && !replay.Playing, "Closing replay releases its map, data and presenter immediately");
         pump(60);
         check(!shell.CartoOpen && main.Carto.Active && main.SelectedNav.Page == Page.Home, "Back returns to the opening page");
         var compact = new PropagationView { DataContext = replay };

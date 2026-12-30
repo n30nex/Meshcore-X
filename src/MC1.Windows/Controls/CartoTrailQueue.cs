@@ -14,14 +14,18 @@ internal sealed class CartoTrailQueue
 
     internal int FrameDelay(long now, bool wallpaper, bool fullMap, bool mobile)
     {
-        int travel = wallpaper ? 84 : fullMap ? 40 : mobile ? 54 : 67;
+        // Branch times are independent of draw frequency. Keep full-screen
+        // motion and reduce repaints when many small-map paths overlap.
+        bool busy = Active.Count >= 12;
+        int travel = wallpaper ? 84 : fullMap ? 40 :
+            mobile ? (busy ? FlightMs / 7 : 70) : (busy ? FlightMs / 5 : 112);
         int delay = 900;
         foreach (var item in Active)
         {
             var elapsed = now - item.Start;
             if (elapsed is >= 0 and < FlightMs) return travel;
             if (elapsed < 0) delay = Math.Min(delay, (int)Math.Clamp(-elapsed, travel, 900));
-            else delay = Math.Min(delay, wallpaper ? 165 : fullMap ? 68 : 116);
+            else delay = Math.Min(delay, wallpaper ? 165 : fullMap ? 68 : mobile ? 175 : 240);
         }
         return delay;
     }
@@ -63,6 +67,19 @@ internal sealed class CartoTrailQueue
         var trail = new Trail(hop, start, ++_ticket, parent);
         Active.Add(trail);
         previous = trail;
+    }
+
+    // Preserve in-flight heads and queued branches before spending a compact
+    // map's budget on fading tails. Long routes can have future starts.
+    internal void TrimMini(long now)
+    {
+        const int limit = 28;
+        for (int i = 0; Active.Count > limit && i < Active.Count;)
+        {
+            if (now - Active[i].Start >= FlightMs) Active.RemoveAt(i);
+            else i++;
+        }
+        Trim(limit);
     }
 
     internal void Trim(int capacity)

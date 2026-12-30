@@ -42,12 +42,14 @@ public sealed partial class MeshApp : IAsyncDisposable
     private volatile bool _userDisconnect;
     internal bool RetryBluetoothStartup { get; set; } = OperatingSystem.IsWindows();
 
-    public MeshApp(string? dataRoot = null, INotifier? notifier = null)
+    public MeshApp(string? dataRoot = null, INotifier? notifier = null, SettingsStore? startupSettings = null)
     {
         if (dataRoot is not null) AppPaths.Root = dataRoot;
         AppPaths.EnsureRoot();
         Log = new AppLog();
-        Settings = new SettingsStore(AppPaths.Settings);
+        // Windows picks its renderer before creating the application. Reuse that
+        // read only for the same profile, including when a test overrides the root.
+        Settings = startupSettings is { IsActiveProfile: true } ? startupSettings : new SettingsStore(AppPaths.Settings);
         Log.DebugEnabled = Settings.Current.DebugLogging;
         Log.PruneOldFiles();
         Secrets = new SecretStore(AppPaths.Secrets);
@@ -147,7 +149,9 @@ public sealed partial class MeshApp : IAsyncDisposable
 
     private IMeshTransport CreateTransport(ConnectionTarget t) => t.Kind switch
     {
+#if !XCAN_ANDROID_SHARED
         ConnectionKind.Serial => new SerialTransport(t.Address),
+#endif
         ConnectionKind.Tcp => TcpTransportFactory?.Invoke(t) ?? new TcpTransport(t.Address, t.Port),
         ConnectionKind.Bluetooth => BluetoothTransportFactory?.Invoke(t) ?? throw new NotSupportedException(L.T("Bluetooth is not available on this system.")),
         ConnectionKind.Simulator => SimulatorFactory?.Invoke() ?? new SimulatedRadio(),

@@ -43,6 +43,40 @@ public class RadioClockTests
         Assert.Equal(Math.Abs(remaining) <= 5, result.WithinTolerance);
     }
 
+    [Theory]
+    [InlineData(6, 5, 5, 5)]
+    [InlineData(6, 7, 6, 6)]
+    [InlineData(5, 6, 6, 6)]
+    [InlineData(6, -15, -15, -15)]
+    public async Task BorderlineLeadUsesMedianOfFreshOffsetsWithoutWriting(int first, int second, int third, int expected)
+    {
+        var samples = new Queue<int>([first, second, third]);
+        var now = Now;
+        var result = await RadioClock.SyncAsync(_ =>
+        {
+            now = now.AddSeconds(1);
+            return Task.FromResult(now.AddSeconds(samples.Dequeue()));
+        }, (_, _) => throw new InvalidOperationException("Unexpected SET"), () => now, automatic: true);
+        Assert.Empty(samples);
+        Assert.Equal(first, result.InitialOffsetSeconds);
+        Assert.Equal(expected, result.OffsetSeconds);
+        Assert.Equal(Math.Abs(expected) <= 5, result.WithinTolerance);
+        Assert.False(result.WriteAccepted);
+    }
+
+    [Fact]
+    public async Task CancellingBorderlineReadStopsBeforeThirdSample()
+    {
+        using var cts = new CancellationTokenSource();
+        int count = 0;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RadioClock.SyncAsync(_ =>
+        {
+            if (++count == 2) cts.Cancel();
+            return Task.FromResult(Now.AddSeconds(6));
+        }, (_, _) => throw new InvalidOperationException("Unexpected SET"), () => Now, true, cts.Token));
+        Assert.Equal(2, count);
+    }
+
     [Fact]
     public async Task ClockAdvancedBeforeWriteIsRereadWithoutRetrying()
     {

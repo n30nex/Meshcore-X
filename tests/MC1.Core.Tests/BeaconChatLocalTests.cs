@@ -112,7 +112,9 @@ public sealed class BeaconChatLocalTests
         row.PathNodes = Enumerable.Range(0, 2 * width).Select(i => (byte)(250 + i)).ToArray();
         var expected = PathEncoding.HopHexes(row.PathNodes, width);
         var result = new Dictionary<string, BeaconChatLocal>();
-        BeaconChatLocal.MatchBatch(Public().Secret, [message], [row], () => [], result, default);
+        var capture = new BeaconChatLocal.Capture(row.Id, row.ReceivedAt, row.SenderTimestamp,
+            row.PacketPayload, row.PathLength, row.PathNodes, row.Snr, row.Rssi);
+        BeaconChatLocal.MatchBatch(Public().Secret, [message], [capture], () => [], result, default);
 
         var hops = Assert.Single(result[message.Id].Receptions).Hops;
         Array.Clear(row.PathNodes);

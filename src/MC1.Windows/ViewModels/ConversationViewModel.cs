@@ -101,7 +101,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public ObservableCollection<string> QuickEmoji { get; } = new();
 
     [ObservableProperty] private string _title = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HeaderSubtitle))] private string _subtitle = "";
+    public string ConversationDetails => IsBeaconChannel ? Subtitle : $"{Subtitle} · Beacon unavailable for private chats";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HeaderSubtitle), nameof(ConversationDetails))] private string _subtitle = "";
     public string HeaderSubtitle => AdvancedMode || IsRoom ? Subtitle : Subtitle.Split(" · ", 2)[0];
     [ObservableProperty] private string _avatarText = "";
     [ObservableProperty] private string _avatarColor = "#2463EB";
@@ -426,6 +427,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 Channel = current;
                 _beaconEligible = BeaconChatLocal.IsEligible(Channel);
                 OnPropertyChanged(nameof(IsBeaconChannel));
+                OnPropertyChanged(nameof(ConversationDetails));
                 Title = Channel!.DisplayName;
                 Subtitle = (Channel.IsPublic ? L.T("Public channel") : Channel.IsHashtag ? L.T("Hashtag channel") : L.T("Private channel")) + " · " + L.F("slot {0}", Channel.Idx)
                            + (Channel.FloodScope is { } fs ? " · " + L.F("scope {0}", fs == "all" ? L.T("all regions") : fs.Replace("region:", "")) : "");
@@ -475,13 +477,30 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (unread > 0) _limit = Math.Max(_limit, Math.Min(unread + 30, 5000));
         // The same rows arrive on every receipt, reaction and message. Reuse their
         // bubbles so we don't tokenize text or start image/URL loads a second time.
-        var shown = Messages.ToDictionary(m => m.Id);
-        var items = new List<MessageItemViewModel>(Math.Max(_limit, Messages.Count));
+        int previousCount = Messages.Count, received = 0;
+        var items = new List<MessageItemViewModel>(Math.Max(_limit, previousCount));
+        Dictionary<string, MessageItemViewModel>? shown = null;
+        // Receipts and appends normally preserve order. Index the old window only
+        // when a page boundary, deletion or out-of-order arrival shifts rows.
+        MessageItemViewModel? Existing(string id)
+        {
+            if (items.Count < previousCount && Messages[items.Count].Id == id) return Messages[items.Count];
+            if (previousCount == 0) return null;
+            return (shown ??= Messages.ToDictionary(m => m.Id)).GetValueOrDefault(id);
+        }
+        void AddItem(MessageItemViewModel item, MessageItemViewModel? existing)
+        {
+            if (existing is null && !item.IsOutgoing) received++;
+            items.Add(item);
+        }
         void AddMessages(IReadOnlyList<MessageRecord> records)
         {
             CanLoadOlder = records.Count >= _limit;
             foreach (var record in records)
-                items.Add(MessageItemViewModel.From(record, this, shown.GetValueOrDefault(record.Id)));
+            {
+                var existing = Existing(record.Id);
+                AddItem(MessageItemViewModel.From(record, this, existing), existing);
+            }
         }
         switch (Kind)
         {
@@ -495,7 +514,10 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 var rms = Core.Db.GetRoomMessages(Room!.Id, _limit);
                 CanLoadOlder = rms.Count >= _limit;
                 foreach (var record in rms)
-                    items.Add(MessageItemViewModel.From(record, this, shown.GetValueOrDefault(record.Id)));
+                {
+                    var existing = Existing(record.Id);
+                    AddItem(MessageItemViewModel.From(record, this, existing), existing);
+                }
                 break;
         }
         // Group the final window, including any earlier bubbles retained across a page boundary.
@@ -541,12 +563,12 @@ public sealed partial class ConversationViewModel : ViewModelBase
         ScheduleBeacon();
         IsEmpty = Messages.Count == 0;
         UpdateRepeatPrompt();
-        if (Finding && !_loadingHistory && (appended || items.Count != shown.Count)) QueueFind();
+        if (Finding && !_loadingHistory && (appended || items.Count != previousCount)) QueueFind();
         // The backlog the radio kept while the app was closed stays unread until it has all arrived.
         var caughtUp = unread > 0 && CanReadLatest;
         if (caughtUp) MarkCaughtUp();
         if (_loadingHistory) return;
-        var arriving = appended ? items.Count(m => !m.IsOutgoing && !shown.ContainsKey(m.Id)) : 0;
+        var arriving = appended ? received : 0;
         // A simultaneous arrival or a fast sender clock can sort another row
         // after our send. A refresh may even have loaded our row already.
         if (sentHere) MessagesAppended?.Invoke(true, arriving);

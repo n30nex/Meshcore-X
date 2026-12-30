@@ -1,4 +1,4 @@
-# MeshCore-XCAN 1.11.1 for Android
+# MeshCore-XCAN 1.11.2 for Android
 
 XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
@@ -6,11 +6,15 @@ XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or n
 
 Install the public APK over your existing public copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
 
-1. Download the **MeshCore-XCAN-1.11.1-Android.apk** file from the [latest release](https://github.com/n30nex/Meshcore-X/releases/latest). The release includes a SHA-256 checksum for verification.
+1. Download the **MeshCore-XCAN-1.11.2-Android.apk** file from the [latest release](https://github.com/n30nex/Meshcore-X/releases/latest). The release includes a SHA-256 checksum for verification.
 2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
 3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
 
-## New in 1.11.1
+## New in 1.11.2
+
+The Android download drops desktop libraries. The background slows while you read and yields while you type. Chat search and packet replay use less temporary memory.
+
+## Updating from 1.11.1
 
 For future updates, open **Settings → About → Updates**. Check for a release, choose **Download** and then **Save APK**. Open the verified APK from Files and confirm the update in Android.
 
@@ -68,7 +72,7 @@ Use the .NET 10 SDK with the Android workload, Android SDK platform 36 and build
 
 ```sh
 dotnet workload install android
-dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage
+dotnet build src/MC1.Android/MC1.Android.csproj -c Release -p:XcanAndroidBuild=true -t:SignAndroidPackage
 ```
 
 The local test package is `src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview-Signed.apk`. The SDK's development key signs local builds. Updating an existing install in place requires the same signing key. Keep keys outside the repository. Validate the signature with `apksigner verify --verbose` before installing.

@@ -56,21 +56,23 @@ internal static class BluetoothChecks
 
         seen = true;
         var cold = await Plan(1).ConfigureAwait(false);
-        check(cold == (BluetoothDiscovery.UncachedOnly, true) && scans == 2,
-            "After restart a fresh advertisement still requires session setup and live service discovery");
+        check(cold == (BluetoothDiscovery.UncachedOnly, false) && scans == 2,
+            "An advertising paired radio starts with direct live UART and characteristic discovery");
         check(BluetoothConnectRetry.ForLink(cold.Discovery, false) == BluetoothDiscovery.UncachedOnly &&
-            BluetoothConnectRetry.ForLink(cold.Discovery, true) == BluetoothDiscovery.UncachedOnly,
-            "A cold advertised radio never starts discovery on the saved UART, even if maintenance is unavailable");
+              BluetoothConnectRetry.ForLink(cold.Discovery, true) == BluetoothDiscovery.UncachedOnly,
+            "A recently seen radio cannot fall back to a cached service on the first lookup");
         offline = false;
         check(await Plan(1).ConfigureAwait(false) == pairedPlans[0] && scans == 2,
             "An existing connection skips scanning and still requires a steady session");
         offline = true;
         var reconnect = await Plan(1).ConfigureAwait(false);
-        check(reconnect == (BluetoothDiscovery.UncachedOnly, true) && scans == 3,
-            "After disconnect, an advertised radio starts a new maintained session before live discovery");
-        check(await Plan(2).ConfigureAwait(false) == pairedPlans[1] &&
-            await Plan(3).ConfigureAwait(false) == pairedPlans[2] && scans == 3,
-            "Recovery after reconnect skips a second scan and avoids the saved service");
+        check(reconnect == (BluetoothDiscovery.UncachedOnly, false) && scans == 3,
+            "Reconnect to an advertising radio without waiting on an idle maintenance session");
+        var second = await BluetoothConnectRetry.PlanAsync(2, true, () => offline, Scan, default);
+        var third = await BluetoothConnectRetry.PlanAsync(3, true, () => offline, Scan, default);
+        check(second == (BluetoothDiscovery.UncachedOnly, false) &&
+            third == (BluetoothDiscovery.UncachedOnly, true) && scans == 3,
+            "A failed live lookup retains fresh-handle and maintained recovery attempts");
         var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var plan = BluetoothConnectRetry.PlanAsync(1, true, () => offline, _ => pending.Task, default);
         offline = false;

@@ -61,6 +61,28 @@ public sealed class ReleaseUpdatesTests : IDisposable
 
     [Theory]
     [InlineData(UpdateTarget.WindowsX64, Windows)]
+    [InlineData(UpdateTarget.MacX64, "MeshCore-XCAN-osx-x64.zip")]
+    [InlineData(UpdateTarget.MacArm64, "MeshCore-XCAN-osx-arm64.zip")]
+    public async Task ManualDownloadsDoNotChangeTheUpdaterPackage(UpdateTarget target, string original)
+    {
+        var manual = original.Replace("XCAN-", "XCAN-1.11-");
+        var metadata = JsonSerializer.Serialize(new
+        {
+            tag_name = "1.11", draft = false, prerelease = false,
+            assets = new[]
+            {
+                Asset(manual, Payload), Asset(manual + ".sha256", Sidecar(manual)),
+                Asset(original, Payload), Asset(original + ".sha256", Sidecar(original))
+            }
+        });
+        using var feed = Client(metadata);
+        var package = Assert.IsType<ReleasePackage>((await feed.LatestAsync(target, default)).Package);
+        Assert.Equal(original, package.Name);
+        Assert.Equal(Hash(Sidecar(original)), package.ChecksumHash);
+    }
+
+    [Theory]
+    [InlineData(UpdateTarget.WindowsX64, Windows)]
     [InlineData(UpdateTarget.LinuxX64, "MeshCore-XCAN-linux-x64.tar.gz")]
     [InlineData(UpdateTarget.LinuxArm64, "MeshCore-XCAN-linux-arm64.tar.gz")]
     [InlineData(UpdateTarget.DebianX64, "MeshCore-XCAN-linux-x64.deb")]

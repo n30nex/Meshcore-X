@@ -13,7 +13,11 @@ using Permissions = Android.Manifest.Permission;
 
 namespace Xcan.Mobile;
 
-#if XCAN_16_PREVIEW
+#if XCAN_PERFORMANCE_PREVIEW && XCAN_FDROID
+[Activity(Label = "XCAN F-Droid test", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+#elif XCAN_PERFORMANCE_PREVIEW
+[Activity(Label = "XCAN Perf 8", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+#elif XCAN_16_PREVIEW
 [Activity(Label = "XCAN 1.6 Preview", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #else
 [Activity(Label = "MeshCore-XCAN", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,

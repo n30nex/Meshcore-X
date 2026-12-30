@@ -2,22 +2,27 @@
 
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
-[**See 1.11.1 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.1) · [Setup and privacy](XCAN.md)
+[**See 1.11.2 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2) · [Setup and privacy](XCAN.md)
 
 | Platform | Download | Setup |
 | --- | --- | --- |
-| Windows x64 | [1.11.1 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.11.1/MeshCore-XCAN-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
-| Linux x64 and ARM64 | [1.11.1 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.1) | [Linux instructions](packaging/unix/README.md#linux) |
-| Android 8+ | [1.11.1 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.11.1/MeshCore-XCAN-1.11.1-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
-| macOS 14+ · 1.11 | [Apple silicon](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-osx-arm64.zip) · [Intel](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-osx-x64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
+| Windows x64 | [1.11.2 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
+| Linux x64 and ARM64 | [1.11.2 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2) | [Linux instructions](packaging/unix/README.md#linux) |
+| Android 8+ | [1.11.2 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
+| macOS 14+ | [Intel 1.11.2](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-osx-x64.zip) · [Apple silicon](packaging/unix/README.md#mac) | [Mac instructions](packaging/unix/README.md#mac) |
 
-## What's new in 1.11.1
+## What's new in 1.11.2
+
+- Search long histories with less work per message. Punctuation such as % and _ stays literal.
+- Leave the full map and CartoMini releases route history when it is no longer needed. Packet replay reuses the trail already drawn.
+- Read with fewer decorative redraws on Android. Both phone builds omit desktop libraries.
+- Use the versioned Windows and Mac ZIPs for manual downloads. The updater still finds its original filenames.
 
 Find **Updates** in **Settings → About**. On Windows, **Update and restart** downloads the latest release from GitHub, checks it, saves a backup and reopens XCAN. Linux users can open the verified download. Android users can save the APK and confirm installation on the phone.
 
-**Mac 1.11.1 is pending.** Both Mac links above point to 1.11.
+For Apple silicon, look for a native **osx-arm64** ZIP on the release page. If it is absent, [1.11](https://github.com/n30nex/Meshcore-X/releases/download/1.11/MeshCore-XCAN-osx-arm64.zip) remains available.
 
-If you use 1.11 or earlier on Windows, Linux or Android, install 1.11.1 manually once to get the updater. [How updates work](XCAN.md#updating-xcan)
+Use the in-app updater from 1.11.1. From 1.11 or earlier, install the matching public package manually once. [How updates work](XCAN.md#updating-xcan)
 
 ## What's new in 1.11
 

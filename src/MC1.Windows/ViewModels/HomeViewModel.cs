@@ -7,7 +7,10 @@ using MC1.Windows.Services;
 
 namespace MC1.Windows.ViewModels;
 
-public sealed record HomeRepeater(ActivityStation Station, int Count, string Heard, double Share);
+public sealed record HomeRepeater(ActivityStation Station, int Count, string Heard, double Share)
+{
+    public string AccessibleName => $"{Station.Name}, {Heard}, {Count:N0} last hops, {Share:0.#}% of highest count";
+}
 public sealed record HomeHour(int Count, double Height, string Description);
 
 public sealed partial class HomeViewModel : ViewModelBase
@@ -119,13 +122,35 @@ public sealed partial class HomeViewModel : ViewModelBase
         MapNote = note;
     }
 
+    // Snapshots recreate point lists even when the last paths have not changed.
+    // Retain the controls (and keyboard focus), but never reuse rows across radios.
+    internal void UpdateRows(string? radio, IReadOnlyList<HomeRepeater> stations, IReadOnlyList<MapRoute> routes)
+    {
+        var changed = _displayedRadio != radio;
+        _displayedRadio = radio;
+        if (changed || !Stations.SequenceEqual(stations)) Stations = stations;
+        if (changed || !SameRoutes(Routes, routes)) Routes = routes;
+    }
+
+    private static bool SameRoutes(IReadOnlyList<MapRoute> current, IReadOnlyList<MapRoute> next)
+    {
+        if (current.Count != next.Count) return false;
+        for (var i = 0; i < current.Count; i++)
+        {
+            var a = current[i].Route;
+            var b = next[i].Route;
+            if (a.HeardAt != b.HeardAt || a.Receiver != b.Receiver || !a.Points.SequenceEqual(b.Points))
+                return false;
+        }
+        return true;
+    }
+
     private void Update(MapSnapshot? data, string notice)
     {
         Watch.Update(data);
         RefreshAway();
         UpdateHealth(data);
         ResetInsights(data);
-        _displayedRadio = data?.Radio;
         if (data is null)
         {
             RefreshChats();
@@ -135,8 +160,7 @@ public sealed partial class HomeViewModel : ViewModelBase
             PulseChange = PulseHint = DailySummary = "";
             LastHeard = "";
             Status = notice;
-            Routes = [];
-            Stations = [];
+            UpdateRows(null, [], []);
             HideMap(notice);
             return;
         }
@@ -165,9 +189,9 @@ public sealed partial class HomeViewModel : ViewModelBase
         }).ToArray();
         if (!Hours.SequenceEqual(next)) Hours = next;
         Status = $"Updated {Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime:t}";
-        Stations = repeaters.Take(4).Select(r => new HomeRepeater(r.Station, r.A!.Total,
+        var stations = repeaters.Take(4).Select(r => new HomeRepeater(r.Station, r.A!.Total,
             Formatters.AgoMs(r.A.LastMs), 100d * r.A.Total / repeaters[0].A!.Total)).ToArray();
-        Routes = data.Routes.Take(4).ToArray();
+        UpdateRows(data.Radio, stations, data.Routes.Take(4).ToArray());
 
         if (!Core.Settings.Current.ShowMapPreviews)
         {

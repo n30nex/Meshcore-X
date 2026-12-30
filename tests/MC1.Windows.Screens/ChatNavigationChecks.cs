@@ -129,6 +129,7 @@ internal static class ChatNavigationChecks
         }
         Console.WriteLine($"Median switch {Median(switches):F1} ms, median return {Median(returns):F1} ms");
         SummaryChecks.Run(window, Check);
+        SummaryChecks.Chat(window, Check);
         var formatted = main.Chats.Active!.Messages.Count(m => m.HasParsedBody);
         Check(formatted is > 0 and < 60, $"Opening a 200-message channel formatted {formatted} rows");
         Check(!Named<ItemsControl>("MessageList").GetVisualDescendants().OfType<Button>()
@@ -599,6 +600,35 @@ internal static class ChatNavigationChecks
         Paint(window);
         if (Maps() != 0) throw new InvalidOperationException("Map retained on a recycled text row");
         Console.WriteLine("PASS Coordinate previews appear on demand and are released for text rows");
+
+        // Reflow after the inspector has already opened, as when a delayed
+        // badge or wrapped preview changes the measured height above a packet.
+        var selectedRow = messages.GetRealizedContainers()
+            .Where(row => row.TranslatePoint(default, viewer) is { } pos &&
+                pos.Y > 85 && pos.Y + row.Bounds.Height < viewer.Viewport.Height - 45)
+            .OrderBy(row => Math.Abs(row.TranslatePoint(default, viewer)!.Value.Y - viewer.Viewport.Height / 2))
+            .First();
+        int packetIndex = messages.IndexFromContainer(selectedRow);
+        var packet = active.Messages[packetIndex];
+        double PacketTop() => messages.ContainerFromIndex(packetIndex)?.TranslatePoint(default, viewer)?.Y ?? -10000;
+        double beforeDock = PacketTop();
+        active.OpenReceptionCommand.Execute(packet);
+        Paint(window);
+        if (active.InspectedMessage != packet || Math.Abs(PacketTop() - beforeDock) > 2)
+            throw new InvalidOperationException($"Public packet moved on dock: {beforeDock} -> {PacketTop()}");
+        var earlier = messages.ContainerFromIndex(packetIndex - 1)!;
+        var min = earlier.MinHeight;
+        earlier.MinHeight = earlier.Bounds.Height + 90;
+        Paint(window);
+        if (Math.Abs(PacketTop() - beforeDock) > 2)
+            throw new InvalidOperationException($"Public packet jumped after late layout: {beforeDock} -> {PacketTop()}");
+        earlier.MinHeight = min;
+        Paint(window);
+        active.CloseInspectionCommand.Execute(null);
+        Paint(window);
+        if (Math.Abs(PacketTop() - beforeDock) > 2)
+            throw new InvalidOperationException($"Public packet moved on close: {beforeDock} -> {PacketTop()}");
+        Console.WriteLine("PASS Public keeps the selected packet in place when earlier rows change height");
 
         // Reproduce the two live arrival paths in the offline demo database. An
         // inactive window and a closed channel both accumulate real unread counts.

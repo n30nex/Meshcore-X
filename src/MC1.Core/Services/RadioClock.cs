@@ -23,23 +23,43 @@ public sealed record RadioClockResult(long InitialOffsetSeconds, long OffsetSeco
 internal static class RadioClock
 {
     internal const int ToleranceSeconds = 5;
+    internal const int SmallLeadSeconds = 60;
 
     internal static Task<RadioClockResult> SyncAsync(MeshCoreSession session, bool automatic, CancellationToken ct) =>
         SyncAsync(session.GetTimeAsync, session.SetTimeAsync, () => DateTimeOffset.UtcNow, automatic, ct);
+
+    // A whole-second reading taken on the edge of two ticks can turn a five-second
+    // offset into a restart warning. Confirm borderline readings without writing.
+    internal static async Task<(long Initial, long Offset, DateTimeOffset At)> MeasureAsync(
+        Func<CancellationToken, Task<DateTimeOffset>> read, Func<DateTimeOffset> utcNow, CancellationToken ct)
+    {
+        async Task<(long Offset, DateTimeOffset At)> SampleAsync()
+        {
+            ct.ThrowIfCancellationRequested();
+            var device = await read(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            var at = utcNow();
+            return (device.ToUnixTimeSeconds() - at.ToUnixTimeSeconds(), at);
+        }
+
+        var (first, at) = await SampleAsync().ConfigureAwait(false);
+        if (first < ToleranceSeconds || first > ToleranceSeconds + 1) return (first, first, at);
+
+        var (second, _) = await SampleAsync().ConfigureAwait(false);
+        var (third, last) = await SampleAsync().ConfigureAwait(false);
+        var median = Math.Clamp(third, Math.Min(first, second), Math.Max(first, second));
+        return (first, median, last);
+    }
 
     internal static async Task<RadioClockResult> SyncAsync(
         Func<CancellationToken, Task<DateTimeOffset>> read,
         Func<DateTimeOffset, CancellationToken, Task> write,
         Func<DateTimeOffset> utcNow, bool automatic, CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
-        var device = await read(ct).ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
-        var target = utcNow();
-        var offset = device.ToUnixTimeSeconds() - target.ToUnixTimeSeconds();
-        // Companion firmware rejects CMD_SET_DEVICE_TIME when the supplied epoch precedes its RTC.
-        if (offset >= (automatic ? -ToleranceSeconds : 0))
-            return new(offset, offset, false);
+        var (initial, offset, target) = await MeasureAsync(read, utcNow, ct).ConfigureAwait(false);
+        // A surprising change while sampling an ahead clock must never trigger a write.
+        if (initial >= (automatic ? -ToleranceSeconds : 0))
+            return new(initial, offset, false);
 
         try
         {
@@ -48,18 +68,11 @@ internal static class RadioClock
         catch (MeshCoreException ex) when (ex.FirmwareError == ErrorCode.IllegalArgument)
         {
             // The clock can advance between the two commands. Never retry a stale timestamp.
-            var current = await ReadOffsetAsync().ConfigureAwait(false);
+            var (_, current, _) = await MeasureAsync(read, utcNow, ct).ConfigureAwait(false);
             if (current < -ToleranceSeconds) throw;
             return new(offset, current, false);
         }
-        return new(offset, await ReadOffsetAsync().ConfigureAwait(false), true);
-
-        async Task<long> ReadOffsetAsync()
-        {
-            ct.ThrowIfCancellationRequested();
-            var current = await read(ct).ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-            return current.ToUnixTimeSeconds() - utcNow().ToUnixTimeSeconds();
-        }
+        var (_, verified, _) = await MeasureAsync(read, utcNow, ct).ConfigureAwait(false);
+        return new(initial, verified, true);
     }
 }

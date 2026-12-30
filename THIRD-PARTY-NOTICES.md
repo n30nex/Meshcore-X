@@ -1,5 +1,9 @@
 # Credits and third-party notices
 
+The Android interface includes Inter from the Inter Project Authors under the [SIL Open Font License 1.1](licenses/Inter-OFL-1.1.txt).
+The Avalonia dialog resources use Roboto Light, copyright 2011 Google Inc., under [Apache 2.0](licenses/Apache-2.0.txt).
+The catalog build includes additional source credits in the APK under `assets/Assets/licenses/source`.
+
 ## Original projects
 
 - MeshCore One: Avi0n and contributors, https://github.com/Avi0n/MeshCoreOne — GPL-3.0; full license at `LICENSE`.

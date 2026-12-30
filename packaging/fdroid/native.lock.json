@@ -1,0 +1,47 @@
+{
+  "expat": {
+    "url": "https://codeload.github.com/libexpat/libexpat/tar.gz/f31adfd584b7f6c50bbf4d22eb928538ffc9145a",
+    "revision": "f31adfd584b7f6c50bbf4d22eb928538ffc9145a",
+    "sha256": "595322e2a8f96a03b1cc985b34dc644f9716a7365889a1828929f782f8ea4d6e"
+  },
+  "freetype": {
+    "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2/+archive/83af801b552111e37d9466a887e1783a0fb5f196.tar.gz",
+    "revision": "83af801b552111e37d9466a887e1783a0fb5f196",
+    "treeSha256": "1ec186d7616044d57f1e0727ddc34b858f7cfd83df91591725addc41a39705e3"
+  },
+  "harfbuzz": {
+    "url": "https://codeload.github.com/harfbuzz/harfbuzz/tar.gz/2b3631a866b3077d9d675caa4ec9010b342b5a7c",
+    "revision": "2b3631a866b3077d9d675caa4ec9010b342b5a7c",
+    "sha256": "984fdd77e4bb6fc4472378e09193773db728f6a0cd7b50c2bd7fd0af8ae0f080"
+  },
+  "libjpeg-turbo": {
+    "url": "https://chromium.googlesource.com/chromium/deps/libjpeg_turbo/+archive/927aabfcd26897abb9776ecf2a6c38ea5bb52ab6.tar.gz",
+    "revision": "927aabfcd26897abb9776ecf2a6c38ea5bb52ab6",
+    "treeSha256": "9e990cf27ec710b43001a8c517ca3e7cfd6e94994235ce07deb34ba9a4ffca82"
+  },
+  "libpng": {
+    "url": "https://skia.googlesource.com/third_party/libpng/+archive/3061454d980de7d53608f594194cfac722721d2a.tar.gz",
+    "revision": "3061454d980de7d53608f594194cfac722721d2a",
+    "treeSha256": "851890c38ca0924894075901db15bdfa48a7d2527e4ca2d11c26b374d5b78c43"
+  },
+  "libwebp": {
+    "url": "https://chromium.googlesource.com/webm/libwebp/+archive/4fa21912338357f89e4fd51cf2368325b59e9bd9.tar.gz",
+    "revision": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+    "treeSha256": "0d2b8456b7f4ca13414e948ca6b7b476e4d365d2dfe1bf9226c1f643501970e9"
+  },
+  "vulkanmemoryallocator": {
+    "url": "https://codeload.github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/tar.gz/c788c52156f3ef7bc7ab769cb03c110a53ac8fcb",
+    "revision": "c788c52156f3ef7bc7ab769cb03c110a53ac8fcb",
+    "sha256": "7dacd2f5010f6e9c6a860d2767518b524c433912fcd38f8ff5681e6f40596c7a"
+  },
+  "wuffs": {
+    "url": "https://codeload.github.com/google/wuffs-mirror-release-c/tar.gz/e3f919ccfe3ef542cfc983a82146070258fb57f8",
+    "revision": "e3f919ccfe3ef542cfc983a82146070258fb57f8",
+    "sha256": "e849dab1f372f16b782ba7528e7f70281e35425bd2d644c92a36fb95909f98db"
+  },
+  "zlib": {
+    "url": "https://chromium.googlesource.com/chromium/src/third_party/zlib/+archive/e432200a7931de1b0b1b50201aac8a46d9380cb2.tar.gz",
+    "revision": "e432200a7931de1b0b1b50201aac8a46d9380cb2",
+    "treeSha256": "e05306f970f3bc196e743aa51ec414a8e88f958a18c5e263557f861bcd706d67"
+  }
+}

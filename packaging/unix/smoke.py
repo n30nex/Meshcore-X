@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-from package import NAME, PACKAGE, DIST, run, sha
+from package import NAME, PACKAGE, PROFILE, DIST, run, sha
 
 if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("Run on a fresh Actions runner only.")
@@ -20,7 +20,11 @@ for checksum in DIST.glob(f"{NAME}-{rid}.*.sha256"):
     digest, filename = checksum.read_text().split()
     assert digest == sha(DIST / filename)
 if mac:
-    run("ditto", "-x", "-k", DIST / f"{NAME}-{rid}.zip", work)
+    manual, = DIST.glob(f"{NAME}-*-{rid}.zip")
+    expected = sha(DIST / f"{NAME}-{rid}.zip")
+    assert sha(manual) == expected
+    assert manual.with_suffix(".zip.sha256").read_text().split() == [expected, manual.name]
+    run("ditto", "-x", "-k", manual, work)
     payload = work / NAME
     app = payload / (NAME + ".app")
     run("codesign", "--verify", "--deep", "--strict", "--verbose", app)
@@ -62,7 +66,7 @@ env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"))
 parents = [home / ".config", home / "Library/Application Support"]
 if mac:
     parents.extend([Path.home() / "Library/Application Support", Path.home() / ".config"])
-profiles = [p / NAME for p in parents]
+profiles = [p / PROFILE for p in parents]
 stable = [p / "MeshCore-XCAN" for p in parents if not (p / "MeshCore-XCAN").exists()]
 if any(p.exists() for p in profiles):
     raise RuntimeError("Expected a fresh profile on a disposable test runner")

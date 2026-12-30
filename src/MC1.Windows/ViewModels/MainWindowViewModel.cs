@@ -4,13 +4,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MC1.Core.Services;
 using MC1.Core.Utilities;
+using MC1.Windows.Controls;
 using MC1.Windows.Services;
 
 namespace MC1.Windows.ViewModels;
 
 public enum Page { Chats, Contacts, Map, Tools, Radio, Settings, CoreScope, Home }
 
-public sealed partial class NavItem(Page page, string label, string iconKey) : ObservableObject
+public sealed partial class NavItem(Page page, string label, string iconKey) : ObservableObject, ISummaryRow
 {
     public Page Page { get; } = page;
     public string Label { get; } = label;
@@ -244,8 +245,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         _healthClock.Start();
         Core.ResumeBluetooth();
+#if !XCAN_FDROID
         if (OperatingSystem.IsAndroid() && _firstRunStarted && AppHost.Main == this)
             _ = Settings.RefreshReleaseAsync(automatic: true);
+#endif
         OnWindowActivated();
         if (CurrentPage == Home) Home.Activate(resuming: true);
         if (CurrentPage == Map) Map.OnShown(Map.ShowReturnToChat);
@@ -471,7 +474,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _firstRunStarted = true;
         var store = Core.Settings;
         // A first connection only needs a region and a radio. The full tour stays in About.
+#if !XCAN_FDROID
         if (OperatingSystem.IsAndroid() && AppHost.Main == this) _ = Settings.RefreshReleaseAsync(automatic: true);
+#endif
         if (!store.Current.BeaconRegionPrompted && string.IsNullOrEmpty(store.Current.BeaconRegion))
         {
             await RegionPickerViewModel.ChooseAsync(firstRun: true);

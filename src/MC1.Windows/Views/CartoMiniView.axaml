@@ -40,7 +40,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Glass.Ink}"/>
     </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="3">
+  <ctl:LayoutGrid RowDefinitions="Auto,*,Auto" RowSpacing="3">
     <Grid x:Name="MiniHeader" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="4,0" MinHeight="20">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
         <TextBlock x:Name="MiniTitle" Text="CartoMini"
@@ -66,16 +66,16 @@
       </Grid>
     </Border>
     <Grid Grid.Row="2" x:Name="MiniTools" ColumnDefinitions="*,*,*,*,*,*" MaxWidth="304" HorizontalAlignment="Stretch">
-      <Button Classes="icon miniTool" Click="ZoomOut" ToolTip.Tip="Zoom out" AutomationProperties.Name="Zoom out">
+      <ctl:SummaryButton Classes="icon miniTool" Click="ZoomOut" ToolTip.Tip="Zoom out" AutomationProperties.Name="Zoom out">
         <PathIcon Data="M3 11H21V13H3Z"/>
-      </Button>
-      <Button Grid.Column="1" Classes="icon miniTool" Click="ZoomIn" ToolTip.Tip="Zoom in" AutomationProperties.Name="Zoom in">
+      </ctl:SummaryButton>
+      <ctl:SummaryButton Grid.Column="1" Classes="icon miniTool" Click="ZoomIn" ToolTip.Tip="Zoom in" AutomationProperties.Name="Zoom in">
         <PathIcon Data="M3 11H11V3H13V11H21V13H13V21H11V13H3Z"/>
-      </Button>
-      <Button Grid.Column="2" Classes="icon miniTool" Click="Reset" ToolTip.Tip="Reset to region" AutomationProperties.Name="Reset to region">
+      </ctl:SummaryButton>
+      <ctl:SummaryButton Grid.Column="2" Classes="icon miniTool" Click="Reset" ToolTip.Tip="Reset to region" AutomationProperties.Name="Reset to region">
         <PathIcon Data="{StaticResource Icon.CrosshairsGps}"/>
-      </Button>
-      <Button Grid.Column="3" Classes="icon miniTool" x:Name="HistoryButton" ToolTip.Tip="Route history" AutomationProperties.Name="Route history">
+      </ctl:SummaryButton>
+      <ctl:SummaryButton Grid.Column="3" Classes="icon miniTool" x:Name="HistoryButton" ToolTip.Tip="Route history" AutomationProperties.Name="Route history">
         <PathIcon Data="M13 3a9 9 0 1 1-8 13l1.8-1a7 7 0 1 0 .3-7H10v2H3V3h2v3.1A9 9 0 0 1 13 3ZM12 7h2v5l3 2-1.2 1.6-3.8-2.5Z"/>
         <Button.Flyout>
           <Flyout Placement="Top">
@@ -83,16 +83,16 @@
                      SelectedIndex="{Binding RouteIndex, Mode=TwoWay}" AutomationProperties.Name="Recent routes"/>
           </Flyout>
         </Button.Flyout>
-      </Button>
-      <Button Grid.Column="4" Classes="icon miniTool" x:Name="MotionButton" Click="ToggleMotion" ToolTip.Tip="Pause or resume trails" AutomationProperties.Name="Pause or resume trails">
+      </ctl:SummaryButton>
+      <ctl:SummaryButton Grid.Column="4" Classes="icon miniTool" x:Name="MotionButton" Click="ToggleMotion" ToolTip.Tip="Pause or resume trails" AutomationProperties.Name="Pause or resume trails">
         <Panel>
           <PathIcon IsVisible="{Binding !Paused}" Data="M5 4H10V20H5Z M14 4H19V20H14Z"/>
           <PathIcon IsVisible="{Binding Paused}" Data="M6 3L21 12L6 21Z"/>
         </Panel>
-      </Button>
-      <Button Grid.Column="5" Classes="icon miniTool" x:Name="ExpandButton" Click="Expand" ToolTip.Tip="Open Live Carto" AutomationProperties.Name="Open Live Carto">
+      </ctl:SummaryButton>
+      <ctl:SummaryButton Grid.Column="5" Classes="icon miniTool" x:Name="ExpandButton" Click="Expand" ToolTip.Tip="Open Live Carto" AutomationProperties.Name="Open Live Carto">
         <PathIcon Data="M3 3H10V5H5V10H3Z M21 3V10H19V5H14V3Z M3 21V14H5V19H10V21Z M21 21H14V19H19V14H21Z"/>
-      </Button>
+      </ctl:SummaryButton>
     </Grid>
-  </Grid>
+  </ctl:LayoutGrid>
 </UserControl>
