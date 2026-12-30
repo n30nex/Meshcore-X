@@ -2,8 +2,24 @@
 # Only for the disposable Actions runner. Never install on an attached device.
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == Linux ]]
-app=org.canadaverse.meshcore.xcan.fdroid
-apk="$GITHUB_WORKSPACE/dist/fdroid/$app.apk"
+case "${1:-fdroid}" in
+    fdroid)
+        app=org.canadaverse.meshcore.xcan.fdroid
+        apk="$GITHUB_WORKSPACE/dist/fdroid/$app.apk"
+        expected="$(awk '{print $1}' "$GITHUB_WORKSPACE/dist/fdroid/SHA256SUMS")"
+        ;;
+    preview)
+        app=org.canadaverse.meshcore.xcan.perf8
+        apk="$RUNNER_TEMP/phone/MeshCore-XCAN-Performance-Preview-8-unsigned.apk"
+        expected="$(jq -er --arg commit "$GITHUB_SHA" 'select(.commit==$commit) | .sha256' "$RUNNER_TEMP/phone/manifest.json")"
+        ;;
+    *) exit 2 ;;
+esac
+verify_input() {
+    [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+    [[ "$(sha256sum "$apk" | cut -d' ' -f1)" == "$expected" ]]
+}
+verify_input
 tools="$ANDROID_HOME/build-tools/36.0.0"
 image='system-images;android-35;default;x86_64'
 export ANDROID_SERIAL=emulator-5554
@@ -18,7 +34,7 @@ fi
 export ANDROID_USER_HOME="$scratch/.android" ANDROID_EMULATOR_HOME="$scratch/.android"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-sdkmanager 'emulator' "$image" > sdk.log || { tail -20 sdk.log; exit 1; }
+sdkmanager 'emulator' 'build-tools;36.0.0' "$image" > sdk.log || { tail -20 sdk.log; exit 1; }
 avd="$ANDROID_AVD_HOME/xcan.avd"
 avdmanager create avd -n xcan -k "$image" --device pixel_6 -p "$avd" <<<no
 test -s "$avd/config.ini"
@@ -69,9 +85,9 @@ for launch in cold restart; do
     sleep 12
     adb shell pidof "$app"
     adb shell dumpsys activity activities > state.txt
-    grep -E '(mResumedActivity|topResumedActivity|ResumedActivity).*org\.canadaverse\.meshcore\.xcan\.fdroid/' state.txt
+    grep -E '(mResumedActivity|topResumedActivity|ResumedActivity)' state.txt | grep -F "$app/"
     adb shell dumpsys meminfo "$app" | grep -E 'TOTAL (PSS|RSS)'
     adb exec-out screencap -p > "$RUNNER_TEMP/xcan-$launch.png"
     adb shell am force-stop "$app"
 done
-(cd "$GITHUB_WORKSPACE/dist/fdroid" && sha256sum --check SHA256SUMS)
+verify_input

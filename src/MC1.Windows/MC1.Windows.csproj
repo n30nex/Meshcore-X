@@ -42,7 +42,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MC1.Windows.Screens" />
     <AvaloniaResource Include="Assets\**" />
-    <AvaloniaResource Remove="Assets/*.ico" Condition="'$(XcanAndroidBuild)' == 'true'" />
+    <!-- App.axaml resolves the tray icon while loading the shared application, even on Android. -->
+    <AvaloniaResource Remove="Assets/AppIcon.ico" Condition="'$(XcanAndroidBuild)' == 'true'" />
   </ItemGroup>
   <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">
     <Compile Remove="Platform\Windows\**" />
