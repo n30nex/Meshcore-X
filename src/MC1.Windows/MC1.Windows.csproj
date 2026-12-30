@@ -13,7 +13,7 @@
     <Title Condition="'$(Preview16)' == 'true'">$(Product)</Title>
     <Title Condition="'$(MapLab)' == 'true'">MeshCore-XCAN Map Lab (test)</Title>
     <Title Condition="'$(WorkspacePreview)' == 'true'">MeshCore-XCAN 1.4 Preview</Title>
-    <Title Condition="'$(PerformancePreview)' == 'true'">MeshCore-XCAN Performance Preview 6</Title>
+    <Title Condition="'$(PerformancePreview)' == 'true'">MeshCore-XCAN Performance Preview 7</Title>
     <Title Condition="'$(Preview15)' == 'true'">MeshCore-XCAN 1.5 Preview 3</Title>
     <Title Condition="'$(CartoPreview)' == 'true' Or '$(XcanUiPreview)' == 'true' Or '$(XcanUpdaterPreview)' == 'true'">$(Product)</Title>
     <Product>$(Title)</Product>

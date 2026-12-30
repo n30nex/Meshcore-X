@@ -3,6 +3,7 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using MC1.Windows.Controls;
+using MC1.Windows.Views;
 
 internal static class SummaryChecks
 {
@@ -19,6 +20,41 @@ internal static class SummaryChecks
         check(Visit(ControlAutomationPeer.CreatePeerForElement(window)),
             "Automation navigation is unique with consistent parent links");
         return controls;
+    }
+
+    public static void Chat(MainWindow window, Action<bool, string> check)
+    {
+        var reachable = Navigation(window, check);
+        ControlAutomationPeer Peer(string name) => ControlAutomationPeer.CreatePeerForElement(
+            reachable.Single(c => c.Name == name && c.IsEffectivelyVisible)) as ControlAutomationPeer
+            ?? throw new InvalidOperationException(name);
+        var filters = Peer("FilterStrip");
+        var selected = filters.GetProvider<ISelectionProvider>()?.GetSelection();
+        check(selected is [var current] && filters.GetChildren().Contains(current) &&
+              filters.GetChildren().Count(c => c.GetProvider<ISelectionItemProvider>() != null &&
+                  !string.IsNullOrWhiteSpace(c.GetName())) == 5,
+            "All five filter labels and the selected filter are accessible");
+        check(Peer("Scroller").GetProvider<IScrollProvider>() != null &&
+              Peer("Composer").GetProvider<IValueProvider>() != null,
+            "Message scrolling and composer editing remain available");
+        var search = Peer("ChatSearch");
+        var value = search.GetProvider<IValueProvider>()!;
+        var original = value.Value;
+        try
+        {
+            value.SetValue("Public");
+            ChatNavigationChecks.Paint(window);
+            check(value.Value == "Public" && search.GetChildren().Any(p =>
+                p.GetProvider<IInvokeProvider>() != null && p.GetParent() == search),
+                "Editing the accessible search box exposes its clear button");
+        }
+        finally
+        {
+            value.SetValue(original ?? "");
+            ChatNavigationChecks.Paint(window);
+        }
+        check(search.GetChildren().All(p => p.GetProvider<IInvokeProvider>() == null),
+            "Clearing search removes the hidden action");
     }
 
     public static void Run(Window window, Action<bool, string> check)

@@ -41,7 +41,7 @@ public partial class App : Application
 #elif XCAN_WORKSPACE_PREVIEW
             Name = "MeshCore-XCAN · Workspace Preview";
 #elif XCAN_PERFORMANCE_PREVIEW
-            Name = "MeshCore-XCAN 1.11.1 Performance Preview 6";
+            Name = "MeshCore-XCAN 1.11.1 Performance Preview 7";
 #endif
             _core = new MeshApp(startupSettings: StartupSettings);
             if (UnixPasswordProtection.IsAvailable)

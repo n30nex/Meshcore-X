@@ -147,12 +147,28 @@ public partial class PropagationView : UserControl
         }
     }
 
+    private Action? _back, _fullscreen;
+
     internal void ConfigureHost(Action back, Action? fullscreen)
     {
+        _back = back;
+        _fullscreen = fullscreen;
         HostBar.IsVisible = true;
-        Return.Click += (_, _) => back();
         Expand.IsVisible = fullscreen != null;
-        Expand.Click += (_, _) => fullscreen?.Invoke();
+        Return.Click += OnReturn;
+        Expand.Click += OnExpand;
+    }
+
+    private void OnReturn(object? sender, RoutedEventArgs e) => _back?.Invoke();
+    private void OnExpand(object? sender, RoutedEventArgs e) => _fullscreen?.Invoke();
+
+    internal void ReleaseHost()
+    {
+        Return.Click -= OnReturn;
+        Expand.Click -= OnExpand;
+        _back = _fullscreen = null;
+        DataContext = null;
+        Packet.Map = null;
     }
 
     private void DrawPacket() => Packet.InvalidateVisual();

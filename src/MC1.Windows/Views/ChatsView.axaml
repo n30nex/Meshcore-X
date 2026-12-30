@@ -109,7 +109,7 @@
           </ctl:SummaryButton>
         </Grid>
         <Grid ColumnDefinitions="*,Auto,Auto" DockPanel.Dock="Top" Margin="10,1,5,6">
-        <TextBox x:Name="ChatSearch" Padding="10,6"
+        <ctl:SummaryTextBox x:Name="ChatSearch" Padding="10,6"
                  VerticalContentAlignment="Center" Background="{DynamicResource Glass.Field}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Hairline}"
                  Watermark="Search chats" AutomationProperties.Name="Search chats" Text="{Binding Search}">
           <TextBox.InnerLeftContent>
@@ -122,7 +122,7 @@
               <PathIcon Width="14" Height="14" Data="{StaticResource Icon.Close}" Foreground="{DynamicResource App.TextSecondary}"/>
             </ctl:SummaryButton>
           </TextBox.InnerRightContent>
-        </TextBox>
+        </ctl:SummaryTextBox>
         <ctl:SummaryButton Grid.Column="1" Classes="icon chatAction" Command="{Binding OpenSavedCommand}" ToolTip.Tip="Saved messages" AutomationProperties.Name="Saved messages">
           <PathIcon Data="{StaticResource Icon.StarOutline}"/>
         </ctl:SummaryButton>
@@ -131,14 +131,14 @@
         </ctl:SummaryButton>
         </Grid>
         <Border DockPanel.Dock="Top" Classes="chatFilters" CornerRadius="21" Background="{DynamicResource Glass.Field}" Padding="3">
-          <ListBox x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Filter chats"
+          <ctl:SummaryListBox TextOnlyItems="True" x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Filter chats"
                    Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" VerticalAlignment="Center" TextAlignment="Center" Classes="filterName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               </DataTemplate>
             </ListBox.ItemTemplate>
-          </ListBox>
+          </ctl:SummaryListBox>
         </Border>
         <Border DockPanel.Dock="Bottom" x:Name="ChatMini" IsVisible="False" Height="196" Padding="8,0,8,8">
           <views:CartoMiniView DataContext="{Binding Carto}"/>

@@ -101,7 +101,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
     public ObservableCollection<string> QuickEmoji { get; } = new();
 
     [ObservableProperty] private string _title = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HeaderSubtitle))] private string _subtitle = "";
+    public string ConversationDetails => IsBeaconChannel ? Subtitle : $"{Subtitle} · Beacon unavailable for private chats";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HeaderSubtitle), nameof(ConversationDetails))] private string _subtitle = "";
     public string HeaderSubtitle => AdvancedMode || IsRoom ? Subtitle : Subtitle.Split(" · ", 2)[0];
     [ObservableProperty] private string _avatarText = "";
     [ObservableProperty] private string _avatarColor = "#2463EB";
@@ -426,6 +427,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 Channel = current;
                 _beaconEligible = BeaconChatLocal.IsEligible(Channel);
                 OnPropertyChanged(nameof(IsBeaconChannel));
+                OnPropertyChanged(nameof(ConversationDetails));
                 Title = Channel!.DisplayName;
                 Subtitle = (Channel.IsPublic ? L.T("Public channel") : Channel.IsHashtag ? L.T("Hashtag channel") : L.T("Private channel")) + " · " + L.F("slot {0}", Channel.Idx)
                            + (Channel.FloodScope is { } fs ? " · " + L.F("scope {0}", fs == "all" ? L.T("all regions") : fs.Replace("region:", "")) : "");

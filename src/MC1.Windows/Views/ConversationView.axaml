@@ -294,8 +294,9 @@
                 Click="BackToChats_OnClick" ToolTip.Tip="Back to chats (Esc)" AutomationProperties.Name="Back to chats">
           <PathIcon Data="{StaticResource Icon.ChevronLeft}" Foreground="{DynamicResource Glass.Ink}" Width="22" Height="22"/>
         </ctl:SummaryButton>
-        <Button Grid.Column="1" Classes="row" HorizontalContentAlignment="Stretch" Command="{Binding OpenInfoCommand}"
-                Padding="4,1" CornerRadius="22" ToolTip.Tip="{l:T 'Conversation details'}" AutomationProperties.Name="{Binding Title}">
+        <ctl:SummaryButton Grid.Column="1" Classes="row" HorizontalContentAlignment="Stretch" Command="{Binding OpenInfoCommand}"
+                Padding="4,1" CornerRadius="22" ToolTip.Tip="{l:T 'Conversation details'}" AutomationProperties.Name="{Binding Title}"
+                AutomationProperties.HelpText="{Binding ConversationDetails}">
           <Grid ColumnDefinitions="Auto,*">
             <ctl:Avatar Classes="threadAvatar" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
             <StackPanel Grid.Column="1" Margin="11,0,4,0" VerticalAlignment="Center" Spacing="2">
@@ -308,7 +309,7 @@
               </DockPanel>
             </StackPanel>
           </Grid>
-        </Button>
+        </ctl:SummaryButton>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
           <Button Classes="accent" Content="{l:T 'Sign in'}" Margin="0,0,6,0" IsVisible="{Binding IsRoom}" IsEnabled="{Binding !IsRoomSignedIn}"
                   Command="{Binding SignInToRoomCommand}" />
@@ -572,7 +573,7 @@
           </ctl:SummaryButton>
           <Border Grid.Column="1" Classes="glassChrome" CornerRadius="26" Padding="4">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-              <TextBox x:Name="Composer" Classes="composer" Text="{Binding Draft}" FontSize="{Binding ChatFontSize}"
+              <ctl:SummaryTextBox x:Name="Composer" Classes="composer" Text="{Binding Draft}" FontSize="{Binding ChatFontSize}"
                        AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="132" MinHeight="42" Padding="12,7,8,7"
                        Background="Transparent" BorderThickness="0" Watermark="{l:T 'Message'}"
                        AutomationProperties.Name="{l:T 'Message'}" IsEnabled="{Binding CanPost}" VerticalContentAlignment="Center" />
@@ -603,9 +604,9 @@
 
     <!-- Messages -->
     <Panel>
-      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Focusable="True">
+      <ctl:LayoutScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Focusable="True">
         <StackPanel Margin="0,6,0,12">
-          <Button Classes="link" HorizontalAlignment="Center" Margin="0,8" Content="{l:T 'Load earlier messages'}" IsVisible="{Binding CanLoadOlder}" Command="{Binding LoadOlderCommand}" />
+          <ctl:SummaryButton Classes="link" HorizontalAlignment="Center" Margin="0,8" Content="{l:T 'Load earlier messages'}" IsVisible="{Binding CanLoadOlder}" Command="{Binding LoadOlderCommand}" />
           <ctl:MessageRows x:Name="MessageList" ItemsSource="{Binding Messages}" Margin="16,0">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><ctl:MessageStackPanel /></ItemsPanelTemplate>
@@ -765,18 +766,18 @@
             </ItemsControl.ItemTemplate>
           </ctl:MessageRows>
         </StackPanel>
-      </ScrollViewer>
+      </ctl:LayoutScrollViewer>
       <StackPanel Classes="emptystate" IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
         <PathIcon Classes="large" Data="{StaticResource Icon.MessageTextOutline}" Foreground="{DynamicResource App.TextTertiary}" HorizontalAlignment="Center" />
         <TextBlock Classes="secondary" Text="{l:T 'No messages yet. Say hello!'}" HorizontalAlignment="Center" />
       </StackPanel>
-      <Button x:Name="JumpButton" Classes="accent" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,12" CornerRadius="18" Height="36"
+      <ctl:SummaryButton x:Name="JumpButton" Classes="accent" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,12" CornerRadius="18" Height="36"
               Padding="12,4" IsVisible="False" Click="JumpButton_OnClick" ToolTip.Tip="{l:T 'Jump to latest'}" AutomationProperties.Name="{l:T 'Jump to latest'}">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Classes="small" Data="{StaticResource Icon.ChevronDoubleDown}" Foreground="White" />
           <TextBlock x:Name="JumpText" Text="{l:T 'Jump to latest'}" FontSize="13" VerticalAlignment="Center" />
         </StackPanel>
-      </Button>
+      </ctl:SummaryButton>
     </Panel>
   </DockPanel>
   </Panel>

@@ -71,8 +71,8 @@ jobs:
             $name = 'MeshCore-XCAN-Updater-Preview'
             $profileName = 'MeshCore-XCAN-UpdaterPreview'
           } elseif ($env:PerformancePreview -eq 'true') {
-            $name = 'MeshCore-XCAN-Performance-Preview-6'
-            $profileName = 'MeshCore-XCAN-1111PerformancePreview6'
+            $name = 'MeshCore-XCAN-Performance-Preview-7'
+            $profileName = 'MeshCore-XCAN-1111PerformancePreview7'
           } elseif ($env:XcanUiPreview -eq 'true') {
             $name = 'MeshCore-XCAN-UI-Preview-8'
             $profileName = 'MeshCore-XCAN-UiPreview8'

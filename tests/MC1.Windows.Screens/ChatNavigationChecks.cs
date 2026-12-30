@@ -129,6 +129,7 @@ internal static class ChatNavigationChecks
         }
         Console.WriteLine($"Median switch {Median(switches):F1} ms, median return {Median(returns):F1} ms");
         SummaryChecks.Run(window, Check);
+        SummaryChecks.Chat(window, Check);
         var formatted = main.Chats.Active!.Messages.Count(m => m.HasParsedBody);
         Check(formatted is > 0 and < 60, $"Opening a 200-message channel formatted {formatted} rows");
         Check(!Named<ItemsControl>("MessageList").GetVisualDescendants().OfType<Button>()

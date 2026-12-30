@@ -135,7 +135,7 @@
           <Border x:Name="VersionTag" Background="{DynamicResource Glass.Field}" CornerRadius="12" Padding="9,3" VerticalAlignment="Center">
             <TextBlock Text="{Binding ProductCaption}" Classes="caption" FontSize="11" FontWeight="SemiBold"/>
           </Border>
-          <ItemsControl x:Name="HeaderPins" ItemsSource="{Binding Settings.Pins}">
+          <ctl:LayoutItemsControl x:Name="HeaderPins" ItemsSource="{Binding Settings.Pins}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ToolShortcut">
@@ -145,7 +145,7 @@
                 </ctl:SummaryButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          </ctl:LayoutItemsControl>
         </StackPanel>
         <ctl:SummaryButton x:Name="SearchButton" Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="topControl" Margin="0,0,8,0"
                 VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Search'}"
@@ -218,7 +218,7 @@
     <ProgressBar Grid.Row="1" Height="3" IsVisible="{Binding IsSyncing}"
                  IsIndeterminate="{Binding SyncIndeterminate}" Value="{Binding SyncProgress}"/>
     <!-- Toasts -->
-    <ItemsControl x:Name="Notifications" Grid.Row="0" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+    <ctl:LayoutItemsControl x:Name="Notifications" Grid.Row="0" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                   Margin="0,0,20,20" Width="340" ZIndex="10">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ToastItem">
@@ -232,7 +232,7 @@
           </Border>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    </ctl:LayoutItemsControl>
     </Grid>
   </DockPanel>
   <Grid x:Name="ConnectionLayer" IsVisible="{Binding ConnectionOpen}" KeyboardNavigation.TabNavigation="Cycle">

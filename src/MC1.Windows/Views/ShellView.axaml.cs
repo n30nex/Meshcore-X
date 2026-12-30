@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation.Peers;
 using Avalonia.Animation;
 using Avalonia.Layout;
 using Avalonia.Input;
@@ -321,9 +322,7 @@ public partial class ShellView : UserControl
                 state.CloseRequested -= Dismiss;
                 live.BackRequested -= Dismiss;
                 live.FullscreenRequested -= Fullscreen;
-                CartoHost.Content = null;
-                if (_restoreState != null) CartoEscape();
-                state.Expanded = false;
+                CloseCartoHost(state);
                 if (IsLoaded && main.SelectedNav.Page == Page.Chats) main.Chats.SetVisible(true);
                 if (focus?.IsEffectivelyVisible == true) focus.Focus();
             }
@@ -339,6 +338,25 @@ public partial class ShellView : UserControl
             live.Open(state, top is Window);
         }
         finally { _openingCarto = false; }
+    }
+
+    private void CloseCartoHost(CartoViewModel state)
+    {
+        CartoHost.Content = null;
+        var presenter = CartoHost.Presenter;
+        presenter?.UpdateChild();
+        if (_restoreState != null) CartoEscape();
+        state.Expanded = false;
+
+        // Invalidation alone leaves the last peer list alive until the next
+        // query. A hidden host may never get another one. Refresh only peers
+        // that already exist, including the shell's flattened child list.
+        if (presenter != null && ControlAutomationPeer.FromElement(presenter) is { } peer)
+        {
+            peer.GetChildren();
+            if (CartoHost.GetVisualParent() is Control parent)
+                ControlAutomationPeer.FromElement(parent)?.GetChildren();
+        }
     }
 
     private static void RevealMobile(Control target)

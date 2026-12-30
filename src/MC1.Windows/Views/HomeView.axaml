@@ -75,7 +75,7 @@
       <Setter Property="Foreground" Value="{DynamicResource Glass.Ink}"/>
     </Style>
   </UserControl.Styles>
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+  <ctl:LayoutScrollViewer HorizontalScrollBarVisibility="Disabled">
     <ctl:LayoutStackPanel x:Name="Cards" Spacing="12" Margin="18,8,18,16" MaxWidth="1080">
       <Grid x:Name="Heading" ColumnDefinitions="*,Auto" Margin="2,0">
         <TextBlock Classes="h1" FontSize="25" FontWeight="SemiBold" Text="{l:T 'Home'}" VerticalAlignment="Center"/>
@@ -219,8 +219,9 @@
               <TextBlock Grid.Column="1" HorizontalAlignment="Right" Classes="caption" Text="{Binding LastHeard}" TextTrimming="CharacterEllipsis"/>
             </Grid>
           </StackPanel>
-          <Button x:Name="ActivityLog" Grid.Column="1" Classes="homeRow" Padding="4,3" Command="{Binding OpenLogCommand}"
-                  AutomationProperties.Name="Open packet log" ToolTip.Tip="View packets heard by this radio">
+          <ctl:SummaryButton x:Name="ActivityLog" Grid.Column="1" Classes="homeRow" Padding="4,3" Command="{Binding OpenLogCommand}"
+                  AutomationProperties.HelpText="{Binding DailySummary}" ToolTip.Tip="View packets heard by this radio"
+                  AutomationProperties.Name="{Binding Packets, StringFormat='Open packet log · Last 24 hours · {0} RX · Packets per hour'}">
             <StackPanel Spacing="5">
               <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.Waveform}" Foreground="{DynamicResource App.Local}"/>
@@ -233,7 +234,7 @@
                                    AutomationProperties.Name="Packets per hour"/>
               <TextBlock Classes="caption" Text="{Binding DailySummary}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-          </Button>
+          </ctl:SummaryButton>
         </Grid>
       </Border>
       <ctl:LayoutGrid x:Name="Activity" ColumnDefinitions="*,*" ColumnSpacing="12">
@@ -252,7 +253,7 @@
                 <TextBlock Text="{Binding Briefing}" VerticalAlignment="Center" TextWrapping="Wrap" Classes="caption"/>
                 <ctl:SummaryButton Classes="link" Grid.Column="1" Content="Mentions" Command="{Binding Main.Chats.OpenMentionsCommand}" MinHeight="36"/>
               </Grid>
-              <ItemsControl ItemsSource="{Binding RecentChats}">
+              <ctl:LayoutItemsControl ItemsSource="{Binding RecentChats}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ConversationListItem">
                     <Grid ColumnDefinitions="*,Auto">
@@ -279,7 +280,7 @@
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              </ctl:LayoutItemsControl>
               <StackPanel IsVisible="{Binding QuickOpen}" Spacing="4">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="{Binding QuickTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -298,7 +299,7 @@
                 <PathIcon Width="17" Height="17" Data="{StaticResource Icon.TransitConnectionVariant}" Foreground="{DynamicResource Glass.Ink}"/>
                 <TextBlock Grid.Column="1" Classes="h3" Text="Recent routes" ToolTip.Tip="Different paths heard by your radio in the last 24 hours." />
               </Grid>
-              <ItemsControl ItemsSource="{Binding Routes}">
+              <ctl:LayoutItemsControl ItemsSource="{Binding Routes}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="svc:MapRoute">
                     <ctl:SummaryButton AutomationProperties.Name="{Binding Name}" AutomationProperties.ItemStatus="{Binding Clock}" Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).OpenRouteCommand}"
@@ -311,7 +312,7 @@
                     </ctl:SummaryButton>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              </ctl:LayoutItemsControl>
             </StackPanel>
           </Border>
           <Border x:Name="HealthCard" Classes="card">
@@ -333,7 +334,7 @@
               </ctl:SummaryButton>
               <StackPanel IsVisible="{Binding ShowFindings}">
                 <TextBlock Classes="caption" Text="Local RX · last 24 h vs previous 24 h"/>
-                <ItemsControl ItemsSource="{Binding Findings}">
+                <ctl:LayoutItemsControl ItemsSource="{Binding Findings}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="svc19:MeshFinding">
                       <ctl:SummaryButton AutomationProperties.Name="{Binding Title}" Classes="homeRow" MinHeight="40" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).EvidenceCommand}" CommandParameter="{Binding}">
@@ -341,7 +342,7 @@
                       </ctl:SummaryButton>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                </ctl:LayoutItemsControl>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -415,7 +416,7 @@
                 <TextBlock Grid.Column="1" Classes="h3" Text="Active repeaters" TextWrapping="Wrap"
                          ToolTip.Tip="Ranked by how often each repeater was the last hop to your radio."/>
               </Grid>
-              <ItemsControl ItemsSource="{Binding Stations}">
+              <ctl:LayoutItemsControl ItemsSource="{Binding Stations}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:HomeRepeater">
                     <ctl:SummaryButton AutomationProperties.Name="{Binding AccessibleName}" Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).ExploreStationCommand}"
@@ -429,11 +430,11 @@
                     </ctl:SummaryButton>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              </ctl:LayoutItemsControl>
             </StackPanel>
           </Border>
         </StackPanel>
       </ctl:LayoutGrid>
     </ctl:LayoutStackPanel>
-  </ScrollViewer>
+  </ctl:LayoutScrollViewer>
 </UserControl>

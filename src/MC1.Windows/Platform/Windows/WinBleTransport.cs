@@ -174,12 +174,11 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
         try
         {
             _service = await FindServiceAsync(discovery, confirmLateLink, ct).ConfigureAwait(false);
-            var characteristics = BluetoothConnectRetry.Characteristics(discovery);
             phase = "write characteristic";
             stage("Characteristic discovery");
-            _write = await FindCharacteristicAsync(_service, WriteUuid, characteristics, ct).ConfigureAwait(false);
+            _write = await FindCharacteristicAsync(_service, WriteUuid, discovery, ct).ConfigureAwait(false);
             phase = "notify characteristic";
-            _notify = await FindCharacteristicAsync(_service, NotifyUuid, characteristics, ct).ConfigureAwait(false);
+            _notify = await FindCharacteristicAsync(_service, NotifyUuid, discovery, ct).ConfigureAwait(false);
             phase = "complete";
         }
         finally
@@ -345,7 +344,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
 
     private static BluetoothCacheMode[] DiscoveryModes(BluetoothDiscovery discovery) => discovery switch
     {
-        BluetoothDiscovery.CachedFirst or BluetoothDiscovery.SavedService => [BluetoothCacheMode.Cached, BluetoothCacheMode.Uncached],
+        BluetoothDiscovery.CachedFirst => [BluetoothCacheMode.Cached, BluetoothCacheMode.Uncached],
         BluetoothDiscovery.UncachedFirst => [BluetoothCacheMode.Uncached, BluetoothCacheMode.Cached],
         BluetoothDiscovery.UncachedOnly => [BluetoothCacheMode.Uncached],
         _ => throw new ArgumentOutOfRangeException(nameof(discovery))
@@ -378,7 +377,7 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string> pi
             if (r.Services.Count > 0) return r.Services[0];
         }
         // A live query with no results gets a counted retry on a fresh handle.
-        if (discovery is BluetoothDiscovery.UncachedOnly or BluetoothDiscovery.SavedService)
+        if (discovery == BluetoothDiscovery.UncachedOnly)
             throw new BluetoothUnavailableException(L.T("Windows couldn’t find the MeshCore service."));
         throw new TransportException(L.T("This Bluetooth device doesn't offer the MeshCore service. Is it running companion BLE firmware?"));
     }
