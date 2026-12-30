@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
 using MC1.Windows;
+using MC1.Windows.Services;
 using MC1.Windows.ViewModels;
 using MC1.Windows.Views;
 
@@ -58,5 +59,34 @@ internal static class HomeDashboardChecks
         main.Home.DismissAwayCommand.Execute(null);
         check(!main.Home.ShowAway, "Dismiss the away summary without reading chats");
         settings.LastForeground.Remove(radio);
+        CheckRows(main.Home, radio, check);
+    }
+
+    private static void CheckRows(HomeViewModel home, string radio, Action<bool, string> check)
+    {
+        var originalStations = home.Stations;
+        var originalRoutes = home.Routes;
+        var station = new HomeRepeater(new ActivityStation("key", "Oak", 43, -81), 4, "1 min ago", 50);
+        var heard = DateTimeOffset.UtcNow;
+        MapRoute Route(double longitude) => new(new PropagationRoute("local", heard,
+            [new("Oak", 43, longitude), new("local", 43, -80)]));
+        home.UpdateRows(radio, [station], [Route(-81)]);
+        var stations = home.Stations;
+        var routes = home.Routes;
+        home.UpdateRows(radio, [station with { Station = station.Station with { } }], [Route(-81)]);
+        check(home.Stations == stations && home.Routes == routes,
+            "Equivalent snapshots retain Home repeater and path rows");
+        home.UpdateRows(radio, [station with { Count = 5 }], [Route(-81)]);
+        check(home.Stations.Single().Count == 5 && home.Routes == routes,
+            "A new last-hop count refreshes only repeater rows");
+        home.UpdateRows(radio, home.Stations, [Route(-82)]);
+        check(home.Routes.Single().Route.Points[0].Longitude == -82,
+            "A changed hop with the same label refreshes the route");
+        routes = home.Routes;
+        stations = home.Stations;
+        home.UpdateRows("different-radio", stations.ToArray(), routes.ToArray());
+        check(home.Stations != stations && home.Routes != routes,
+            "Identical rows are replaced when the radio changes");
+        home.UpdateRows(radio, originalStations, originalRoutes);
     }
 }

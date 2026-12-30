@@ -4,13 +4,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MC1.Core.Services;
 using MC1.Core.Utilities;
+using MC1.Windows.Controls;
 using MC1.Windows.Services;
 
 namespace MC1.Windows.ViewModels;
 
 public enum Page { Chats, Contacts, Map, Tools, Radio, Settings, CoreScope, Home }
 
-public sealed partial class NavItem(Page page, string label, string iconKey) : ObservableObject
+public sealed partial class NavItem(Page page, string label, string iconKey) : ObservableObject, ISummaryRow
 {
     public Page Page { get; } = page;
     public string Label { get; } = label;

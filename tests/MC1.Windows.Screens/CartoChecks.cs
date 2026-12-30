@@ -45,6 +45,11 @@ internal static class CartoChecks
         {
             var view = map.FindAncestorOfType<CartoMiniView>()!;
             var tools = view.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "MiniTools");
+            var reachable = SummaryChecks.Navigation(window, Check);
+            var actions = tools.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
+            Check(actions.Count == 6 && actions.All(reachable.Contains) &&
+                  reachable.Contains(view.FindControl<Border>("Gestures")!),
+                $"{card} exposes map gestures and all six CartoMini buttons");
             var bottom = map.TranslatePoint(new Point(0, map.Bounds.Height), tools);
             Check(tools.IsEffectivelyVisible && tools.Bounds.Height > 0 && map.Bounds.Height > 0 &&
                 bottom is { Y: <= 0.5 }, $"{card} toolbar below map");

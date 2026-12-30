@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -32,12 +33,53 @@ public sealed class SummaryButton : Button
     }
 }
 
+// Only opt in rows whose entire template is a label. Use a distinct recycle
+// key so an actionable section header never inherits a label-only peer.
+public interface ISummaryRow
+{
+    string AccessibleName { get; }
+}
+
+public sealed class SummaryListBox : ListBox
+{
+    protected override Type StyleKeyOverride => typeof(ListBox);
+
+    protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey)
+    {
+        if (item is not ISummaryRow) return base.NeedsContainerOverride(item, index, out recycleKey);
+        recycleKey = typeof(LabelRow);
+        return true;
+    }
+
+    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
+        item is ISummaryRow ? new LabelRow() : base.CreateContainerForItemOverride(item, index, recycleKey);
+
+    private sealed class LabelRow : ListBoxItem
+    {
+        protected override Type StyleKeyOverride => typeof(ListBoxItem);
+        protected override AutomationPeer OnCreateAutomationPeer() => new LabelPeer(this);
+    }
+
+    private sealed class LabelPeer(LabelRow owner) : ListItemAutomationPeer(owner)
+    {
+        protected override string? GetNameCore() =>
+            Owner.Content is ISummaryRow row ? row.AccessibleName : base.GetNameCore();
+        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() => null;
+    }
+}
+
 // Windows clients walk the raw tree one cross-thread request at a time. Let
 // them reach a message, its links and actions without a stop at every layout
 // wrapper. Unlike SummaryGrid these groups retain their interactive children.
 public sealed class LayoutGrid : Grid
 {
     protected override Type StyleKeyOverride => typeof(Grid);
+    protected override AutomationPeer OnCreateAutomationPeer() => new LayoutPeer(this);
+}
+
+public sealed class LayoutStackPanel : StackPanel
+{
+    protected override Type StyleKeyOverride => typeof(StackPanel);
     protected override AutomationPeer OnCreateAutomationPeer() => new LayoutPeer(this);
 }
 
@@ -61,9 +103,15 @@ internal sealed class LayoutPeer(Control owner) : ControlAutomationPeer(owner)
     {
         foreach (var child in children)
         {
+            // A bare path icon is only geometry. Keep labelled or annotated
+            // icons, including delivery state, discoverable in the raw tree.
+            if (child is ControlAutomationPeer { Owner: PathIcon { Focusable: false } icon } &&
+                string.IsNullOrEmpty(AutomationProperties.GetName(icon)) &&
+                string.IsNullOrEmpty(AutomationProperties.GetHelpText(icon)) &&
+                ToolTip.GetTip(icon) is null) continue;
             if (child is ControlAutomationPeer { Owner: { Focusable: false } control } &&
                 child is not LayoutPeer && IsLayout(control) && !child.IsControlElement() &&
-                string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(control)))
+                string.IsNullOrEmpty(AutomationProperties.GetName(control)))
             {
                 // Use the normal peer cache so parent navigation stays consistent
                 // even when keyboard focus starts inside a recycled row.

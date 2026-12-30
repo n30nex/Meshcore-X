@@ -6,6 +6,21 @@ using MC1.Windows.Controls;
 
 internal static class SummaryChecks
 {
+    public static HashSet<Control> Navigation(Window window, Action<bool, string> check)
+    {
+        var controls = new HashSet<Control>();
+        var visited = new HashSet<AutomationPeer>();
+        bool Visit(AutomationPeer peer)
+        {
+            if (!visited.Add(peer)) return false;
+            if (peer is ControlAutomationPeer item) controls.Add(item.Owner);
+            return peer.GetChildren().All(child => child.GetParent() == peer && Visit(child));
+        }
+        check(Visit(ControlAutomationPeer.CreatePeerForElement(window)),
+            "Automation navigation is unique with consistent parent links");
+        return controls;
+    }
+
     public static void Run(Window window, Action<bool, string> check)
     {
         // Query the children before and after a template replacement. A stale
@@ -28,6 +43,17 @@ internal static class SummaryChecks
 
         var labels = window.GetVisualDescendants().OfType<Control>()
             .Where(c => c.IsEffectivelyVisible && c is SummaryGrid or SummaryButton).ToArray();
+        var reachable = Navigation(window, check);
+        var rows = window.GetVisualDescendants().OfType<ListBoxItem>()
+            .Where(r => r.IsEffectivelyVisible && r.Content is ISummaryRow);
+        check(rows.All(r =>
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(r);
+            return reachable.Contains(r) && peer.GetName() == ((ISummaryRow)r.Content!).AccessibleName &&
+                   peer.GetProvider<ISelectionItemProvider>() != null && peer.GetChildren().Count == 0 &&
+                   !r.GetVisualDescendants().OfType<Control>().Any(c => c.IsEffectivelyVisible && c.Focusable);
+        }), "Navigation and chat rows expose their live label and native selection without nested actions");
+        check(labels.All(reachable.Contains), "Grouped labels and actions are reachable from the window");
         var peers = labels.Select(ControlAutomationPeer.CreatePeerForElement).ToArray();
         check(labels.Length > 0 && peers.All(p => !string.IsNullOrWhiteSpace(p.GetName()) && p.GetChildren().Count == 0),
             "Compound labels have readable names without decorative automation children");

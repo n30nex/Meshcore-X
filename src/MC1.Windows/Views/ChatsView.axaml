@@ -151,7 +151,7 @@
           </StackPanel>
         </Button>
         <Grid>
-          <ListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}"
+          <ctl:SummaryListBox x:Name="ConversationList" Classes="plain chatlist" ItemsSource="{Binding ListRows}" SelectedItem="{Binding Selected}"
                    ContextRequested="ChatMenuRequested">
             <ListBox.Styles>
               <Style Selector="ListBox.chatlist ListBoxItem.sectionheader">
@@ -176,7 +176,7 @@
                 </ctl:SummaryButton>
               </DataTemplate>
               <DataTemplate DataType="vm:ConversationListItem">
-                <ctl:SummaryGrid AutomationProperties.Name="{Binding AccessibleName}" ColumnDefinitions="Auto,*,Auto" Background="Transparent">
+                <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
                   <ctl:Avatar Classes="listAvatar" Emoji="{Binding Emoji}" IconKey="{Binding AvatarIcon}" Text="{Binding AvatarText}" Color="{Binding AvatarColor}" />
                   <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="2">
                     <DockPanel>
@@ -202,10 +202,10 @@
                       </Border>
                     </StackPanel>
                   </StackPanel>
-                </ctl:SummaryGrid>
+                </Grid>
               </DataTemplate>
             </ListBox.DataTemplates>
-          </ListBox>
+          </ctl:SummaryListBox>
           <StackPanel IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="24">
             <PathIcon Classes="large" Data="{StaticResource Icon.ChatOutline}" Foreground="{DynamicResource App.TextTertiary}" HorizontalAlignment="Center" />
             <Border Classes="initialChats">

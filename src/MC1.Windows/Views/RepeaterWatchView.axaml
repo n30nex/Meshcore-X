@@ -1,10 +1,18 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:MC1.Windows.Controls"
              xmlns:vm="using:MC1.Windows.ViewModels"
              x:Class="MC1.Windows.Views.RepeaterWatchView" x:DataType="vm:RepeaterWatchViewModel">
   <StackPanel Spacing="5">
-    <Button Classes="homeRow" Command="{Binding ToggleCommand}" IsEnabled="{Binding !Testing}"
+    <ctl:SummaryButton Classes="homeRow" Command="{Binding ToggleCommand}" IsEnabled="{Binding !Testing}"
             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="44">
+      <AutomationProperties.Name>
+        <MultiBinding StringFormat="Repeater watch, {0} {1} {2}">
+          <Binding Path="Name"/>
+          <Binding Path="LastHeard"/>
+          <Binding Path="SignalText"/>
+        </MultiBinding>
+      </AutomationProperties.Name>
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
         <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center" Height="23"
                     AutomationProperties.Name="{Binding SignalText}">
@@ -22,7 +30,7 @@
         <PathIcon Grid.Column="2" Classes="small" Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !Expanded}"/>
         <PathIcon Grid.Column="2" Classes="small" Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding Expanded}"/>
       </Grid>
-    </Button>
+    </ctl:SummaryButton>
     <StackPanel IsVisible="{Binding Expanded}" Spacing="6">
       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Watching}" IsEnabled="{Binding !Testing}">
         <Button Classes="link" MinHeight="44" VerticalContentAlignment="Center" Content="Change" Command="{Binding ChangeCommand}"/>

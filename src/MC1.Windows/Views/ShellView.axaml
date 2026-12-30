@@ -8,7 +8,7 @@
              x:DataType="vm:MainWindowViewModel">
   <UserControl.Resources>
     <DataTemplate x:Key="WorkspaceTab" x:DataType="vm:NavItem">
-      <ctl:SummaryGrid Classes="tabTarget" Background="Transparent" AutomationProperties.Name="{Binding AccessibleName}">
+      <Grid Classes="tabTarget" Background="Transparent">
         <!-- The tab's transparent grid owns the whole hit area, even during icon animation. -->
         <StackPanel VerticalAlignment="Center" Spacing="1" IsHitTestVisible="False">
           <Panel Height="26">
@@ -26,7 +26,7 @@
         </Panel>
         <Ellipse Width="9" Height="9" IsHitTestVisible="False" Fill="{DynamicResource App.Warning}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,12,0"
                  IsVisible="{Binding Alert}"/>
-      </ctl:SummaryGrid>
+      </Grid>
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
@@ -87,7 +87,7 @@
       <Setter Property="Foreground" Value="{DynamicResource App.Warning}"/>
     </Style>
   </UserControl.Styles>
-  <Grid ClipToBounds="True">
+  <ctl:LayoutGrid ClipToBounds="True">
   <Grid IsVisible="{Binding !Carto.Expanded}" Background="{DynamicResource App.Background}">
     <!-- Fixed vector light field. No backdrop captures or per-frame blur on chat/map scroll. -->
     <Viewbox x:Name="Backdrop" Stretch="Fill" IsHitTestVisible="False">
@@ -181,13 +181,13 @@
       <Border DockPanel.Dock="Bottom" x:Name="TabStrip" Classes="glass tabStrip" Classes.collapsed="{Binding NavCollapsed}"
               CornerRadius="36" Margin="12,2,12,12" Padding="5" BoxShadow="0 5 18 0 #2806152D">
         <Grid x:Name="TabColumns" ColumnDefinitions="*,0,Auto">
-        <ListBox x:Name="TabBar" Classes="tabs" ItemTemplate="{StaticResource WorkspaceTab}"
+        <ctl:SummaryListBox x:Name="TabBar" Classes="tabs" ItemTemplate="{StaticResource WorkspaceTab}"
                  ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
                  AutomationProperties.Name="Navigation" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
-        </ListBox>
+        </ctl:SummaryListBox>
         <ctl:SummaryButton x:Name="NavigationSize" Grid.Column="2" Classes="icon" Width="36" Height="40"
                 ToolTip.Tip="Toggle navigation labels (Ctrl+B)" AutomationProperties.Name="Toggle navigation labels"
                 Background="Transparent" Command="{Binding ToggleNavCommand}">
@@ -382,5 +382,5 @@
   </Grid>
   <ContentControl x:Name="CartoHost" IsVisible="{Binding Carto.Expanded}"
                   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-  </Grid>
+  </ctl:LayoutGrid>
 </UserControl>
