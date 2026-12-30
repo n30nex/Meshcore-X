@@ -16,6 +16,7 @@
     <XcanAndroidBuild>true</XcanAndroidBuild>
   </PropertyGroup>
   <PropertyGroup Condition="'$(XcanAndroidBuild)' == 'true'">
+    <EnableWindowsTargeting>false</EnableWindowsTargeting>
     <DefineConstants>$(DefineConstants);XCAN_ANDROID_SHARED</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(MapLab)' == 'true'">

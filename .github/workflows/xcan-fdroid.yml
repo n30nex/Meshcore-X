@@ -61,11 +61,10 @@ jobs:
           fi
           XCAN_VERIFY_SOURCES=1 bash packaging/fdroid/build.sh --preview
       - name: Check APK with the F-Droid binary scanner
-        if: ${{ !cancelled() }}
         working-directory: ${{ runner.temp }}/review
         run: fdroid scanner --exit-code "$GITHUB_WORKSPACE/dist/fdroid/$APP.apk"
       - name: Test cold launch and restart in a disposable Android emulator
-        if: ${{ !cancelled() && github.event_name == 'push' }}
+        if: ${{ github.event_name == 'push' && success() }}
         timeout-minutes: 12
         run: bash packaging/fdroid/smoke.sh
       - name: Upload review evidence

@@ -38,7 +38,7 @@ public sealed partial class AppDatabase
         foreach (var batch in eligible.Chunk(500))
         {
             ct.ThrowIfCancellationRequested();
-            var rows = c.Query<RxLogRecord>("""
+            var rows = c.Query<BeaconChatLocal.Capture>("""
                 SELECT r.Id, r.ReceivedAt, r.SenderTimestamp, r.PacketPayload, r.PathLength, r.PathNodes, r.Snr, r.Rssi
                 FROM RxLog r JOIN Channels c ON c.RadioId = r.RadioId AND c.Idx = r.ChannelIndex
                 WHERE r.RadioId = @radioId AND r.ChannelIndex = @channelIndex

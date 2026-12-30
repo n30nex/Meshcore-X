@@ -125,7 +125,12 @@ public sealed record BeaconChatLocal(
         return Convert.ToHexString(SHA256.HashData(input), 0, 8);
     }
 
-    internal static void MatchBatch(byte[] secret, IEnumerable<MessageRecord> messages, IEnumerable<RxLogRecord> rows,
+    // This projection never creates a log entry. Reading hundreds of captures
+    // should not generate temporary GUIDs, timestamps or unrelated radio fields.
+    internal readonly record struct Capture(string Id, long ReceivedAt, long? SenderTimestamp,
+        byte[] PacketPayload, int PathLength, byte[] PathNodes, double? Snr, int? Rssi);
+
+    internal static void MatchBatch(byte[] secret, IEnumerable<MessageRecord> messages, IEnumerable<Capture> rows,
         Func<IEnumerable<MessageRepeatRecord>> readLinks, Dictionary<string, BeaconChatLocal> result, CancellationToken ct,
         Dictionary<string, BeaconQueuedMessage>? queued = null)
     {
@@ -137,7 +142,8 @@ public sealed record BeaconChatLocal(
         {
             ct.ThrowIfCancellationRequested();
             if (row.SenderTimestamp is { } stamp) recorded?.Add(stamp);
-            if (row.PathLength is < 0 or > byte.MaxValue ||
+            if (row.PacketPayload is not { Length: > 0 } || row.PathNodes is null ||
+                row.PathLength is < 0 or > byte.MaxValue ||
                 PathEncoding.Decode((byte)row.PathLength) is not { } path || path.ByteLength != row.PathNodes.Length)
                 continue;
             if (!decoded.TryGetValue(row.PacketPayload, out var packet))
