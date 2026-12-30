@@ -11,6 +11,7 @@ from zipfile import ZipFile
 from feed import read_lock
 from metadata import APP, ROOT, git, version
 from sources import PROJECTS, RELEASES
+import bindings
 import native_sqlite
 
 
@@ -18,6 +19,7 @@ def packages():
     locked = read_lock()
     inventory = {}
     projects = set()
+    bound = set()
     for project in ("MC1.Android", "MC1.Windows", "MC1.Core", "MeshCore"):
         assets = ROOT / "src" / project / "obj/project.assets.json"
         data = json.loads(assets.read_text(encoding="utf-8-sig"))
@@ -25,6 +27,8 @@ def packages():
             name, ver = key.split("/", 1)
             if spec["type"] == "project":
                 projects.add(name)
+                if name.startswith("Xamarin."):
+                    bound.add(key)
             if spec["type"] != "package":
                 continue
             if key not in locked:
@@ -33,7 +37,7 @@ def packages():
                 if spec["sha512"] != inventory[key]["nugetContentHash"]:
                     raise ValueError("Conflicting content for " + key)
                 continue
-            if name in PROJECTS or name.startswith("SQLitePCLRaw.") or name in {
+            if name in PROJECTS or name.startswith(("SQLitePCLRaw.", "Xamarin.")) or name in {
                 "Microsoft.Data.Sqlite.Core", "Avalonia.Desktop", "Avalonia.Win32",
                 "System.IO.Ports", "System.Security.Cryptography.ProtectedData"
             }:
@@ -55,6 +59,8 @@ def packages():
                 "repository": repo.get("url") if repo is not None else xml.findtext("{*}projectUrl"),
                 "revision": repo.get("commit") if repo is not None else None,
             }
+    if bound != bindings.read_lock().keys():
+        raise ValueError("Android support projects differ from the reviewed bindings")
     if inventory.keys() != locked.keys():
         raise ValueError(f"Unused package pins: {sorted(locked.keys() - inventory.keys())}")
     # The source generator is an analyzer. NuGet omits analyzer-only projects
@@ -87,14 +93,14 @@ def check_output(folder, preview):
         if z.testzip() or any(p.upper().endswith((".SF", ".RSA", ".DSA", ".EC")) and
                               p.upper().startswith("META-INF/") for p in z.namelist()):
             raise ValueError("Corrupt or signed APK")
-        for repo, (ver, *files) in RELEASES.items():
-            for filename in files:
-                name_in_apk = f"{repo.replace('/', '-')}-{ver}-{filename}"
-                original = (Path(os.environ["XCAN_SOURCE_ROOT"]) / "licenses" / name_in_apk).read_bytes()
-                paths = [p for p in z.namelist() if p.startswith("assets/") and
-                         p.endswith("/licenses/source/" + name_in_apk)]
-                if not original or len(paths) != 1 or z.read(paths[0]) != original:
-                    raise ValueError("Upstream notice mismatch for " + name_in_apk)
+        notices = {f"{repo.replace('/', '-')}-{ver}-{filename}"
+                   for repo, (ver, *files) in RELEASES.items() for filename in files}
+        for name_in_apk in notices | bindings.NOTICES.keys():
+            original = (Path(os.environ["XCAN_SOURCE_ROOT"]) / "licenses" / name_in_apk).read_bytes()
+            paths = [p for p in z.namelist() if p.startswith("assets/") and
+                     p.endswith("/licenses/source/" + name_in_apk)]
+            if not original or len(paths) != 1 or z.read(paths[0]) != original:
+                raise ValueError("Upstream notice mismatch for " + name_in_apk)
         native = sorted(p for p in z.namelist() if p.endswith(".so"))
         for abi in ("arm64-v8a", "x86_64"):
             if native_sqlite.SOURCE_ID not in z.read(f"lib/{abi}/libe_sqlite3.so"):
@@ -123,10 +129,17 @@ def check_output(folder, preview):
         "builtFromSource": {k: {"repo": repo, "version": RELEASES[repo][0],
                                 "commit": rev, "sha256": digest}
                             for k, (repo, rev, digest, _, _) in PROJECTS.items()},
+        "androidBindings": {
+            "repo": "dotnet/android-libraries", "commit": bindings.COMMIT, "sha256": bindings.SHA256,
+            "kotlinCompatibility": {"revision": bindings.KOTLIN_FIX, "path": bindings.FIX_FILE,
+                                    "sha256": bindings.FIX_SHA256},
+            "artifacts": bindings.read_lock(),
+        },
         "restoredPackagesIncludingBuildTools": dependencies,
     }
     (folder / "review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Checked {APP} {name}. {len(PROJECTS)} source projects, {len(dependencies)} restored packages for review.")
+    print(f"Checked {APP} {name}. {len(PROJECTS)} source projects, "
+          f"{len(bindings.read_lock())} Android bindings, {len(dependencies)} restored packages for review.")
 
 
 if __name__ == "__main__":

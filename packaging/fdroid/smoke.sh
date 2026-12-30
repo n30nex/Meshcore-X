@@ -44,12 +44,16 @@ fi
 emulator="$ANDROID_HOME/emulator/emulator"
 "$emulator" -list-avds | tee avds.txt
 grep -Fxq xcan avds.txt
+# Exercise GLES on a phone-sized display. Avoid the headless host's Vulkan
+# driver after a host emulator crash during the second activity launch.
 "$emulator" -avd xcan -port 5554 -no-window -no-snapshot -no-audio \
-    -no-boot-anim -gpu swiftshader -accel on -cores 2 -memory 3072 > emulator.log 2>&1 &
+    -no-boot-anim -gpu lavapipe -feature -Vulkan -skin 720x1600 -dpi-device 320 \
+    -accel on -cores 2 -memory 3072 > emulator.log 2>&1 &
 pid=$!
 cleanup() {
     status=$?
     if [[ "$status" != 0 ]]; then
+        kill -0 "$pid" 2>/dev/null || echo 'The emulator process exited during the test.'
         tail -60 emulator.log
         timeout 10 adb logcat -d -b crash | tail -80 || true
         timeout 10 adb logcat -d | grep -Ei 'fatal|monodroid|xcan.fdroid|AndroidRuntime|System\.TypeLoadException' | tail -70 || true
@@ -75,19 +79,29 @@ done
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
 adb shell input keyevent 82
+adb shell wm size
+adb shell wm density
 adb install -t check.apk
 component="$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER \
     -a android.intent.action.MAIN "$app" | tr -d '\r' | tail -1)"
 [[ "$component" == "$app/"* ]]
 for launch in cold restart; do
+    echo "Checking $app on $launch"
     adb shell am start -W -n "$component" | tee start.log
     grep -q 'Status: ok' start.log
     sleep 12
+    kill -0 "$pid"
     adb shell pidof "$app"
     adb shell dumpsys activity activities > state.txt
     grep -E '(mResumedActivity|topResumedActivity|ResumedActivity)' state.txt | grep -F "$app/"
     adb shell dumpsys meminfo "$app" | grep -E 'TOTAL (PSS|RSS)'
     adb exec-out screencap -p > "$RUNNER_TEMP/xcan-$launch.png"
+    test -s "$RUNNER_TEMP/xcan-$launch.png"
     adb shell am force-stop "$app"
+    sleep 2
+    if adb shell pidof "$app"; then
+        echo 'XCAN did not stop cleanly.'
+        exit 1
+    fi
 done
 verify_input

@@ -32,6 +32,7 @@ feed=https://api.nuget.org/v3/index.json
 dotnet workload install android --skip-manifest-update --source "$feed"
 python3 packaging/fdroid/sources.py "$scratch/sources"
 python3 packaging/fdroid/native_sqlite.py "$scratch/sources"
+python3 packaging/fdroid/bindings.py "$scratch/sources/bindings"
 if [[ "${XCAN_VERIFY_SOURCES:-}" == 1 ]]; then
     # Test with the same C source and options, compiled for the runner itself.
     python3 packaging/fdroid/native_sqlite.py "$scratch/sources" --host \
@@ -56,7 +57,10 @@ export NUGET_PACKAGES="$scratch/app-packages" XCAN_SOURCE_ROOT="$scratch/sources
 python3 packaging/fdroid/feed.py "$scratch/app-feed"
 dotnet restore "$project" --source "$scratch/app-feed" "${settings[@]}"
 dotnet restore "$project" --locked-mode --source "$scratch/app-feed" "${settings[@]}"
-dotnet build "$project" -c Release --no-restore "${settings[@]}"
+# Keep the generator's legacy Java warnings in the build log. Report
+# the summary and any errors without flooding the Actions console.
+dotnet build "$project" -c Release --no-restore "${settings[@]}" \
+    '-clp:ErrorsOnly;Summary' "-flp:LogFile=$scratch/build.log;Verbosity=normal"
 app=org.canadaverse.meshcore.xcan.fdroid
 dest=dist/fdroid
 apk="$dest/$app.apk"
