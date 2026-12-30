@@ -10,11 +10,11 @@
     <ApplicationId Condition="'$(PerformancePreview)' == 'true'">org.canadaverse.meshcore.xcan.perf8</ApplicationId>
     <ApplicationId Condition="'$(XcanFdroid)' == 'true'">org.canadaverse.meshcore.xcan.fdroid</ApplicationId>
     <ApplicationTitle>MeshCore-XCAN</ApplicationTitle>
-    <ApplicationDisplayVersion>1.11.1</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>1.11.2</ApplicationDisplayVersion>
     <ApplicationDisplayVersion Condition="'$(Preview16)' == 'true'">1.6.0-android-preview.3</ApplicationDisplayVersion>
     <ApplicationDisplayVersion Condition="'$(PerformancePreview)' == 'true'">1.11.1-perf.8</ApplicationDisplayVersion>
     <Version>$(ApplicationDisplayVersion)</Version>
-    <ApplicationVersion>1110110</ApplicationVersion>
+    <ApplicationVersion>1110210</ApplicationVersion>
     <ApplicationVersion Condition="'$(Preview16)' == 'true'">1060003</ApplicationVersion>
     <ApplicationVersion Condition="'$(PerformancePreview)' == 'true'">1110118</ApplicationVersion>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>

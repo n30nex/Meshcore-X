@@ -13,6 +13,11 @@ case "${1:-fdroid}" in
         apk="$RUNNER_TEMP/phone/MeshCore-XCAN-Performance-Preview-8-unsigned.apk"
         expected="$(jq -er --arg commit "$GITHUB_SHA" 'select(.commit==$commit) | .sha256' "$RUNNER_TEMP/phone/manifest.json")"
         ;;
+    release)
+        app=org.canadaverse.meshcore.xcan
+        apk="$RUNNER_TEMP/phone/MeshCore-XCAN-unsigned.apk"
+        expected="$(jq -er --arg commit "$GITHUB_SHA" 'select(.commit==$commit) | .sha256' "$RUNNER_TEMP/phone/manifest.json")"
+        ;;
     *) exit 2 ;;
 esac
 verify_input() {

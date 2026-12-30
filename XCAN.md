@@ -1,14 +1,14 @@
-# MeshCore-XCAN 1.11.1
+# MeshCore-XCAN 1.11.2
 
-**Windows x64 · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.1)
+**Windows x64 · Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
 ## Updating XCAN
 
-[Mac 1.11 for Apple silicon and Intel](https://github.com/n30nex/Meshcore-X/releases/tag/1.11) remains available while Mac 1.11.1 is pending.
+Already on 1.11.1? Use the in-app updater. On a Mac, follow the [Mac installation instructions](packaging/unix/README.md#mac).
 
-**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.11.1 manually once. The new updater handles future downloads.
+**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.11.2 manually once. The new updater handles future downloads.
 
 Open **Settings → About → Updates**. On Windows, choose **Update and restart** once. XCAN checks the latest [public release](https://github.com/n30nex/Meshcore-X/releases/latest), downloads and verifies a newer version, disconnects the radio and restarts. If you already have the current version, XCAN stays open. You can cancel a download.
 
@@ -17,6 +17,10 @@ Open **Settings → About → Updates**. On Windows, choose **Update and restart
 - **Windows** — Run the app under its original name in a writable local folder. The updater keeps the previous executable alongside the new one as `MeshCore-XCAN-previous-*.exe`. Close XCAN before restoring a backup. The separate preview retains its own profile across updates. For a renamed or elevated app, choose **Show download** and extract the ZIP into a new folder.
 - **Linux** — Choose **Show download**, quit XCAN and install the verified package using the [platform instructions](packaging/unix/README.md). XCAN selects a Debian package for an installation under `/opt/meshcore-xcan` and a portable archive for other Linux installs.
 - **Android** — Choose **Save APK**, then open the saved file to confirm installation in Android. A public APK updates only the matching public app.
+
+## What's new in 1.11.2
+
+Search uses less memory when filtering older messages. Chat refreshes reuse rows already on screen. Packet replay reuses the part of a route that has not changed. After closing the last view that needs route history, CartoMini drops those routes while keeping stations for any open mini map. Android also slows the decorative background while reading and pauses background redraws briefly during input.
 
 ## What's new in 1.11
 
@@ -157,7 +161,7 @@ On **Android**, follow the [Android setup guide](src/MC1.Android/README.md) for 
 
 On **Mac and Linux**, follow the [installation guide](packaging/unix/README.md) included as **START-HERE.md** and continue at step 3. On **Windows**, start at step 1.
 
-1. Download **MeshCore-XCAN-x64.zip** and its **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/latest). This community build is unsigned. Compare the SHA-256 with `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell.
+1. Download the Windows **x64.zip** and its matching **.sha256** file from the [XCAN release](https://github.com/n30nex/Meshcore-X/releases/latest). Choose the ZIP with the version number when available. **MeshCore-XCAN-x64.zip** contains the same build for the updater. This community build is unsigned. Run `Get-FileHash .\MeshCore-XCAN-x64.zip` in PowerShell using the filename you downloaded and compare the result with the checksum.
 2. Extract the entire ZIP and run **MeshCore-XCAN-x64.exe**. A first installation starts with an empty profile and manual connection.
 3. Search by city, province abbreviation or IATA code. Choose the code your local mesh uses, then select **Use** with that code. For example, Toronto uses YYZ, Montréal uses YUL and Vancouver uses YVR. The directory lists regions known to Beacon. Some areas have no active observers.
 4. Choose **Browse regional repeaters** to explore without a radio. Select a repeater to compare recent adverts. For a specific saved contact, use **Contacts → Load Beacon**.
