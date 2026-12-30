@@ -5,74 +5,69 @@ import json
 import os
 from pathlib import Path
 import sys
-import xml.etree.ElementTree as ET
+import struct
 from zipfile import ZipFile
 
-from feed import read_lock
+import graphics
+import native_graphics
 from metadata import APP, ROOT, git, version
 from sources import PROJECTS, RELEASES
 import bindings
 import native_sqlite
 
 
-def packages():
-    locked = read_lock()
-    inventory = {}
-    projects = set()
-    bound = set()
-    for project in ("MC1.Android", "MC1.Windows", "MC1.Core", "MeshCore"):
-        assets = ROOT / "src" / project / "obj/project.assets.json"
-        data = json.loads(assets.read_text(encoding="utf-8-sig"))
+def check_sources():
+    # Check the full graph, including build tools excluded from the app graph.
+    root = Path(os.environ["XCAN_SOURCE_ROOT"])
+    dependencies = set(PROJECTS) | graphics.PROJECTS.keys() | graphics.TOOLS.keys()
+    bound = bindings.read_lock()
+    expected = dependencies | {p.split("/")[0] for p in bound}
+    projects = {"MC1.Android", "MC1.Windows", "MC1.Core", "MeshCore"}
+    paths = [ROOT / "src" / p / "obj/project.assets.json" for p in projects]
+    for folder in (root, root / "bindings", root / "graphics"):
+        paths.extend(folder.glob("*/obj/project.assets.json"))
+    resolved = set()
+    for path in paths:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        if set(data["project"]["restore"]["sources"]) != {os.environ["XCAN_EMPTY_FEED"]}:
+            raise ValueError("Unexpected app restore source for " + path.parent.parent.name)
         for key, spec in data["libraries"].items():
-            name, ver = key.split("/", 1)
-            if spec["type"] == "project":
-                projects.add(name)
-                if name.startswith("Xamarin."):
-                    bound.add(key)
-            if spec["type"] != "package":
-                continue
-            if key not in locked:
-                raise ValueError("Unreviewed restore input " + key)
-            if key in inventory:
-                if spec["sha512"] != inventory[key]["nugetContentHash"]:
-                    raise ValueError("Conflicting content for " + key)
-                continue
-            if name in PROJECTS or name.startswith(("SQLitePCLRaw.", "Xamarin.")) or name in {
-                "Microsoft.Data.Sqlite.Core", "Avalonia.Desktop", "Avalonia.Win32",
-                "System.IO.Ports", "System.Security.Cryptography.ProtectedData"
-            }:
-                raise ValueError(f"Unexpected prebuilt dependency {key}")
-            path = next(Path(d) / spec["path"] for d in data["packageFolders"]
-                        if (Path(d) / spec["path"]).is_dir())
-            with next(path.glob("*.nupkg")).open("rb") as f:
-                if hashlib.file_digest(f, "sha256").hexdigest() != locked[key]:
-                    raise ValueError("Restored archive differs from reviewed bytes for " + key)
-            xml = ET.parse(next(path.glob("*.nuspec"))).find("{*}metadata")
-            repo = xml.find("{*}repository")
-            license_text = xml.findtext("{*}license") or xml.findtext("{*}licenseUrl")
-            inventory[key] = {
-                "name": name,
-                "version": ver,
-                "archiveSha256": locked[key],
-                "nugetContentHash": spec["sha512"],
-                "license": license_text,
-                "repository": repo.get("url") if repo is not None else xml.findtext("{*}projectUrl"),
-                "revision": repo.get("commit") if repo is not None else None,
-            }
-    if bound != bindings.read_lock().keys():
-        raise ValueError("Android support projects differ from the reviewed bindings")
-    if inventory.keys() != locked.keys():
-        raise ValueError(f"Unused package pins: {sorted(locked.keys() - inventory.keys())}")
-    # The source generator is an analyzer. NuGet omits analyzer-only projects
-    # from some target graphs, so verify it through its build output instead.
-    generator = "CommunityToolkit.Mvvm.SourceGenerators"
-    missing = (PROJECTS.keys() - {generator}) - projects
-    if missing:
-        raise ValueError(f"Unresolved source dependencies: {sorted(missing)}")
-    generator_file = Path(os.environ["XCAN_SOURCE_ROOT"]) / generator / "bin/Release/net10.0" / (generator + ".dll")
-    if not generator_file.is_file():
-        raise ValueError("Missing source generator")
-    return [inventory[k] for k in sorted(inventory)]
+            if spec["type"] != "project":
+                raise ValueError("Unexpected prebuilt input " + key)
+        if path.parent.parent.name == "MC1.Android":
+            jars = {k for k in data["libraries"] if k.startswith("Xamarin.")}
+            if jars != bound.keys():
+                raise ValueError("Unexpected Android support projects")
+        resolved.add(path.parent.parent.name)
+    if resolved != expected | projects:
+        raise ValueError(f"Source project graph mismatch: {sorted(resolved ^ (expected | projects))}")
+    if any(Path(os.environ["NUGET_PACKAGES"]).rglob("*.nupkg")):
+        raise ValueError("The app restore unexpectedly populated the NuGet cache")
+    for name in [*graphics.TOOLS, "CommunityToolkit.Mvvm.SourceGenerators"]:
+        base = root / "graphics" if name in graphics.TOOLS else root
+        if not (base / name / "bin/Release/net10.0" / (name + ".dll")).is_file():
+            raise ValueError("Missing source build tool " + name)
+    return sorted(resolved)
+
+
+def check_elf(z, name):
+    with z.open(name) as f:
+        header = f.read(65536)
+    arch = name.split("/")[1]
+    machine, = struct.unpack_from("<H", header, 18)
+    if header[:6] != b"\x7fELF\x02\x01" or machine != {"arm64-v8a": 183, "x86_64": 62}[arch]:
+        raise ValueError("Wrong native architecture in " + name)
+    start, = struct.unpack_from("<Q", header, 32)
+    size, count = struct.unpack_from("<HH", header, 54)
+    has_load = False
+    for i in range(count):
+        typ, _, offset, address, _, _, _, align = struct.unpack_from("<IIQQQQQQ", header, start + i * size)
+        if typ == 1:
+            has_load = True
+            if align < 16384 or (offset - address) % 16384:
+                raise ValueError("Native code is incompatible with 16 KB pages: " + name)
+    if not has_load:
+        raise ValueError("No loadable segments in " + name)
 
 
 def check_output(folder, preview):
@@ -95,14 +90,27 @@ def check_output(folder, preview):
             raise ValueError("Corrupt or signed APK")
         notices = {f"{repo.replace('/', '-')}-{ver}-{filename}"
                    for repo, (ver, *files) in RELEASES.items() for filename in files}
-        for name_in_apk in notices | bindings.NOTICES.keys():
+        notices.update(bindings.NOTICES)
+        notices.update(graphics.NOTICES)
+        notices.update(native_graphics.NOTICES)
+        notices.add(native_graphics.CREDITS)
+        for name_in_apk in notices:
             original = (Path(os.environ["XCAN_SOURCE_ROOT"]) / "licenses" / name_in_apk).read_bytes()
             paths = [p for p in z.namelist() if p.startswith("assets/") and
                      p.endswith("/licenses/source/" + name_in_apk)]
             if not original or len(paths) != 1 or z.read(paths[0]) != original:
                 raise ValueError("Upstream notice mismatch for " + name_in_apk)
         native = sorted(p for p in z.namelist() if p.endswith(".so"))
+        for file in native:
+            check_elf(z, file)
+        compiled = {}
         for abi in ("arm64-v8a", "x86_64"):
+            for library in ("libHarfBuzzSharp.so", "libSkiaSharp.so", "libe_sqlite3.so"):
+                path = f"lib/{abi}/{library}"
+                data = z.read(path)
+                if data != (Path(os.environ["XCAN_SOURCE_ROOT"]) / path).read_bytes():
+                    raise ValueError("Packaged library differs from its local build: " + path)
+                compiled[path] = hashlib.sha256(data).hexdigest()
             if native_sqlite.SOURCE_ID not in z.read(f"lib/{abi}/libe_sqlite3.so"):
                 raise ValueError(f"Unexpected SQLite engine for {abi}")
     for project, assembly in (("MC1.Windows", "MeshCoreOne"), ("MC1.Core", "MC1.Core")):
@@ -113,7 +121,7 @@ def check_output(folder, preview):
             if symbol in data:
                 raise ValueError("Updater present in " + assembly)
 
-    dependencies = packages()
+    projects = check_sources()
     report = {
         "source": git("rev-parse", "HEAD"),
         "applicationId": APP,
@@ -135,11 +143,21 @@ def check_output(folder, preview):
                                     "sha256": bindings.FIX_SHA256},
             "artifacts": bindings.read_lock(),
         },
-        "restoredPackagesIncludingBuildTools": dependencies,
+        "graphicsAndBuildTools": {
+            "upstreams": {k: {"repo": r, "version": v, "commit": c, "sha256": digest}
+                          for k, (r, v, c, digest) in graphics.RELEASES.items()},
+            "projects": {**graphics.PROJECTS, **graphics.TOOLS},
+        },
+        "nativeGraphics": {"repo": "mono/skia", "commit": native_graphics.SKIA,
+                           "sha256": native_graphics.SKIA_DIGEST, "inputs": native_graphics.read_lock(),
+                           "abiChecks": native_graphics.API},
+        "nativeBuilds": compiled,
+        "sourceProjects": projects,
+        "appNuGetPackages": [],
     }
     (folder / "review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Checked {APP} {name}. {len(PROJECTS)} source projects, "
-          f"{len(bindings.read_lock())} Android bindings, {len(dependencies)} restored packages for review.")
+    print(f"Checked {APP} {name}. {len(projects)} projects built from source, "
+          f"{len(compiled)} native libraries compiled, no app NuGet packages.")
 
 
 if __name__ == "__main__":

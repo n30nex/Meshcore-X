@@ -33,15 +33,19 @@
   <ItemGroup>
     <ProjectReference Include="../MC1.Windows/MC1.Windows.csproj" SetTargetFramework="TargetFramework=net10.0"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
-    <PackageReference Include="Avalonia.Android" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Android" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Android/Avalonia.Android.csproj" Condition="'$(XcanSourceRoot)' != ''" />
     <!-- Match the managed and native rendering libraries on 16 KB Android devices. -->
-    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" Condition="'$(XcanSourceRoot)' == ''" />
     <AndroidResource Include="../MC1.Windows/Assets/Xcan.png" Link="Resources/drawable-nodpi/xcan.png" />
     <AndroidAsset Include="../../THIRD-PARTY-NOTICES.md" Link="Assets/THIRD-PARTY-NOTICES.md" />
     <AndroidAsset Include="../../licenses/*" Link="Assets/licenses/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup Condition="'$(XcanSourceRoot)' != ''">
-    <ProjectReference Include="$(XcanSourceRoot)/bindings/Xamarin.AndroidX.AppCompat/Xamarin.AndroidX.AppCompat.csproj" />
+    <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/arm64-v8a/libSkiaSharp.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/x86_64/libSkiaSharp.so" Abi="x86_64" />
+    <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/arm64-v8a/libHarfBuzzSharp.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/x86_64/libHarfBuzzSharp.so" Abi="x86_64" />
     <AndroidAsset Include="$(XcanSourceRoot)/licenses/*" Link="Assets/licenses/source/%(Filename)%(Extension)" />
     <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/arm64-v8a/libe_sqlite3.so" Abi="arm64-v8a" />
     <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/x86_64/libe_sqlite3.so" Abi="x86_64" />

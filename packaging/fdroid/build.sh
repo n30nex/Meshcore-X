@@ -16,6 +16,12 @@ tools="$ANDROID_HOME/build-tools/36.0.0"
 [[ -x "$JAVA_HOME/bin/javac" && -x "$tools/aapt" && -f "$ANDROID_HOME/platforms/android-36/android.jar" ]] ||
     { echo 'OpenJDK 21, Android platform 36 and build tools 36.0.0 are required.' >&2; exit 1; }
 export PATH="$JAVA_HOME/bin:$PATH"
+for command in gn ninja; do
+    command -v "$command" >/dev/null || { echo 'Install generate-ninja and ninja-build.' >&2; exit 1; }
+done
+gn --version
+ninja --version
+export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/28.2.13676358}"
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "$scratch"' EXIT
 export DOTNET_ROOT="$scratch/dotnet" DOTNET_CLI_HOME="$scratch/cli" NUGET_PACKAGES="$scratch/packages"
@@ -33,6 +39,7 @@ dotnet workload install android --skip-manifest-update --source "$feed"
 python3 packaging/fdroid/sources.py "$scratch/sources"
 python3 packaging/fdroid/native_sqlite.py "$scratch/sources"
 python3 packaging/fdroid/bindings.py "$scratch/sources/bindings"
+python3 packaging/fdroid/graphics.py "$scratch/sources/graphics"
 if [[ "${XCAN_VERIFY_SOURCES:-}" == 1 ]]; then
     # Test with the same C source and options, compiled for the runner itself.
     python3 packaging/fdroid/native_sqlite.py "$scratch/sources" --host \
@@ -50,13 +57,20 @@ settings=(
     "-p:JavaSdkDirectory=$JAVA_HOME" "-p:AndroidSdkDirectory=$ANDROID_HOME"
     -p:Configuration=Release -p:UsedAvaloniaProducts= -p:ContinuousIntegrationBuild=true
     -p:AndroidBuildApplicationPackage=true -p:RestorePackagesWithLockFile=true
+    # This APK has no single-file publishing step. The regular app build
+    # retains the SDK analyzer. Its package is unnecessary for this variant.
+    -p:EnableSingleFileAnalyzer=false
 )
 # The host SDK, workload and optional test harness are provisioned above.
-# Use a new package folder and only the checked local feed for the actual app.
+# App restore is isolated from the SDK installation and the optional tests.
+# A new package reference must fail, even if a test has already cached it.
 export NUGET_PACKAGES="$scratch/app-packages" XCAN_SOURCE_ROOT="$scratch/sources"
-python3 packaging/fdroid/feed.py "$scratch/app-feed"
-dotnet restore "$project" --source "$scratch/app-feed" "${settings[@]}"
-dotnet restore "$project" --locked-mode --source "$scratch/app-feed" "${settings[@]}"
+export XCAN_EMPTY_FEED="$scratch/empty"
+mkdir "$XCAN_EMPTY_FEED" "$NUGET_PACKAGES"
+settings+=("-p:RestoreSources=$XCAN_EMPTY_FEED" -p:NuGetAudit=false)
+dotnet restore "$project" "${settings[@]}"
+dotnet restore "$project" --locked-mode "${settings[@]}"
+python3 -u packaging/fdroid/native_graphics.py "$scratch/sources"
 # Keep the generator's legacy Java warnings in the build log. Report
 # the summary and any errors without flooding the Actions console.
 dotnet build "$project" -c Release --no-restore "${settings[@]}" \

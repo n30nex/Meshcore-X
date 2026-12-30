@@ -14,7 +14,7 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 180
     env:
       APP: org.canadaverse.meshcore.xcan.fdroid
       PYTHONDONTWRITEBYTECODE: '1'
@@ -53,6 +53,8 @@ jobs:
       - name: Build and check the unsigned Android package
         if: ${{ !cancelled() }}
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends generate-ninja ninja-build
           export JAVA_HOME="$JAVA_HOME_21_X64"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"

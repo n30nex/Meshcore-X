@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(XcanSourceRoot)/graphics/Ui.props" Condition="'$(XcanSourceRoot)' != ''" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
@@ -28,7 +29,8 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(XcanAndroidBuild)' == 'true'">
     <Compile Remove="Program.cs" />
-    <PackageReference Include="Avalonia.Skia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Skia/Avalonia.Skia.csproj" Condition="'$(XcanSourceRoot)' != ''" />
   </ItemGroup>
   <ItemGroup Condition="'$(XcanFdroid)' == 'true'">
     <Compile Remove="Services/WindowsPackageUpdate.cs;ViewModels/SettingsViewModel.Updates.cs" />
@@ -49,13 +51,16 @@
     <Compile Remove="Platform\Windows\**" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="$(XcanSourceRoot)/MicroCom.Runtime/MicroCom.Runtime.csproj"
-                      Condition="'$(XcanSourceRoot)' != ''" />
-    <PackageReference Include="Avalonia" Version="11.3.22" />
+    <PackageReference Include="Avalonia" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Generators/Avalonia.Generators.csproj"
+                      Condition="'$(XcanSourceRoot)' != ''" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.22" Condition="'$(XcanAndroidBuild)' != 'true'" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Themes.Fluent/Avalonia.Themes.Fluent.csproj" Condition="'$(XcanSourceRoot)' != ''" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Fonts.Inter/Avalonia.Fonts.Inter.csproj" Condition="'$(XcanSourceRoot)' != ''" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.22" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/graphics/Avalonia.Controls.ColorPicker/Avalonia.Controls.ColorPicker.csproj" Condition="'$(XcanSourceRoot)' != ''" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" Condition="'$(XcanSourceRoot)' == ''" />
     <ProjectReference Include="$(XcanSourceRoot)/CommunityToolkit.Mvvm/CommunityToolkit.Mvvm.csproj"
                       Condition="'$(XcanSourceRoot)' != ''" />
@@ -87,4 +92,5 @@
       <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf' Or '%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
     </ItemGroup>
   </Target>
+  <Import Project="$(XcanSourceRoot)/graphics/AvaloniaBuildTasks.targets" Condition="'$(XcanSourceRoot)' != ''" />
 </Project>

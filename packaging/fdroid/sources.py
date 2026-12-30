@@ -16,10 +16,6 @@ TOOLKIT = (
     "CommunityToolkit/dotnet", "35dfe7b12da0e64384bfaec7ebc0883196a89f9f",
     "d013c61054a1c76ede24b7be656014f58fbcb3f927c0c199fe611b10c18eef97")
 PROJECTS = {
-    "MicroCom.Runtime": (
-        "kekekeks/MicroCom", "7e773759cfc1012a5d080d4129c4718a662884b0",
-        "5502ba52f1c4ea8f32e54a7750f2cc16d2a13a47a9b438a0afeb7f12e28b1a36",
-        "src/MicroCom.Runtime", {"AllowUnsafeBlocks": "true"}),
     "CommunityToolkit.Mvvm": (
         *TOOLKIT, "src/CommunityToolkit.Mvvm", {"Nullable": "enable", "AllowUnsafeBlocks": "true"}),
     "CommunityToolkit.Mvvm.SourceGenerators": (
@@ -55,7 +51,6 @@ PROJECTS = {
 # Use the versions corresponding to the pinned commits above. Preserve the
 # upstream license and notice files alongside the application’s existing credits.
 RELEASES = {
-    "kekekeks/MicroCom": ("0.11.0", "LICENSE"),
     "CommunityToolkit/dotnet": ("8.4.2", "License.md"),
     "ericsink/SQLitePCL.raw": ("2.1.12", "LICENSE.TXT", "NOTICE.TXT"),
     "dotnet/efcore": ("10.0.12", "LICENSE.txt"),
