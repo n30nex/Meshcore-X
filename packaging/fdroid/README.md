@@ -1,10 +1,10 @@
 # Building the XCAN F-Droid candidate
 
-This is preparation for review of the next public Android release. XCAN has one shared application. The catalog build has a separate package ID, `org.canadaverse.meshcore.xcan.fdroid`, so an independent signature cannot replace a GitHub installation. Each installation has its own contacts, history, settings and Android Keystore entries. Connect only one client to the radio at a time.
+This directory prepares the Android app for independent catalog review. XCAN has one shared application. The catalog build has a separate package ID, `org.canadaverse.meshcore.xcan.fdroid`, so an independent signature cannot replace a GitHub installation. Each installation has its own contacts, history, settings and Android Keystore entries. Connect only one client to the radio at a time.
 
 ## Review status
 
-There is no catalog submission or acceptance yet. [F-Droid’s inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/) requires reviewers to be able to account for binary dependencies. NuGet is outside the published list of trusted binary feeds. The app restores against an empty local feed. The .NET SDK, Android workload and Java inputs still require review. Passing the scanner alone cannot settle this.
+An unsigned build is a review candidate. Only F-Droid can accept and publish it. [F-Droid’s inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/) requires reviewers to be able to account for binary dependencies. NuGet is outside the published list of trusted binary feeds. The app restores against an empty local feed. The .NET SDK, Android workload and Java inputs still require review. Passing the scanner alone cannot settle this.
 
 The distribution flag removes the GitHub release client, download and restart code, settings and background update checks during compilation. Updates come through F-Droid. The standard Android build retains the GitHub updater. Both phone builds skip the desktop host, serial ports and Windows password provider. The Android activity still supplies Bluetooth, notifications and Keystore protection.
 
@@ -41,9 +41,15 @@ The unsigned APK, checksum, manifest summary and dependency inventory are in `di
 
 Review the [F-Droid discussion on Xamarin builds](https://gitlab.com/fdroid/fdroiddata/-/issues/1529) before starting a catalog proposal. Checksums prove which files were used. They do not grant permission to use a binary feed.
 
+## Stable release checks
+
+For 1.11.3, use the **XCAN F-Droid candidate** workflow with the release tag field set to `1.11.3`. The workflow resolves the tag to a full commit and runs the same catalog recipe through fdroidserver without the preview flag. The checkout for the APK comes from the public tag. Its version code is `1110310`. The separate review branch supplies the release notes and validation tools. The generator refuses differences in application or dependency sources. Include the changelog separately in fdroiddata if it is missing from a published tag.
+
+The review workflow compares the two unsigned APK copies, checks the source commit, release mode, package identity and runtime inventory, runs the binary scanner and tests cold start and restart with an ephemeral signature. The uploaded APK remains unsigned. The Android package in the GitHub release uses a different app ID and cannot be submitted as this build.
+
 ## Handoff for the next stable version
 
 1. Set a new stable version and increasing Android code in `src/MC1.Android/MC1.Android.csproj`. Update the GitHub package checks. Add release notes under `fastlane/metadata/android/en-US/changelogs/<code>.txt`, with at most 500 characters. Review screenshots for personal information.
-2. From a clean checkout of the published release tag, run `python3 packaging/fdroid/metadata.py --tag "$TAG" --output ../fdroiddata/metadata`. The script checks the tag, source revision, version and changelog. Run `bash packaging/fdroid/build.sh` without the preview switch and verify the inventory again.
+2. From a clean checkout of the published release tag or its matching catalog branch, run `python3 packaging/fdroid/metadata.py --tag "$TAG" --output ../fdroiddata/metadata`. The script checks the tag, source revision, version and changelog. Run `bash packaging/fdroid/build.sh` without the preview switch and verify the inventory again.
 3. In a clean fdroiddata checkout run `fdroid lint org.canadaverse.meshcore.xcan.fdroid`, `fdroid scanner --exit-code org.canadaverse.meshcore.xcan.fdroid` and `fdroid build --test org.canadaverse.meshcore.xcan.fdroid`. Confirm the reviewer environment supplies the toolchain and accepts every remaining binary source. Resolve any findings before seeking inclusion.
 4. Follow the [submission guide](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/) for an independent review. Keep automatic metadata updates disabled until maintainers agree on a suitable build recipe and tag policy.
