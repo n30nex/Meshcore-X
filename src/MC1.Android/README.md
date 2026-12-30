@@ -1,4 +1,4 @@
-# MeshCore-XCAN 1.11.2 for Android
+# MeshCore-XCAN 1.11.3 for Android
 
 XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
@@ -6,15 +6,17 @@ XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or n
 
 Install the public APK over your existing public copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
 
-1. Download the **MeshCore-XCAN-1.11.2-Android.apk** file from the [latest release](https://github.com/n30nex/Meshcore-X/releases/latest). The release includes a SHA-256 checksum for verification.
+1. Download the **MeshCore-XCAN-1.11.3-Android.apk** file from the [latest release](https://github.com/n30nex/Meshcore-X/releases/latest). The release includes a SHA-256 checksum for verification.
 2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
 3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
 
-## New in 1.11.2
+## New in 1.11.3
 
-The Android download drops desktop libraries. The background slows while you read and yields while you type. Chat search and packet replay use less temporary memory.
+When reading older messages, tap the down arrow beside the chat title to catch up. The count stays clear of the conversation and your draft. The arrow shows **99+** for larger counts and exposes the full number to screen readers.
 
-## Updating from 1.11.1
+[Repeater settings, Beacon matches and CartoMini changes](../../XCAN.md#whats-new-in-1113)
+
+## Updating from 1.11.1 or 1.11.2
 
 For future updates, open **Settings → About → Updates**. Check for a release, choose **Download** and then **Save APK**. Open the verified APK from Files and confirm the update in Android.
 

@@ -1,27 +1,24 @@
-# MeshCore-XCAN 1.11.2
+# MeshCore-XCAN 1.11.3
 
-**Windows x64 · Apple silicon and Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2)
+**Windows x64 · Apple silicon and Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.3)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
-## 1.11.3 Preview 2
+## What's new in 1.11.3
 
-This local preview uses a separate profile from 1.11.2 and Preview 1. The download links above still point to the public release. Keep the preview in its own folder. Disconnect the other app before connecting the same radio.
+- Keep your place in **Chats** as messages arrive or you switch channels. The unread divider stays with the original message. Tap the count or scroll down to catch up. On Android, the down arrow takes the place of the channel icon while you read older messages.
+- Choose how to send repeater commands in **Settings → General → Repeater commands**. **Confirm command sends** is on by default. **No confirmation** sends immediately on every repeater, including restarts and resets.
+- Save favourite read commands per radio and repeater. Pick one to fill the console, then press Enter to send. Use ↑ and ↓ to recall commands or Escape to clear a draft.
+- In **Manage Repeater**, stop a settings read, retry a missing value or verify a change. Unavailable values show **Unknown**. History loads when you open its tab.
+- After sync, **Beacon only** identifies an unambiguous Beacon match in Public or a standard hashtag channel when there’s no local reception to show. Direct messages and custom-key channels stay private. CartoMini now tells you how recently it saw a packet.
 
-**Chats** opens at the first unread message when a conversation has more new messages than fit on screen. Incoming packets should leave the message you’re reading in place. The jump button shows how many more messages have arrived. Select it or scroll to the bottom to clear the count and follow live traffic again.
-
-### Other features in this preview
-
-- In **Settings → General → Repeater commands**, choose **Confirm command sends** (default) or **No confirmation**. The second option sends immediately on every repeater, including restarts and resets. The mode beside the repeater name opens this setting. Background reads stay quiet. Local radio prompts stay in place.
-- The two consoles share read-only favourites per radio and repeater. Choosing a favourite fills the input. Press Enter to send. Up and Down recall history. Escape clears a draft. A cancelled ordinary command stays editable. Passwords are cleared.
-- **Manage Repeater → Settings** shows progress and **Stop**. Missing settings show **Unknown**. Use **Retry** for one missing value or **Verify** to read a changed value back. History loads when its tab opens.
-- Public and standard hashtag chats can show **Beacon only** after a sync when exactly one published packet matches locally. XCAN adds no local path. Custom-key channels and direct messages stay excluded. CartoMini shows how recently a packet appeared on the live map.
+Both repeater consoles share favourites. Selecting a favourite only fills the input. If you cancel an ordinary command, the text stays editable. XCAN clears passwords. The confirmation setting leaves background reads and local radio prompts unchanged.
 
 ## Updating XCAN
 
-Already on 1.11.1? Use the in-app updater. On a Mac, follow the [Mac installation instructions](packaging/unix/README.md#mac).
+Already on 1.11.1 or 1.11.2? Use the in-app updater. On a Mac, follow the [Mac installation instructions](packaging/unix/README.md#mac).
 
-**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.11.2 manually once. The new updater handles future downloads.
+**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.11.3 manually once. The new updater handles future downloads.
 
 Open **Settings → About → Updates**. On Windows, choose **Update and restart** once. XCAN checks the latest [public release](https://github.com/n30nex/Meshcore-X/releases/latest), downloads and verifies a newer version, disconnects the radio and restarts. If you already have the current version, XCAN stays open. You can cancel a download.
 
