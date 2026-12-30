@@ -100,7 +100,15 @@ internal static class ChatReadingChecks
         chat = main.Chats.Active!;
         view = Viewer();
         var boundary = FirstVisible();
-        check(chat.HasNewDivider && !AppHost.Core.Messages.IsSeenOnArrival(chat.Key) &&
+        double? BubbleTop()
+        {
+            var rows = view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+            var first = chat.Messages.Single(m => m.Id == "boundary40");
+            return rows.ContainerFromIndex(chat.Messages.IndexOf(first))?.GetVisualDescendants().OfType<Border>()
+                .First(b => b.Classes.Contains("bubble")).TranslatePoint(default, view)?.Y;
+        }
+        var textTop = BubbleTop();
+        check(textTop.HasValue && chat.HasNewDivider && !AppHost.Core.Messages.IsSeenOnArrival(chat.Key) &&
               view.Extent.Height - view.Offset.Y > view.Viewport.Height + 10, "Unread line opens above the latest row");
         var jump = view.FindAncestorOfType<ConversationView>()!.FindControl<Button>("JumpButton")!;
         for (int i = 52; i <= 54; i++)
@@ -118,6 +126,10 @@ internal static class ChatReadingChecks
             }
             ChatNavigationChecks.Paint(window);
             var held = FirstVisible();
+            var textNow = BubbleTop();
+            check(textTop is double y && textNow is double y2 && Math.Abs(y2 - y) <= 2 &&
+                  chat.Messages.Single(m => m.ShowNewDivider).Id == "boundary40",
+                $"Unread bubble stays in place during arrival {i} and channel changes ({textTop} → {textNow})");
             check(held.Id == boundary.Id && Math.Abs(held.Top - boundary.Top) <= 2 &&
                   AppHost.Core.Messages.UnreadCount(chat.Key) == i - 51 && jump.IsEffectivelyVisible,
                 $"Arrival while reading the unread line keeps the same row and pending count ({boundary} → {held})");
@@ -148,7 +160,8 @@ internal static class ChatReadingChecks
         var start = view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
         var firstUnread = start.ContainerFromIndex(chat.Messages.Count - 9);
         var top = firstUnread?.TranslatePoint(default, view)?.Y;
-        check(firstUnread?.DataContext is MessageItemViewModel { Id: "boundary56" } && top is >= 0 and < 100 &&
+        check(firstUnread?.DataContext is MessageItemViewModel { Id: "boundary56", ShowNewDivider: true } &&
+              top is >= 0 and < 100 &&
               AppHost.Core.Messages.UnreadCount(chat.Key) == 1 && !AppHost.Core.Messages.IsSeenOnArrival(chat.Key),
             $"A packet during first layout keeps the original unread page in a short window (top {top}, " +
             $"pending {AppHost.Core.Messages.UnreadCount(chat.Key)})");

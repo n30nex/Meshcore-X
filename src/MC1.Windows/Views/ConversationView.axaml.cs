@@ -311,6 +311,7 @@ public partial class ConversationView : UserControl
             _stickToBottom = false;
             // Saved.Pending already includes arrivals seen by this viewport before
             // leaving. Only add incoming rows after the saved tail on return.
+            _openedAtDivider = saved.DividerId == saved.Id && anchor.ShowNewDivider;
             _newMessages = saved.Pending;
             int added = 0;
             for (var i = _vm.Messages.Count - 1; i >= 0; i--)
@@ -545,7 +546,8 @@ public partial class ConversationView : UserControl
         else if (arriving > 0) OnMessagesAppended(false, arriving);
         // A long unread divider can already have been placed by the hidden
         // Home preload. Publish its position now that the viewport is open.
-        else if (!_placingMessage || _openedAtDivider) _vm?.SetFollowingLatest(false);
+        else if (_openedAtDivider) _vm?.ReadFromDivider();
+        else if (!_placingMessage) _vm?.SetFollowingLatest(false);
     }
 
     /// <summary>Scrolls so the "New messages" line sits near the top (or to the end if everything new fits).</summary>
@@ -561,7 +563,7 @@ public partial class ConversationView : UserControl
         // Keep the original message, and only resume reads if the end fits.
         _stickToBottom = false;
         _openedAtDivider = true;
-        chat.SetFollowingLatest(false);
+        chat.ReadFromDivider();
         PlaceMessage(start, 56, restoring: true);
     }
 
