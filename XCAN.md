@@ -1,8 +1,17 @@
 # MeshCore-XCAN 1.11.2
 
-**Windows x64 · Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2)
+**Windows x64 · Apple silicon and Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## 1.11.3 Preview 1
+
+This local preview has a separate profile. The download links above still point to the public release. Keep the preview in its own folder. Disconnect the other app before connecting the same radio.
+
+- In **Settings → General → Repeater commands**, choose **Confirm command sends** (default) or **No confirmation**. The second option sends immediately on every repeater, including restarts and resets. The mode beside the repeater name opens this setting. Background reads stay quiet. Local radio prompts stay in place.
+- The two consoles share read-only favourites per radio and repeater. Choosing a favourite fills the input. Press Enter to send. Up and Down recall history. Escape clears a draft. A cancelled ordinary command stays editable. Passwords are cleared.
+- **Manage Repeater → Settings** shows progress and **Stop**. Missing settings show **Unknown**. Use **Retry** for one missing value or **Verify** to read a changed value back. History loads when its tab opens.
+- Public and standard hashtag chats can show **Beacon only** after a sync when exactly one published packet matches locally. XCAN adds no local path. Custom-key channels and direct messages stay excluded. CartoMini shows how recently a packet appeared on the live map.
 
 ## Updating XCAN
 
@@ -213,7 +222,7 @@ Keep RX logging enabled. Open **Chats** and choose **Public** or a standard hash
 - **Replay** animates the recorded routes. Hop timing is illustrative. Switch to **Route list** for missing positions. Gaps stay unconnected on the map.
 - **View on map** distinguishes the paths in solid blue and dashed orange. Verified shared links appear in green. Local estimates are optional and never count as verified matches.
 
-XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf** leaves that setting unchanged. The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies each packet locally using the current channel key and matches a packet hash and nearby reception time. Messages need a matching RX capture, including an echo for outgoing messages. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
+XCAN uses your selected Beacon region for every eligible channel. Opening **#ykf** leaves that setting unchanged. The app checks up to 1,600 channel packets from the last 48 hours in your region. It verifies each packet locally using the current channel key and matches a packet hash and nearby reception time. Outgoing messages need a matching RX echo. A synced incoming message without a local recording may still match one exact packet in the published index. A receiver count includes reporting stations in any region for the same packet. It cannot tell you who read the message. Missing observations alone do not establish packet loss.
 
 
 ## Windows Bluetooth, history and time

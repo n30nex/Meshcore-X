@@ -52,6 +52,7 @@ public sealed class NodeManagementViewModel : ViewModelBase
     {
         Admin.ClearSensitiveDrafts();
         Admin.AutoRefresh = false;
+        Admin.ShowHistory(false);
         Admin.Close = null;
     }
 }
@@ -82,6 +83,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     internal static int Count { get { lock (s_workspaces) return s_workspaces.Count; } }
 
     private ContactRecord _contact;
+    private bool _wasOpened;
 
     private RemoteAdminWorkspace(ContactRecord contact, string? key)
     {
@@ -96,8 +98,6 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         Color = Formatters.ContactColor(contact.ContactType);
         KeyText = Convert.ToHexString(contact.PublicKey);
         LoadNotebook();
-        RefreshSession();
-        LoadHistory();
         Action<string, bool> onSession = (_, _) => Ui(RefreshSession);
         Core.Remote.SessionStateChanged += onSession;
         OnStatus(() =>
@@ -128,8 +128,18 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     public void Reattach()
     {
         ClearSensitiveDrafts();
+        OnPropertyChanged(nameof(CommandModeLabel));
         RefreshSession();
-        LoadHistory();
+        if (IsRepeater && IsCurrentRadio && _notebookAvailable && _wasOpened)
+        {
+            try
+            {
+                _book = _book with { Favourites = Core.Db.RepeaterNotes(_contact.RadioId, _contact.PublicKey).Favourites };
+                UpdateChoices();
+            }
+            catch { Message = L.T("Couldn’t open local repeater notes."); }
+        }
+        _wasOpened = true;
     }
 
     public string Title { get; }
@@ -138,6 +148,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     public string? Emoji { get; }
     public string Color { get; }
     public string KeyText { get; }
+    public string ShortKey => KeyText[..8];
     public bool IsRoom { get; }
     public bool IsRepeater { get; }
     public bool IsSensor { get; }
@@ -245,7 +256,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     private CancellationTokenSource? _autoCts;
 
     /// <summary>A repeater with both advert intervals at 0 doesn't answer Node Discovery (explained under the intervals).</summary>
-    public bool HiddenFromDiscovery => IsRepeater && SettingsLoaded && SetAdvertInterval.Trim() == "0" && SetFloodAdvertInterval.Trim() == "0";
+    public bool HiddenFromDiscovery => IsRepeater && SettingsLoaded && KnowsAdvert && KnowsFloodAdvert && SetAdvertInterval.Trim() == "0" && SetFloodAdvertInterval.Trim() == "0";
 
     partial void OnHistoryWindowChanged(int value) => LoadHistory();
 
@@ -385,7 +396,16 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
 
     // The workspace outlives the dialog. Never retain one admin's list for a later guest.
     partial void OnIsLoggedInChanged(bool value) { if (!value) Acl.Clear(); }
-    partial void OnIsAdminChanged(bool value) { if (!value) Acl.Clear(); }
+    partial void OnIsAdminChanged(bool value)
+    {
+        if (value) return;
+        Acl.Clear();
+        _readStop?.Cancel();
+        SettingsLoaded = false;
+        _known.Clear();
+        _unverified.Clear();
+        SettingChecks = [];
+    }
 
     [RelayCommand(CanExecute = nameof(CanRequestAcl))]
     private async Task RequestAcl()
@@ -415,9 +435,23 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         if (Acl.Count == 0) Message = L.T("The access list is empty.");
     }
 
+    private bool _historyVisible;
+
+    internal void ShowHistory(bool visible)
+    {
+        if (_historyVisible == visible) return;
+        _historyVisible = visible;
+        if (visible) { LoadHistory(); return; }
+        PastTelemetry = [];
+        BatterySeries.Clear();
+        NoiseSeries.Clear();
+        SnrSeries.Clear();
+        Revision++;
+    }
+
     private void LoadHistory()
     {
-        if (!IsCurrentRadio) return;
+        if (!_historyVisible || !IsCurrentRadio) return;
         var window = HistoryWindow switch { 1 => TimeSpan.FromDays(7), 2 => TimeSpan.FromDays(30), _ => TimeSpan.FromHours(24) };
         var snaps = Core.Remote.History(_contact, window);
         PastTelemetry = snaps.AsEnumerable().Reverse().Where(s => s.TelemetryJson != null).Take(24)
@@ -443,61 +477,6 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
 
     // ---- settings ----
 
-    [RelayCommand]
-    private async Task LoadSettings()
-    {
-        if (!IsAdmin) { Message = L.T("Sign in as admin to read and change settings."); return; }
-        await Run(async () =>
-        {
-            var queries = IsRoom ? RemoteNodeService.RoomSettingQueries : RemoteNodeService.RepeaterSettingQueries;
-            // q is the CLI query sent to the node ("get radio"), shown as is.
-            var progress = new Progress<string>(q => SettingsProgress = L.F("Reading {0}…", q));
-            var r = await Core.Remote.ReadNodeSettingsAsync(_contact, queries, progress);
-            if (!IsCurrentRadio) return;
-            if (IsRepeater)
-            {
-                _reading = RepeaterSnapshot.Capture(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), r);
-                UpdateComparison();
-            }
-            string Raw(string q) => r.TryGetValue(q, out var v) ? v switch
-            {
-                CliResponse.Name n => n.Value,
-                CliResponse.Version ver => ver.Value,
-                CliResponse.DeviceTime t => t.Value,
-                CliResponse.OwnerInfo o => o.Value,
-                CliResponse.Raw raw => raw.Value,
-                CliResponse.Error e => "⚠ " + e.Message,
-                _ => v.ToString() ?? "",
-            } : "";
-            var inv = CultureInfo.InvariantCulture;
-            NodeVersion = Raw("ver");
-            NodeClock = Raw("clock");
-            SetName = r.GetValueOrDefault("get name") is CliResponse.Name nm ? nm.Value : Raw("get name");
-            if (r.GetValueOrDefault("get radio") is CliResponse.Radio radio)
-            {
-                SetFrequency = radio.Frequency.ToString("0.###", inv);
-                SetBandwidth = radio.Bandwidth.ToString("0.######", inv);
-                SetSf = radio.SpreadingFactor.ToString();
-                SetCr = radio.CodingRate.ToString();
-            }
-            else SetFrequency = SetBandwidth = SetSf = SetCr = "";
-            SetTx = r.GetValueOrDefault("get tx") is CliResponse.TxPower tx ? tx.Value.ToString() : Raw("get tx");
-            SetRepeat = r.GetValueOrDefault("get repeat") is CliResponse.RepeatMode { On: true };
-            SetAdvertInterval = r.GetValueOrDefault("get advert.interval") is CliResponse.AdvertInterval ai ? ai.Minutes.ToString() : Raw("get advert.interval");
-            SetFloodAdvertInterval = r.GetValueOrDefault("get flood.advert.interval") is CliResponse.FloodAdvertInterval fi ? fi.Hours.ToString() : Raw("get flood.advert.interval");
-            SetFloodMax = r.GetValueOrDefault("get flood.max") is CliResponse.FloodMax fm ? fm.Hops.ToString() : Raw("get flood.max");
-            SetLat = r.GetValueOrDefault("get lat") is CliResponse.Latitude la ? la.Value.ToString("0.000000", inv) : Raw("get lat");
-            SetLon = r.GetValueOrDefault("get lon") is CliResponse.Longitude lo ? lo.Value.ToString("0.000000", inv) : Raw("get lon");
-            SetOwnerInfo = Raw("get owner.info");
-            if (IsRoom)
-            {
-                SetAllowReadOnly = Raw("get allow.read.only").Contains("on", StringComparison.OrdinalIgnoreCase);
-            }
-            SettingsLoaded = true;
-            SettingsProgress = null;
-        }, L.T("Reading settings…"), e => L.F("Reading settings failed: {0}", e));
-    }
-
     /// <summary>Sends a settings command (English CLI, unchanged); <paramref name="label"/> is the setting's translated name shown in messages.</summary>
     private async Task Apply(string command, string label, string? second = null, bool alreadyConfirmed = false)
     {
@@ -506,6 +485,12 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         foreach (var line in commands)
         {
             var parts = line.Split(' ', 3);
+            if (parts is ["set", var key, _] && key != "guest.password" &&
+                (!SettingsLoaded || !_known.ContainsKey("get " + key)))
+            {
+                Message = L.T("Read this setting before applying a change.");
+                return;
+            }
             if (line.Any(char.IsControl) || parts is ["set", var field, var value] && !RepeaterCommands.ValidValue(field, value))
             {
                 Message = L.F("Check the value for {0}. Use a decimal point for numbers.", label);
@@ -532,8 +517,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
                 if (line == "advert.zerohop")
                 {
                     Message = L.T("Checking local advert support…");
-                    var version = await Core.Remote.SendCliAsync(_contact, "ver");
-                    if (!SupportsLocalAdvert(version))
+                    if (!await RepeaterCommandUi.CheckAdvert(line, () => Core.Remote.SendCliAsync(_contact, "ver", requireAdmin: IsRepeater)))
                     {
                         Message = L.T("Advert skipped. Couldn’t verify MeshCore 1.14 or later.");
                         return;
@@ -545,7 +529,9 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
                     Message = L.T("Session changed. Reload settings to verify the node.");
                     return;
                 }
-                var reply = await Core.Remote.SendCliAsync(_contact, line);
+                // Even when an acknowledgement is lost, offer a read-back, never an automatic write retry.
+                MarkForVerification(line);
+                var reply = await Core.Remote.SendCliAsync(_contact, line, requireAdmin: IsRepeater);
                 if (RemoteCliNoReply.ForNode(line) != null) { Message = reply; return; }
                 if (line is "clock sync" or "advert" or "advert.zerohop")
                 {
@@ -562,7 +548,9 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
                 }
                 acknowledged++;
             }
-            Message = L.F("{0} acknowledged. Reload settings to verify changes.", label);
+            Message = _unverified.Count > 0 && command.StartsWith("set ", StringComparison.Ordinal)
+                ? L.F("{0} acknowledged. Choose Verify to check the value.", label)
+                : L.F("{0} acknowledged.", label);
         }, L.F("Applying {0}…", label), e => acknowledged > 0
             ? L.T("Only part of the change was confirmed. Reload settings before retrying.")
             : L.F("Applying {0} failed: {1}", label, CommandHistory.Transcript(command, e)));
@@ -625,7 +613,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         await Run(async () =>
         {
             NodeClock = "";
-            var reply = await Core.Remote.SendCliAsync(_contact, "clock");
+            var reply = await Core.Remote.SendCliAsync(_contact, "clock", requireAdmin: true);
             if (!IsCurrentRadio || !IsAdmin) return;
             if (CliResponse.Parse(reply, "clock") is CliResponse.DeviceTime time)
                 NodeClock = time.Value;
@@ -666,6 +654,7 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
     [RelayCommand]
     private async Task Reboot()
     {
+        if (!IsAdmin) { Message = L.T("Sign in as admin first."); return; }
         if (!await ConfirmChange(L.F("Reboot {0}?", _contact.DisplayName), L.T("The node will be offline for a few seconds."))) return;
         await Apply("reboot", L.T("Reboot"), alreadyConfirmed: true);
     }
@@ -696,8 +685,27 @@ public sealed partial class RemoteAdminWorkspace : ViewModelBase
         if (CommandHistory.Sensitive(cmd)) CliInput = "";
         if (cmd.Length == 0 || !CanSend()) return;
         if (cmd.Any(char.IsControl)) { Message = L.T("Enter one command at a time."); return; }
-        if (IsRepeater && !RepeaterCommands.IsQuery(cmd) &&
-            !await ConfirmChange(L.T("Send repeater command?"), ChangeText(cmd), WarningFor(cmd))) return;
+        if (IsRepeater)
+        {
+            var destination = Destination;
+            Busy = true;
+            try
+            {
+                await RepeaterCommandUi.Run(_contact, cmd, () => IsCurrentRadio, () =>
+                {
+                    _history.Select(Core.RadioId, _contact.PublicKey);
+                    CliLines.Add(new CliLine($"{destination}> {_history.Record(cmd)}", CliLineKind.Input));
+                    if (CliInput.Trim() == cmd) CliInput = "";
+                    UpdateChoices();
+                }, (text, kind) => CliLines.Add(new CliLine(text, kind)));
+            }
+            finally
+            {
+                Busy = false;
+                while (CliLines.Count > 1000) CliLines.RemoveAt(0);
+            }
+            return;
+        }
         _history.Select(Core.RadioId, _contact.PublicKey);
         CliLines.Add(new CliLine("> " + _history.Record(cmd), CliLineKind.Input));
         CliInput = "";

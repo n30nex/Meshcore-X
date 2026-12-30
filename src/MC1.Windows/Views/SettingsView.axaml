@@ -220,18 +220,18 @@
         <TextBlock x:Name="NavTitle" DockPanel.Dock="Top" Classes="pagetitle" Text="{l:T 'Settings'}" Margin="8,0,0,14" FontSize="28" FontWeight="Bold" LetterSpacing="-0.6" TextTrimming="CharacterEllipsis"/>
         <ComboBox x:Name="CompactCategory" DockPanel.Dock="Left" IsVisible="False" Width="202" CornerRadius="20" MinHeight="42"
                   Margin="0,0,8,0" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
-                  ItemTemplate="{StaticResource CategoryLabel}" AutomationProperties.Name="Settings category"/>
+                  ItemTemplate="{StaticResource CategoryLabel}" AutomationProperties.Name="{l:T 'Settings category'}"/>
         <TextBox x:Name="SettingSearch" DockPanel.Dock="Top" Margin="0,0,0,10" Text="{Binding SearchQuery}"
                  MinHeight="42" CornerRadius="21" Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Hairline}"
-                 Watermark="Find a setting" AutomationProperties.Name="Search settings" KeyDown="SearchKeyDown"
-                 ToolTip.Tip="Press Enter to open the first match or Esc to return."
-                 AutomationProperties.HelpText="Press Enter to open the first match or Esc to return.">
+                 Watermark="{l:T 'Find a setting'}" AutomationProperties.Name="{l:T 'Search settings'}" KeyDown="SearchKeyDown"
+                 ToolTip.Tip="{l:T 'Press Enter to open the first match or Esc to return.'}"
+                 AutomationProperties.HelpText="{l:T 'Press Enter to open the first match or Esc to return.'}">
           <TextBox.InnerLeftContent>
             <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="8,0,0,0" Foreground="{DynamicResource App.TextSecondary}" />
           </TextBox.InnerLeftContent>
           <TextBox.InnerRightContent>
             <Button Classes="icon" IsVisible="{Binding IsSearching}" Command="{Binding ClearSearchCommand}"
-                    ToolTip.Tip="Clear search (Esc)" AutomationProperties.Name="Clear search">
+                    ToolTip.Tip="{l:T 'Clear search (Esc)'}" AutomationProperties.Name="{l:T 'Clear search'}">
               <PathIcon Classes="small" Data="{StaticResource Icon.Close}" />
             </Button>
           </TextBox.InnerRightContent>
@@ -304,10 +304,22 @@
               </ctl:SettingRow>
             </StackPanel>
           </Border>
+          <TextBlock Classes="groupname" Text="{l:T 'Repeater commands'}" />
+          <Border Classes="group">
+            <StackPanel x:Name="Setting_RepeaterCommandMode" Margin="14,10" Spacing="5">
+              <ComboBox x:Name="RepeaterCommandMode" SelectedIndex="{Binding RepeaterCommandMode, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Repeater commands'}"
+                        AutomationProperties.HelpText="{l:T 'Applies to all repeaters, including restarts and resets.'}">
+                <ComboBoxItem Content="{l:T 'Confirm command sends'}"/>
+                <ComboBoxItem Content="{l:T 'No confirmation'}"/>
+              </ComboBox>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Applies to all repeaters, including restarts and resets.'}"/>
+            </StackPanel>
+          </Border>
           <TextBlock Classes="groupname" Text="{l:T 'Startup'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_StartOnHome" Title="Open Home on startup" Hint="Turn off to start in Chats.">
+              <ctl:SettingRow x:Name="Setting_StartOnHome" Title="{l:T 'Open Home on startup'}" Hint="{l:T 'Turn off to start in Chats.'}">
                 <ToggleSwitch IsChecked="{Binding StartOnHome}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_StartWithWindows" Title="{l:T 'Start with Windows'}" Hint="Open XCAN when you sign in." IsVisible="{Binding CanAutoStart}">

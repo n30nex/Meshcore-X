@@ -9,7 +9,7 @@ A Canadian community edition of MeshCore-X. Choose your local IATA region, brows
 | Windows x64 | [1.11.2 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
 | Linux x64 and ARM64 | [1.11.2 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.2) | [Linux instructions](packaging/unix/README.md#linux) |
 | Android 8+ | [1.11.2 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
-| macOS 14+ | [Intel 1.11.2](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-osx-x64.zip) · [Apple silicon](packaging/unix/README.md#mac) | [Mac instructions](packaging/unix/README.md#mac) |
+| macOS 14+ | [Intel 1.11.2](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-osx-x64.zip) · [Apple silicon 1.11.2](https://github.com/n30nex/Meshcore-X/releases/download/1.11.2/MeshCore-XCAN-1.11.2-osx-arm64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
 
 ## What's new in 1.11.2
 

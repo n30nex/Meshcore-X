@@ -71,6 +71,46 @@ public sealed class BeaconChatLocalTests
     }
 
     [Fact]
+    public async Task SyncedHashtagMustMatchTheCurrentStandardSlotAndOnePublishedPacket()
+    {
+        await using var f = new AppFixture();
+        var db = f.App.Db;
+        var channel = Public();
+        channel.Name = "#ykf";
+        channel.Secret = ChannelSecrets.HashSecret(channel.Name);
+        db.UpsertChannel(channel);
+        var message = Message();
+        message.Status = (int)MessageStatus.Delivered;
+        message.SortDate = Stamp * 1000L;
+        var queued = new Dictionary<string, BeaconQueuedMessage>();
+        Assert.Null(db.GetBeaconChatLocal(message, queued, channel.Id));
+        var candidate = Assert.Single(queued).Value;
+        Assert.Equal(ChannelCrypto.ChannelHash(channel.Secret), candidate.ChannelHash);
+        Assert.Equal(BeaconChatLocal.GroupHash(Packet(key: channel.Secret).PacketPayload!), candidate.Hash);
+        var report = new BeaconChannelSummary(candidate.Hash, 2, candidate.SentAt, candidate.SentAt);
+        Assert.Same(report, candidate.Match(new Dictionary<string, BeaconChannelSummary> { [candidate.Hash] = report }));
+        Assert.Null(candidate.Match(new Dictionary<string, BeaconChannelSummary> {
+            [candidate.Hash] = report, [candidate.WithSpaceHash] = report with { PacketHash = candidate.WithSpaceHash } }));
+        Assert.Empty(db.GetRxLog(Radio));
+        var other = Public();
+        other.Name = "#test";
+        other.Secret = ChannelSecrets.HashSecret(other.Name);
+        db.UpsertChannel(other);
+        Assert.Null(db.GetBeaconChatLocal(message, queued, channel.Id));
+        Assert.Empty(queued);
+        other.Name = "#ykf"; // name alone does not make this a standard hashtag
+        db.UpsertChannel(other);
+        Assert.Null(db.GetBeaconChatLocal(message, queued));
+        Assert.Empty(queued);
+        db.UpsertChannel(channel);
+        var conflict = Packet(key: channel.Secret);
+        conflict.PathNodes = null!; // legacy RX row, evidence of traffic without a usable path
+        db.SaveRxLog(conflict);
+        Assert.Null(db.GetBeaconChatLocal(message, queued));
+        Assert.Empty(queued);
+    }
+
+    [Fact]
     public async Task QueuedRecoveryExcludesPrivateOutgoingAndPreviouslyRecordedMessages()
     {
         await using var f = new AppFixture();
@@ -114,7 +154,7 @@ public sealed class BeaconChatLocalTests
         var result = new Dictionary<string, BeaconChatLocal>();
         var capture = new BeaconChatLocal.Capture(row.Id, row.ReceivedAt, row.SenderTimestamp,
             row.PacketPayload, row.PathLength, row.PathNodes, row.Snr, row.Rssi);
-        BeaconChatLocal.MatchBatch(Public().Secret, [message], [capture], () => [], result, default);
+        BeaconChatLocal.MatchBatch(Public(), [message], [capture], () => [], result, default);
 
         var hops = Assert.Single(result[message.Id].Receptions).Hops;
         Array.Clear(row.PathNodes);

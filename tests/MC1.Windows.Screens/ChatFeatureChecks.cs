@@ -48,7 +48,9 @@ internal static class ChatFeatureChecks
               !SettingsViewModel.NewerThanBuild("1.9.1") && !SettingsViewModel.NewerThanBuild("1.9.2") &&
               !SettingsViewModel.NewerThanBuild("1.10") && !SettingsViewModel.NewerThanBuild("v1.10.0-xcan.1") &&
               !SettingsViewModel.NewerThanBuild("1.10.1") && !SettingsViewModel.NewerThanBuild("1.10.9") &&
-              SettingsViewModel.NewerThanBuild("1.11.3") &&
+              !SettingsViewModel.NewerThanBuild(AppHost.BuildVersion) &&
+              SettingsViewModel.NewerThanBuild("1.11.4") == (System.Version.Parse(AppHost.BuildVersion) < new System.Version(1, 11, 4)) &&
+              SettingsViewModel.NewerThanBuild("1.11.3") == (System.Version.Parse(AppHost.BuildVersion) < new System.Version(1, 11, 3)) &&
               SettingsViewModel.NewerThanBuild("1.11.2") == (System.Version.Parse(AppHost.BuildVersion) < new System.Version(1, 11, 2)) &&
               SettingsViewModel.NewerThanBuild("1.11.1") == (System.Version.Parse(AppHost.BuildVersion) < new System.Version(1, 11, 1)) &&
               !SettingsViewModel.NewerThanBuild("1.11") && !SettingsViewModel.NewerThanBuild("v1.11.0-xcan.1"), "Public update tags compare numerically and exclude drafts");

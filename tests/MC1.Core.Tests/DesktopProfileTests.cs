@@ -5,7 +5,20 @@ namespace MC1.Core.Tests;
 
 public sealed class DesktopProfileTests
 {
-#if XCAN_UPDATER_PREVIEW
+#if XCAN_PATCH_PREVIEW
+    [Fact]
+    public void RepeaterPreviewPinsBothPathsAndStartsWithPrompts()
+    {
+        const string expected = "MeshCore-XCAN-1113Preview1";
+        Assert.Equal(expected, AppPaths.ProfileName);
+        Assert.Equal(expected, AppPaths.ActiveProfile);
+        Assert.Equal(expected, Path.GetFileName(AppPaths.LocalRoot));
+        Assert.Equal(expected, AppPaths.ProfileForExecutable(expected, "MeshCore-XCAN-x64.exe"));
+        Assert.True(new AppSettings().ConfirmRepeaterCommands);
+        Assert.False(new AppSettings().ConnectOnLaunch);
+        Assert.False(new AppSettings().StartWithWindows);
+    }
+#elif XCAN_UPDATER_PREVIEW
     [Fact]
     public void UpdaterUsesAnIsolatedProfileBeforeAndAfterRestart()
     {

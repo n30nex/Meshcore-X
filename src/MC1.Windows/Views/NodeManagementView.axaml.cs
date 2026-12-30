@@ -25,6 +25,10 @@ public partial class NodeManagementView : UserControl
                 WorkspaceScale.LayoutTransform = new Avalonia.Media.ScaleTransform(scale, scale);
         };
         Layout.SizeChanged += (_, e) => ArrangeSections(e.NewSize.Width);
+        Sections.SelectionChanged += (_, e) =>
+        {
+            if (e.Source == Sections) _watched?.ShowHistory(Sections.SelectedItem == HistorySection);
+        };
         // Navigation alone is local. Only an explicit quick action asks the radio for fresh data.
         QuickTelemetry.Click += (_, _) =>
         {
@@ -51,7 +55,13 @@ public partial class NodeManagementView : UserControl
             if (DataContext is not NodeManagementViewModel vm) return;
             if (e.Key == Key.Enter)
             {
-                vm.Admin.SendCliCommand.Execute(null);
+                if (!vm.Admin.Busy && vm.Admin.SendCliCommand.CanExecute(null))
+                    vm.Admin.SendCliCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && vm.Admin.CliInput.Length > 0)
+            {
+                vm.Admin.CliInput = "";
                 e.Handled = true;
             }
             else if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None &&
@@ -98,6 +108,7 @@ public partial class NodeManagementView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         if (_watched is null) return;
+        _watched.ShowHistory(Sections.SelectedItem == HistorySection);
         _watched.CliLines.CollectionChanged -= OnCliLinesChanged;
         _watched.CliLines.CollectionChanged += OnCliLinesChanged;
     }

@@ -4,7 +4,8 @@ param([string[]]$Runtimes = @("win-arm64", "win-x64"))
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $version = ([xml](Get-Content -LiteralPath "$root\Directory.Build.props" -Raw)).Project.PropertyGroup[0].Version
-$name = if ($env:XcanUpdaterPreview -eq 'true') { 'MeshCore-XCAN-Updater-Preview' }
+$name = if ($env:XcanPatchPreview -eq 'true') { 'MeshCore-XCAN-1.11.3-Preview-1' }
+    elseif ($env:XcanUpdaterPreview -eq 'true') { 'MeshCore-XCAN-Updater-Preview' }
     elseif ($env:PerformancePreview -eq 'true') { 'MeshCore-XCAN-Performance-Preview-8' }
     elseif ($env:XcanUiPreview -eq 'true') { 'MeshCore-XCAN-UI-Preview-8' }
     elseif ($version -like '1.5.0-xcan.preview.*') { 'MeshCore-XCAN-1.5-Preview-3' }

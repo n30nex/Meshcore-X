@@ -33,7 +33,7 @@ public sealed partial class RemoteNodeService
         {
             ct.ThrowIfCancellationRequested();
             var wirePrefix = $"{(byte)Interlocked.Increment(ref _cliCounter):X2}|";
-            var pending = new PendingCli(Guid.NewGuid().ToString(), command, wirePrefix, false, new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously));
+            var pending = new PendingCli(wirePrefix, new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously));
             _pendingCli[prefix] = pending;
             try
             {

@@ -485,7 +485,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         SharedRelayCounts = ReceptionPath.SharedRelays(Paths);
         OnPropertyChanged(nameof(SharedLabel));
         RestoreFocus(FocusedPath, Selected);
-        var local = _local.Queued != null ? "No local recording" : LocalCount == 0 ? "" : _outgoing ? $"{LocalLabel} locally" :
+        var local = _local.Queued != null ? L.T("Beacon only · No local recording") : LocalCount == 0 ? "" : _outgoing ? $"{LocalLabel} locally" :
             LocalCount == 1 ? "Heard locally" : $"{LocalCount - 1} local repeat{(LocalCount == 2 ? "" : "s")}";
         ReceptionSummary = rows.Count == 0 ? "No receptions" :
             string.Join("  ·  ", new[] { local, HasBeacon ? $"{receivers} on Beacon ({_service.Region})" : "" }

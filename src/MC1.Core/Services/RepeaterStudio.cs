@@ -69,23 +69,25 @@ public sealed record RepeaterSnapshot(long CapturedAt, Dictionary<string, string
         var fields = new Dictionary<string, string>();
         foreach (var (key, response) in readings)
         {
-            var value = (key, response) switch
-            {
-                ("get name", CliResponse.Name n) => n.Value,
-                ("get radio", CliResponse.Radio r) => FormattableString.Invariant($"{r.Frequency:0.######},{r.Bandwidth:0.######},{r.SpreadingFactor},{r.CodingRate}"),
-                ("get tx", CliResponse.TxPower t) => t.Value.ToString(CultureInfo.InvariantCulture),
-                ("get repeat", CliResponse.RepeatMode m) => m.On ? "on" : "off",
-                ("get advert.interval", CliResponse.AdvertInterval a) => a.Minutes.ToString(CultureInfo.InvariantCulture),
-                ("get flood.advert.interval", CliResponse.FloodAdvertInterval f) => f.Hours.ToString(CultureInfo.InvariantCulture),
-                ("get flood.max", CliResponse.FloodMax m) => m.Hops.ToString(CultureInfo.InvariantCulture),
-                ("get lat", CliResponse.Latitude lat) => lat.Value.ToString("0.000000", CultureInfo.InvariantCulture),
-                ("get lon", CliResponse.Longitude lon) => lon.Value.ToString("0.000000", CultureInfo.InvariantCulture),
-                _ => null
-            };
+            var value = FieldValue(key, response);
             if (value != null && RepeaterCommands.ValidValue(key[4..], value)) fields[key[4..]] = value;
         }
         return new(time, fields);
     }
+
+    public static string? FieldValue(string key, CliResponse response) => (key, response) switch
+    {
+        ("get name", CliResponse.Name n) => n.Value,
+        ("get radio", CliResponse.Radio r) => FormattableString.Invariant($"{r.Frequency:0.######},{r.Bandwidth:0.######},{r.SpreadingFactor},{r.CodingRate}"),
+        ("get tx", CliResponse.TxPower t) => t.Value.ToString(CultureInfo.InvariantCulture),
+        ("get repeat", CliResponse.RepeatMode m) => m.On ? "on" : "off",
+        ("get advert.interval", CliResponse.AdvertInterval a) => a.Minutes.ToString(CultureInfo.InvariantCulture),
+        ("get flood.advert.interval", CliResponse.FloodAdvertInterval f) => f.Hours.ToString(CultureInfo.InvariantCulture),
+        ("get flood.max", CliResponse.FloodMax m) => m.Hops.ToString(CultureInfo.InvariantCulture),
+        ("get lat", CliResponse.Latitude lat) => lat.Value.ToString("0.000000", CultureInfo.InvariantCulture),
+        ("get lon", CliResponse.Longitude lon) => lon.Value.ToString("0.000000", CultureInfo.InvariantCulture),
+        _ => null
+    };
 
     public IEnumerable<(string Key, string? Before, string? After)> CompareTo(RepeaterSnapshot after)
     {

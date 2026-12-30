@@ -50,6 +50,7 @@ public sealed partial class SettingsViewModel
             targets.Add(new(id, L.T(title), category, categories[category], $"{title} {keywords}"));
 
         Add("general", "BeaconRegion", "Beacon region", "IATA Canada receiver paths repeaters public hashtag location live.meshcore.ca");
+        Add("general", "RepeaterCommandMode", "Repeater commands", "confirm command sends no confirmation CLI manage reboot reset répéteur confirmation commandes");
         Add("general", "Language", "Language", "translation windows language");
         Add("general", "UseTwentyFourHourTime", "24-hour clock", "time format 12 24 am pm");
         Add("general", "UseMetricUnits", "Metric units", "distance miles kilometres temperature telemetry");

@@ -28,6 +28,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         Action settingsChanged = () => Ui(() =>
         {
             OnPropertyChanged(nameof(RegionLabel));
+            OnPropertyChanged(nameof(RepeaterCommandMode));
             RefreshSmartAlerts();
             // A command or settings import can change these while Settings is closed.
             var current = Core.Settings.Current;
@@ -224,6 +225,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private int _dmFloodAttempts;
     [ObservableProperty] private bool _dmFallbackToFlood;
     [ObservableProperty] private bool _remoteFloodFallback;
+
+    public int RepeaterCommandMode
+    {
+        get => Core.Settings.Current.ConfirmRepeaterCommands ? 0 : 1;
+        set
+        {
+            // Ignore temporary deselection as the view and language change.
+            if (value is not (0 or 1) || value == RepeaterCommandMode) return;
+            Core.Settings.Update(s => s.ConfirmRepeaterCommands = value == 0);
+        }
+    }
 
     /// <summary>What the direct message attempts do, for the settings they're on.</summary>
     public string DmAttemptsHint => DmFallbackToFlood

@@ -28,6 +28,18 @@ public sealed partial class RemoteAdminWorkspace
     [ObservableProperty] private string _comparison = "";
     [ObservableProperty] private IReadOnlyList<DetailRow> _pastTelemetry = [];
 
+    public string Destination => RepeaterCommandUi.Label(_contact);
+    public string CommandModeLabel => RepeaterCommandUi.ModeLabel;
+
+    [RelayCommand]
+    private void CommandSettings()
+    {
+        if (Busy || !IsRepeater || AppHost.Main is not { } main) return;
+        Close?.Invoke();
+        main.Navigate(Page.Settings);
+        main.Settings.ShowSetting("RepeaterCommandMode");
+    }
+
     private bool IsCurrentRadio => Core.RadioId == _contact.RadioId;
     private bool CanSend() => !Busy && CanTarget();
 
@@ -138,13 +150,9 @@ public sealed partial class RemoteAdminWorkspace
     {
         var cmd = CliInput.Trim().ToLowerInvariant();
         if (!CanFavourite || !RepeaterCommands.IsQuery(cmd)) return;
-        var favourites = _book.Favourites.ToList();
-        if (!favourites.Remove(cmd))
-        {
-            if (favourites.Count >= 12) { Message = L.T("Remove a favourite first. You can save up to 12."); return; }
-            favourites.Insert(0, cmd);
-        }
-        if (SaveNotebook(_book with { Favourites = favourites.ToArray() })) UpdateChoices();
+        var next = RepeaterCommandUi.Toggle(_book.Favourites, cmd);
+        if (next == null) { Message = L.T("Remove a favourite first. You can save up to 12."); return; }
+        if (SaveNotebook(_book with { Favourites = next })) UpdateChoices();
     }
 
     private void UpdateChoices()
@@ -165,7 +173,8 @@ public sealed partial class RemoteAdminWorkspace
         var connection = Core.Session;
         var target = $"{_contact.DisplayName} · {KeyText[..10]}";
         var body = target + "\n\n" + details + (caution == null ? "" : "\n\n" + caution);
-        if (!await AppHost.Dialogs.Confirm(title, body, L.T("Apply"), true)) return false;
+        if ((!IsRepeater || Core.Settings.Current.ConfirmRepeaterCommands) &&
+            !await AppHost.Dialogs.Confirm(title, body, L.T("Apply"), true)) return false;
         if (connection != Core.Session || !CanSend())
         {
             Message = L.T("Connection changed. Review the change again.");

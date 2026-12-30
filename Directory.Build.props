@@ -27,6 +27,11 @@
     <DefineConstants>$(DefineConstants);XCAN_WORKSPACE_PREVIEW</DefineConstants>
     <Product>MeshCore-XCAN Workspace Preview</Product>
   </PropertyGroup>
+  <PropertyGroup Label="XcanPatchPreview" Condition="'$(XcanPatchPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_PATCH_PREVIEW</DefineConstants>
+    <Version>1.11.3-xcan.preview.1</Version>
+    <Product>MeshCore-XCAN 1.11.3 Preview 1</Product>
+  </PropertyGroup>
   <PropertyGroup Label="PerformancePreview" Condition="'$(PerformancePreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PERFORMANCE_PREVIEW</DefineConstants>
     <Version>1.11.1-xcan.perf.8</Version>

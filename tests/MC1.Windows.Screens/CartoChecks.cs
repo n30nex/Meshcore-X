@@ -250,6 +250,9 @@ internal static class CartoChecks
 
     private static void CheckTraffic(Action<bool, string> check)
     {
+        check(CartoSurface.PacketAge(-1) == L.T("Waiting") && CartoSurface.PacketAge(0) == L.T("Now") &&
+            CartoSurface.PacketAge(12_300) == L.F("{0}s ago", 10) && CartoSurface.PacketAge(125_000) == L.F("{0}m ago", 2) &&
+            CartoSurface.PacketAge(3_600_000) == L.F("{0}h ago", 1), "Live map age uses coarser steps as the feed gets quiet");
         var colours = new[] { "Text", "Advert", "ACK", "Trace", "Other" }
             .Select(k => ((Avalonia.Media.ISolidColorBrush)CartoSurface.PacketColour(k)).Color);
         check(colours.Distinct().Count() == 5 && CartoSurface.PacketColour("unknown") == CartoSurface.PacketColour("Other"),

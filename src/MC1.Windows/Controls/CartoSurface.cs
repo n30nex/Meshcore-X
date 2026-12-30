@@ -167,7 +167,9 @@ public sealed partial class CartoSurface : Control
     {
         if (_host == null) return;
         BindCamera(Wallpaper ? null : DataContext as CartoViewModel);
-        _code = BeaconRegion.NormalizeCode(Region);
+        var regionCode = BeaconRegion.NormalizeCode(Region);
+        if (regionCode != _code) ResetPacketAge();
+        _code = regionCode;
         var lat = Latitude;
         var lon = Longitude;
         if (!double.IsFinite(lat) || !double.IsFinite(lon))
@@ -303,6 +305,7 @@ public sealed partial class CartoSurface : Control
     {
         if (!_running) return;
         _running = false;
+        ResetPacketAge();
         _timer.Stop();
         StopSource();
         ClearTrails();
@@ -330,11 +333,67 @@ public sealed partial class CartoSurface : Control
         if (SetAndRaise(StatusProperty, ref _status, value)) StatusChanged?.Invoke(value);
     }
 
+    // Last visible packet, not the most recent event elsewhere in the country.
+    // One deferred label update while idle, independent of the map animation clock.
+    private long _lastPacket;
+    private IDisposable? _ageWake;
+    private string? _ageLabel;
+
+    internal static string PacketAge(long ageMs) => ageMs switch
+    {
+        < 0 => L.T("Waiting"),
+        < 10_000 => L.T("Now"),
+        < 60_000 => L.F("{0}s ago", ageMs / 10_000 * 10),
+        < 3_600_000 => L.F("{0}m ago", ageMs / 60_000),
+        _ => L.F("{0}h ago", ageMs / 3_600_000)
+    };
+
+    private void ResetPacketAge()
+    {
+        _lastPacket = 0;
+        _ageLabel = null;
+        _ageWake?.Dispose();
+        _ageWake = null;
+    }
+
+    private void NotePacket(long heard)
+    {
+        if (Wallpaper || ReplayHours != 0 || Paused || heard <= _lastPacket ||
+            heard > World.Now + 60_000) return;
+        var showNow = _lastPacket == 0 || heard - _lastPacket >= 10_000;
+        _lastPacket = heard;
+        if (!showNow) return;
+        _ageWake?.Dispose();
+        _ageWake = null;
+        _ageLabel = null;
+        UpdateStatus();
+    }
+
+    private string AgeStatus(string source)
+    {
+        if (Wallpaper) return source;
+        if (_ageLabel != null) return _ageLabel;
+        var age = _lastPacket == 0 ? -1 : Math.Max(0, World.Now - _lastPacket);
+        if (age >= 0)
+        {
+            var period = age < 60_000 ? 10_000 : age < 3_600_000 ? 60_000 : 3_600_000;
+            _ageWake = DispatcherTimer.RunOnce(() =>
+            {
+                _ageWake = null;
+                _ageLabel = null;
+                if (_running) UpdateStatus();
+            }, TimeSpan.FromMilliseconds(Math.Max(1000, period - age % period)), DispatcherPriority.Background);
+        }
+        return _ageLabel = $"{source} · {PacketAge(age)}";
+    }
+
     private void UpdateStatus()
     {
+        if (Paused || ReplayHours != 0 || (!Follow && (!World.Connected || !World.Ready || World.Retrying)))
+            ResetPacketAge();
         if (Follow)
         {
-            SetStatus(Paused ? "Paused" : ReplayHours != 0 ? "Replay" : "Radio RX");
+            SetStatus(Paused ? "Paused" : ReplayHours != 0 ? "Replay" : AgeStatus("Radio RX"));
             return;
         }
         var network = CartoFeed.Current;
@@ -345,7 +404,7 @@ public sealed partial class CartoSurface : Control
         }
         if (!network.Ready || !network.Connected) ClearTrails();
         SetStatus(Paused ? "Paused" : network.Retrying ? "Retrying" :
-            !network.Ready ? "Connecting" : network.Connected ? "Live" : "Feed offline");
+            !network.Ready ? "Connecting" : network.Connected ? AgeStatus(L.T("Live")) : "Feed offline");
     }
 
     private void Changed(CartoFeed.Hop[] hops, string? station = null, Station? location = null)
@@ -368,7 +427,7 @@ public sealed partial class CartoSurface : Control
             return;
         }
         bool play = _animate && World.Ready && World.Connected;
-        if (!play && Hours == 0 && _focus == null && !Follow) return;
+        if (!play && Hours == 0 && _focus == null && !Follow && (Paused || Wallpaper || !World.Connected)) return;
         var area = new Rect(Bounds.Size);
         var start = Environment.TickCount64;
         int count = 0;
@@ -379,6 +438,7 @@ public sealed partial class CartoSurface : Control
             var a = Project(hop.From);
             var b = Project(hop.To);
             if (!area.Contains(a) && !area.Contains(b)) continue;
+            if (!Follow && World.Ready && World.Connected) NotePacket(hop.Link.Heard);
             // Off-screen traffic does not dirty the retained history layer.
             if (Hours != 0 || Follow || HasFilters) _dirty = true;
             if (!play) continue;

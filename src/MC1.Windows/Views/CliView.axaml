@@ -14,9 +14,9 @@
       <Button Grid.Column="1" Content="{l:T 'Clear'}" Command="{Binding ClearOutputCommand}" VerticalAlignment="Center" />
     </Grid>
     <Grid x:Name="Destination" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,8">
-      <ComboBox x:Name="TargetPicker" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" MinWidth="280" />
-      <TextBlock Grid.Column="1" Text="{Binding SessionStatus}" Classes="caption" VerticalAlignment="Center" Margin="10,0" TextWrapping="Wrap" />
-      <Button Grid.Column="2" Content="{l:T 'Sign in…'}" IsVisible="{Binding NeedsLogin}" Command="{Binding LoginCommand}" />
+      <ComboBox x:Name="TargetPicker" MaxWidth="560" AutomationProperties.Name="{l:T 'Destination'}" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" MinWidth="280" />
+      <TextBlock x:Name="SessionHint" Grid.Column="1" Text="{Binding SessionStatus}" Classes="caption" VerticalAlignment="Center" Margin="10,0" TextWrapping="Wrap" />
+      <Button x:Name="SignIn" Grid.Column="2" Content="{l:T 'Sign in…'}" IsVisible="{Binding NeedsLogin}" Command="{Binding LoginCommand}" />
     </Grid>
     <Border Grid.Row="2" Background="{DynamicResource App.CodeBackground}" CornerRadius="10" Padding="12,10">
       <ScrollViewer x:Name="OutputScroll">
@@ -31,6 +31,16 @@
       </ScrollViewer>
     </Border>
     <StackPanel Grid.Row="3" Spacing="6" Margin="0,8,0,0">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding IsRepeater}">
+        <ComboBox x:Name="FavouritePicker" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Favourites}" PlaceholderText="{l:T 'Favourites'}"
+                  AutomationProperties.Name="{l:T 'Favourite commands'}"/>
+        <Button x:Name="StarCommand" Grid.Column="1" Content="{Binding FavouriteLabel}" MinWidth="44" FontSize="18"
+                ToolTip.Tip="{l:T 'Save or remove a read-only favourite'}" AutomationProperties.Name="{l:T 'Toggle favourite command'}"
+                Command="{Binding ToggleFavouriteCommand}" IsEnabled="{Binding CanFavourite}"/>
+        <TextBlock Grid.Column="2" Classes="caption" Text="{Binding CommandModeLabel}" VerticalAlignment="Center"
+                   TextWrapping="Wrap" MaxWidth="120"/>
+      </Grid>
       <ItemsControl ItemsSource="{Binding Suggestions}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -44,8 +54,8 @@
       </ItemsControl>
       <Grid ColumnDefinitions="Auto,*,Auto">
         <TextBlock x:Name="DevicePrompt" Text="{Binding Prompt}" Classes="mono" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
-        <TextBox x:Name="InputBox" Grid.Column="1" Text="{Binding Input}" Classes="mono" Watermark="{l:T 'Type a command (help)'}" />
-        <Button Grid.Column="2" Classes="accent" Margin="8,0,0,0" Command="{Binding SubmitCommand}" IsEnabled="{Binding !IsBusy}">
+        <TextBox x:Name="InputBox" AutomationProperties.Name="{l:T 'Command'}" IsUndoEnabled="False" Grid.Column="1" Text="{Binding Input}" Classes="mono" Watermark="{l:T 'Type a command (help)'}" />
+        <Button x:Name="RunCommand" Grid.Column="2" Classes="accent" Margin="8,0,0,0" Command="{Binding SubmitCommand}" IsEnabled="{Binding !IsBusy}">
           <Panel>
             <TextBlock Text="{l:T 'Run'}" Foreground="White" IsVisible="{Binding !IsBusy}" />
             <TextBlock Text="…" Foreground="White" IsVisible="{Binding IsBusy}" />

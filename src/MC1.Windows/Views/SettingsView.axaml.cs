@@ -14,6 +14,7 @@ public partial class SettingsView : UserControl
     /// <summary>Below this width use a category picker next to search to leave the page room to scroll.</summary>
     private const double NarrowWidth = 720;
     private bool? _narrow;
+    private bool _stacked;
     private SettingsViewModel? _model;
     private Control? _highlight;
 
@@ -100,7 +101,16 @@ public partial class SettingsView : UserControl
         var phone = this.FindAncestorOfType<MobileShell>() is not null;
         var narrow = phone || width < NarrowWidth;
         if (!narrow) NavHost.Width = width < 900 ? 212 : 238;
-        if (_narrow == narrow) return;
+        bool stacked = phone || width < 480;
+        if (_narrow == narrow && _stacked == stacked) return;
+        _stacked = stacked;
+        DockPanel.SetDock(CompactCategory, stacked ? Dock.Top : Dock.Left);
+        CompactCategory.Width = stacked ? double.NaN : 202;
+        CompactCategory.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        CompactCategory.Margin = stacked ? new Thickness(0, 0, 0, 4) : new Thickness(0, 0, 8, 0);
+        CompactCategory.MinHeight = SettingSearch.MinHeight = stacked ? 48 : 42;
+        SettingSearch.VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        RepeaterCommandMode.MinHeight = stacked ? 48 : 36;
         _narrow = narrow;
         NavTitle.IsVisible = CategoryList.IsVisible = !narrow;
         CompactCategory.IsVisible = narrow;
@@ -122,13 +132,6 @@ public partial class SettingsView : UserControl
                 Root.Classes.Set("phone", true);
                 Setting_ChatFontSize.Hint = $"Default {AppSettings.PhoneChatSize}";
                 Setting_BubbleSpacing.Hint = $"Default {AppSettings.PhoneBubbleSpacing}";
-                // Give search its own line so it stays usable even with the clear button visible.
-                DockPanel.SetDock(CompactCategory, Dock.Top);
-                CompactCategory.Width = double.NaN;
-                CompactCategory.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
-                CompactCategory.MinHeight = SettingSearch.MinHeight = 48;
-                CompactCategory.Margin = new Thickness(0, 0, 0, 3);
-                SettingSearch.VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center;
                 NavHost.Padding = new Thickness(4);
                 PageHost.Margin = new Thickness(12, 6, 12, 16);
             }
