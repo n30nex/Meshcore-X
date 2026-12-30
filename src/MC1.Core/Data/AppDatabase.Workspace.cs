@@ -73,15 +73,14 @@ public sealed partial class AppDatabase
             }
         }
         var blocked = GetBlockedSenders(radioId).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // Reject plain ASCII misses before materializing the two managed strings.
-        // SQLite lower() handles ASCII. Keep the ordinal comparison authoritative
-        // for Unicode, embedded NULs and the final match. Project a flag rather
-        // than filtering rows so the history bound, tie order and cancellation
-        // still apply to each original row.
+        // SQLite LIKE folds ASCII by default. Escape its metacharacters so the
+        // search stays literal. Keep Unicode and embedded NULs as candidates
+        // and let the ordinal comparison below decide every final match.
+        // Project a flag so limits, tie order and cancellation cover every row.
         bool simple = q.Length <= 256 && q.All(c => c is > '\0' and <= '\x7f');
-        string? needle = simple ? q.ToLowerInvariant() : null;
+        string? needle = simple ? "%" + q.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%" : null;
         const string candidate = """
-            , CASE WHEN instr(lower(Text), @needle) OR instr(lower(SenderName), @needle)
+            , CASE WHEN Text LIKE @needle ESCAPE '!' OR SenderName LIKE @needle ESCAPE '!'
                 OR length(Text) != length(CAST(Text AS BLOB))
                 OR length(SenderName) != length(CAST(SenderName AS BLOB)) THEN 1 ELSE 0 END
             """;

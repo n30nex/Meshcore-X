@@ -61,7 +61,7 @@ Builds:
     commit: {commit}
     sudo:
       - apt-get update
-      - apt-get install -y --no-install-recommends generate-ninja ninja-build openjdk-21-jdk-headless
+      - apt-get install -y --no-install-recommends generate-ninja ninja-build python3-lz4 openjdk-21-jdk-headless
     timeout: 10800
     output: dist/fdroid/{APP}.apk
     build: bash packaging/fdroid/build.sh{args}

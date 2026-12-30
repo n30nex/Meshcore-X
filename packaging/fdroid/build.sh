@@ -86,5 +86,6 @@ if "$tools/apksigner" verify "$apk" >/dev/null 2>&1; then
     echo 'The catalog candidate must be unsigned.' >&2
     exit 1
 fi
-python3 packaging/fdroid/verify.py "$dest" "$preview"
+# Use Debian's block decoder even when fdroidserver runs inside a virtualenv.
+/usr/bin/python3 packaging/fdroid/verify.py "$dest" "$preview"
 (cd "$dest" && sha256sum "$app.apk" > SHA256SUMS)

@@ -54,14 +54,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends generate-ninja ninja-build
+          sudo apt-get install -y --no-install-recommends generate-ninja ninja-build python3-lz4
           export JAVA_HOME="$JAVA_HOME_21_X64"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           if [[ ! -e "$ANDROID_NDK_HOME/source.properties" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358'
           fi
-          XCAN_VERIFY_SOURCES=1 bash packaging/fdroid/build.sh --preview
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            bash packaging/fdroid/rehearse.sh
+          else
+            # GitHub can test a merge commit that the public remote doesn't expose.
+            XCAN_VERIFY_SOURCES=1 bash packaging/fdroid/build.sh --preview
+          fi
       - name: Check APK with the F-Droid binary scanner
         working-directory: ${{ runner.temp }}/review
         run: fdroid scanner --exit-code "$GITHUB_WORKSPACE/dist/fdroid/$APP.apk"

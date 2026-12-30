@@ -58,13 +58,15 @@ public sealed class WorkspaceSearchTests
         [
             ("ABC", null), ("hey %_!", "Plain"), ("🚲 après ABC", "éCHO"),
             ("link", "aBc"), ("Ykf", "Mixed 🛰"), ("One\\Two", "name"), ("turn #1", "x"),
-            (new string('z', 270), null)
+            (new string('z', 270), null), ("!LOW_100%", "Call!"), ("start\0after", "escape_%"),
+            (new string('!', 270), "bang"), ("a!%b", "mix!_")
         ];
         for (int i = 0; i < lines.Length; i++)
             db.SaveMessage(new() { RadioId = "a", Id = i.ToString(), ChannelIndex = 0,
                 SortDate = 100 + i, Text = lines[i].Text, SenderName = lines[i].Name });
         foreach (var q in new[] { "abc", "%_", "écho", "🚲", "plain", "One\\Two", "#1",
-                                  "🛰", new string('Z', 260), "absent" })
+                                  "🛰", new string('Z', 260), "absent", "%", "_", "!", "!low_100%",
+                                  new string('!', 256), "!%", "!_", "after", "start\0after" })
         {
             var expected = Enumerable.Range(0, lines.Length).Reverse()
                 .Where(i => lines[i].Text.Contains(q, StringComparison.OrdinalIgnoreCase) ||

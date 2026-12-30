@@ -14,6 +14,7 @@ from metadata import APP, ROOT, git, version
 from sources import PROJECTS, RELEASES
 import bindings
 import native_sqlite
+import runtime_audit
 
 
 def check_sources():
@@ -84,10 +85,15 @@ def check_output(folder, preview):
         if denied in badging:
             raise ValueError("Unexpected manifest field " + denied)
 
+    projects = check_sources()
+    mobile = set(projects).difference(graphics.TOOLS)
+    mobile.difference_update({"CommunityToolkit.Mvvm.SourceGenerators", "MC1.Android", "MC1.Windows"})
+    mobile.update({"Xcan.Mobile", "MeshCoreOne", "_Microsoft.Android.Resource.Designer"})
     with ZipFile(apk) as z:
         if z.testzip() or any(p.upper().endswith((".SF", ".RSA", ".DSA", ".EC")) and
                               p.upper().startswith("META-INF/") for p in z.namelist()):
             raise ValueError("Corrupt or signed APK")
+        runtime = runtime_audit.audit(z, mobile)
         notices = {f"{repo.replace('/', '-')}-{ver}-{filename}"
                    for repo, (ver, *files) in RELEASES.items() for filename in files}
         notices.update(bindings.NOTICES)
@@ -121,8 +127,8 @@ def check_output(folder, preview):
             if symbol in data:
                 raise ValueError("Updater present in " + assembly)
 
-    projects = check_sources()
     report = {
+        "runtimeAudit": runtime,
         "source": git("rev-parse", "HEAD"),
         "applicationId": APP,
         "versionName": name,
