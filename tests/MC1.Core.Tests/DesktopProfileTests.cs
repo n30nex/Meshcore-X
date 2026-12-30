@@ -9,7 +9,7 @@ public sealed class DesktopProfileTests
     [Fact]
     public void RepeaterPreviewPinsBothPathsAndStartsWithPrompts()
     {
-        const string expected = "MeshCore-XCAN-1113Preview1";
+        const string expected = "MeshCore-XCAN-1113Preview2";
         Assert.Equal(expected, AppPaths.ProfileName);
         Assert.Equal(expected, AppPaths.ActiveProfile);
         Assert.Equal(expected, Path.GetFileName(AppPaths.LocalRoot));

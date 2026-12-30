@@ -64,7 +64,7 @@ Copy-Item -LiteralPath licenses -Recurse -Destination $work
     "Source commit $revision"
     "Source archive $name-source.zip"
     if ($LocalPreview) {
-        'Local preview. Uses MeshCore-XCAN-1113Preview1. Disconnect any other app before connecting the same radio.'
+        'Local preview. Uses MeshCore-XCAN-1113Preview2. Disconnect any other app before connecting the same radio.'
     } else {
         "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$revision"
         "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"

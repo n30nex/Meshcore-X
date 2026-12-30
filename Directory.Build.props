@@ -29,8 +29,8 @@
   </PropertyGroup>
   <PropertyGroup Label="XcanPatchPreview" Condition="'$(XcanPatchPreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PATCH_PREVIEW</DefineConstants>
-    <Version>1.11.3-xcan.preview.1</Version>
-    <Product>MeshCore-XCAN 1.11.3 Preview 1</Product>
+    <Version>1.11.3-xcan.preview.2</Version>
+    <Product>MeshCore-XCAN 1.11.3 Preview 2</Product>
   </PropertyGroup>
   <PropertyGroup Label="PerformancePreview" Condition="'$(PerformancePreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PERFORMANCE_PREVIEW</DefineConstants>

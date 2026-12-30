@@ -4,9 +4,13 @@
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
 
-## 1.11.3 Preview 1
+## 1.11.3 Preview 2
 
-This local preview has a separate profile. The download links above still point to the public release. Keep the preview in its own folder. Disconnect the other app before connecting the same radio.
+This local preview uses a separate profile from 1.11.2 and Preview 1. The download links above still point to the public release. Keep the preview in its own folder. Disconnect the other app before connecting the same radio.
+
+**Chats** opens at the first unread message when a conversation has more new messages than fit on screen. Incoming packets should leave the message you’re reading in place. The jump button shows how many more messages have arrived. Select it or scroll to the bottom to clear the count and follow live traffic again.
+
+### Other features in this preview
 
 - In **Settings → General → Repeater commands**, choose **Confirm command sends** (default) or **No confirmation**. The second option sends immediately on every repeater, including restarts and resets. The mode beside the repeater name opens this setting. Background reads stay quiet. Local radio prompts stay in place.
 - The two consoles share read-only favourites per radio and repeater. Choosing a favourite fills the input. Press Enter to send. Up and Down recall history. Escape clears a draft. A cancelled ordinary command stays editable. Passwords are cleared.

@@ -14,7 +14,7 @@ using Permissions = Android.Manifest.Permission;
 namespace Xcan.Mobile;
 
 #if XCAN_PATCH_PREVIEW
-[Activity(Label = "XCAN 1.11.3 Preview 1", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+[Activity(Label = "XCAN 1.11.3 Preview 2", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #elif XCAN_PERFORMANCE_PREVIEW && XCAN_FDROID
 [Activity(Label = "XCAN F-Droid test", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #elif XCAN_PERFORMANCE_PREVIEW

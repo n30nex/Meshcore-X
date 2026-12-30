@@ -347,7 +347,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     /// <summary>Count only new rows here. The unread total may include rows already displayed while inactive.</summary>
     public event Action<int>? DividerPlaced;
-    internal event Action? HistoryReplacing;
+    // Capture a viewport before the collection or its unread divider changes height.
+    internal event Action? HistoryChanging;
 
     [ObservableProperty] private bool _hasNewDivider;
 
@@ -362,6 +363,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private void SetDividerRow(MessageItemViewModel? row)
     {
         if (ReferenceEquals(_dividerRow, row)) return;
+        HistoryChanging?.Invoke();
         if (_dividerRow is not null) _dividerRow.ShowNewDivider = false;
         _dividerRow = row;
         if (row is not null) row.ShowNewDivider = true;
@@ -581,6 +583,9 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
     private bool Merge(List<MessageItemViewModel> items)
     {
+        // Receipt refreshes with unchanged rows should not queue a placement.
+        if (Messages.Count == items.Count && Messages.SequenceEqual(items)) return false;
+        HistoryChanging?.Invoke();
         // Messages deleted: take their bubbles out and keep the rest (and the scroll position) as they are.
         if (items.Count < Messages.Count && items.Count > 0 && IsSubsequence(items, Messages))
         {
@@ -609,9 +614,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 return added;
             }
         }
-        if (Messages.Count > items.Count || !Messages.SequenceEqual(items.Take(Messages.Count)))
+        if (Messages.Count >= items.Count || !Messages.SequenceEqual(items.Take(Messages.Count)))
         {
-            HistoryReplacing?.Invoke();
             // A radio drain may deliver an older packet after a newer one. Preserve
             // realized rows outside the change instead of tearing down the entire thread.
             int prefix = 0, suffix = 0;
