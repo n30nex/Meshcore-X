@@ -10,18 +10,19 @@ The distribution flag removes the GitHub release client, download and restart co
 
 ## Rehearse the build
 
-Use a clean Linux x86-64 checkout with Bash, Git, Python 3.11 or newer, curl, tar, coreutils, OpenJDK 21, Android SDK platform 36 and build tools 36.0.0. Set `ANDROID_HOME` and `JAVA_HOME`. The recipe verifies the Linux .NET SDK archive and installs the Android workload in a temporary directory. The first restore and workload setup need network access.
+Use a clean Linux x86-64 checkout with Bash, Git, Python 3.11 or newer, curl, tar, coreutils, OpenJDK 21, Android SDK platform 36, NDK r28c and build tools 36.0.0. Set `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`. The recipe verifies the Linux .NET SDK archive and installs the Android workload in a temporary directory. The first restore and workload setup need network access.
 
 ```sh
 bash packaging/fdroid/build.sh --preview
 python3 packaging/fdroid/metadata.py --preview --output dist/draft
 ```
 
-The unsigned APK, checksum, manifest summary and dependency inventory are in `dist/fdroid/`. The preview metadata pins the checkout for testing. Keep preview metadata out of fdroiddata. Keep signing keys off the builder. A GitHub Actions run builds this candidate and runs the upstream F-Droid checks. This is a Linux rehearsal. The official build server has its own dependency and network rules.
+The unsigned APK, checksum, manifest summary and dependency inventory are in `dist/fdroid/`. The preview metadata pins the checkout for testing. Keep preview metadata out of fdroiddata. Keep signing keys off the builder. A GitHub Actions run builds this candidate, runs the upstream F-Droid checks and launches a temporarily signed copy twice in a disposable Android 15 emulator. The unsigned artifact is verified again after the test. This is a Linux rehearsal. The official build server has its own dependency and network rules.
 
 ## Source review
 
-* `sources.py` pins upstream revisions and archive digests. It copies C# source into small projects built by the same SDK. Dapper, QRCoder and Bouncy Castle use these source projects in the catalog recipe. The QR build uses the portable matrix and PNG APIs. The source scripts never execute build steps supplied in downloaded archives.
+* `sources.py` pins upstream revisions and archive digests. It copies C# source into small projects built by the same SDK. CommunityToolkit.Mvvm and its generators, Dapper, QRCoder, Bouncy Castle, Microsoft.Data.Sqlite and SQLitePCLRaw use these source projects in the catalog recipe. The QR build uses the portable matrix and PNG APIs. The source scripts never execute build steps supplied in downloaded archives.
+* `native_sqlite.py` verifies [SQLite 3.53.3](https://sqlite.org/releaselog/3_53_3.html) and builds the database engine for Android ARM64 and x86-64 with NDK r28c. The same options are used for the Linux integration tests. Set `XCAN_VERIFY_SOURCES=1` for those tests and provide a C compiler. The build checks the SQLite source ID in both packaged libraries.
 * `verify.py` checks the package ID, SDK levels, architectures, permissions, absence of update code, project references and resolved package hashes. `review.json` distinguishes source projects from restored packages. A restore includes tooling and platform alternatives that can be absent from the APK.
 * Check the licenses and source of the runtime libraries, Android native libraries, build tools, Inter font, translations, map styles and artwork. See [third-party notices](../../THIRD-PARTY-NOTICES.md) and [network behaviour](../../XCAN.md#privacy-and-network-access). Discuss optional network services and any applicable anti-features with reviewers. Keep scanner findings visible.
 * The pinned source archives and the NuGet packages have different trust requirements. An upstream commit or a matching hash alone does not establish F-Droid eligibility. Verify the project’s release history or evidence of active use for the fork.

@@ -53,7 +53,11 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.22" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/CommunityToolkit.Mvvm/CommunityToolkit.Mvvm.csproj"
+                      Condition="'$(XcanSourceRoot)' != ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/CommunityToolkit.Mvvm.SourceGenerators/CommunityToolkit.Mvvm.SourceGenerators.csproj"
+                      Condition="'$(XcanSourceRoot)' != ''" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="QRCoder" Version="1.8.0" Condition="'$(XcanSourceRoot)' == ''" />
     <ProjectReference Include="$(XcanSourceRoot)/QRCoder/QRCoder.csproj" Condition="'$(XcanSourceRoot)' != ''" />
   </ItemGroup>

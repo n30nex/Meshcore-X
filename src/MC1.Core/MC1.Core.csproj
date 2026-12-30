@@ -6,7 +6,9 @@
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.89" Condition="'$(XcanSourceRoot)' == ''" />
     <ProjectReference Include="$(XcanSourceRoot)/Dapper/Dapper.csproj" Condition="'$(XcanSourceRoot)' != ''" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/Microsoft.Data.Sqlite/Microsoft.Data.Sqlite.csproj" Condition="'$(XcanSourceRoot)' != ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/SQLitePCLRaw.batteries_v2/SQLitePCLRaw.batteries_v2.csproj" Condition="'$(XcanSourceRoot)' != ''" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" Condition="'$(XcanAndroidBuild)' != 'true'" />
   </ItemGroup>
   <ItemGroup>

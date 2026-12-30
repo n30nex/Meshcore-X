@@ -61,6 +61,7 @@ Builds:
     commit: {commit}
     output: dist/fdroid/{APP}.apk
     build: bash packaging/fdroid/build.sh{args}
+    ndk: r28c
 
 AutoUpdateMode: None
 UpdateCheckMode: Tags ^v?[0-9]+\.[0-9]+\.[0-9]+$

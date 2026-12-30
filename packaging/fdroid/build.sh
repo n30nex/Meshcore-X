@@ -31,6 +31,17 @@ tar xzf "$scratch/sdk.tar.gz" -C "$DOTNET_ROOT"
 feed=https://api.nuget.org/v3/index.json
 dotnet workload install android --skip-manifest-update --source "$feed"
 python3 packaging/fdroid/sources.py "$scratch/sources"
+python3 packaging/fdroid/native_sqlite.py "$scratch/sources"
+if [[ "${XCAN_VERIFY_SOURCES:-}" == 1 ]]; then
+    # Test with the same C source and options, compiled for the runner itself.
+    python3 packaging/fdroid/native_sqlite.py "$scratch/sources" --host \
+        --cache "$scratch/sources/source-archives"
+    for suite in MeshCore.Tests MC1.Core.Tests; do
+        LD_LIBRARY_PATH="$scratch/sources:${LD_LIBRARY_PATH:-}" \
+            dotnet test "tests/$suite" -c Release --artifacts-path "$PWD/artifacts/verify-source" \
+            "-p:XcanSourceRoot=$scratch/sources" -p:UsedAvaloniaProducts=
+    done
+fi
 project=src/MC1.Android/MC1.Android.csproj
 settings=(
     -p:XcanFdroid=true "-p:PerformancePreview=$preview"

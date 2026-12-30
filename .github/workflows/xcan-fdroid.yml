@@ -27,10 +27,12 @@ jobs:
           review="$RUNNER_TEMP/review"
           mkdir -p "$review/config"
           python3 packaging/fdroid/metadata.py --preview --output "$review/metadata"
-          for file in categories antiFeatures; do
-            curl --fail --silent --show-error --location --retry 3 \
-              "https://gitlab.com/fdroid/fdroiddata/-/raw/master/config/$file.yml" -o "$review/config/$file.yml"
-          done
+          # The upstream linter also loads every icon referenced by these files.
+          curl --fail --silent --show-error --location --retry 3 \
+            'https://gitlab.com/fdroid/fdroiddata/-/archive/master/fdroiddata-master.tar.gz?path=config' \
+            -o "$RUNNER_TEMP/fdroid-config.tar.gz"
+          tar -xzf "$RUNNER_TEMP/fdroid-config.tar.gz" -C "$review" --strip-components=1 \
+            --wildcards '*/config/categories.yml' '*/config/antiFeatures.yml' '*/config/*.png'
           python3 -m venv "$RUNNER_TEMP/fd"
           "$RUNNER_TEMP/fd/bin/pip" install 'fdroidserver==2.4.6'
           echo "$RUNNER_TEMP/fd/bin" >> "$GITHUB_PATH"
@@ -53,17 +55,26 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
-          bash packaging/fdroid/build.sh --preview
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          if [[ ! -e "$ANDROID_NDK_HOME/source.properties" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358'
+          fi
+          XCAN_VERIFY_SOURCES=1 bash packaging/fdroid/build.sh --preview
       - name: Check APK with the F-Droid binary scanner
         if: ${{ !cancelled() }}
         working-directory: ${{ runner.temp }}/review
         run: fdroid scanner --exit-code "$GITHUB_WORKSPACE/dist/fdroid/$APP.apk"
+      - name: Test cold launch and restart in a disposable Android emulator
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        timeout-minutes: 12
+        run: bash packaging/fdroid/smoke.sh
       - name: Upload review evidence
         if: ${{ !cancelled() && github.event_name == 'push' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: MeshCore-XCAN-fdroid-review
           path: |
+            ${{ runner.temp }}/xcan-*.png
             dist/fdroid/review.json
             dist/fdroid/badging.txt
             ${{ runner.temp }}/review/metadata/

@@ -40,6 +40,10 @@
     <AndroidAsset Include="../../THIRD-PARTY-NOTICES.md" Link="Assets/THIRD-PARTY-NOTICES.md" />
     <AndroidAsset Include="../../licenses/*" Link="Assets/licenses/%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup Condition="'$(XcanSourceRoot)' != ''">
+    <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/arm64-v8a/libe_sqlite3.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/x86_64/libe_sqlite3.so" Abi="x86_64" />
+  </ItemGroup>
   <Target Name="CheckDistribution" BeforeTargets="PrepareForBuild">
     <Error Condition="'$(XcanPublicPreview)' == 'true' And ('$(PerformancePreview)' == 'true' Or '$(XcanFdroid)' == 'true')"
            Text="Select a single Android distribution. The public GitHub package cannot use another identity." />
