@@ -18,6 +18,7 @@ internal static class CartoChecks
     {
         int count = 0;
         CheckSnapshotAsync().GetAwaiter().GetResult();
+        CheckHistoryLifetime(Check);
         Check(CartoSurface.StaticMini(true, false, false, 0) &&
               !CartoSurface.StaticMini(false, false, false, 0) &&
               !CartoSurface.StaticMini(true, true, false, 0) &&
@@ -269,8 +270,9 @@ internal static class CartoChecks
         Route("ABCD", 100);
         check(queue.FrameDelay(100, false, false, false) is >= 100 and <= 120 &&
               queue.FrameDelay(100, false, true, false) == 40 &&
-              queue.FrameDelay(100, false, false, true) == 54,
-            "Desktop mini trails ease repaint load without slowing the full map or phone");
+              queue.FrameDelay(100, false, false, true) == 70 &&
+              queue.FrameDelay(100, false, true, true) == 40,
+            "Phone and desktop cards use fewer paints than the full map");
         Route("ABCE", 170);
         Route("ABCE", 210);
         check(active.Count == 4 && active[2].Parent == active[1].Ticket && active[3].Parent == active[1].Ticket &&
@@ -300,15 +302,40 @@ internal static class CartoChecks
         check(queue.FrameDelay(5100, false, false, false) == CartoTrailQueue.FlightMs / 5 &&
               queue.FrameDelay(5100, false, true, false) == 40 &&
               queue.FrameDelay(5100, true, false, false) == 84 &&
-              queue.FrameDelay(5100, false, false, true) == 54,
-            "Crowded desktop minis share paints without slowing the full map, wallpaper or phone");
+              queue.FrameDelay(5100, false, false, true) == CartoTrailQueue.FlightMs / 7 &&
+              queue.FrameDelay(5100, true, false, true) == 84,
+            "Crowded minis share paints without slowing the full map or wallpaper");
         queue.TrimMini(5800);
         check(active.Count == 28 && active[0].Start == 5700 && active[1].Start == 6400,
             "A crowded mini preserves moving and scheduled branches before fading tails");
         active.Clear();
         Route("AB", 6000);
-        check(queue.FrameDelay(6800, false, false, false) > queue.FrameDelay(6000, false, false, false),
+        check(queue.FrameDelay(6800, false, false, false) > queue.FrameDelay(6000, false, false, false) &&
+              queue.FrameDelay(6800, false, false, true) > queue.FrameDelay(6000, false, false, true),
             "A visible trail wakes a sleeping mini and slows down for the tail");
+    }
+
+    private static void CheckHistoryLifetime(Action<bool, string> check)
+    {
+        var history = new CartoFeed.HistoryDemand();
+        var net = new CartoFeed.Network { Ready = true, Connected = true };
+        net.Nodes["a"] = new(42, -80, true);
+        for (int i = 0; i < 20_000; i++) net.Record(i.ToString(), new("a", "b", i));
+        static void Card(CartoFeed.Hop[] _, string? __, CartoFeed.Station? ___) { }
+        static void Full(CartoFeed.Hop[] _, string? __, CartoFeed.Station? ___) { }
+        history.Set(Card, true);
+        history.Set(Card, true);
+        history.Set(Full, true);
+        history.Set(Card, false);
+        check(history.Required && net.Links.Count == 20_000, "A second map can still use history");
+        history.Set(Full, false);
+        check(!history.Required, "Closing the last history consumer releases its request");
+        net.ForgetRoutes();
+        check(net.Links.Count == 0 && net.Links.EnsureCapacity(0) == 0 &&
+              net.Ready && net.Connected && net.Nodes.ContainsKey("a"),
+            "Releasing history frees the route table and leaves the live station map intact");
+        history.Set(Card, true);
+        check(history.Required, "A card can request a fresh route snapshot after releasing history");
     }
 
     private static async Task CheckSnapshotAsync()

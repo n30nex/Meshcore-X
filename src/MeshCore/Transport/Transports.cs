@@ -1,4 +1,6 @@
+#if !XCAN_ANDROID_SHARED
 using System.IO.Ports;
+#endif
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
@@ -258,6 +260,7 @@ public sealed class TcpTransport(string host, int port) : StreamTransportBase
     }
 }
 
+#if !XCAN_ANDROID_SHARED
 /// <summary>Companion radio over USB serial (115200 baud, 8N1).</summary>
 public sealed class SerialTransport(string portName, int baudRate = 115200) : StreamTransportBase
 {
@@ -331,6 +334,8 @@ public sealed class SerialTransport(string portName, int baudRate = 115200) : St
         _port = null;
     }
 }
+
+#endif
 
 /// <summary>In-memory transport for tests: frames written by the app are handed to <see cref="OnSend"/>,
 /// and the test can inject radio frames with <see cref="Inject"/>.</summary>

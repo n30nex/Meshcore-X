@@ -12,6 +12,7 @@ public interface IPasswordProtection
 /// <summary>Per-profile remote logins. Never write a password without OS-backed protection.</summary>
 public sealed class SecretStore(string path)
 {
+#if !XCAN_ANDROID_SHARED
     private sealed class WindowsProtection : IPasswordProtection
     {
         // Preserve the original DPAPI file format and entropy across app upgrades.
@@ -20,9 +21,16 @@ public sealed class SecretStore(string path)
         public byte[] Unprotect(byte[] ciphertext) => ProtectedData.Unprotect(ciphertext, Entropy, DataProtectionScope.CurrentUser);
     }
 
+#endif
+
     private readonly object _gate = new();
     private Dictionary<string, string> _entries = new();
+#if XCAN_ANDROID_SHARED
+    // The Android activity installs Keystore protection before opening the profile.
+    private IPasswordProtection? _protection;
+#else
     private IPasswordProtection? _protection = OperatingSystem.IsWindows() ? new WindowsProtection() : null;
+#endif
     private bool _loaded;
     public bool StorageUnavailable { get; private set; }
     public bool CanPersist => _protection is not null && !StorageUnavailable;

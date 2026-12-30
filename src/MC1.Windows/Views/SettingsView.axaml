@@ -825,32 +825,7 @@
         <StackPanel Classes="page" IsVisible="{Binding IsAbout}">
           <TextBlock x:Name="Setting_Updates" Classes="h2" Text="Updates" />
           <Border Classes="group">
-            <StackPanel>
-              <ctl:SettingRow Title="Check automatically" Hint="Check GitHub daily for public releases">
-                <ToggleSwitch IsChecked="{Binding CheckForUpdates}" />
-              </ctl:SettingRow>
-              <ctl:SettingRow Title="Download automatically" Hint="{Binding AutoDownloadHint}"
-                              IsVisible="{Binding SupportsDownloads}" IsEnabled="{Binding CheckForUpdates}">
-                <ToggleSwitch IsChecked="{Binding DownloadUpdatesAutomatically}" />
-              </ctl:SettingRow>
-              <StackPanel Margin="14,8,14,12" Spacing="7">
-                <TextBlock Text="{Binding ReleaseStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding UpdateHint}" IsVisible="{Binding UpdateHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding DownloadingUpdate}">
-                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" VerticalAlignment="Center"
-                               AutomationProperties.Name="Download progress"/>
-                  <TextBlock Grid.Column="1" Text="{Binding UpdateProgress, StringFormat={}{0}%}"/>
-                </Grid>
-                <WrapPanel IsVisible="{Binding !UpdateBusy}">
-                  <Button Command="{Binding UpdateAndRestartCommand}" Content="Update and restart" IsVisible="{Binding CanReplaceWindows}" Classes="accent" Margin="0,0,8,4"/>
-                  <Button Command="{Binding OpenUpdateCommand}" Content="{Binding OpenPackageLabel}" IsVisible="{Binding UpdateReady}" Classes="accent" Margin="0,0,8,4"/>
-                  <Button Command="{Binding DownloadUpdateCommand}" Content="{Binding DownloadLabel}" IsVisible="{Binding CanDownloadUpdate}" Classes="accent" Margin="0,0,8,4"/>
-                  <Button Command="{Binding CheckReleaseCommand}" IsVisible="{Binding !CanReplaceWindows}" Content="Check now" Margin="0,0,8,4"/>
-                  <Button Command="{Binding ReleaseNotesCommand}" Content="Release notes ↗" Classes="link" Margin="0,0,0,4"/>
-                </WrapPanel>
-                <Button Command="{Binding CancelUpdateCommand}" Content="Cancel" IsVisible="{Binding DownloadingUpdate}"/>
-              </StackPanel>
-            </StackPanel>
+            <views:UpdateSettings />
           </Border>
           <TextBlock x:Name="Setting_About" Classes="h2" Text="{l:T 'About'}" />
           <Border Classes="group" Padding="16,14">

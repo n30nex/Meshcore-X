@@ -46,9 +46,11 @@ public sealed class CanadaverseHorizon : Control
     // The slow-moving background has its own clock. Keep scrolling, transitions
     // and input at the native refresh rate even on high-density phone displays.
     private static readonly bool Mobile = OperatingSystem.IsAndroid();
-    // Invalidating a translucent backdrop composites every card above it. Keep the
-    // phone cadence. Desktop chat gets a lower idle cadence for long reading sessions.
+    // Invalidating the translucent backdrop composites every card above it.
+    // Ease into ambient motion after launch. Phones keep moving while reading.
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(1000d / 12);
+    private static readonly TimeSpan PhoneAmbient = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan PhoneReading = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan Ambient = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan Reading = TimeSpan.FromMilliseconds(950);
     private long _ambientAfter;
@@ -63,15 +65,16 @@ public sealed class CanadaverseHorizon : Control
     internal void YieldForInput()
     {
         // No queued frames or restartable timers during a scroll or channel switch.
-        if (Mobile) return;
         var now = Environment.TickCount64;
         _yieldUntil = now + 250;
+        if (Mobile) return;
         _restAfter = now + RestDelay(Tab == Page.Chats);
         if (_resting) UpdatePlayback();
     }
 
     internal static TimeSpan FrameInterval(bool mobile, bool ambient, bool reading = false) =>
-        mobile ? Frame : reading ? Reading : ambient ? Ambient : Frame;
+        mobile ? !ambient ? Frame : reading ? PhoneReading : PhoneAmbient
+               : reading ? Reading : ambient ? Ambient : Frame;
     private static readonly TimeSpan CheckMotion = TimeSpan.FromSeconds(2);
 
     public CanadaverseHorizon()
@@ -191,7 +194,7 @@ public sealed class CanadaverseHorizon : Control
             _cache?.SetResting(true);
             return;
         }
-        if (now >= _checkAfter || (!Mobile && _timer.Interval == Frame && now >= _ambientAfter)) UpdatePlayback();
+        if (now >= _checkAfter || (_timer.Interval == Frame && now >= _ambientAfter)) UpdatePlayback();
         if (_elapsed.IsRunning && TryAdvanceFrame(_elapsed.ElapsedMilliseconds) &&
             Environment.TickCount64 >= _yieldUntil) InvalidateVisual();
     }

@@ -245,8 +245,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         _healthClock.Start();
         Core.ResumeBluetooth();
+#if !XCAN_FDROID
         if (OperatingSystem.IsAndroid() && _firstRunStarted && AppHost.Main == this)
             _ = Settings.RefreshReleaseAsync(automatic: true);
+#endif
         OnWindowActivated();
         if (CurrentPage == Home) Home.Activate(resuming: true);
         if (CurrentPage == Map) Map.OnShown(Map.ShowReturnToChat);
@@ -472,7 +474,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _firstRunStarted = true;
         var store = Core.Settings;
         // A first connection only needs a region and a radio. The full tour stays in About.
+#if !XCAN_FDROID
         if (OperatingSystem.IsAndroid() && AppHost.Main == this) _ = Settings.RefreshReleaseAsync(automatic: true);
+#endif
         if (!store.Current.BeaconRegionPrompted && string.IsNullOrEmpty(store.Current.BeaconRegion))
         {
             await RegionPickerViewModel.ChooseAsync(firstRun: true);

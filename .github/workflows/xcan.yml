@@ -2,7 +2,7 @@ name: MeshCore-XCAN Windows x64
 
 on:
   push:
-    branches: [codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater, codex/xcan-render-perf-1111]
+    branches: [codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater, codex/xcan-render-perf-1111, codex/xcan-cross-platform-fdroid]
   pull_request:
     branches: [main]
 
@@ -16,7 +16,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       XcanUiPreview: ${{ startsWith(github.ref, 'refs/heads/codex/xcan-ui') }}
-      PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-render-perf-1111' }}
+      PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-render-perf-1111' || github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' }}
       XcanUpdaterPreview: ${{ github.ref == 'refs/heads/codex/xcan-updater' }}
       DOTNET_NOLOGO: '1'
     defaults:
@@ -71,8 +71,8 @@ jobs:
             $name = 'MeshCore-XCAN-Updater-Preview'
             $profileName = 'MeshCore-XCAN-UpdaterPreview'
           } elseif ($env:PerformancePreview -eq 'true') {
-            $name = 'MeshCore-XCAN-Performance-Preview-7'
-            $profileName = 'MeshCore-XCAN-1111PerformancePreview7'
+            $name = 'MeshCore-XCAN-Performance-Preview-8'
+            $profileName = 'MeshCore-XCAN-1111PerformancePreview8'
           } elseif ($env:XcanUiPreview -eq 'true') {
             $name = 'MeshCore-XCAN-UI-Preview-8'
             $profileName = 'MeshCore-XCAN-UiPreview8'

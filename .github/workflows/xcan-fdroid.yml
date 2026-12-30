@@ -1,0 +1,80 @@
+name: XCAN F-Droid candidate
+
+on:
+  push:
+    branches: [codex/xcan-cross-platform-fdroid]
+  pull_request:
+    branches: [main]
+    paths: ['packaging/fdroid/**', 'fastlane/**', 'src/MC1.Android/**', '.github/workflows/xcan-fdroid.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      APP: org.canadaverse.meshcore.xcan.fdroid
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare source review and preview metadata
+        run: |
+          review="$RUNNER_TEMP/review"
+          mkdir -p "$review/config"
+          python3 packaging/fdroid/metadata.py --preview --output "$review/metadata"
+          for file in categories antiFeatures; do
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://gitlab.com/fdroid/fdroiddata/-/raw/master/config/$file.yml" -o "$review/config/$file.yml"
+          done
+          python3 -m venv "$RUNNER_TEMP/fd"
+          "$RUNNER_TEMP/fd/bin/pip" install 'fdroidserver==2.4.6'
+          echo "$RUNNER_TEMP/fd/bin" >> "$GITHUB_PATH"
+      - name: Lint catalog metadata
+        working-directory: ${{ runner.temp }}/review
+        run: fdroid lint "$APP"
+      - name: Scan checkout with F-Droid
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/review"
+          python - "$GITHUB_WORKSPACE" <<'PY'
+          import sys
+          from fdroidserver import common, scanner
+          common.get_config()
+          if scanner.scan_source(sys.argv[1]):
+              raise SystemExit("F-Droid source scanner found issues")
+          PY
+      - name: Build and check the unsigned Android package
+        if: ${{ !cancelled() }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          bash packaging/fdroid/build.sh --preview
+      - name: Check APK with the F-Droid binary scanner
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/review
+        run: fdroid scanner --exit-code "$GITHUB_WORKSPACE/dist/fdroid/$APP.apk"
+      - name: Upload review evidence
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-fdroid-review
+          path: |
+            dist/fdroid/review.json
+            dist/fdroid/badging.txt
+            ${{ runner.temp }}/review/metadata/
+          if-no-files-found: warn
+      - name: Upload unsigned candidate
+        if: github.event_name == 'push' && success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-fdroid-unsigned
+          path: |
+            dist/fdroid/*.apk
+            dist/fdroid/SHA256SUMS
+          compression-level: 0
+          if-no-files-found: error

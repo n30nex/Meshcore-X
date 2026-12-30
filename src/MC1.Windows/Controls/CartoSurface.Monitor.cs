@@ -89,7 +89,7 @@ public sealed partial class CartoSurface
     internal void EnableMonitor()
     {
         _monitor = true;
-        if (_running && !Follow) CartoFeed.RequireHistory();
+        if (_running && !Follow) CartoFeed.SetHistory(Changed, true);
         var prefs = AppHost.Core.Settings.Current;
         Persistence = Math.Clamp(prefs.CartoTrailSeconds, 1, 8);
         ShowNight = prefs.CartoNight;

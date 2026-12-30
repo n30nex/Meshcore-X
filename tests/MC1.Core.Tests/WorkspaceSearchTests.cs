@@ -37,6 +37,33 @@ public sealed class WorkspaceSearchTests
     }
 
     [Fact]
+    public async Task LiteralSearchMatchesOrdinalResultsForBodyAndSender()
+    {
+        await using var fixture = new AppFixture();
+        var db = fixture.App.Db;
+        db.UpsertChannel(new() { RadioId = "a", Name = "Public", Idx = 0 });
+        (string Text, string? Name)[] lines =
+        [
+            ("ABC", null), ("hey %_!", "Plain"), ("🚲 après ABC", "éCHO"),
+            ("link", "aBc"), ("Ykf", "Mixed 🛰"), ("One\\Two", "name"), ("turn #1", "x"),
+            (new string('z', 270), null)
+        ];
+        for (int i = 0; i < lines.Length; i++)
+            db.SaveMessage(new() { RadioId = "a", Id = i.ToString(), ChannelIndex = 0,
+                SortDate = 100 + i, Text = lines[i].Text, SenderName = lines[i].Name });
+        foreach (var q in new[] { "abc", "%_", "écho", "🚲", "plain", "One\\Two", "#1",
+                                  "🛰", new string('Z', 260), "absent" })
+        {
+            var expected = Enumerable.Range(0, lines.Length).Reverse()
+                .Where(i => lines[i].Text.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                            lines[i].Name?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+                .Select(i => i.ToString());
+            Assert.Equal(expected, db.SearchWorkspace("a", q)
+                .Where(h => h.Kind == WorkspaceKind.Message).Select(h => h.MessageId));
+        }
+    }
+
+    [Fact]
     public async Task SearchBoundsArePerChatAndUseStableTieOrder()
     {
         await using var fixture = new AppFixture();

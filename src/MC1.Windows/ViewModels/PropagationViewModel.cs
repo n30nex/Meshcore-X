@@ -213,14 +213,32 @@ public sealed partial class PropagationViewModel : ObservableObject
         }
     }
 
+    // Trail geometry is immutable. Reference its first N lines instead of copying
+    // the entire prefix for every frame when scrubbing a large replay.
+    private sealed class TrailView(MapPolyline[] trail, int length, List<MapPolyline> active)
+        : IReadOnlyList<MapPolyline>
+    {
+        public int Count => length + active.Count;
+        public MapPolyline this[int index] => (uint)index >= (uint)Count
+            ? throw new ArgumentOutOfRangeException(nameof(index))
+            : index < length ? trail[index] : active[index - length];
+
+        public IEnumerator<MapPolyline> GetEnumerator()
+        {
+            for (int i = 0; i < length; i++) yield return trail[i];
+            foreach (var line in active) yield return line;
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     private void BuildMap()
     {
         if (!HasLocations) { Lines = []; Markers = []; return; }
         var prior = Trail ? _trailCounts[_index] : 0;
-        var lines = new List<MapPolyline>(prior + Points.Count);
-        lines.AddRange(_trailLines.AsSpan(0, prior));
+        var lines = new List<MapPolyline>(Math.Max(0, Points.Count - 1));
         AddSegments(Points, lines);
-        Lines = lines;
+        Lines = prior == 0 ? lines : new TrailView(_trailLines, prior, lines);
         var markers = new List<MapMarker>(Points.Count);
         for (int i = 0; i < Points.Count; i++)
         {

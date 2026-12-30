@@ -32,10 +32,12 @@ public sealed partial class SettingsViewModel
         ToolShortcuts = _main.Tools.Items.Select(t => new ToolShortcut(t, OpenTool, PinTool, s.PinnedTools?.Contains(t.Id) == true)).ToList();
         OnPropertyChanged(nameof(ToolShortcuts));
         RefreshPins();
+#if !XCAN_FDROID
         CheckForUpdates = s.CheckForUpdates;
         DownloadUpdatesAutomatically = s.DownloadUpdatesAutomatically;
         if (!UpdateBusy && s.LatestReleaseTag is { } tag && ParseTag(tag) != null)
             ShowRelease(tag, null);
+#endif
     }
 
     private void OpenTool(ToolItem tool)

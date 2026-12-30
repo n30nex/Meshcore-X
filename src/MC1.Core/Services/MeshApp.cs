@@ -149,7 +149,9 @@ public sealed partial class MeshApp : IAsyncDisposable
 
     private IMeshTransport CreateTransport(ConnectionTarget t) => t.Kind switch
     {
+#if !XCAN_ANDROID_SHARED
         ConnectionKind.Serial => new SerialTransport(t.Address),
+#endif
         ConnectionKind.Tcp => TcpTransportFactory?.Invoke(t) ?? new TcpTransport(t.Address, t.Port),
         ConnectionKind.Bluetooth => BluetoothTransportFactory?.Invoke(t) ?? throw new NotSupportedException(L.T("Bluetooth is not available on this system.")),
         ConnectionKind.Simulator => SimulatorFactory?.Invoke() ?? new SimulatedRadio(),

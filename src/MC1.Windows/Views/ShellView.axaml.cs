@@ -93,12 +93,12 @@ public partial class ShellView : UserControl
                 RevealMobile(ChatsHost);
         };
         NavigationSize.IsVisible = !mobile;
+        AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+        AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
         if (mobile) ConfigurePhone();
         else
         {
-            AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
-            AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
-            AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
             Loaded += (_, _) => { QueueChats(); QueueSky(); };
             ActualThemeVariantChanged += (_, _) => QueueSky();
             Unloaded += (_, _) =>

@@ -13,7 +13,7 @@
     <Title Condition="'$(Preview16)' == 'true'">$(Product)</Title>
     <Title Condition="'$(MapLab)' == 'true'">MeshCore-XCAN Map Lab (test)</Title>
     <Title Condition="'$(WorkspacePreview)' == 'true'">MeshCore-XCAN 1.4 Preview</Title>
-    <Title Condition="'$(PerformancePreview)' == 'true'">MeshCore-XCAN Performance Preview 7</Title>
+    <Title Condition="'$(PerformancePreview)' == 'true'">MeshCore-XCAN Performance Preview 8</Title>
     <Title Condition="'$(Preview15)' == 'true'">MeshCore-XCAN 1.5 Preview 3</Title>
     <Title Condition="'$(CartoPreview)' == 'true' Or '$(XcanUiPreview)' == 'true' Or '$(XcanUpdaterPreview)' == 'true'">$(Product)</Title>
     <Product>$(Title)</Product>
@@ -22,6 +22,18 @@
     <Company>Canadaverse</Company>
     <Copyright>GPL-3.0</Copyright>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(XcanAndroidBuild)' == 'true'">
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(XcanAndroidBuild)' == 'true'">
+    <Compile Remove="Program.cs" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.22" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(XcanFdroid)' == 'true'">
+    <Compile Remove="Services/WindowsPackageUpdate.cs;ViewModels/SettingsViewModel.Updates.cs" />
+    <AvaloniaXaml Remove="Views/UpdateSettings.axaml" />
+  </ItemGroup>
   <PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">
     <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
@@ -30,18 +42,20 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MC1.Windows.Screens" />
     <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Remove="Assets/*.ico" Condition="'$(XcanAndroidBuild)' == 'true'" />
   </ItemGroup>
   <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">
     <Compile Remove="Platform\Windows\**" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.22" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" Condition="'$(XcanAndroidBuild)' != 'true'" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.22" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="QRCoder" Version="1.8.0" />
+    <PackageReference Include="QRCoder" Version="1.8.0" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/QRCoder/QRCoder.csproj" Condition="'$(XcanSourceRoot)' != ''" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />

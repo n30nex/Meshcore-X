@@ -189,10 +189,12 @@ public sealed class AppSettings
     /// <summary>Show the navigation rail as a slim icon strip.</summary>
     public bool NavCollapsed { get; set; }
     public List<string>? PinnedTools { get; set; }
+#if !XCAN_FDROID
     public bool CheckForUpdates { get; set; } = true;
     public bool DownloadUpdatesAutomatically { get; set; }
     public DateTimeOffset? LastUpdateCheck { get; set; }
     public string? LatestReleaseTag { get; set; }
+#endif
 
     // Windows start-up
     /// <summary>Start the app when the user signs in to Windows.</summary>
@@ -399,7 +401,7 @@ public static class AppPaths
 #elif XCAN_WORKSPACE_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-WorkspacePreview";
 #elif XCAN_PERFORMANCE_PREVIEW
-    public const string ProfileName = "MeshCore-XCAN-1111PerformancePreview7";
+    public const string ProfileName = "MeshCore-XCAN-1111PerformancePreview8";
 #else
     public const string ProfileName = "MeshCore-XCAN";
 #endif

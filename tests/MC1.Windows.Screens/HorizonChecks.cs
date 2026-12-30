@@ -22,11 +22,12 @@ internal static class HorizonChecks
         Check(CanadaverseHorizon.FrameInterval(false, true).TotalMilliseconds >= 190 &&
               CanadaverseHorizon.FrameInterval(false, false) < CanadaverseHorizon.FrameInterval(false, true),
               "Desktop scenery must settle to its low-power cadence");
-        Check(CanadaverseHorizon.FrameInterval(true, false) == CanadaverseHorizon.FrameInterval(true, true),
-              "Desktop power saving should leave the phone clock alone");
+        Check(CanadaverseHorizon.FrameInterval(true, false) == CanadaverseHorizon.FrameInterval(false, false) &&
+              CanadaverseHorizon.FrameInterval(true, true).TotalMilliseconds == 250,
+              "Phone keeps the opening animation then settles to four background frames per second");
         Check(CanadaverseHorizon.FrameInterval(false, true, true) > CanadaverseHorizon.FrameInterval(false, true) &&
-              CanadaverseHorizon.FrameInterval(true, true, true) == CanadaverseHorizon.FrameInterval(true, true),
-              "Chat reading cadence is limited only on desktop");
+              CanadaverseHorizon.FrameInterval(true, true, true).TotalMilliseconds == 500,
+              "Both platforms slow the background while reading messages");
         Check(!CanadaverseHorizon.ShouldRest(false, 999, 1000) &&
               CanadaverseHorizon.ShouldRest(false, 1000, 1000) &&
               !CanadaverseHorizon.ShouldRest(true, 1001, 1000),

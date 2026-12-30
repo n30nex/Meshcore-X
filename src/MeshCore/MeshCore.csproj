@@ -5,8 +5,9 @@
     <AssemblyName>MeshCore</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
-    <PackageReference Include="System.IO.Ports" Version="10.0.12" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" Condition="'$(XcanSourceRoot)' == ''" />
+    <ProjectReference Include="$(XcanSourceRoot)/BouncyCastle.Cryptography/BouncyCastle.Cryptography.csproj" Condition="'$(XcanSourceRoot)' != ''" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.12" Condition="'$(XcanAndroidBuild)' != 'true'" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="MeshCore.Tests" />

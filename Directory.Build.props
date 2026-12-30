@@ -10,6 +10,14 @@
     <Authors>MeshCore contributors</Authors>
     <Product>MeshCore-XCAN</Product>
   </PropertyGroup>
+  <!-- Passed as global properties so the referenced shared UI and core agree. -->
+  <PropertyGroup Condition="'$(XcanFdroid)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_FDROID</DefineConstants>
+    <XcanAndroidBuild>true</XcanAndroidBuild>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(XcanAndroidBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);XCAN_ANDROID_SHARED</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(MapLab)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_MAP_LAB</DefineConstants>
     <Product>MeshCore-XCAN Map Lab</Product>
@@ -20,8 +28,8 @@
   </PropertyGroup>
   <PropertyGroup Label="PerformancePreview" Condition="'$(PerformancePreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PERFORMANCE_PREVIEW</DefineConstants>
-    <Version>1.11.1-xcan.perf.7</Version>
-    <Product>MeshCore-XCAN Performance Preview 7</Product>
+    <Version>1.11.1-xcan.perf.8</Version>
+    <Product>MeshCore-XCAN Performance Preview 8</Product>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Preview15)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_15_PREVIEW</DefineConstants>

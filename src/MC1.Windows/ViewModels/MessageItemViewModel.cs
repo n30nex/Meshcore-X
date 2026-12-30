@@ -232,6 +232,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     private void Apply(MessageRecord m)
     {
         var wasResendable = CanResend;
+        var previous = Record;
         Record = m;
         IsOutgoing = m.IsOutgoing;
         var core = AppHost.Core;
@@ -263,12 +264,17 @@ public sealed partial class MessageItemViewModel : ObservableObject
         string? meta = null;
         if (!m.IsOutgoing)
         {
-            if (m.Snr is { } snr) meta = $"SNR {snr:0.#}";
+            // Database refreshes return new records. Reuse the formatted label
+            // only when we can compare separate snapshots of both inputs.
+            bool sameLabel = previous is { IsOutgoing: false } && !ReferenceEquals(previous, m) &&
+                previous.Snr == m.Snr && previous.RegionScope == m.RegionScope;
+            if (sameLabel) meta = MetaText;
+            else if (m.Snr is { } snr) meta = $"SNR {snr:0.#}";
             // Like the iPhone app: flood-routed messages (all channel messages) show how many hops they took,
             // and channel messages heard more than once show how many times.
             var floodRouted = m.ChannelIndex is not null || m.PathLength != 0xFF;
             if (floodRouted && PathEncoding.Decode((byte)m.PathLength) is { } h) hops = h.HopCount;
-            if (m.RegionScope is { } region) meta = meta is null ? region : $"{meta} · {region}";
+            if (!sameLabel && m.RegionScope is { } region) meta = meta is null ? region : $"{meta} · {region}";
         }
         HopCount = hops;
         HeardCount = !m.IsOutgoing && m.HeardRepeats > 0 ? 1 + m.HeardRepeats : 0;

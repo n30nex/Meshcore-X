@@ -1,0 +1,84 @@
+"""Generate a review draft from this checkout, or metadata for an exact release tag."""
+
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[2]
+PROJECT = "src/MC1.Android/MC1.Android.csproj"
+APP = "org.canadaverse.meshcore.xcan.fdroid"
+REPO = "https://github.com/n30nex/Meshcore-X"
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
+def version(preview):
+    xml = ET.parse(ROOT / PROJECT)
+    def property_value(key):
+        tags = xml.findall(f"./PropertyGroup/{key}")
+        return next(e.text for e in tags if (
+            "PerformancePreview" in e.get("Condition", "") if preview else "Condition" not in e.attrib))
+    name = property_value("ApplicationDisplayVersion")
+    code = int(property_value("ApplicationVersion"))
+    if not re.fullmatch(r"\d+\.\d+\.\d+" + (r"-perf\.\d+" if preview else ""), name) or code <= 0:
+        raise ValueError("Unexpected Android version")
+    return name, code
+
+
+def render(preview, tag=None):
+    name, code = version(preview)
+    commit = git("rev-parse", "HEAD")
+    if not preview:
+        if tag not in (name, "v" + name) or git("rev-parse", "refs/tags/" + tag + "^{commit}") != commit:
+            raise ValueError("Select the stable Android tag checked out at HEAD")
+        if git("status", "--porcelain") or code <= 1110118:
+            raise ValueError("Use a clean checkout of the next Android release with a new version code")
+        notes = ROOT / f"fastlane/metadata/android/en-US/changelogs/{code}.txt"
+        if not 0 < len(notes.read_text(encoding="utf-8").strip()) <= 500:
+            raise ValueError("Provide a release-specific changelog of 1–500 characters")
+    args = " --preview" if preview else ""
+    return rf"""Categories:
+  - Connectivity
+  - Messaging
+License: GPL-3.0-only
+WebSite: https://canadaverse.org/meshcore-xcan/
+SourceCode: {REPO}
+IssueTracker: {REPO}/issues
+Changelog: {REPO}/releases
+
+AutoName: MeshCore-XCAN
+
+RepoType: git
+Repo: {REPO}.git
+
+Builds:
+  - versionName: {name}
+    versionCode: {code}
+    commit: {commit}
+    output: dist/fdroid/{APP}.apk
+    build: bash packaging/fdroid/build.sh{args}
+
+AutoUpdateMode: None
+UpdateCheckMode: Tags ^v?[0-9]+\.[0-9]+\.[0-9]+$
+UpdateCheckData: {PROJECT}|<ApplicationVersion>(\d+)</ApplicationVersion>|.|<ApplicationDisplayVersion>([\d.]+)</ApplicationDisplayVersion>
+CurrentVersion: {name}
+CurrentVersionCode: {code}
+"""
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    mode = cli.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--preview", action="store_true")
+    mode.add_argument("--tag")
+    cli.add_argument("--output", type=Path, required=True)
+    args = cli.parse_args()
+    content = render(args.preview, args.tag)
+    args.output.mkdir(parents=True, exist_ok=True)
+    path = args.output / (APP + ".yml")
+    path.write_text(content, encoding="utf-8")
+    print(path)

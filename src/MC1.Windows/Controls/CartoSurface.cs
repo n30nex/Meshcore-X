@@ -156,7 +156,7 @@ public sealed partial class CartoSurface : Control
             UpdateActivity();
             if (running && _running)
             {
-                if (!Follow && Hours > 0) CartoFeed.RequireHistory();
+                if (!Follow) CartoFeed.SetHistory(Changed, _monitor || Hours > 0);
                 RefreshHistory();
                 Schedule();
             }
@@ -309,8 +309,20 @@ public sealed partial class CartoSurface : Control
         _projected.Clear();
         _points.Clear();
         _links.Clear();
+        ReleaseLargeBuffers();
         SetAndRaise(LinkCountProperty, ref _linkCount, 0);
         _history.InvalidateVisual();
+    }
+
+    // A hidden map can stay attached to the workspace. Retain small buffers
+    // for reuse but release a whole-network viewport when it goes away.
+    private void ReleaseLargeBuffers()
+    {
+        if (_links.Capacity >= 2048) _links.TrimExcess();
+        if (_points.Capacity >= 2048) _points.TrimExcess();
+        if (_projected.EnsureCapacity(0) >= 2048) _projected.TrimExcess();
+        if (_pairs.EnsureCapacity(0) >= 2048) _pairs.TrimExcess();
+        if (_lit.EnsureCapacity(0) >= 2048) _lit.TrimExcess();
     }
 
     private void SetStatus(string value)
@@ -468,6 +480,7 @@ public sealed partial class CartoSurface : Control
         bool replay = ReplayHours != 0;
         int hours = replay ? ReplayHours : Hours;
         bool lines = hours > 0 || _focus != null;
+        if (!lines && _links.Capacity >= 2048) _links.TrimExcess();
         bool dark = LayerId is "Dark" or "Satellite";
         if (lines || Follow || HasFilters)
         {
@@ -596,7 +609,7 @@ public sealed partial class CartoSurface : Control
         return new(a.X + delta.X * fraction + delta.Y * bend, a.Y + delta.Y * fraction - delta.X * bend);
     }
 
-    private bool CompactMotion => !_monitor && !Wallpaper && !OperatingSystem.IsAndroid();
+    private bool CompactMotion => !_monitor && !Wallpaper;
 
     private void DrawMotion(DrawingContext context)
     {

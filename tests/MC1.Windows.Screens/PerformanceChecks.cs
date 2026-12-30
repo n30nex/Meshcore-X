@@ -90,8 +90,11 @@ internal static partial class PerformanceChecks
         var update = messages[0];
         update.ReactionSummary = null;
         update.HeardRepeats = 7;
+        update.Snr = 6;
+        update.RegionScope = "ykf";
         db.SaveMessage(update);
         chat.LoadMessages();
+        Check(first.MetaText == "SNR 6 · ykf", "Refreshing SNR and region replaces the cached label");
         Check(first.Reactions.Count == 0 && first.VisibleReactions == null && first.HeardCount == 8,
             "Removing the last reaction clears its chip while repeat counts update");
         var next = new MessageRecord { RadioId = radio, ChannelIndex = slot, Text = "Later", SenderName = "Alice",
@@ -267,6 +270,15 @@ internal static partial class PerformanceChecks
             for (int i = 0; i < routes.Length; i++) many.SelectedIndex = i;
             Check(many.Lines.Count == 204, "Distinct trail segments");
         });
+        var saved = many.Lines;
+        var snapshot = saved.ToArray();
+        many.SelectedIndex = 2;
+        Check(many.Lines.Count == 7 && many.Lines.Take(4).All(line => line.Dashed)
+              && many.Lines.Skip(4).All(line => !line.Dashed), "Backward seek shows only prior lines");
+        many.Trail = false;
+        Check(many.Lines.Count == 3 && saved.Count == snapshot.Length
+              && snapshot.Select((line, i) => saved[i] == line).All(equal => equal)
+              && saved.SequenceEqual(snapshot), "A prior map frame stays immutable while the trail changes");
     }
 
     private static void Check(bool ok, string description)

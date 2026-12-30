@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-from package import NAME, PACKAGE, DIST, run, sha
+from package import NAME, PACKAGE, PROFILE, DIST, run, sha
 
 if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("Run on a fresh Actions runner only.")
@@ -62,7 +62,7 @@ env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"))
 parents = [home / ".config", home / "Library/Application Support"]
 if mac:
     parents.extend([Path.home() / "Library/Application Support", Path.home() / ".config"])
-profiles = [p / NAME for p in parents]
+profiles = [p / PROFILE for p in parents]
 stable = [p / "MeshCore-XCAN" for p in parents if not (p / "MeshCore-XCAN").exists()]
 if any(p.exists() for p in profiles):
     raise RuntimeError("Expected a fresh profile on a disposable test runner")

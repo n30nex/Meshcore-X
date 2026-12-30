@@ -14,7 +14,7 @@ namespace MC1.Windows;
 public partial class App : Application
 {
     internal SettingsStore? StartupSettings { get; init; }
-    private MainWindow? _window;
+    private MainWindow? _window = null;
     private MeshApp? _core;
     private bool _quitting;
 
@@ -24,6 +24,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is ISingleViewApplicationLifetime mobile)
             InitializeMobile(mobile);
+#if !XCAN_ANDROID_SHARED
         else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 #if XCAN_UPDATER_PREVIEW
@@ -41,7 +42,7 @@ public partial class App : Application
 #elif XCAN_WORKSPACE_PREVIEW
             Name = "MeshCore-XCAN · Workspace Preview";
 #elif XCAN_PERFORMANCE_PREVIEW
-            Name = "MeshCore-XCAN 1.11.1 Performance Preview 7";
+            Name = "MeshCore-XCAN 1.11.1 Performance Preview 8";
 #endif
             _core = new MeshApp(startupSettings: StartupSettings);
             if (UnixPasswordProtection.IsAvailable)
@@ -142,6 +143,7 @@ public partial class App : Application
                 }, DispatcherPriority.Background);
             }
         }
+#endif
         base.OnFrameworkInitializationCompleted();
     }
 
@@ -214,6 +216,7 @@ public partial class App : Application
         if (_core is not null) _core.Messages.AppIsForeground = true;
     }
 
+#if !XCAN_FDROID
     // Only a confirmed in-app action can queue a replacement. No package paths are accepted on the command line.
     internal static (string Path, ReleasePackage Package)? PendingUpdate { get; private set; }
 
@@ -225,13 +228,16 @@ public partial class App : Application
         PendingUpdate = (path, package);
         await QuitAsync();
     }
+#endif
 
     private async Task QuitAsync()
     {
         AppHost.Main?.Home.RememberAway();
         if (_quitting) return;
         _quitting = true;
+#if !XCAN_FDROID
         AppHost.Main?.Settings.CancelUpdate();
+#endif
         try
         {
             _window?.SavePlacement();

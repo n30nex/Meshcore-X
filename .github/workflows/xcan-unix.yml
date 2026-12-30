@@ -2,7 +2,7 @@ name: MeshCore-XCAN macOS and Linux
 
 on:
   push:
-    branches: ['codex/xcan-mac-linux-*', 'codex/xcan-release-*']
+    branches: ['codex/xcan-mac-linux-*', 'codex/xcan-release-*', codex/xcan-cross-platform-fdroid]
   pull_request:
     branches: [main]
     paths-ignore: ['docs/**', '**.md']
@@ -25,6 +25,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     env:
+      PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
       RID: ${{ matrix.rid }}
@@ -59,6 +60,11 @@ jobs:
         run: |
           dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-unix
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "$RUNNER_TEMP/screens" Dark workspace
+      - name: Exercise shared performance and CartoMini checks
+        if: env.PerformancePreview == 'true'
+        run: |
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- --check-performance
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "$RUNNER_TEMP/carto" Dark carto
       - name: Upload packages and checksums
         if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -6,7 +6,7 @@ using Avalonia.Threading;
 
 namespace MC1.Windows.Services;
 
-// One public CartoLite v2 stream, shared by every visible desktop preview.
+// One public CartoLite v2 stream, shared by all visible maps.
 // The initial JSON is parsed on a worker. Only the UI dispatcher mutates the
 // published dictionaries. No radio identifiers, position or chat data are sent.
 internal static class CartoFeed
@@ -35,7 +35,11 @@ internal static class CartoFeed
     internal sealed class Network
     {
         internal readonly Dictionary<string, Station> Nodes = [];
-        internal readonly Dictionary<string, Link> Links = [];
+        internal Dictionary<string, Link> Links { get; private set; } = [];
+
+        // Drop the backing arrays too. The route table can be much larger
+        // than the station directory on a busy network.
+        internal void ForgetRoutes() => Links = [];
         internal long ServerTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         private readonly long _started = Environment.TickCount64;
         private long _nextTrim = Environment.TickCount64 + 600_000;
@@ -74,32 +78,69 @@ internal static class CartoFeed
     private static CancellationTokenSource? _session;
     private static IDisposable? _pendingStop;
 
-    // A trails-only mini needs stations and new hops, not the previous day's
-    // route table. Promote the shared session once if a viewer requests history.
-    // Keep a promoted session until all viewers leave (including Home -> Chats).
-    private static bool _history;
+    // The UI thread owns subscriptions. A compact map can stay attached
+    // when another view switches history off, so count demand per subscriber.
+    internal sealed class HistoryDemand
+    {
+        private readonly HashSet<Action<Hop[], string?, Station?>> _viewers = [];
+        internal bool Required => _viewers.Count != 0;
+        internal void Set(Action<Hop[], string?, Station?> viewer, bool enabled)
+        {
+            if (enabled) _viewers.Add(viewer);
+            else _viewers.Remove(viewer);
+        }
+    }
+
+    private static readonly HistoryDemand History = new();
+    private static volatile bool _history;
 
     internal static void Subscribe(Action<Hop[], string?, Station?> changed, bool history)
     {
-        _pendingStop?.Dispose();
-        _pendingStop = null;
         _changed += changed;
-        if (_session != null)
-        {
-            if (history) RequireHistory();
-            return;
-        }
-        Start(history);
+        History.Set(changed, history);
+        if (_session == null) Start(history);
+        Reconcile();
     }
 
-    internal static void RequireHistory()
+    internal static void SetHistory(Action<Hop[], string?, Station?> changed, bool history)
     {
-        if (_history || _session == null) return;
-        _session.Cancel();
-        // Retain the current map while a full snapshot and its matching cursor
-        // load. Old dispatcher callbacks are rejected by their cancelled token.
-        Current.Ready = false;
-        Start(true);
+        History.Set(changed, history);
+        Reconcile();
+    }
+
+    private static void Reconcile()
+    {
+        _pendingStop?.Dispose();
+        _pendingStop = null;
+        if (_session == null) return;
+        if (History.Required)
+        {
+            if (_history) return;
+            // Promotion needs a fresh snapshot with its matching event cursor.
+            _session.Cancel();
+            Current.Ready = false;
+            Start(true);
+            return;
+        }
+        if (_changed != null && !_history) return;
+
+        // Home can detach just before Chats attaches. Keep the station data
+        // and the existing connection through a quick switch. A viewer which
+        // changes its mind also cancels this delayed release.
+        _pendingStop = DispatcherTimer.RunOnce(() =>
+        {
+            _pendingStop = null;
+            if (History.Required) return;
+            _history = false;
+            if (_changed != null)
+            {
+                Current.ForgetRoutes();
+                return;
+            }
+            _session?.Cancel();
+            _session = null;
+            Current = new();
+        }, TimeSpan.FromMilliseconds(_changed == null ? 450 : 1500), DispatcherPriority.Background);
     }
 
     private static void Start(bool history)
@@ -122,17 +163,7 @@ internal static class CartoFeed
     internal static void Unsubscribe(Action<Hop[], string?, Station?> changed)
     {
         _changed -= changed;
-        if (_changed != null) return;
-        // Home can detach just before Chats attaches. Share the same snapshot
-        // across a layout pass instead of downloading the whole network again.
-        _pendingStop = DispatcherTimer.RunOnce(() =>
-        {
-            _pendingStop = null;
-            if (_changed != null) return;
-            _session?.Cancel();
-            _session = null;
-            Current = new();
-        }, TimeSpan.FromMilliseconds(450), DispatcherPriority.Background);
+        SetHistory(changed, false);
     }
 
     // Queued work from a closed surface cannot leak across a new session.
@@ -307,7 +338,8 @@ internal static class CartoFeed
                 int count = 0;
                 foreach (var (id, link) in parts)
                 {
-                    if (history) Current.Record(id, link);
+                    // A callback already queued when history closed must not refill it.
+                    if (history && _history) Current.Record(id, link);
                     if (!replay && Current.Nodes.TryGetValue(link.From, out var a) && Current.Nodes.TryGetValue(link.To, out var b))
                         (hops ??= new Hop[parts.Length])[count++] = new(a, b, link);
                 }
@@ -335,13 +367,19 @@ internal static class CartoFeed
                     using var snapshot = await Client.GetAsync("api/state", HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                     snapshot.EnsureSuccessStatusCode();
                     using var input = await snapshot.Content.ReadAsStreamAsync(timeout.Token);
-                    var state = await ReadStateAsync(input, timeout.Token, history);
+                    var state = await ReadStateAsync(input, timeout.Token, history && _history);
                     timeout.Token.ThrowIfCancellationRequested();
                     cursor = state.Cursor;
                     boot = state.Boot;
                     var network = state.World;
                     offline = false;
-                    Publish(cancel, () => { Current = network; return []; });
+                    Publish(cancel, () =>
+                    {
+                        // The user may have closed history during the download.
+                        if (!_history && network.Links.Count > 0) network.ForgetRoutes();
+                        Current = network;
+                        return [];
+                    });
                 }
 
                 using var streamCancel = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -381,7 +419,7 @@ internal static class CartoFeed
                     if (seq <= cursor) continue;
                     if (seq != cursor + 1 || (type != "packet" && !Has(data, type, JsonValueKind.Object)))
                         throw new InvalidDataException();
-                    Apply(type, data, seq <= replayThrough, cancel, history);
+                    Apply(type, data, seq <= replayThrough, cancel, history && _history);
                     cursor = seq;
                     delay = 500;
                 }
