@@ -2,25 +2,37 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
+from feed import read_lock
 from metadata import APP, ROOT, git, version
-from sources import PROJECTS
+from sources import PROJECTS, RELEASES
 import native_sqlite
 
 
 def packages():
+    locked = read_lock()
     inventory = {}
+    projects = set()
     for project in ("MC1.Android", "MC1.Windows", "MC1.Core", "MeshCore"):
         assets = ROOT / "src" / project / "obj/project.assets.json"
         data = json.loads(assets.read_text(encoding="utf-8-sig"))
         for key, spec in data["libraries"].items():
-            if spec["type"] != "package" or key in inventory:
-                continue
             name, ver = key.split("/", 1)
+            if spec["type"] == "project":
+                projects.add(name)
+            if spec["type"] != "package":
+                continue
+            if key not in locked:
+                raise ValueError("Unreviewed restore input " + key)
+            if key in inventory:
+                if spec["sha512"] != inventory[key]["nugetContentHash"]:
+                    raise ValueError("Conflicting content for " + key)
+                continue
             if name in PROJECTS or name.startswith("SQLitePCLRaw.") or name in {
                 "Microsoft.Data.Sqlite.Core", "Avalonia.Desktop", "Avalonia.Win32",
                 "System.IO.Ports", "System.Security.Cryptography.ProtectedData"
@@ -28,19 +40,32 @@ def packages():
                 raise ValueError(f"Unexpected prebuilt dependency {key}")
             path = next(Path(d) / spec["path"] for d in data["packageFolders"]
                         if (Path(d) / spec["path"]).is_dir())
+            with next(path.glob("*.nupkg")).open("rb") as f:
+                if hashlib.file_digest(f, "sha256").hexdigest() != locked[key]:
+                    raise ValueError("Restored archive differs from reviewed bytes for " + key)
             xml = ET.parse(next(path.glob("*.nuspec"))).find("{*}metadata")
             repo = xml.find("{*}repository")
             license_text = xml.findtext("{*}license") or xml.findtext("{*}licenseUrl")
             inventory[key] = {
                 "name": name,
                 "version": ver,
-                "sha512": spec["sha512"],
+                "archiveSha256": locked[key],
+                "nugetContentHash": spec["sha512"],
                 "license": license_text,
                 "repository": repo.get("url") if repo is not None else xml.findtext("{*}projectUrl"),
                 "revision": repo.get("commit") if repo is not None else None,
             }
-    if not inventory:
-        raise ValueError("Missing NuGet inventory")
+    if inventory.keys() != locked.keys():
+        raise ValueError(f"Unused package pins: {sorted(locked.keys() - inventory.keys())}")
+    # The source generator is an analyzer. NuGet omits analyzer-only projects
+    # from some target graphs, so verify it through its build output instead.
+    generator = "CommunityToolkit.Mvvm.SourceGenerators"
+    missing = (PROJECTS.keys() - {generator}) - projects
+    if missing:
+        raise ValueError(f"Unresolved source dependencies: {sorted(missing)}")
+    generator_file = Path(os.environ["XCAN_SOURCE_ROOT"]) / generator / "bin/Release/net10.0" / (generator + ".dll")
+    if not generator_file.is_file():
+        raise ValueError("Missing source generator")
     return [inventory[k] for k in sorted(inventory)]
 
 
@@ -62,6 +87,14 @@ def check_output(folder, preview):
         if z.testzip() or any(p.upper().endswith((".SF", ".RSA", ".DSA", ".EC")) and
                               p.upper().startswith("META-INF/") for p in z.namelist()):
             raise ValueError("Corrupt or signed APK")
+        for repo, (ver, *files) in RELEASES.items():
+            for filename in files:
+                name_in_apk = f"{repo.replace('/', '-')}-{ver}-{filename}"
+                original = (Path(os.environ["XCAN_SOURCE_ROOT"]) / "licenses" / name_in_apk).read_bytes()
+                paths = [p for p in z.namelist() if p.startswith("assets/") and
+                         p.endswith("/licenses/source/" + name_in_apk)]
+                if not original or len(paths) != 1 or z.read(paths[0]) != original:
+                    raise ValueError("Upstream notice mismatch for " + name_in_apk)
         native = sorted(p for p in z.namelist() if p.endswith(".so"))
         for abi in ("arm64-v8a", "x86_64"):
             if native_sqlite.SOURCE_ID not in z.read(f"lib/{abi}/libe_sqlite3.so"):
@@ -83,9 +116,12 @@ def check_output(folder, preview):
         "preview": preview,
         "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
         "nativeLibraries": native,
+        "sdkPacks": sorted(f"{p.parent.name}/{p.name}"
+                           for p in (Path(os.environ["DOTNET_ROOT"]) / "packs").glob("*/*") if p.is_dir()),
         "sqlite": {"archive": native_sqlite.URL, "sha256": native_sqlite.DIGEST,
                    "sourceId": native_sqlite.SOURCE_ID.decode(), "ndk": native_sqlite.NDK},
-        "builtFromSource": {k: {"repo": repo, "commit": rev, "sha256": digest}
+        "builtFromSource": {k: {"repo": repo, "version": RELEASES[repo][0],
+                                "commit": rev, "sha256": digest}
                             for k, (repo, rev, digest, _, _) in PROJECTS.items()},
         "restoredPackagesIncludingBuildTools": dependencies,
     }

@@ -68,7 +68,7 @@ Use the .NET 10 SDK with the Android workload, Android SDK platform 36 and build
 
 ```sh
 dotnet workload install android
-dotnet build src/MC1.Android/MC1.Android.csproj -c Release -t:SignAndroidPackage
+dotnet build src/MC1.Android/MC1.Android.csproj -c Release -p:XcanAndroidBuild=true -t:SignAndroidPackage
 ```
 
 The local test package is `src/MC1.Android/bin/Release/net10.0-android/org.canadaverse.meshcore.xcan.preview-Signed.apk`. The SDK's development key signs local builds. Updating an existing install in place requires the same signing key. Keep keys outside the repository. Validate the signature with `apksigner verify --verbose` before installing.

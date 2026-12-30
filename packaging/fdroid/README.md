@@ -10,7 +10,7 @@ The distribution flag removes the GitHub release client, download and restart co
 
 ## Rehearse the build
 
-Use a clean Linux x86-64 checkout with Bash, Git, Python 3.11 or newer, curl, tar, coreutils, OpenJDK 21, Android SDK platform 36, NDK r28c and build tools 36.0.0. Set `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`. The recipe verifies the Linux .NET SDK archive and installs the Android workload in a temporary directory. The first restore and workload setup need network access.
+Use a clean Linux x86-64 checkout with Bash, Git, Python 3.11 or newer, curl, tar, coreutils, OpenJDK 21, Android SDK platform 36, NDK r28c and build tools 36.0.0. Set `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`. The recipe verifies the Linux .NET SDK archive and installs the Android workload in a temporary directory. The source downloads, workload setup and package staging need network access. The app restore uses a fresh cache and only a locally staged feed.
 
 ```sh
 bash packaging/fdroid/build.sh --preview
@@ -21,11 +21,25 @@ The unsigned APK, checksum, manifest summary and dependency inventory are in `di
 
 ## Source review
 
-* `sources.py` pins upstream revisions and archive digests. It copies C# source into small projects built by the same SDK. CommunityToolkit.Mvvm and its generators, Dapper, QRCoder, Bouncy Castle, Microsoft.Data.Sqlite and SQLitePCLRaw use these source projects in the catalog recipe. The QR build uses the portable matrix and PNG APIs. The source scripts never execute build steps supplied in downloaded archives.
+* `sources.py` pins upstream revisions and archive digests. It copies C# source into small projects built by the same SDK. CommunityToolkit.Mvvm and its generators, Dapper, QRCoder, Bouncy Castle, MicroCom.Runtime, Microsoft.Data.Sqlite and SQLitePCLRaw use these source projects in the catalog recipe. The QR build uses the portable matrix and PNG APIs. The source scripts never execute build steps supplied in downloaded archives.
 * `native_sqlite.py` verifies [SQLite 3.53.3](https://sqlite.org/releaselog/3_53_3.html) and builds the database engine for Android ARM64 and x86-64 with NDK r28c. The same options are used for the Linux integration tests. Set `XCAN_VERIFY_SOURCES=1` for those tests and provide a C compiler. The build checks the SQLite source ID in both packaged libraries.
-* `verify.py` checks the package ID, SDK levels, architectures, permissions, absence of update code, project references and resolved package hashes. `review.json` distinguishes source projects from restored packages. A restore includes tooling and platform alternatives that can be absent from the APK.
+* `feed.py` checks each NuGet archive against `nuget.lock.json` before the app restore. All 66 remaining package versions and raw archive hashes are pinned. The host SDK, installed Android workload and optional test tools are separate inputs. A changed archive or an unexpected package fails the build. Inspect the dependency graph, licenses and source revisions before changing the pins.
+* `verify.py` checks the package ID, SDK levels, architectures, permissions, absence of update code, project references and resolved package hashes. `review.json` lists source projects, installed SDK packs, packaged native libraries and the remaining app restore inputs separately. The check also verifies the original source license files inside the APK. A restore includes tooling and platform alternatives that can be absent from the APK.
 * Check the licenses and source of the runtime libraries, Android native libraries, build tools, Inter font, translations, map styles and artwork. See [third-party notices](../../THIRD-PARTY-NOTICES.md) and [network behaviour](../../XCAN.md#privacy-and-network-access). Discuss optional network services and any applicable anti-features with reviewers. Keep scanner findings visible.
 * The pinned source archives and the NuGet packages have different trust requirements. An upstream commit or a matching hash alone does not establish F-Droid eligibility. Verify the project’s release history or evidence of active use for the fork.
+
+## Remaining source work
+
+The Linux experiment keeps the same C# UI and radio implementation. The following dependencies still need a source recipe or confirmation from F-Droid maintainers. None of these approvals has been assumed.
+
+| Component | Current input | Work to resolve |
+| --- | --- | --- |
+| Android runtime and build tools | Linux .NET SDK 10.0.405, Android workload, Mono 10.0.16 | Seek agreement on the bootstrap compiler. Review the [runtime](https://github.com/dotnet/runtime/tree/v10.0.16) and [Android build](https://github.com/dotnet/android) for ARM64 and x86-64 runtime and reference packs. The Linux Mono package alone cannot target Android. |
+| UI and XAML compiler | Avalonia 11.3.22 | Rebuild the relevant [Avalonia projects](https://github.com/AvaloniaUI/Avalonia/blob/627ae9ef921621e27e7aa58df2796fbadb50af88/Documentation/build.md) and their pinned XamlX sources. Build reporting is disabled in this recipe. |
+| Drawing and text | SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.1 on Android | Build the bindings, native engines and third-party code from their respective upstream revisions. [SkiaSharp’s Android build](https://github.com/dotnet/SkiaSharp/blob/f568ac94dd768ef9a2f593537cfde2dd0d348ef5/native/android/build.cake) depends on a separate Skia checkout. Recheck 16 KB page compatibility, rendering and both ABIs. |
+| Android libraries | AndroidX, Kotlin and related bindings | Map each Android archive to an allowed Maven origin and rebuild the [managed bindings](https://github.com/dotnet/android-libraries) against the selected Android workload. A trusted Maven origin for Java code does not cover a precompiled C# binding. |
+
+Review the [F-Droid discussion on Xamarin builds](https://gitlab.com/fdroid/fdroiddata/-/issues/1529) before starting a catalog proposal. Checksums prove which files were used. They do not grant permission to use a binary feed.
 
 ## Handoff for the next stable version
 

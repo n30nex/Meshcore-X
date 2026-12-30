@@ -18,6 +18,7 @@ internal static class CartoChecks
     {
         int count = 0;
         CheckSnapshotAsync().GetAwaiter().GetResult();
+        CheckEventStreamAsync().GetAwaiter().GetResult();
         CheckHistoryLifetime(Check);
         Check(CartoSurface.StaticMini(true, false, false, 0) &&
               !CartoSurface.StaticMini(false, false, false, 0) &&
@@ -336,6 +337,57 @@ internal static class CartoChecks
             "Releasing history frees the route table and leaves the live station map intact");
         history.Set(Card, true);
         check(history.Required, "A card can request a fresh route snapshot after releasing history");
+    }
+
+    private static async Task CheckEventStreamAsync()
+    {
+        static MemoryStream Input(string value) => new(System.Text.Encoding.UTF8.GetBytes(value));
+        const string hello = "event: hello\ndata: {\"seq\":9}\n\n";
+        const string status = "event: status\ndata: {\"seq\":12}\n\n";
+        var large = new string('x', 20_000);
+        using var feed = Input(hello + "event: other\ndata: ignored\n\n" +
+            "event: node\r\ndata: {\"seq\":10,\r\ndata: \"name\":\"Érable 🗺\"}\r\n\r\n" +
+            "event: packet\ndata: {\"seq\":11,\"name\":\"" + large + "\"}\n\n" + status);
+        var seen = new List<(string, int, string?)>();
+        await CartoFeed.ReadEventsAsync(feed, (type, value) =>
+            seen.Add((type, value.GetProperty("seq").GetInt32(),
+                value.TryGetProperty("name", out var name) ? name.GetString() : null)), default).ConfigureAwait(false);
+        if (!seen.SequenceEqual([("hello", 9, null), ("node", 10, "Érable 🗺"),
+            ("packet", 11, large), ("status", 12, null)]))
+            throw new InvalidOperationException("Lost event data between frames");
+
+        foreach (var invalid in new[] { "data: {} garbage\n\n", "data:\n\n" })
+        {
+            using var broken = Input("event: packet\n" + invalid);
+            try
+            {
+                await CartoFeed.ReadEventsAsync(broken, (_, _) => { }, default).ConfigureAwait(false);
+                throw new InvalidOperationException("Malformed packet accepted");
+            }
+            catch (System.Text.Json.JsonException) { }
+        }
+
+        using var reset = Input("event: reset\ndata: full\n\n" + status);
+        try
+        {
+            await CartoFeed.ReadEventsAsync(reset, (_, _) => { }, default).ConfigureAwait(false);
+            throw new InvalidOperationException("Reset did not request another snapshot");
+        }
+        catch (InvalidDataException) { }
+
+        using var reconnect = Input(hello + status);
+        using var stop = new CancellationTokenSource();
+        int count = 0;
+        try
+        {
+            await CartoFeed.ReadEventsAsync(reconnect, (type, _) =>
+            {
+                if (type != "hello" || ++count != 1) throw new InvalidOperationException("Stale event after disconnect");
+                stop.Cancel();
+            }, stop.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        if (count != 1) throw new InvalidOperationException("Missing hello after reconnect");
     }
 
     private static async Task CheckSnapshotAsync()

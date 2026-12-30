@@ -50,8 +50,12 @@ settings=(
     -p:Configuration=Release -p:UsedAvaloniaProducts= -p:ContinuousIntegrationBuild=true
     -p:AndroidBuildApplicationPackage=true -p:RestorePackagesWithLockFile=true
 )
-dotnet restore "$project" --source "$feed" "${settings[@]}"
-dotnet restore "$project" --locked-mode --source "$feed" "${settings[@]}"
+# The host SDK, workload and optional test harness are provisioned above.
+# Use a new package folder and only the checked local feed for the actual app.
+export NUGET_PACKAGES="$scratch/app-packages" XCAN_SOURCE_ROOT="$scratch/sources"
+python3 packaging/fdroid/feed.py "$scratch/app-feed"
+dotnet restore "$project" --source "$scratch/app-feed" "${settings[@]}"
+dotnet restore "$project" --locked-mode --source "$scratch/app-feed" "${settings[@]}"
 dotnet build "$project" -c Release --no-restore "${settings[@]}"
 app=org.canadaverse.meshcore.xcan.fdroid
 dest=dist/fdroid

@@ -16,6 +16,10 @@ TOOLKIT = (
     "CommunityToolkit/dotnet", "35dfe7b12da0e64384bfaec7ebc0883196a89f9f",
     "d013c61054a1c76ede24b7be656014f58fbcb3f927c0c199fe611b10c18eef97")
 PROJECTS = {
+    "MicroCom.Runtime": (
+        "kekekeks/MicroCom", "7e773759cfc1012a5d080d4129c4718a662884b0",
+        "5502ba52f1c4ea8f32e54a7750f2cc16d2a13a47a9b438a0afeb7f12e28b1a36",
+        "src/MicroCom.Runtime", {"AllowUnsafeBlocks": "true"}),
     "CommunityToolkit.Mvvm": (
         *TOOLKIT, "src/CommunityToolkit.Mvvm", {"Nullable": "enable", "AllowUnsafeBlocks": "true"}),
     "CommunityToolkit.Mvvm.SourceGenerators": (
@@ -48,6 +52,17 @@ PROJECTS = {
 }
 
 
+# Use the versions corresponding to the pinned commits above. Preserve the
+# upstream license and notice files alongside the application’s existing credits.
+RELEASES = {
+    "kekekeks/MicroCom": ("0.11.0", "LICENSE"),
+    "CommunityToolkit/dotnet": ("8.4.2", "License.md"),
+    "ericsink/SQLitePCL.raw": ("2.1.12", "LICENSE.TXT", "NOTICE.TXT"),
+    "dotnet/efcore": ("10.0.12", "LICENSE.txt"),
+    "DapperLib/Dapper": ("2.1.89", "License.txt"),
+    "Shane32/QRCoder": ("1.8.0", "LICENSE.txt"),
+    "bcgit/bc-csharp": ("2.7.0", "LICENSE.md"),
+}
 SINGLE_FILES = {
     "SQLitePCLRaw.provider.e_sqlite3": "provider_e_sqlite3_funcptrs_notwin.cs",
     "SQLitePCLRaw.batteries_v2": "batteries_v2.cs",
@@ -73,6 +88,9 @@ def prepare(name, root, cache):
     if not archive.exists():
         archive.write_bytes(data)
 
+    version, *notices = RELEASES[repo]
+    licenses = root / "licenses"
+    licenses.mkdir(parents=True, exist_ok=True)
     project = root / name
     project.mkdir(parents=True, exist_ok=False)
     with tarfile.open(archive) as files:
@@ -80,6 +98,11 @@ def prepare(name, root, cache):
             if not entry.isfile():
                 continue
             path = entry.name.split("/", 1)[-1]
+            if path in notices:
+                filename = f"{repo.replace('/', '-')}-{version}-{path}"
+                (licenses / filename).write_bytes(files.extractfile(entry).read())
+                notices.remove(path)
+                continue
             if not path.startswith(subtree + "/"):
                 continue
             relative = path[len(subtree) + 1:]
@@ -93,11 +116,15 @@ def prepare(name, root, cache):
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as output:
                 output.write(files.extractfile(entry).read())
+    if notices:
+        raise ValueError(f"Missing upstream notices for {name}: {notices}")
     if not any(project.rglob("*.cs")):
         raise ValueError(f"Missing {name} source")
     definition = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
     props = ET.SubElement(definition, "PropertyGroup")
-    for key, value in {"TargetFramework": "net10.0", "AssemblyName": name, **settings}.items():
+    for key, value in {"TargetFramework": "net10.0", "AssemblyName": name, "Version": version,
+                       "RepositoryUrl": f"https://github.com/{repo}", "RepositoryCommit": commit,
+                       **settings}.items():
         ET.SubElement(props, key).text = value
     if name in REFERENCES:
         group = ET.SubElement(definition, "ItemGroup")

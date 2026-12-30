@@ -39,6 +39,7 @@ public sealed partial class AppDatabase
         // Avoid loading routes, drafts and other fields or formatting hundreds of
         // public keys on each keystroke when the text cannot be a hex prefix.
         using var db = Open();
+        static string Prefix(string key) => key.Length <= 8 ? key : key[..8];
         bool keyPrefix = q.All(char.IsAsciiHexDigit);
         var chats = GetChatPreviews(radioId);
         bool hasDirect = chats.Keys.Any(k => k.StartsWith("dm:", StringComparison.Ordinal));
@@ -58,7 +59,7 @@ public sealed partial class AppDatabase
                 string? hex = null;
                 string KeyHex() => hex ??= rows.GetFieldValue<byte[]>(4).ToHex();
                 var title = !string.IsNullOrWhiteSpace(nick) ? nick :
-                    !string.IsNullOrWhiteSpace(name) ? name : KeyHex()[..8];
+                    !string.IsNullOrWhiteSpace(name) ? name : Prefix(KeyHex());
                 if (hasDirect)
                 {
                     var dm = MessageService.DmKey(rows.GetString(0));

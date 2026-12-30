@@ -48,6 +48,8 @@
     <Compile Remove="Platform\Windows\**" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="$(XcanSourceRoot)/MicroCom.Runtime/MicroCom.Runtime.csproj"
+                      Condition="'$(XcanSourceRoot)' != ''" />
     <PackageReference Include="Avalonia" Version="11.3.22" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.22" Condition="'$(XcanAndroidBuild)' != 'true'" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />

@@ -37,6 +37,18 @@ public sealed class WorkspaceSearchTests
     }
 
     [Fact]
+    public async Task NamelessContactAndPartialImportUseOnlyAvailableKeyPrefix()
+    {
+        await using var fixture = new AppFixture();
+        var db = fixture.App.Db;
+        db.UpsertContact(new() { Id = "full", RadioId = "a", Name = " ", PublicKey = [0xDE, 0xAD, 0xBE, 0xEF, 0xAB] });
+        db.UpsertContact(new() { Id = "partial", RadioId = "a", Name = "", PublicKey = [0xCA, 0xFE] });
+        Assert.Equal("DEADBEEF", Assert.Single(db.SearchWorkspace("a", "deadbe")).Title.ToUpperInvariant());
+        Assert.Equal("CAFE", Assert.Single(db.SearchWorkspace("a", "cafe")).Title.ToUpperInvariant());
+        Assert.Empty(db.SearchWorkspace("a", "unrelated"));
+    }
+
+    [Fact]
     public async Task LiteralSearchMatchesOrdinalResultsForBodyAndSender()
     {
         await using var fixture = new AppFixture();

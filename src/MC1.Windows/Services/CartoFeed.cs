@@ -350,6 +350,33 @@ internal static class CartoFeed
         }
     }
 
+    // The SSE parser lends us a span for the callback. Keep one UTF-8 buffer
+    // per connection, and dispose each document before requesting another item.
+    // An unusually large event must not raise the connection's memory floor.
+    internal static async Task ReadEventsAsync(Stream input, Action<string, JsonElement> handle,
+        CancellationToken token)
+    {
+        byte[] buffer = [];
+        ReadOnlyMemory<byte>? Copy(string type, ReadOnlySpan<byte> bytes)
+        {
+            if (type == "reset") throw new InvalidDataException();
+            if (type is not ("hello" or "node" or "packet" or "status")) return default;
+            if (bytes.Length > 16 * 1024) return bytes.ToArray();
+            if (bytes.Length > buffer.Length)
+                buffer = new byte[Math.Max(bytes.Length, Math.Clamp(buffer.Length * 2, 1024, 16 * 1024))];
+            bytes.CopyTo(buffer);
+            return buffer.AsMemory(0, bytes.Length);
+        }
+
+        await foreach (var item in SseParser.Create(input, Copy).EnumerateAsync(token).ConfigureAwait(false))
+        {
+            token.ThrowIfCancellationRequested();
+            if (item.Data is not { } bytes) continue;
+            using var document = JsonDocument.Parse(bytes);
+            handle(item.EventType, document.RootElement);
+        }
+    }
+
     private static async Task FollowAsync(CancellationToken cancel, bool history)
     {
         string? boot = null;
@@ -394,14 +421,8 @@ internal static class CartoFeed
                     throw new InvalidDataException();
                 using var stream = await response.Content.ReadAsStreamAsync(token);
                 long replayThrough = -1;
-                await foreach (var item in SseParser.Create(stream).EnumerateAsync(token))
+                await ReadEventsAsync(stream, (type, data) =>
                 {
-                    token.ThrowIfCancellationRequested();
-                    var type = item.EventType;
-                    if (type == "reset") throw new InvalidDataException();
-                    if (type is not ("hello" or "node" or "packet" or "status")) continue;
-                    using var document = JsonDocument.Parse(item.Data);
-                    var data = document.RootElement;
                     var seq = Stamp(data, "seq");
                     if (type == "hello")
                     {
@@ -413,16 +434,16 @@ internal static class CartoFeed
                         streamCancel.CancelAfter(Timeout.InfiniteTimeSpan);
                         offline = false;
                         Publish(cancel, () => { Current.Ready = true; Current.Retrying = false; return []; });
-                        continue;
+                        return;
                     }
                     if (replayThrough < 0 || seq == 0) throw new InvalidDataException();
-                    if (seq <= cursor) continue;
+                    if (seq <= cursor) return;
                     if (seq != cursor + 1 || (type != "packet" && !Has(data, type, JsonValueKind.Object)))
                         throw new InvalidDataException();
                     Apply(type, data, seq <= replayThrough, cancel, history && _history);
                     cursor = seq;
                     delay = 500;
-                }
+                }, token);
             }
             // A broken connection resumes from the last delivered event. A broken
             // protocol or an expired cursor needs a replacement snapshot instead.
