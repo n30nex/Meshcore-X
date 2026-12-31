@@ -38,6 +38,21 @@ if [[ "$project" == runtime ]]; then
     cp "${packs[0]}" "$work/out/"
 else
     export DOTNET_ROLL_FORWARD=Major CONFIGURATION=Release
+    # Avoid mixing the runner's MSBuild tasks with the Android project's SDK.
+    sdk=10.0.405
+    archive="$work/dotnet-sdk-$sdk-linux-x64.tar.gz"
+    digest=04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5
+    curl -fsSL --retry 3 "https://builds.dotnet.microsoft.com/dotnet/Sdk/$sdk/${archive##*/}" -o "$archive"
+    echo "$digest  $archive" | sha512sum -c -
+    export DOTNET_ROOT="$work/dotnet" PATH="$work/dotnet:$PATH"
+    mkdir "$DOTNET_ROOT"
+    tar xzf "$archive" -C "$DOTNET_ROOT"
+    [[ "$(dotnet --version)" == "$sdk" ]]
+    mkdir -p "$HOME/android-archives"
+    cp -n "$archive" "$HOME/android-archives/"
+    cmp "$archive" "$HOME/android-archives/${archive##*/}"
+    sed -i "s|<MicrosoftDotnetSdkInternalPackageVersion>.*</MicrosoftDotnetSdkInternalPackageVersion>|<MicrosoftDotnetSdkInternalPackageVersion>$sdk</MicrosoftDotnetSdkInternalPackageVersion>|" eng/Versions.props
+    grep -F "<MicrosoftDotnetSdkInternalPackageVersion>$sdk</MicrosoftDotnetSdkInternalPackageVersion>" eng/Versions.props
     export AndroidSupportedTargetJitAbis=arm64-v8a:x86_64 AndroidSupportedTargetAotAbis=arm64:x86_64
     export NO_SUDO=true
     git submodule update --init --recursive --depth 1
@@ -62,6 +77,7 @@ p.write_text(s.replace(ref, '<Reference Include="System.IO.Hashing" HintPath="$(
              encoding="utf-8")
 PY
     make prepare PREPARE_CI_PR=1
+    [[ "$(bin/Release/dotnet/dotnet --version)" == "$sdk" ]]
     make all
     make pack-dotnet
     find bin -name '*Runtime*.nupkg'
