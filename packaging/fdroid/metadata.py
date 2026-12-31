@@ -58,6 +58,7 @@ def render(preview, tag=None):
   - Connectivity
   - Messaging
 License: GPL-3.0-only
+AuthorName: Canadaverse (n30nex)
 WebSite: https://canadaverse.org/meshcore-xcan/
 SourceCode: {REPO}
 IssueTracker: {REPO}/issues
