@@ -1,4 +1,4 @@
-"""Account for the .NET runtime binaries that an empty package feed cannot exclude."""
+"""Trace .NET runtime binaries to compiled packs or the verified SDK workload."""
 
 import hashlib
 import os
@@ -18,6 +18,14 @@ MONO = ("libmonosgen-2.0.so", "libmono-component-marshal-ilgen.so", "libSystem.G
 
 
 def runtime_pack(package, version, revision):
+    mode = os.environ.get("XCAN_SOURCE_RUNTIME")
+    if mode == "full" or (mode == "mono" and package.startswith("Microsoft.NETCore.")):
+        directory = Path(os.environ["XCAN_RUNTIME_DIR"]) / package
+        src, digest = (directory / "source.txt").read_text().split()
+        if src != (RUNTIME if package.startswith("Microsoft.NETCore.") else ANDROID[1]):
+            raise ValueError("Unexpected source revision for " + package)
+        print(f"Verifying {package} source pack {digest}")
+        return directory / "runtimes"
     directory = Path(os.environ["DOTNET_ROOT"]) / "packs" / package / version
     [manifest] = directory.glob("*.nuspec")
     source = ET.parse(manifest).find(".//{*}repository")
@@ -73,7 +81,8 @@ def audit(apk, mobile_projects):
         net = runtime_pack("Microsoft.NETCore.App.Runtime.Mono." + rid, *DOTNET) / rid
         host = runtime_pack("Microsoft.Android.Runtime.Mono.36." + rid, *ANDROID) / rid / "native"
         libraries = {p.name: p for p in (net / "lib/net10.0").glob("*.dll")}
-        libraries.update({p.name: p for p in platform.glob("*.dll")})
+        android_files = {p.name: p for p in platform.glob("*.dll")}
+        libraries.update(android_files)
         libraries["System.Private.CoreLib.dll"] = net / "native/System.Private.CoreLib.dll"
         native = {name: net / "native" / name for name in MONO}
         native["libmonodroid.so"] = host / "libmono-android.release.so"
@@ -96,7 +105,20 @@ def audit(apk, mobile_projects):
                 app[name] = digest
         if libraries or expected != app.keys():
             raise ValueError(f"Check runtime inputs {sorted(libraries)} and app assemblies {sorted(expected ^ app.keys())}")
-        reports[abi] = {"prebuiltRuntime": hashes, "applicationAssemblies": app}
-        print(f"{abi}: {len(app)} app assemblies and {len(hashes)} prebuilt runtime files verified.")
+        mode = os.environ.get("XCAN_SOURCE_RUNTIME")
+        bootstrapped = set(hashes)
+        if mode == "mono":
+            bootstrapped = set(android_files) | {"libmonodroid.so"}
+        elif mode == "full":
+            bootstrapped = set()
+        if len(hashes) != 184 or len(bootstrapped) != {None: 184, "mono": 6, "full": 0}[mode]:
+            raise ValueError("Runtime inventory changed")
+        record = {"prebuiltRuntime": {k: hashes[k] for k in sorted(bootstrapped)},
+                  "applicationAssemblies": app}
+        if mode:
+            record["sourceRuntime"] = {k: hashes[k] for k in sorted(set(hashes) - bootstrapped)}
+            print(f"{abi}: {len(record['sourceRuntime'])} source-built runtime files verified.")
+        reports[abi] = record
+        print(f"{abi}: {len(app)} app assemblies and {len(bootstrapped)} prebuilt runtime files verified.")
     return {"androidVersion": ANDROID[0], "androidCommit": ANDROID[1], "dotnetVersion": DOTNET[0],
             "dotnetCommit": DOTNET[1], "runtimeCommit": RUNTIME, "architectures": reports}

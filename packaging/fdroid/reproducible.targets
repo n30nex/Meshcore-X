@@ -5,4 +5,14 @@
           Condition="'$(XcanFdroid)' == 'true' and '$(AndroidUseDesignerAssembly)' == 'true' and Exists('$(_GenerateResourceDesignerAssemblyOutput)')">
     <Exec Command="python3 -IB &quot;$(MSBuildThisFileDirectory)reproducible.py&quot; designer &quot;$(_GenerateResourceDesignerAssemblyOutput)&quot;" />
   </Target>
+  <!-- Same hook as the upstream .NET Android runtime debugging instructions.
+       The APK audit independently checks every packaged file against these outputs. -->
+  <Target Name="XcanUseSourcePacks" AfterTargets="ResolveFrameworkReferences"
+          Condition="'$(XcanFdroid)' == 'true' and '$(XcanRuntimeSourceDir)' != ''">
+    <ItemGroup>
+      <ResolvedRuntimePack Condition="Exists('$(XcanRuntimeSourceDir)/%(ResolvedRuntimePack.Identity)/data/RuntimeList.xml')"
+                           PackageDirectory="$(XcanRuntimeSourceDir)/%(ResolvedRuntimePack.Identity)" />
+    </ItemGroup>
+    <Message Importance="high" Text="XCAN pack %(ResolvedRuntimePack.Identity) from %(ResolvedRuntimePack.PackageDirectory)" />
+  </Target>
 </Project>

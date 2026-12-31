@@ -40,6 +40,11 @@ def render(preview, tag=None):
         release = git("rev-parse", "refs/tags/" + tag + "^{commit}")
         listing = {
             ".github/workflows/xcan-fdroid.yml",
+            ".github/workflows/xcan-runtime.yml",
+            "packaging/runtime-source/build.sh",
+            "packaging/runtime-source/hashing.py",
+            "packaging/runtime-source/stage.py",
+            "packaging/runtime-source/README.md",
             "packaging/fdroid/README.md",
             "packaging/fdroid/metadata.py",
             "packaging/fdroid/rehearse.sh",

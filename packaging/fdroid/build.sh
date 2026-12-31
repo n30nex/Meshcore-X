@@ -4,10 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true
 export PYTHONDONTWRITEBYTECODE=1
+unset XCAN_SOURCE_RUNTIME XCAN_RUNTIME_DIR XcanRuntimeSourceDir
 case "$*" in
     --preview) preview=true ;;
+    --source-mono) preview=false; export XCAN_SOURCE_RUNTIME=mono ;;
+    --source-runtime) preview=false; export XCAN_SOURCE_RUNTIME=full ;;
     "") preview=false ;;
-    *) echo 'Usage: bash packaging/fdroid/build.sh [--preview]' >&2; exit 2 ;;
+    *) echo 'Usage: bash packaging/fdroid/build.sh [--preview|--source-mono|--source-runtime]' >&2; exit 2 ;;
 esac
 [[ "$(uname -sm)" == 'Linux x86_64' ]] || { echo 'Use a Linux x86-64 builder.' >&2; exit 1; }
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -37,6 +40,16 @@ mkdir -p "$scratch/checkout" "$scratch/temp"
 # Copy only tracked files from the scanner's working tree, without .git or caches.
 git ls-files -z | tar -c --no-recursion --null -T - | tar -x -C "$scratch/checkout"
 cd "$scratch/checkout"
+if [[ -n "${XCAN_SOURCE_RUNTIME:-}" ]]; then
+    mkdir "$scratch/builds"
+    targets=(arm64 x64)
+    if [[ "$XCAN_SOURCE_RUNTIME" == full ]]; then targets+=(android); fi
+    for target in "${targets[@]}"; do
+        bash packaging/runtime-source/build.sh "$target" "$scratch/builds/$target"
+    done
+    export XCAN_RUNTIME_DIR="$scratch/runtime-packs"
+    python3 -IB packaging/runtime-source/stage.py "$scratch/builds" "$XCAN_RUNTIME_DIR" "$XCAN_SOURCE_RUNTIME"
+fi
 export TMPDIR="$scratch/temp"
 python3 -B packaging/fdroid/test_reproducible.py
 export DOTNET_ROOT="$scratch/dotnet" DOTNET_CLI_HOME="$scratch/cli" NUGET_PACKAGES="$scratch/packages"
@@ -73,6 +86,7 @@ settings=(
     "-p:XcanSourceRoot=$scratch/sources"
     "-p:JavaSdkDirectory=$JAVA_HOME" "-p:AndroidSdkDirectory=$ANDROID_HOME"
     -p:Configuration=Release -p:UsedAvaloniaProducts= -p:ContinuousIntegrationBuild=true
+    "-p:XcanRuntimeSourceDir=${XCAN_RUNTIME_DIR:-}"
     -p:Deterministic=true -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
     -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=None -p:DebugSymbols=false
     "-p:CustomAfterMicrosoftCommonTargets=$PWD/packaging/fdroid/reproducible.targets"
@@ -95,6 +109,9 @@ python3 -u packaging/fdroid/native_graphics.py "$scratch/sources"
 # the summary and any errors without flooding the Actions console.
 dotnet build "$project" -c Release --no-restore "${settings[@]}" \
     '-clp:ErrorsOnly;Summary' "-flp:LogFile=$scratch/build.log;Verbosity=normal"
+if [[ -n "${XCAN_SOURCE_RUNTIME:-}" ]]; then
+    grep 'XCAN pack ' "$scratch/build.log" | sort -u
+fi
 app=org.canadaverse.meshcore.xcan.fdroid
 dest=dist/fdroid
 apk="$dest/$app.apk"
