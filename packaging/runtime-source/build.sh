@@ -54,6 +54,8 @@ else
     sed -i "s|<MicrosoftDotnetSdkInternalPackageVersion>.*</MicrosoftDotnetSdkInternalPackageVersion>|<MicrosoftDotnetSdkInternalPackageVersion>$sdk</MicrosoftDotnetSdkInternalPackageVersion>|" eng/Versions.props
     grep -F "<MicrosoftDotnetSdkInternalPackageVersion>$sdk</MicrosoftDotnetSdkInternalPackageVersion>" eng/Versions.props
     export AndroidSupportedTargetJitAbis=arm64-v8a:x86_64 AndroidSupportedTargetAotAbis=arm64:x86_64
+    # Mono and Emscripten manifests are still published under the 10.0.100 band.
+    export VersionBand=10.0.100
     export NO_SUDO=true
     git submodule update --init --recursive --depth 1
     # The managed Android pack normally copies System.IO.Hashing from NuGet.
