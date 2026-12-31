@@ -15,4 +15,28 @@
     </ItemGroup>
     <Message Importance="high" Text="XCAN pack %(ResolvedRuntimePack.Identity) from %(ResolvedRuntimePack.PackageDirectory)" />
   </Target>
+  <!-- Route both .NET Android Java inputs through javac and D8 from source.
+       Leave the signed SDK and reference pack untouched. -->
+  <Target Name="XcanPlatformJava" AfterTargets="_GetMonoPlatformJarPath"
+          Condition="'$(XcanFdroid)' == 'true' and '$(XcanRuntimeSourceDir)' != '' and Exists('$(XcanRuntimeSourceDir)/java')">
+    <PropertyGroup>
+      <MonoPlatformJarPath>$(XcanRuntimeSourceDir)/java/mono.android.jar</MonoPlatformJarPath>
+      <MonoPlatformDexPath></MonoPlatformDexPath>
+    </PropertyGroup>
+  </Target>
+  <Target Name="XcanRuntimeJava" AfterTargets="_CollectRuntimeJarFilenames"
+          Condition="'$(XcanFdroid)' == 'true' and '$(XcanRuntimeSourceDir)' != '' and Exists('$(XcanRuntimeSourceDir)/java')">
+    <PropertyGroup>
+      <_RuntimeJar>$(XcanRuntimeSourceDir)/java/java_runtime_net6.jar</_RuntimeJar>
+    </PropertyGroup>
+  </Target>
+  <Target Name="XcanCheckJava" AfterTargets="_DetermineJavaLibrariesToCompile"
+          Condition="'$(XcanFdroid)' == 'true' and '$(XcanRuntimeSourceDir)' != '' and Exists('$(XcanRuntimeSourceDir)/java') and '$(MSBuildProjectName)' == 'MC1.Android'">
+    <ItemGroup>
+      <_XcanJar Include="@(_JavaLibrariesToCompileForApp)"
+                Condition="'%(_JavaLibrariesToCompileForApp.Filename)%(_JavaLibrariesToCompileForApp.Extension)' == 'mono.android.jar' or '%(_JavaLibrariesToCompileForApp.Filename)%(_JavaLibrariesToCompileForApp.Extension)' == 'java_runtime_net6.jar'" />
+    </ItemGroup>
+    <Error Condition="'@(_XcanJar->Count())' != '2'" Text="Expected both Java runtime inputs" />
+    <WriteLinesToFile File="$(XcanRuntimeSourceDir)/java/inputs.txt" Lines="@(_XcanJar->'%(FullPath)')" Overwrite="true" />
+  </Target>
 </Project>

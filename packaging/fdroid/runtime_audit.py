@@ -72,6 +72,41 @@ def assemblies(blob):
         yield name, dll
 
 
+def dex_classes(dex):
+    if not dex.startswith(b"dex\n") or dex[4:8] not in (b"035\0",b"037\0",b"038\0",b"039\0",b"040\0"):
+        raise ValueError("Unexpected DEX version")
+    def u32(at):
+        return struct.unpack_from("<I", dex, at)[0]
+    strings, types = u32(60), u32(68)
+    for i in range(u32(96)):
+        type_id = u32(u32(100) + 32 * i)
+        string_id = u32(types + 4 * type_id)
+        at = u32(strings + 4 * string_id)
+        while dex[at] & 128:
+            at += 1
+        yield dex[at + 1:dex.index(0, at + 1)]
+
+
+def java_runtime(apk):
+    folder = Path(os.environ["XCAN_RUNTIME_DIR"]) / "java"
+    expected = {"mono.android.jar": 314, "java_runtime_net6.jar": 18}
+    inputs = (folder / "inputs.txt").read_text(encoding="utf-8-sig").splitlines()
+    if sorted(map(Path, inputs)) != sorted(folder / name for name in expected):
+        raise ValueError("Android used unexpected Java runtime paths")
+    classes = {name for f in apk.namelist() if f.startswith("classes") and f.endswith(".dex")
+               for name in dex_classes(apk.read(f))}
+    report = {}
+    for name, count in expected.items():
+        jar = folder / name
+        with ZipFile(jar) as z:
+            required = {b"L" + k[:-6].encode() + b";" for k in z.namelist() if k.endswith(".class")}
+        if len(required) != count or not required <= classes:
+            raise ValueError(f"Check runtime classes in {name}, found {len(required & classes)} of {count}")
+        report[name] = {"sha256": hashlib.sha256(jar.read_bytes()).hexdigest(), "classes": count}
+        print(f"{name}: {count} Java runtime class names verified in APK.")
+    return report
+
+
 def audit(apk, mobile_projects):
     """Compare payloads to the workload, without running any code from the APK."""
     expected = {name + ".dll" for name in mobile_projects}
@@ -120,5 +155,9 @@ def audit(apk, mobile_projects):
             print(f"{abi}: {len(record['sourceRuntime'])} source-built runtime files verified.")
         reports[abi] = record
         print(f"{abi}: {len(app)} app assemblies and {len(bootstrapped)} prebuilt runtime files verified.")
-    return {"androidVersion": ANDROID[0], "androidCommit": ANDROID[1], "dotnetVersion": DOTNET[0],
-            "dotnetCommit": DOTNET[1], "runtimeCommit": RUNTIME, "architectures": reports}
+    result = {"androidVersion": ANDROID[0], "androidCommit": ANDROID[1], "dotnetVersion": DOTNET[0],
+              "dotnetCommit": DOTNET[1], "runtimeCommit": RUNTIME, "architectures": reports}
+    if os.environ.get("XCAN_SOURCE_RUNTIME") == "full":
+        result["sourcePackageVersions"] = {"dotnet": "10.0.16-ci", "android": "36.1.1"}
+        result["sourceJavaRuntime"] = java_runtime(apk)
+    return result

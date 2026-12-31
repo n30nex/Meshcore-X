@@ -28,7 +28,9 @@ jobs:
             libicu-dev libc6-dev libkrb5-dev libssl-dev liblttng-ust-dev libunwind-dev zlib1g-dev \
             ninja-build gettext zip unzip libtool libtool-bin p7zip-full sqlite3 vim-common pkg-config libcurl4-openssl-dev openjdk-21-jdk-headless
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          grep 'Pkg.Revision.*28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
           df -h /tmp
       - name: Compile from pinned Microsoft sources
         run: |
@@ -62,7 +64,9 @@ jobs:
             build-essential pkg-config openjdk-21-jdk-headless libicu74 libgssapi-krb5-2 tzdata
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          grep 'Pkg.Revision.*28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
           bash packaging/fdroid/build.sh --check-ci-runtime
       - name: Check Android 15 cold launch and restart
         run: bash packaging/fdroid/smoke.sh

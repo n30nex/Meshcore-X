@@ -32,8 +32,8 @@ def stage(build, dest, target):
             upstream = metadata.find("{*}repository")
             version = metadata.findtext("{*}version")
             if (package not in expected or ".signature.p7s" in z.namelist()
-                    or not version.startswith("36.1." if android else "10.0.16")
-                    or (not android and (upstream is None or upstream.get("commit") != revision))):
+                    or version != ("36.1.1" if android else "10.0.16-ci")
+                    or upstream is None or upstream.get("commit") != revision):
                 raise ValueError("Unexpected source pack " + package)
             expected.remove(package)
             folder = dest / package
@@ -53,6 +53,21 @@ def stage(build, dest, target):
             print(f"Staged {package} {version} from {revision}")
     if expected:
         raise ValueError(f"Missing source builds {sorted(expected)}")
+    if android:
+        java = dest / "java"
+        java.mkdir()
+        jars = {"mono.android.jar", "java_runtime_net6.jar"}
+        for line in (build / "JAVA.SHA256SUMS").read_text().splitlines():
+            digest, name = line.split()
+            if name not in jars:
+                raise ValueError("Unexpected Java runtime input")
+            jars.remove(name)
+            data = (build / name).read_bytes()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError("Source JAR checksum mismatch")
+            (java / name).write_bytes(data)
+        if jars:
+            raise ValueError("Missing Java runtime inputs")
 
 
 if __name__ == "__main__":

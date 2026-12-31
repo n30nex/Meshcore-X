@@ -88,6 +88,11 @@ PY
     # android-deps into a developer SDK and building IDE installers are separate.
     dotnet build Xamarin.Android.sln -c Release -v:minimal
     cmp "$XcanHashing" bin/Release/lib/xamarin.android/xbuild-frameworks/Microsoft.Android/36/System.IO.Hashing.dll
+    cp bin/Release/lib/xamarin.android/xbuild-frameworks/Microsoft.Android/36/mono.android.jar "$work/out/"
+    mapfile -t jars < <(find bin/Release/lib/packs -type f -name java_runtime_net6.jar)
+    [[ "${#jars[@]}" == 1 ]]
+    cp "${jars[0]}" "$work/out/"
+    (cd "$work/out" && sha256sum mono.android.jar java_runtime_net6.jar > JAVA.SHA256SUMS)
     dotnet build build-tools/create-packs/Microsoft.Android.Runtime.Managed.proj -c Release
     for rid in android-arm64 android-x64; do
         dotnet build build-tools/create-packs/Microsoft.Android.Runtime.proj -c Release \

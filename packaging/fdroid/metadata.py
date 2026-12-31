@@ -29,7 +29,9 @@ def version(preview):
     return name, code
 
 
-def render(preview, tag=None):
+def render(preview, tag=None, source_runtime=False):
+    if preview and source_runtime:
+        raise ValueError("Use --source-runtime with an exact stable --tag")
     name, code = version(preview)
     commit = git("rev-parse", "HEAD")
     if not preview:
@@ -67,6 +69,16 @@ def render(preview, tag=None):
         if not 0 < len(notes.read_text(encoding="utf-8").strip()) <= 500:
             raise ValueError("Provide a release-specific changelog of 1–500 characters")
     args = " --preview" if preview else ""
+    packages = ""
+    if source_runtime:
+        args = " --source-runtime"
+        packages = """
+      - apt-get install -y --no-install-recommends autoconf automake autotools-dev
+        cmake clang curl git gcc g++ make ccache cli-common-dev devscripts libicu-dev
+        libc6-dev libkrb5-dev libssl-dev liblttng-ust-dev libunwind-dev zlib1g-dev
+        gettext zip unzip libtool libtool-bin p7zip-full sqlite3 vim-common libncurses-dev
+        libcurl4-openssl-dev linux-libc-dev lib32stdc++6 lib32z1 python3 python-is-python3
+        llvm lld"""
     # Match fdroid rewritemeta, including the space before the folded UpdateCheckData value.
     return rf"""Categories:
   - Connectivity
@@ -92,7 +104,7 @@ Builds:
       - apt-get update
       - apt-get install -y --no-install-recommends build-essential pkg-config
       - apt-get install -y --no-install-recommends generate-ninja ninja-build python3-lz4
-        openjdk-21-jdk-headless libicu76 libgssapi-krb5-2 tzdata
+        openjdk-21-jdk-headless libicu76 libgssapi-krb5-2 tzdata{packages}
     output: dist/fdroid/{APP}.apk
     prebuild: sdkmanager "platforms;android-36" "build-tools;36.0.0"
     build:
@@ -114,9 +126,11 @@ if __name__ == "__main__":
     mode = cli.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preview", action="store_true")
     mode.add_argument("--tag")
+    cli.add_argument("--source-runtime", action="store_true",
+                     help="Build both Mono and .NET Android from source in the catalog job")
     cli.add_argument("--output", type=Path, required=True)
     args = cli.parse_args()
-    content = render(args.preview, args.tag)
+    content = render(args.preview, args.tag, args.source_runtime)
     args.output.mkdir(parents=True, exist_ok=True)
     path = args.output / (APP + ".yml")
     path.write_text(content, encoding="utf-8", newline="\n")

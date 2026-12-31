@@ -10,7 +10,8 @@ case "$*" in
     --source-mono) preview=false; export XCAN_SOURCE_RUNTIME=mono ;;
     --source-runtime) preview=false; export XCAN_SOURCE_RUNTIME=full ;;
     --check-ci-runtime)
-        [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_OS:-}" == Linux && -d "$RUNNER_TEMP/runtime-packs" ]]
+        [[ ("${GITHUB_ACTIONS:-}" == true && "${RUNNER_OS:-}" == Linux) || "${GITLAB_CI:-}" == true ]]
+        [[ -d "${RUNNER_TEMP:?}/runtime-packs" ]]
         preview=false
         export XCAN_SOURCE_RUNTIME=full
         ;;
@@ -30,6 +31,7 @@ done
 gn --version
 ninja --version
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/28.2.13676358}"
+grep -F '28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
 # The managed compiler, XAML tooling and Android type maps embed build paths.
 # Isolate each CI runner. A second build in this namespace must not reuse it.
 export LC_ALL=C.UTF-8 TZ=UTC PYTHONHASHSEED=0
