@@ -5,6 +5,9 @@ import os
 from pathlib import Path
 import struct
 import xml.etree.ElementTree as ET
+from zipfile import ZipFile
+
+import workload
 
 ANDROID = ("36.1.2", "01024bb616e7b80417a2c6d320885bfdb956f20a")
 DOTNET = ("10.0.16", "70751fcf866e05a69b085a8d9e233b5da81aef80")
@@ -20,6 +23,16 @@ def runtime_pack(package, version, revision):
     source = ET.parse(manifest).find(".//{*}repository")
     if source is None or source.get("commit") != revision:
         raise ValueError("Review changed .NET runtime pack " + package)
+    # Verify the installed pack against the locked, signed archive as well.
+    [item] = [p for p in workload.read_lock()["packages"]
+              if p["id"] == package and p["version"] == version and p["commit"] == revision]
+    archive = Path(os.environ["XCAN_WORKLOAD_FEED"]) / workload.filename(item)
+    workload.check_bytes(archive, item)
+    with ZipFile(archive) as z:
+        for file in (directory / "runtimes").rglob("*"):
+            if file.is_file() and file.suffix in (".dll", ".so"):
+                if file.read_bytes() != z.read(file.relative_to(directory).as_posix()):
+                    raise ValueError("Installed runtime file differs from signed package: " + file.name)
     return directory / "runtimes"
 
 

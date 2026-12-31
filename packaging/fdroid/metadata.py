@@ -35,17 +35,25 @@ def render(preview, tag=None):
     if not preview:
         if tag not in (name, "v" + name):
             raise ValueError("Select the matching stable Android tag")
-        # A release can predate its store listing. Never build the metadata
-        # branch or accept a different app, dependency, or build recipe.
-        commit = git("rev-parse", "refs/tags/" + tag + "^{commit}")
+        # Package the tagged app with reviewed F-Droid tooling fixes. Refuse
+        # differences in app files, project definitions or dependency sources.
+        release = git("rev-parse", "refs/tags/" + tag + "^{commit}")
         listing = {
             ".github/workflows/xcan-fdroid.yml",
             "packaging/fdroid/README.md",
             "packaging/fdroid/metadata.py",
             "packaging/fdroid/rehearse.sh",
+            "packaging/fdroid/build.sh",
+            "packaging/fdroid/verify.py",
+            "packaging/fdroid/runtime_audit.py",
+            "packaging/fdroid/workload.py",
+            "packaging/fdroid/workload.lock.json",
+            "packaging/fdroid/reproducible.py",
+            "packaging/fdroid/reproducible.targets",
+            "packaging/fdroid/test_reproducible.py",
             f"fastlane/metadata/android/en-US/changelogs/{code}.txt",
         }
-        changed = git("diff", "--no-renames", "--name-only", commit, "HEAD").splitlines()
+        changed = git("diff", "--no-renames", "--name-only", release, commit).splitlines()
         if set(changed) - listing:
             raise ValueError("The app or build sources differ from the selected tag")
         if git("status", "--porcelain") or code <= 1110118:

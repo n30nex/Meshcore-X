@@ -37,7 +37,7 @@ jobs:
             git fetch --no-tags --depth=1 origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
             python3 packaging/fdroid/metadata.py --tag "$RELEASE_TAG" --output "$review/metadata"
             source_sha="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
-            echo "Building $RELEASE_TAG from $source_sha"
+            echo "Building $RELEASE_TAG ($source_sha) with packaging from $GITHUB_SHA"
           else
             python3 packaging/fdroid/metadata.py --preview --output "$review/metadata"
           fi

@@ -22,8 +22,23 @@ done
 gn --version
 ninja --version
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/28.2.13676358}"
-scratch="$(mktemp -d)"
+# The managed compiler, XAML tooling and Android type maps embed build paths.
+# Isolate each CI runner. A second build in this namespace must not reuse it.
+export LC_ALL=C.UTF-8 TZ=UTC PYTHONHASHSEED=0
+umask 022
+workspace="$PWD"
+export XCAN_SOURCE_COMMIT="$(git rev-parse HEAD)"
+export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+[[ "$XCAN_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ && "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
+scratch=/tmp/meshcore-xcan-fdroid
+mkdir -m 700 "$scratch" || { echo 'Use a clean, isolated Linux builder.' >&2; exit 1; }
 trap 'rm -rf -- "$scratch"' EXIT
+mkdir -p "$scratch/checkout" "$scratch/temp"
+# Copy only tracked files from the scanner's working tree, without .git or caches.
+git ls-files -z | tar -c --no-recursion --null -T - | tar -x -C "$scratch/checkout"
+cd "$scratch/checkout"
+export TMPDIR="$scratch/temp"
+python3 -B packaging/fdroid/test_reproducible.py
 export DOTNET_ROOT="$scratch/dotnet" DOTNET_CLI_HOME="$scratch/cli" NUGET_PACKAGES="$scratch/packages"
 export PATH="$DOTNET_ROOT:$PATH"
 mkdir -p "$DOTNET_ROOT"
@@ -34,8 +49,10 @@ curl -fsSL --retry 3 -o "$scratch/sdk.tar.gz" \
 echo "$sdk_sha512  $scratch/sdk.tar.gz" | sha512sum --check -
 tar xzf "$scratch/sdk.tar.gz" -C "$DOTNET_ROOT"
 [[ "$(dotnet --version)" == "$sdk" ]]
-feed=https://api.nuget.org/v3/index.json
-dotnet workload install android --skip-manifest-update --source "$feed"
+export XCAN_WORKLOAD_FEED="$scratch/verified-workload"
+export DOTNET_NUGET_SIGNATURE_VERIFICATION=true
+python3 -IB packaging/fdroid/workload.py "$XCAN_WORKLOAD_FEED"
+
 python3 packaging/fdroid/sources.py "$scratch/sources"
 python3 packaging/fdroid/native_sqlite.py "$scratch/sources"
 python3 packaging/fdroid/bindings.py "$scratch/sources/bindings"
@@ -56,6 +73,9 @@ settings=(
     "-p:XcanSourceRoot=$scratch/sources"
     "-p:JavaSdkDirectory=$JAVA_HOME" "-p:AndroidSdkDirectory=$ANDROID_HOME"
     -p:Configuration=Release -p:UsedAvaloniaProducts= -p:ContinuousIntegrationBuild=true
+    -p:Deterministic=true -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+    -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=None -p:DebugSymbols=false
+    "-p:CustomAfterMicrosoftCommonTargets=$PWD/packaging/fdroid/reproducible.targets"
     -p:AndroidBuildApplicationPackage=true -p:RestorePackagesWithLockFile=true
     # This APK has no single-file publishing step. The regular app build
     # retains the SDK analyzer. Its package is unnecessary for this variant.
@@ -79,7 +99,16 @@ app=org.canadaverse.meshcore.xcan.fdroid
 dest=dist/fdroid
 apk="$dest/$app.apk"
 mkdir -p "$dest"
-"$tools/zipalign" -f -P 16 4 "src/MC1.Android/bin/Release/net10.0-android/$app.apk" "$apk"
+raw="src/MC1.Android/bin/Release/net10.0-android/$app.apk"
+python3 -IB packaging/fdroid/reproducible.py apk "$raw" "$scratch/aligned-input.apk"
+"$tools/zipalign" -f -P 16 4 "$scratch/aligned-input.apk" "$apk"
+for kind in resources xmltree; do
+    args=()
+    if [[ "$kind" == xmltree ]]; then args=(--file AndroidManifest.xml); fi
+    "$tools/aapt2" dump "$kind" "$raw" "${args[@]}" > "$scratch/before"
+    "$tools/aapt2" dump "$kind" "$apk" "${args[@]}" > "$scratch/after"
+    cmp "$scratch/before" "$scratch/after"
+done
 "$tools/zipalign" -c -P 16 4 "$apk"
 "$tools/aapt" dump badging "$apk" > "$dest/badging.txt"
 if "$tools/apksigner" verify "$apk" >/dev/null 2>&1; then
@@ -89,3 +118,5 @@ fi
 # Use Debian's block decoder even when fdroidserver runs inside a virtualenv.
 /usr/bin/python3 packaging/fdroid/verify.py "$dest" "$preview"
 (cd "$dest" && sha256sum "$app.apk" > SHA256SUMS)
+mkdir -p "$workspace/dist/fdroid"
+cp "$apk" "$dest/badging.txt" "$dest/review.json" "$dest/SHA256SUMS" "$workspace/dist/fdroid/"

@@ -1,0 +1,8 @@
+<Project>
+  <!-- Cecil generates a timestamp and module ID for the resource designer.
+       Normalize that generated intermediate before compiling the app or its type maps. -->
+  <Target Name="XcanNormalizeDesigner" AfterTargets="_UpdateAndroidResgen"
+          Condition="'$(XcanFdroid)' == 'true' and '$(AndroidUseDesignerAssembly)' == 'true' and Exists('$(_GenerateResourceDesignerAssemblyOutput)')">
+    <Exec Command="python3 -IB &quot;$(MSBuildThisFileDirectory)reproducible.py&quot; designer &quot;$(_GenerateResourceDesignerAssemblyOutput)&quot;" />
+  </Target>
+</Project>

@@ -10,11 +10,13 @@ from zipfile import ZipFile
 
 import graphics
 import native_graphics
-from metadata import APP, ROOT, git, version
+from metadata import APP, ROOT, version
 from sources import PROJECTS, RELEASES
 import bindings
 import native_sqlite
 import runtime_audit
+import workload
+import reproducible
 
 
 def check_sources():
@@ -94,6 +96,21 @@ def check_output(folder, preview):
                               p.upper().startswith("META-INF/") for p in z.namelist()):
             raise ValueError("Corrupt or signed APK")
         runtime = runtime_audit.audit(z, mobile)
+        if z.namelist() != sorted(set(z.namelist())) or any(
+                info.date_time != (1980, 1, 1, 0, 0, 0) for info in z.infolist()):
+            raise ValueError("Unexpected APK metadata")
+        apk_files = {entry: hashlib.sha256(z.read(entry)).hexdigest() for entry in z.namelist()}
+        for entry, digest in apk_files.items():
+            if entry.startswith("lib/") or "/" not in entry:
+                print("XCAN_ENTRY", digest, entry)
+        for abi in ("arm64-v8a", "x86_64"):
+            for name, digest in sorted(runtime["architectures"][abi]["applicationAssemblies"].items()):
+                print("XCAN_ASSEMBLY", digest, abi, name)
+            blob = z.read(f"lib/{abi}/libassemblies.{abi}.blob.so")
+            [designer] = [data for name, data in runtime_audit.assemblies(blob)
+                          if name == "_Microsoft.Android.Resource.Designer.dll"]
+            if designer != reproducible.designer(designer):
+                raise ValueError("Non-deterministic generated Android resource module")
         notices = {f"{repo.replace('/', '-')}-{ver}-{filename}"
                    for repo, (ver, *files) in RELEASES.items() for filename in files}
         notices.update(bindings.NOTICES)
@@ -129,7 +146,10 @@ def check_output(folder, preview):
 
     report = {
         "runtimeAudit": runtime,
-        "source": git("rev-parse", "HEAD"),
+        "source": os.environ["XCAN_SOURCE_COMMIT"],
+        "workloadLockSha256": hashlib.sha256(workload.LOCK.read_bytes()).hexdigest(),
+        "workloadInputs": workload.read_lock(),
+        "files": apk_files,
         "applicationId": APP,
         "versionName": name,
         "versionCode": code,
