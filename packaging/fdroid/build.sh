@@ -50,7 +50,7 @@ cd "$scratch/checkout"
 if [[ -n "${XCAN_SOURCE_RUNTIME:-}" ]]; then
     mkdir "$scratch/builds"
     targets=(arm64 x64)
-    if [[ "$XCAN_SOURCE_RUNTIME" == full ]]; then targets+=(android); fi
+    if [[ "$XCAN_SOURCE_RUNTIME" == full ]]; then targets=(android arm64 x64); fi
     for target in "${targets[@]}"; do
         if [[ "${1:-}" == --check-ci-runtime ]]; then
             # CI alone splits source compilation across three jobs of this run.

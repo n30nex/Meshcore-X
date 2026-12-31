@@ -25,12 +25,6 @@ jobs:
         run: |
           git fetch --depth=1 --no-tags origin refs/tags/1.11.3:refs/tags/1.11.3
           test "$(git rev-parse '1.11.3^{commit}')" = ddf456d5fe51f836c4cdc64d86bd288f586033ef
-          # Recheck the exact split-job candidate when only this workflow changed.
-          split=e227d7cd69f7c455aa97f2b095ebb58646ffcdb0
-          git fetch --no-tags --depth=1 origin "$split"
-          if git diff --quiet "$split" HEAD -- . ':(exclude).github/workflows/xcan-runtime.yml'; then
-            git checkout --detach "$split"
-          fi
           echo "REV=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           python3 packaging/fdroid/metadata.py --tag 1.11.3 --source-runtime --output "$RUNNER_TEMP/recipe"
           mkdir -p dist/fdroid
@@ -63,6 +57,7 @@ jobs:
               subprocess.run(['apt-get','install','-qqy','--no-install-recommends',*sorted(packages)],check=True,stdout=f)
           PY
           sdkmanager "platform-tools" "build-tools;31.0.0" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          sha256sum "$ANDROID_HOME/platform-tools/adb" "$ANDROID_HOME/build-tools/36.0.0/aapt" > /tmp/host-tools.sha256
           cd /home/vagrant
           sudo -u vagrant env -i HOME=/home/vagrant USER=vagrant LOGNAME=vagrant LANG=C.UTF-8 \
             JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
@@ -105,6 +100,7 @@ jobs:
           print("Unsigned catalog APK",r["sha256"])
           PY
           BUILD
+          sha256sum -c /tmp/host-tools.sha256
           cd "xcan-review/build/$APP/dist/fdroid"
           cp "$APP.apk" SHA256SUMS review.json badging.txt /result/
           DEBIAN
@@ -119,7 +115,6 @@ jobs:
           retention-days: 5
 
   build:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     strategy:

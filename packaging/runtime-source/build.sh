@@ -37,6 +37,22 @@ if [[ "$project" == runtime ]]; then
     [[ "${#packs[@]}" == 1 ]]
     cp "${packs[0]}" "$work/out/"
 else
+    # Xamarin.Android's preparation step can replace platform-tools, even if the
+    # shared SDK already contains a newer version. Let it provision its own SDK.
+    # The app and the Mono builds keep using the original read-only toolchain.
+    sdk_root="$work/android-sdk"
+    mkdir "$sdk_root"
+    for component in platforms/android-36 build-tools/36.0.0 ndk/28.2.13676358; do
+        mkdir -p "$sdk_root/${component%/*}"
+        cp -R --reflink=auto "$ANDROID_HOME/$component" "$sdk_root/$component"
+    done
+    if [[ -d "$ANDROID_HOME/licenses" ]]; then
+        cp -R "$ANDROID_HOME/licenses" "$sdk_root/licenses"
+    fi
+    export ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root" AndroidSdkDirectory="$sdk_root"
+    export ANDROID_NDK_ROOT="$sdk_root/ndk/28.2.13676358"
+    export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT" ANDROID_NDK_LATEST_HOME="$ANDROID_NDK_ROOT"
+    export AndroidNdkDirectory="$ANDROID_NDK_ROOT"
     export DOTNET_ROLL_FORWARD=Major CONFIGURATION=Release
     # Avoid mixing the runner's MSBuild tasks with the Android project's SDK.
     sdk=10.0.405
@@ -81,6 +97,7 @@ for project in ("Mono.Android", "Microsoft.Android.Runtime.NativeAOT"):
                  encoding="utf-8")
 PY
     make prepare PREPARE_CI_PR=1
+    test -f "$sdk_root/platform-tools/adb"
     export DOTNET_ROOT="$PWD/bin/Release/dotnet"
     export PATH="$DOTNET_ROOT:$PATH"
     [[ "$(dotnet --version)" == "$sdk" ]]
