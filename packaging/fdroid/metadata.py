@@ -54,6 +54,7 @@ def render(preview, tag=None):
         if not 0 < len(notes.read_text(encoding="utf-8").strip()) <= 500:
             raise ValueError("Provide a release-specific changelog of 1–500 characters")
     args = " --preview" if preview else ""
+    # Match fdroid rewritemeta, including the space before the folded UpdateCheckData value.
     return rf"""Categories:
   - Connectivity
   - Messaging
@@ -73,17 +74,23 @@ Builds:
   - versionName: {name}
     versionCode: {code}
     commit: {commit}
+    timeout: 10800
     sudo:
       - apt-get update
-      - apt-get install -y --no-install-recommends generate-ninja ninja-build python3-lz4 openjdk-21-jdk-headless
-    timeout: 10800
+      - apt-get install -y --no-install-recommends build-essential pkg-config
+      - apt-get install -y --no-install-recommends generate-ninja ninja-build python3-lz4
+        openjdk-21-jdk-headless libicu76 libgssapi-krb5-2 tzdata
     output: dist/fdroid/{APP}.apk
-    build: bash packaging/fdroid/build.sh{args}
+    prebuild: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+    build:
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - bash packaging/fdroid/build.sh{args}
     ndk: r28c
 
 AutoUpdateMode: None
 UpdateCheckMode: Tags ^v?[0-9]+\.[0-9]+\.[0-9]+$
-UpdateCheckData: {PROJECT}|<ApplicationVersion>(\d+)</ApplicationVersion>|.|<ApplicationDisplayVersion>([\d.]+)</ApplicationDisplayVersion>
+UpdateCheckData:{' '}
+  {PROJECT}|<ApplicationVersion>(\d+)</ApplicationVersion>|.|<ApplicationDisplayVersion>([\d.]+)</ApplicationDisplayVersion>
 CurrentVersion: {name}
 CurrentVersionCode: {code}
 """
@@ -99,5 +106,5 @@ if __name__ == "__main__":
     content = render(args.preview, args.tag)
     args.output.mkdir(parents=True, exist_ok=True)
     path = args.output / (APP + ".yml")
-    path.write_text(content, encoding="utf-8")
+    path.write_text(content, encoding="utf-8", newline="\n")
     print(path)

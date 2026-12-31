@@ -6,13 +6,15 @@ This directory prepares the Android app for independent catalog review. XCAN has
 
 [Packaging request for 1.11.3](https://gitlab.com/fdroid/rfp/-/work_items/5192) · [Build, scans and Android launch tests](https://github.com/n30nex/Meshcore-X/actions/runs/52864435420)
 
+The 1.11.3 recipe passed the catalog checks, Android build and APK scan in a private fork of fdroiddata. The linked GitHub run tested the same application tag separately on Android 15.
+
 An unsigned build is a review candidate. Only F-Droid can accept and publish it. [F-Droid’s inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/) requires reviewers to be able to account for binary dependencies. NuGet is outside the published list of trusted binary feeds. The app restores against an empty local feed. The .NET SDK, Android workload and Java inputs still require review. Passing the scanner alone cannot settle this.
 
 The distribution flag removes the GitHub release client, download and restart code, settings and background update checks during compilation. Updates come through F-Droid. The standard Android build retains the GitHub updater. Both phone builds skip the desktop host, serial ports and Windows password provider. The Android activity still supplies Bluetooth, notifications and Keystore protection.
 
 ## Rehearse the build
 
-Use a clean Linux x86-64 checkout with Bash, Git, system Python 3.11 or newer with the Debian python3-lz4 package, curl, tar, coreutils, generate-ninja (gn), ninja-build, OpenJDK 21, Android SDK platform 36, NDK r28c and build tools 36.0.0. Set `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`. The recipe verifies the Linux .NET SDK archive and installs the Android workload in a temporary directory. Source downloads, the Android workload installation and Maven inputs require network access. The workload installer uses NuGet. Optional test tools use a separate cache. App restore runs twice, including in locked mode, against a newly created empty directory with a fresh package cache.
+Use a clean Linux x86-64 checkout with Bash, Git, system Python 3.11 or newer with the Debian python3-lz4 package, curl, tar, coreutils, a host C/C++ compiler, pkg-config, ICU, generate-ninja (gn), ninja-build, OpenJDK 21, Android SDK platform 36, NDK r28c and build tools 36.0.0. The catalog recipe installs build-essential for Skia’s host compiler check, the Debian 13 ICU library for .NET and the Android 36 packages via sdkmanager. A local fdroidserver test skips the privileged setup, so install these prerequisites first. Set `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`. The recipe verifies the Linux .NET SDK archive and installs the Android workload in a temporary directory. Source downloads, the Android workload installation and Maven inputs require network access. The workload installer uses NuGet. Optional test tools use a separate cache. App restore runs twice, including in locked mode, against a newly created empty directory with a fresh package cache.
 
 ```sh
 bash packaging/fdroid/build.sh --preview
