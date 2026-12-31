@@ -2,6 +2,7 @@
 # Build only the selected runtime family, outside the app and SDK worktrees.
 set -euo pipefail
 [[ "$(uname -sm)" == "Linux x86_64" && "$#" == 2 && "$2" == /* ]]
+scripts="$(cd "$(dirname "$0")" && pwd)"
 target="$1"
 work="$2"
 case "$target" in
@@ -40,6 +41,26 @@ else
     export AndroidSupportedTargetJitAbis=arm64-v8a:x86_64 AndroidSupportedTargetAotAbis=arm64:x86_64
     export NO_SUDO=true
     git submodule update --init --recursive --depth 1
+    # The managed Android pack normally copies System.IO.Hashing from NuGet.
+    # Rebuild the version referenced by this specific Android revision instead.
+    git init -q "$work/hashing-src"
+    git -C "$work/hashing-src" remote add origin https://github.com/dotnet/runtime.git
+    git -C "$work/hashing-src" sparse-checkout set src/libraries/System.IO.Hashing/src
+    git -C "$work/hashing-src" fetch --depth=1 --filter=blob:none --no-tags origin f57e6dc747158ab7ade4e62a75a6750d16b771e8
+    git -C "$work/hashing-src" checkout --detach FETCH_HEAD
+    python3 -IB "$scripts/hashing.py" "$work/hashing-src" "$work/hashing"
+    export XcanHashing="$work/hashing/bin/Release/net10.0/System.IO.Hashing.dll"
+    cp "$work/hashing/LICENSE.TXT" "$work/out/Hashing-LICENSE.TXT"
+    python3 -IB - <<'PY'
+from pathlib import Path
+p = Path("src/Mono.Android/Mono.Android.csproj")
+s = p.read_text(encoding="utf-8")
+ref = '<PackageReference Include="System.IO.Hashing" Version="$(SystemIOHashingPackageVersion)" />'
+if s.count(ref) != 1:
+    raise SystemExit("Unexpected Android framework references")
+p.write_text(s.replace(ref, '<Reference Include="System.IO.Hashing" HintPath="$(XcanHashing)" Private="true" />'),
+             encoding="utf-8")
+PY
     make prepare PREPARE_CI_PR=1
     make all
     make pack-dotnet
@@ -49,5 +70,6 @@ else
         [[ "${#packs[@]}" == 1 ]]
         cp "${packs[0]}" "$work/out/"
     done
+    unzip -p "$work"/out/Microsoft.Android.Runtime.36.android.*.nupkg runtimes/android/lib/net10.0/System.IO.Hashing.dll | cmp - "$XcanHashing"
 fi
 (cd "$work/out" && sha256sum *.nupkg > SHA256SUMS)
