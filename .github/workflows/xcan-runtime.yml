@@ -104,6 +104,8 @@ jobs:
           cd "xcan-review/build/$APP/dist/fdroid"
           cp "$APP.apk" SHA256SUMS review.json badging.txt /result/
           DEBIAN
+      - name: Check the single-builder APK on Android 15
+        run: bash packaging/fdroid/smoke.sh
       - name: Collect unsigned catalog check
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -111,6 +113,8 @@ jobs:
           path: |
             dist/fdroid/
             ${{ runner.temp }}/recipe/
+            ${{ runner.temp }}/xcan-cold.png
+            ${{ runner.temp }}/xcan-restart.png
           if-no-files-found: error
           retention-days: 5
 
@@ -140,12 +144,29 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          bash packaging/runtime-source/build.sh ${{ matrix.target }} "$RUNNER_TEMP/source-runtime"
+          # Upstream PDBs, assert strings and native debug paths include the
+          # checkout, package cache, NDK and user home. Match the catalog worker.
+          mkdir -m 700 /tmp/meshcore-xcan-fdroid
+          mkdir /tmp/meshcore-xcan-fdroid/builds
+          test ! -e /home/vagrant
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /home/vagrant
+          export HOME=/home/vagrant
+          # The SDK installed on the worker is shared. Only mirror the requested
+          # platform and tool versions into a fresh directory on this runner.
+          test ! -e /opt/android-sdk
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /opt/android-sdk
+          for component in platforms/android-36 build-tools/36.0.0 ndk/28.2.13676358; do
+            mkdir -p "/opt/android-sdk/${component%/*}"
+            cp -R --reflink=auto "$ANDROID_HOME/$component" "/opt/android-sdk/$component"
+          done
+          if [[ -d "$ANDROID_HOME/licenses" ]]; then cp -R "$ANDROID_HOME/licenses" /opt/android-sdk/; fi
+          export ANDROID_HOME=/opt/android-sdk
+          bash packaging/runtime-source/build.sh ${{ matrix.target }} "/tmp/meshcore-xcan-fdroid/builds/${{ matrix.target }}"
       - name: Collect runtime outputs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: runtime-${{ matrix.target }}
-          path: ${{ runner.temp }}/source-runtime/out/
+          path: /tmp/meshcore-xcan-fdroid/builds/${{ matrix.target }}/out/
           if-no-files-found: error
           retention-days: 5
 
