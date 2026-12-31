@@ -73,11 +73,18 @@ def check_elf(z, name):
         raise ValueError("No loadable segments in " + name)
 
 
+def check_identity(report, badging):
+    package = (f"package: name='{report['applicationId']}' versionCode='{report['versionCode']}' "
+               f"versionName='{report['versionName']}'")
+    if not badging.startswith(package):
+        raise ValueError("Review identity differs from the packaged Android manifest")
+
+
 def check_output(folder, preview):
-    name, code = version(preview)
+    version_name, code = version(preview)
     apk = folder / f"{APP}.apk"
     badging = (folder / "badging.txt").read_text(encoding="utf-8")
-    for field in (f"name='{APP}'", f"versionCode='{code}'", f"versionName='{name}'",
+    for field in (f"name='{APP}'", f"versionCode='{code}'", f"versionName='{version_name}'",
                   "sdkVersion:'26'", "targetSdkVersion:'36'", "'arm64-v8a'", "'x86_64'",
                   "android.permission.BLUETOOTH_CONNECT", "android.permission.POST_NOTIFICATIONS"):
         if field not in badging:
@@ -104,8 +111,8 @@ def check_output(folder, preview):
             if entry.startswith("lib/") or "/" not in entry:
                 print("XCAN_ENTRY", digest, entry)
         for abi in ("arm64-v8a", "x86_64"):
-            for name, digest in sorted(runtime["architectures"][abi]["applicationAssemblies"].items()):
-                print("XCAN_ASSEMBLY", digest, abi, name)
+            for assembly_name, digest in sorted(runtime["architectures"][abi]["applicationAssemblies"].items()):
+                print("XCAN_ASSEMBLY", digest, abi, assembly_name)
             blob = z.read(f"lib/{abi}/libassemblies.{abi}.blob.so")
             [designer] = [data for name, data in runtime_audit.assemblies(blob)
                           if name == "_Microsoft.Android.Resource.Designer.dll"]
@@ -151,7 +158,7 @@ def check_output(folder, preview):
         "workloadInputs": workload.read_lock(),
         "files": apk_files,
         "applicationId": APP,
-        "versionName": name,
+        "versionName": version_name,
         "versionCode": code,
         "preview": preview,
         "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
@@ -181,8 +188,9 @@ def check_output(folder, preview):
         "sourceProjects": projects,
         "appNuGetPackages": [],
     }
+    check_identity(report, badging)
     (folder / "review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Checked {APP} {name}. {len(projects)} projects built from source, "
+    print(f"Checked {APP} {version_name}. {len(projects)} projects built from source, "
           f"{len(compiled)} native libraries compiled, no app NuGet packages.")
 
 

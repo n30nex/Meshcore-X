@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 import reproducible
 import workload
+from verify import check_identity
 
 
 def table(order):
@@ -22,6 +23,14 @@ def table(order):
 
 
 class Reproducibility(unittest.TestCase):
+    def test_report_matches_manifest(self):
+        report = dict(applicationId="org.example", versionName="1.2.3", versionCode=123)
+        badging = "package: name='org.example' versionCode='123' versionName='1.2.3' platformBuildVersionName='16'"
+        check_identity(report, badging)
+        for field, value in (("versionName", "assembly.dll"), ("versionCode", 122), ("applicationId", "other")):
+            with self.assertRaisesRegex(ValueError, "manifest"):
+                check_identity({**report, field: value}, badging)
+
     def test_resource_references_and_order(self):
         first = table([b"a", b"b"])
         second = table([b"b", b"a"])
