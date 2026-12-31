@@ -70,18 +70,29 @@ else
     cp "$work/hashing/LICENSE.TXT" "$work/out/Hashing-LICENSE.TXT"
     python3 -IB - <<'PY'
 from pathlib import Path
-p = Path("src/Mono.Android/Mono.Android.csproj")
-s = p.read_text(encoding="utf-8")
 ref = '<PackageReference Include="System.IO.Hashing" Version="$(SystemIOHashingPackageVersion)" />'
-if s.count(ref) != 1:
-    raise SystemExit("Unexpected Android framework references")
-p.write_text(s.replace(ref, '<Reference Include="System.IO.Hashing" HintPath="$(XcanHashing)" Private="true" />'),
-             encoding="utf-8")
+# The NativeAOT project also writes into the shared Mono.Android output path.
+for project in ("Mono.Android", "Microsoft.Android.Runtime.NativeAOT"):
+    p = Path("src", project, project + ".csproj")
+    s = p.read_text(encoding="utf-8")
+    if s.count(ref) != 1:
+        raise SystemExit("Unexpected Android framework references")
+    p.write_text(s.replace(ref, '<Reference Include="System.IO.Hashing" HintPath="$(XcanHashing)" Private="true" />'),
+                 encoding="utf-8")
 PY
     make prepare PREPARE_CI_PR=1
-    [[ "$(bin/Release/dotnet/dotnet --version)" == "$sdk" ]]
-    make all
-    make pack-dotnet
+    export DOTNET_ROOT="$PWD/bin/Release/dotnet"
+    export PATH="$DOTNET_ROOT:$PATH"
+    [[ "$(dotnet --version)" == "$sdk" ]]
+    # Compile the solution and the three runtime pack projects. Installing
+    # android-deps into a developer SDK and building IDE installers are separate.
+    dotnet build Xamarin.Android.sln -c Release -v:minimal
+    cmp "$XcanHashing" bin/Release/lib/xamarin.android/xbuild-frameworks/Microsoft.Android/36/System.IO.Hashing.dll
+    dotnet build build-tools/create-packs/Microsoft.Android.Runtime.Managed.proj -c Release
+    for rid in android-arm64 android-x64; do
+        dotnet build build-tools/create-packs/Microsoft.Android.Runtime.proj -c Release \
+            "-p:AndroidRID=$rid" -p:AndroidRuntime=Mono
+    done
     find bin -name '*Runtime*.nupkg'
     for name in Microsoft.Android.Runtime.36.android Microsoft.Android.Runtime.Mono.36.android-{arm64,x64}; do
         mapfile -t packs < <(find bin/BuildRelease -name "$name.*.nupkg" ! -name '*.symbols.nupkg')

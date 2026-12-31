@@ -9,6 +9,11 @@ case "$*" in
     --preview) preview=true ;;
     --source-mono) preview=false; export XCAN_SOURCE_RUNTIME=mono ;;
     --source-runtime) preview=false; export XCAN_SOURCE_RUNTIME=full ;;
+    --check-ci-runtime)
+        [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_OS:-}" == Linux && -d "$RUNNER_TEMP/runtime-packs" ]]
+        preview=false
+        export XCAN_SOURCE_RUNTIME=full
+        ;;
     "") preview=false ;;
     *) echo 'Usage: bash packaging/fdroid/build.sh [--preview|--source-mono|--source-runtime]' >&2; exit 2 ;;
 esac
@@ -45,7 +50,13 @@ if [[ -n "${XCAN_SOURCE_RUNTIME:-}" ]]; then
     targets=(arm64 x64)
     if [[ "$XCAN_SOURCE_RUNTIME" == full ]]; then targets+=(android); fi
     for target in "${targets[@]}"; do
-        bash packaging/runtime-source/build.sh "$target" "$scratch/builds/$target"
+        if [[ "${1:-}" == --check-ci-runtime ]]; then
+            # CI alone splits source compilation across three jobs of this run.
+            mkdir -p "$scratch/builds/$target"
+            cp -r "$RUNNER_TEMP/runtime-packs/runtime-$target" "$scratch/builds/$target/out"
+        else
+            bash packaging/runtime-source/build.sh "$target" "$scratch/builds/$target"
+        fi
     done
     export XCAN_RUNTIME_DIR="$scratch/runtime-packs"
     python3 -IB packaging/runtime-source/stage.py "$scratch/builds" "$XCAN_RUNTIME_DIR" "$XCAN_SOURCE_RUNTIME"
