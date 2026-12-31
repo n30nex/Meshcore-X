@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [arm64, x64, android]
+        target: [android]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -24,7 +24,7 @@ jobs:
       - name: Prepare Linux builder
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends autoconf automake cmake clang curl git gcc g++ make \
+          sudo apt-get install -y --no-install-recommends autoconf automake cmake clang curl git gcc g++ make build-essential ccache cli-common-dev devscripts \
             libicu-dev libc6-dev libkrb5-dev libssl-dev liblttng-ust-dev libunwind-dev zlib1g-dev \
             ninja-build gettext zip unzip libtool pkg-config libcurl4-openssl-dev openjdk-21-jdk-headless
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
