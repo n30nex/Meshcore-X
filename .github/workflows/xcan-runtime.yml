@@ -1,0 +1,44 @@
+name: XCAN Android runtime source check
+
+on:
+  push:
+    branches: [codex/xcan-fdroid-1113]
+    paths: ['packaging/runtime-source/**', '.github/workflows/xcan-runtime.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [arm64, x64, android]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Linux builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends autoconf automake cmake clang curl git gcc g++ make \
+            libicu-dev libc6-dev libkrb5-dev libssl-dev liblttng-ust-dev libunwind-dev zlib1g-dev \
+            ninja-build gettext zip unzip libtool pkg-config libcurl4-openssl-dev openjdk-21-jdk-headless
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          df -h /tmp
+      - name: Compile from pinned Microsoft sources
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          bash packaging/runtime-source/build.sh ${{ matrix.target }} "$RUNNER_TEMP/source-runtime"
+      - name: Collect runtime outputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: runtime-${{ matrix.target }}
+          path: ${{ runner.temp }}/source-runtime/out/
+          if-no-files-found: error
+          retention-days: 5
