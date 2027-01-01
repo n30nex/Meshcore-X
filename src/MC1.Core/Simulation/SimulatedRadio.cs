@@ -389,6 +389,10 @@ public sealed class SimulatedRadio : IMeshTransport
                 break;
             case CommandCode.SendMessage: HandleSendMessage(c); break;
             case CommandCode.SendChannelMessage: HandleSendChannel(c); break;
+            case CommandCode.SendChannelData:
+                Push(c.Length >= 6 && c[1] < _channels.Length && _channels[c[1]].Secret.Any(b => b != 0)
+                    ? Ok : Err(ErrorCode.NotFound));
+                break;
             case CommandCode.SendAdvertisement: Push(Ok); break;
             case CommandCode.SendLogin: HandleLogin(c); break;
             case CommandCode.SendLogout: Push(Ok); break;

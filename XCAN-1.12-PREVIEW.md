@@ -1,6 +1,19 @@
-# MeshCore-XCAN 1.12 Preview 4
+# MeshCore-XCAN 1.12 Preview 5
 
 This branch packages a test version for Windows x64, Linux x64 and ARM64, both Mac architectures and both Android editions. Stable downloads and update channels stay on 1.11.3. Clean builds contain no user history.
+
+## New in Preview 5
+
+**Tools → SSTV** exchanges small pictures over MeshCore with [Canadaverse SSTV and Mesh SSTV 95](https://canadaverse.org/sstv/?broadcast=receive). It runs locally using the companion already connected to XCAN. No web service, audio modem or second connection to that radio is needed.
+
+1. Connect a companion with binary channel data support (protocol 11 or newer). On a phone, open **More → Tools → SSTV**. Join **#sstv** if needed. This adds the standard public hashtag in a vacant slot after confirmation. It stays on the radio. A conflicting slot must be resolved first.
+2. On another radio with matching RF settings, open **Public #sstv → Receive** in Canadaverse SSTV or Mesh SSTV 95. Give each program its own companion. XCAN listens automatically on the standard #sstv channel while connected. Ordinary messages still go to Chats.
+3. Check **Local region** before sending. It starts from your Beacon region when set. For Waterloo Region use **#ykf**. To send in the other direction choose **Local mesh · #ykf** in the other app. XCAN uses an explicit regional flood for every frame. It never falls back to the radio default, a direct transmission or Public chat.
+4. Choose a JPG, PNG or WebP picture. Start small. Changing size updates the local preview, frame count and estimated duration. **Classic** works with older broadcast listeners. **Recovery v3.2** uses more frames and lets you send up to four extra repair batches without sending the whole picture again.
+5. Confirm the station, region and frame count. Stay on SSTV until complete. **Stop** cancels remaining frames. The companion default is restored after each scoped send. If XCAN cannot confirm restoration, restart the companion before reconnecting.
+6. Listeners never send automatic replies. A completed send tells you the radio accepted the frames. Check the receiving screen for delivery. The latest twelve verified pictures stay in memory for the selected radio. Use **Save picture** to keep a WebP file.
+
+Regional scope limits forwarding. Anyone who hears the public hashtag can save the picture and read the station name. The image checksum checks the content. A name is not proof of identity. The receive frame does not report the originating region, so XCAN can also receive nearby direct pictures. This feature covers public MCB/1 pictures only. The standalone app handles private sessions, voice and other modes.
 
 ## New in Preview 4
 
@@ -25,7 +38,7 @@ Open Chats from Home. Check that the newest message or first unread row appears 
 
 ## Try the preview
 
-1. Use a fresh folder for the desktop package. Windows, Mac and Linux use the MeshCore-XCAN-112Preview4 data folder. On Android, look for **XCAN 1.12 P4** (.p112p4) or **XCAN FD 1.12 P4** (.fdroid.p112p4). Both need a preview signature to install. Automated builds export unsigned APKs and use a temporary signature in the emulator.
+1. Use a fresh folder for the desktop package. Windows, Mac and Linux use the MeshCore-XCAN-112Preview5 data folder. On Android, look for **XCAN 1.12 P5** (.p112p5) or **XCAN FD 1.12 P5** (.fdroid.p112p5). Both need a preview signature to install. Automated builds export unsigned APKs and use a temporary signature in the emulator.
 2. For a clean install, use the encrypted profile export in your current app if you want to move history. Verify the imported data before making any changes to the source. Keep private exports out of bug reports.
 3. Open Home with unread conversations. Catch up puts mentions first, followed by direct messages and other chats. Recent switches back to the usual list. Choose a chat, read to the end and use Next unread. Muted chats stay out of the queue and the combined count.
 4. Open a channel packet. Check the local reception count, Beacon stations and check time. Expand a path to follow individual arrivals or replay the packet. A missing radio capture is labelled separately.

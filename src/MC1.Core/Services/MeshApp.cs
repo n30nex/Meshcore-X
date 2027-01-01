@@ -58,6 +58,7 @@ public sealed partial class MeshApp : IAsyncDisposable
         Messages = new MessageService(this);
         Contacts = new ContactService(this);
         Channels = new ChannelService(this);
+        Pictures = new SstvService(this);
         Remote = new RemoteNodeService(this);
         Rooms = new RoomService(this);
         RxLog = new RxLogService(this);
@@ -80,6 +81,7 @@ public sealed partial class MeshApp : IAsyncDisposable
     public MessageService Messages { get; }
     public ContactService Contacts { get; }
     public ChannelService Channels { get; }
+    public SstvService Pictures { get; }
     public RemoteNodeService Remote { get; }
     public RoomService Rooms { get; }
     public RxLogService RxLog { get; }
@@ -130,6 +132,7 @@ public sealed partial class MeshApp : IAsyncDisposable
     private void SetStatus(LinkStatus s, string? detail = null)
     {
         Status = s;
+        if (s is LinkStatus.Disconnected or LinkStatus.Failed or LinkStatus.Reconnecting) Pictures.EndSession();
         StatusDetail = detail;
         try { StatusChanged?.Invoke(); } catch (Exception ex) { Log.Error("App", "StatusChanged handler failed: " + ex.Message); }
     }

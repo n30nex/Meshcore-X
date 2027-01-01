@@ -21,6 +21,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
         Items =
         [
             new("network", "Network explorer", "Stations, coverage, health and routes", "Icon.XcanExplore", false),
+            new("sstv", "SSTV", L.T("Send and receive local pictures on #sstv"), "Icon.ImageOutline", false),
             new("trace", L.T("Trace Path"), L.T("Measure SNR hop by hop through repeaters"), "Icon.TransitConnectionVariant", true),
             new("los", L.T("Line of Sight"), L.T("Terrain profile, Fresnel zone and path loss"), "Icon.Terrain", false),
             new("rxlog", L.T("RX Log"), L.T("Every packet your radio hears, decoded"), "Icon.FormatListBulleted", true),
@@ -34,6 +35,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
     }
 
     public IReadOnlyList<ToolItem> Items { get; }
+    public SstvViewModel Sstv { get; } = new();
     public TracePathViewModel TracePath { get; }
     public LineOfSightViewModel LineOfSight { get; }
     public RxLogViewModel RxLog { get; }
@@ -59,6 +61,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
         Current = value.Id switch
         {
             "network" => Network,
+            "sstv" => Sstv,
             "trace" => TracePath,
             "los" => LineOfSight,
             "rxlog" => RxLog,

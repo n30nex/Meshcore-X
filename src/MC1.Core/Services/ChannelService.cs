@@ -173,6 +173,23 @@ public sealed class ChannelService(MeshApp app)
         app.Notify(DataKind.Channels);
     }
 
+    // The scope lock also guards the ordinary chat/direct-message scope cache.
+    internal async Task SendPictureFrameAsync(MeshCoreSession session, ChannelInfo channel,
+        FloodScope.Region region, byte[] frame, CancellationToken ct)
+    {
+        await _scopeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (session != app.Session || !app.IsReady) throw new OperationCanceledException();
+            await session.SendRegionalDataAsync(channel, region, MC1.Core.Sstv.SstvWire.DataType, frame, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lastPushedScope = null;
+            _scopeLock.Release();
+        }
+    }
+
     // MARK: Flood scope for sends
 
     /// <summary>Firmware before this has no session flood scope: there a reset to the radio's default is skipped.</summary>

@@ -57,6 +57,10 @@ public sealed partial class MeshApp
                 }
                 break;
 
+            case MeshEvent.ChannelDataReceived d:
+                Pictures.Receive(session, d.Datagram);
+                break;
+
             case MeshEvent.ChannelMessageReceived m:
                 Messages.IngestChannel(m.Message, _initialSyncRunning);
                 break;
