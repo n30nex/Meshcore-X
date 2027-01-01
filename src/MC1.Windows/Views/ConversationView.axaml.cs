@@ -119,8 +119,10 @@ public partial class ConversationView : UserControl
 
     private void PrimeFirstViewport()
     {
+        // Home binds its shortcut before showing Chats in the same turn.
+        // Supply the extent now so the first measure skips unrelated rows.
         if (!_firstViewport || _vm == null || !this.IsAttachedToVisualTree() ||
-            !IsEffectivelyVisible || MessageList.ItemsSource != _vm.Messages) return;
+            MessageList.ItemsSource != _vm.Messages) return;
         _firstViewport = false;
         if (_vm.SearchMatch != null || _vm.ReadingPosition != null ||
             MessageList.ItemsPanelRoot is not Controls.MessageStackPanel panel) return;

@@ -154,7 +154,7 @@ public sealed class MessageStackPanel : VirtualizingStackPanel
             _estimate = 0;
             InvalidateMeasure();
             if (source == null || source != ItemsControl?.ItemsSource || ItemsControl.ItemCount != count ||
-                scroll.Viewport.Height <= 0) return;
+                !scroll.IsEffectivelyVisible || scroll.Viewport.Height <= 0) return;
             if (anchor < 0) scroll.ScrollToEnd();
             else scroll.Offset = new Vector(0, _stride * anchor);
         }, DispatcherPriority.Loaded);
