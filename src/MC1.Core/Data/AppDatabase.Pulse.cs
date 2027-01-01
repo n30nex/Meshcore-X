@@ -8,10 +8,10 @@ namespace MC1.Core.Data;
 public readonly record struct NetworkPulse(int Packets, int Previous, int Active, int NewNodes, bool HasBaseline)
 {
     public const long WindowMs = 15 * 60_000;
-    public string Trend => !HasBaseline ? "Collecting a baseline" :
-        Packets >= 20 && Packets >= 3L * Math.Max(1, Previous) ? "Traffic surge" :
-        Previous >= 20 && 3L * Packets <= Previous ? "Traffic slowed" :
-        Packets == Previous ? "Steady" : $"{Packets - Previous:+#,0;-#,0} packets";
+    public string Trend => !HasBaseline ? L.T("Collecting a baseline") :
+        Packets >= 20 && Packets >= 3L * Math.Max(1, Previous) ? L.T("Traffic surge") :
+        Previous >= 20 && 3L * Packets <= Previous ? L.T("Traffic slowed") :
+        Packets == Previous ? L.T("Steady") : L.F("{0:+#,0;-#,0} packets", Packets - Previous);
 }
 
 public sealed partial class AppDatabase

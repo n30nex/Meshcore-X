@@ -198,7 +198,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
             match.IsHighlighted = true;
             RevealRequested?.Invoke(match);
         }
-        else _main.ShowToast(Title, "This message is no longer available.");
+        else _main.ShowToast(Title, L.T("This message is no longer available."));
     }
 
     internal void ClearSearchMatch()
@@ -480,7 +480,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 Emoji = null;
                 AvatarIcon = IconKey;
                 CanPost = Channel.Secret.Any(b => b != 0);
-                Banner = CanPost ? null : "History only. Connect your radio and sync channels to restore this channel’s key.";
+                Banner = CanPost ? null : L.T("History only. Connect your radio and sync channels to restore this channel’s key.");
                 break;
             case ConversationKind.Room:
                 Room = Core.Db.GetRemoteSession(Room!.Id) ?? Room;
@@ -937,8 +937,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
         var channel = Channel;
         var contact = Contact;
-        if (!await AppHost.Dialogs.Confirm($"Send {req.Emoji} to {Title}?",
-                $"This reaction to {req.Message.SenderDisplay} will go over the radio.", L.T("Send"))) return;
+        if (!await AppHost.Dialogs.Confirm(L.F("Send {0} to {1}?", req.Emoji, Title),
+                L.F("This reaction to {0} will go over the radio.", req.Message.SenderDisplay), L.T("Send"))) return;
         await Guard(async () =>
         {
             // A channel slot or the connected radio can change while the dialog is open.
@@ -953,7 +953,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                   Core.Db.GetContact(contact.Id) is { } peer && peer.RadioId == _radioId &&
                   peer.PublicKey.AsSpan().SequenceEqual(contact.PublicKey)))
             {
-                _main.ShowToast("Reaction not sent", "Open the message again and check your connection.");
+                _main.ShowToast(L.T("Reaction not sent"), L.T("Open the message again and check your connection."));
                 return;
             }
             await Core.Messages.SendReactionAsync(current, req.Emoji);

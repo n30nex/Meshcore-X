@@ -42,6 +42,11 @@ jobs:
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/updates" Dark updates
       - name: Exercise the workspace with simulated traffic and no network requests
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark workspace
+      - name: Check French workspace, narrow reception and Catch up
+        env:
+          MC1_LANG: fr
+          MC1_OVERFLOW: '1'
+        run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/fr" Dark workspace
       - name: Check appearance, day and night switching and startup
         run: |
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark appearance

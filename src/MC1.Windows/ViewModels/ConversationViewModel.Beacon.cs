@@ -19,11 +19,11 @@ public sealed partial class ConversationViewModel
     private Avalonia.Threading.DispatcherTimer? _beaconTimer;
 
     [ObservableProperty] private bool _beaconBusy;
-    [ObservableProperty] private string _beaconStatus = "Beacon · Checking local receptions…";
+    [ObservableProperty] private string _beaconStatus = L.T("Beacon · Checking local receptions…");
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBeaconMatch))]
     private MessageItemViewModel? _latestBeaconMatch;
     public bool HasBeaconMatch => LatestBeaconMatch is not null;
-    public string BeaconRegionLabel => Feed.Service.Region.Length == 0 ? "Choose region" : Feed.Service.Region;
+    public string BeaconRegionLabel => Feed.Service.Region.Length == 0 ? L.T("Choose region") : Feed.Service.Region;
 
     // RefreshHeader validates the channel once, rather than hashing its name for every bubble.
     private bool _beaconEligible;
@@ -57,7 +57,7 @@ public sealed partial class ConversationViewModel
         _matchedBadges?.Clear();
         if (!_retired)
             foreach (var item in Messages) item.ReceptionBadge = ReceptionBadge.Checking;
-        BeaconStatus = "Beacon · Checking local receptions…";
+        BeaconStatus = L.T("Beacon · Checking local receptions…");
     }
 
     private void ScheduleBeacon()
@@ -169,7 +169,7 @@ public sealed partial class ConversationViewModel
             {
                 if (force || Feed.Delay(local.Values, DateTimeOffset.UtcNow) <= TimeSpan.Zero)
                 {
-                    BeaconStatus = "Checking recent Beacon reports…";
+                    BeaconStatus = L.T("Checking recent Beacon reports…");
                     var feed = Feed;
                     await feed.RefreshAsync(force, ct, () =>
                     {
@@ -200,10 +200,10 @@ public sealed partial class ConversationViewModel
         catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
         catch (Exception)
         {
-            BeaconStatus = "Couldn’t read local receptions. Try refreshing Beacon.";
+            BeaconStatus = L.T("Couldn’t read local receptions. Try refreshing Beacon.");
             if (CanScanBeacon) ArmBeaconTimer(TimeSpan.FromSeconds(90));
             foreach (var item in Messages.Where(m => m.ReceptionBadge == ReceptionBadge.Checking))
-                item.ReceptionBadge = new("Unavailable", BeaconStatus);
+                item.ReceptionBadge = new(L.T("Unavailable"), BeaconStatus);
         }
         finally
         {
@@ -224,6 +224,9 @@ public sealed partial class ConversationViewModel
         MessageItemViewModel? latest = null;
         int captured = 0, matched = 0;
         var now = DateTimeOffset.UtcNow;
+        // A page can contain hundreds of identical local badges. Keep one immutable
+        // translation per count and reason for this pass only, without retaining packet data.
+        Dictionary<(int Count, bool Outgoing, string Reason), ReceptionBadge>? localBadges = null;
         foreach (var item in Messages)
         {
             if (Resolve(item.Id) is not { } packet)
@@ -241,8 +244,16 @@ public sealed partial class ConversationViewModel
             else
             {
                 var reason = Feed.Notice(packet, false, now);
-                item.ReceptionBadge = new(packet.Receptions.Count == 1 ? "1 local path" : $"{packet.Receptions.Count} local paths",
-                    $"{LocalDescription(item, packet)} {reason}", LocalOnly: true, Count: packet.Receptions.Count);
+                var count = packet.Receptions.Count;
+                var key = (count, item.IsOutgoing, reason);
+                localBadges ??= [];
+                if (!localBadges.TryGetValue(key, out var badge))
+                {
+                    badge = new(L.Plural(count, "{0} local path", "{0} local paths"),
+                        $"{LocalDescription(item, packet)} {reason}", LocalOnly: true, Count: count);
+                    if (localBadges.Count < 64) localBadges.Add(key, badge);
+                }
+                item.ReceptionBadge = badge;
             }
         }
         // Rebind only when the selected packet changes. An unrelated RX or repeat must
@@ -259,7 +270,7 @@ public sealed partial class ConversationViewModel
                     Reception?.Matches(evidence, summary) != true))
             {
                 if (summary != null && Reception is { HasBeacon: false } waiting)
-                    waiting.UpdateIndexNotice("Checking Beacon…");
+                    waiting.UpdateIndexNotice(L.T("Checking Beacon…"));
                 if (_inspectionPending != null) _inspectionChanged = true;
                 else _ = OpenReception(selected);
             }
@@ -272,19 +283,19 @@ public sealed partial class ConversationViewModel
         LatestBeaconMatch = latest;
         if (Feed.Service.Region.Length == 0)
         {
-            BeaconStatus = "Local only";
+            BeaconStatus = L.T("Local only");
             return;
         }
         if (captured == 0)
         {
             BeaconStatus = Core.Settings.Current.RxLogEnabled
-                ? "No captures yet"
-                : "RX logging is off";
+                ? L.T("No captures yet")
+                : L.T("RX logging is off");
             return;
         }
         var state = Feed.Error is null ? "" : Feed.Error +
-            (Feed.Fetched == default ? " " : $" Cached {Feed.Fetched.LocalDateTime:HH:mm}. ");
-        BeaconStatus = $"{state}{matched} of {captured} matched";
+            (Feed.Fetched == default ? " " : L.F(" Cached {0:HH:mm}. ", Feed.Fetched.LocalDateTime));
+        BeaconStatus = state + L.F("{0} of {1} matched", matched, captured);
     }
 
     // Share immutable badge text across rows and repeated refreshes. Keep only
@@ -297,10 +308,10 @@ public sealed partial class ConversationViewModel
         _matchedBadges ??= [];
         if (!_matchedBadges.TryGetValue(key, out var badge))
         {
-            var label = count == 1 ? "1 Beacon station" : $"{count} Beacon stations";
+            var label = L.Plural(count, "{0} Beacon station", "{0} Beacon stations");
             badge = new(label,
-                $"Stations reporting this packet across all regions. {LocalDescription(item, packet)}" +
-                (key.Cached ? " Cached results. Refresh Beacon to retry." : ""), Matched: true, Count: count);
+                L.F("Stations reporting this packet across all regions. {0}", LocalDescription(item, packet)) +
+                (key.Cached ? L.T(" Cached results. Refresh Beacon to retry.") : ""), Matched: true, Count: count);
             if (_matchedBadges.Count < 64) _matchedBadges.Add(key, badge);
         }
         item.ReceptionBadge = badge;
@@ -310,8 +321,9 @@ public sealed partial class ConversationViewModel
     {
         if (packet.Queued != null) return L.T("Beacon only · No local recording");
         var count = packet.Receptions.Count;
-        var kind = item.IsOutgoing ? (count == 1 ? "echo" : "echoes") : (count == 1 ? "reception" : "receptions");
-        return $"{count} verified local {kind}.";
+        return item.IsOutgoing
+            ? L.Plural(count, "{0} verified local echo.", "{0} verified local echoes.")
+            : L.Plural(count, "{0} verified local reception.", "{0} verified local receptions.");
     }
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InspectionOpen))]
@@ -406,7 +418,7 @@ public sealed partial class ConversationViewModel
         catch (Exception) when (!ct.IsCancellationRequested)
         {
             Reception = null;
-            InspectionError = "Couldn’t read recordings. Try Refresh.";
+            InspectionError = L.T("Couldn’t read recordings. Try Refresh.");
         }
         finally
         {
@@ -425,5 +437,5 @@ public sealed partial class ConversationViewModel
                 }
             }
         }
-    }, "Could not open message reception");
+    }, L.T("Could not open message reception"));
 }

@@ -207,7 +207,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         PulseChange = !Core.Settings.Current.RxLogEnabled ? L.T("RX log off") :
             data.Pulse.Trend;
         PulseHint = L.F("Local RX log · {0:N0} packets in the preceding 15 minutes", data.Pulse.Previous);
-        DailySummary = $"{Received} received · {Sent} sent · {Heard} repeaters";
+        DailySummary = L.F("{0} received · {1} sent · {2} repeaters", Received, Sent, Heard);
         LastHeard = packets == 0 ? L.T("No packets yet") : L.F("Last heard {0}", Formatters.AgoMs(report.A.Counts.LastMs));
         var hourly = report.A.HourlyPackets;
         var peak = Math.Max(1, hourly.DefaultIfEmpty().Max());
@@ -215,7 +215,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         {
             var from = Time.FromMs(report.A.Window.StartMs + i * 3_600_000L);
             return new HomeHour(count, count == 0 ? 0 : Math.Max(3, count * 30d / peak),
-                $"{from.LocalDateTime:t} – {from.AddHours(1).LocalDateTime:t} · {count:N0} {(count == 1 ? "packet" : "packets")}");
+                $"{from.LocalDateTime:t} – {from.AddHours(1).LocalDateTime:t} · " + L.Plural(count, "{0:N0} packet", "{0:N0} packets"));
         }).ToArray();
         if (!Hours.SequenceEqual(next)) Hours = next;
         Status = L.F("Updated {0:t}", Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime);

@@ -28,7 +28,7 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
     [ObservableProperty] private bool _expanded;
     [ObservableProperty] private bool _choosing;
     [ObservableProperty] private bool _watching;
-    [ObservableProperty] private string _name = "Choose a repeater";
+    [ObservableProperty] private string _name = L.T("Choose a repeater");
     [ObservableProperty] private string _filter = "";
     [ObservableProperty] private string _hint = "";
     [ObservableProperty] private IReadOnlyList<WatchChoice> _choices = [];
@@ -119,7 +119,7 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
         if (radio == null) return;
         var saved = Core.Settings.Current.RepeaterWatches?.GetValueOrDefault(radio);
         if (!Expanded && saved == null && !Watching) return;
-        if (_index == null) Hint = "Loading local repeaters…";
+        if (_index == null) Hint = L.T("Loading local repeaters…");
         _ = LoadAsync(radio, ++_generation);
     }
 
@@ -137,7 +137,7 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
         catch (Exception ex)
         {
             if (_disposed || generation != _generation) return;
-            Hint = "Could not load repeaters. Try opening this card again.";
+            Hint = L.T("Could not load repeaters. Try opening this card again.");
             Core.Log.Warn("Repeater watch", ex.Message);
         }
     }
@@ -150,7 +150,7 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
             ResetReadings();
         }
         _key = target?.Key;
-        Name = target?.Name ?? "Choose a repeater";
+        Name = target?.Name ?? L.T("Choose a repeater");
         Watching = target != null;
         _subscription = _radio != null && _key != null && _index != null ? new(_radio, _key, _index) : null;
         if (!Watching) Choosing = Expanded;
@@ -195,7 +195,7 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
             .Select(r => new WatchChoice(r, r.Key[..8], recent.TryGetValue(r.Key, out var heard)
                 ? Formatters.AgoMs(heard) : "")).ToArray();
         if (!Choices.SequenceEqual(choices)) Choices = choices;
-        Hint = choices.Length != 0 ? "" : query.Length == 0 ? "No local repeaters yet." : "No matching repeater.";
+        Hint = choices.Length != 0 ? "" : query.Length == 0 ? L.T("No local repeaters yet.") : L.T("No matching repeater.");
     }
 
     [RelayCommand] private void Toggle() => Expanded = !Expanded;
@@ -296,9 +296,9 @@ public sealed partial class RepeaterWatchViewModel : ViewModelBase
             _signal = new(counts.LastMs, counts.LastSnr);
         Bars = _signal.Bars(now);
         LastHeard = _signal.LastMs <= 0 || _signal.LastMs > now ? "Waiting for local traffic" :
-            (_signal.Quiet(now) ? "Quiet · " : now - _returnedMs < 120_000 ? "Heard again · " : "Heard ") +
+            (_signal.Quiet(now) ? L.T("Quiet · ") : now - _returnedMs < 120_000 ? L.T("Heard again · ") : L.T("Heard ")) +
             Formatters.AgoMs(_signal.LastMs);
-        SignalText = Bars > 0 ? $"Into your radio  {Db(_signal.Snr)} SNR" : "No recent signal reading";
+        SignalText = Bars > 0 ? L.F("Into your radio  {0} SNR", Db(_signal.Snr)) : L.T("No recent signal reading");
     }
 
     private static string Db(double? value) => value is double v ? $"{v:+0.##;-0.##;0} dB" : "—";

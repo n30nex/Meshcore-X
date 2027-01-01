@@ -57,6 +57,12 @@ public sealed class Preview112Tests
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = app.Db.Path }.ToString());
         db.Open();
         db.Execute("ALTER TABLE Contacts ADD COLUMN Extra TEXT DEFAULT 'fallback'");
+        db.Execute("CREATE TRIGGER fail_write BEFORE INSERT ON Messages BEGIN SELECT RAISE(ABORT,'test'); END;");
+        Assert.Throws<SqliteException>(() => file.Restore(app.Db, false));
+        Assert.Null(app.Db.GetRadio(first));
+        Assert.Equal("1.11.3 orphan", Assert.Single(app.Db.GetQuickReplies(first)));
+        Assert.Equal("Local " + other, Assert.Single(app.Db.GetQuickReplies(other)));
+        db.Execute("DROP TRIGGER fail_write");
         file.Restore(app.Db, false);
         Assert.Equal("fallback", db.QuerySingle<string>("SELECT Extra FROM Contacts WHERE RadioId=@first",new{first}));
         Assert.Equal("Local " + first, Assert.Single(app.Db.GetQuickReplies(first)));
@@ -64,6 +70,33 @@ public sealed class Preview112Tests
         app.Db.SaveQuickReplies(first, ["Keep this"]);
         Assert.Throws<SqliteException>(() => file.Restore(app.Db, false));
         Assert.Equal("Keep this", Assert.Single(app.Db.GetQuickReplies(first)));
+    }
+
+    [Fact]
+    public async Task OversizeRxCanBeOmittedWithoutDeletingTheOriginal()
+    {
+        await using var fixture = new AppFixture();
+        var app = fixture.App;
+        var radio = AddRadio(app, 3);
+        app.Db.SaveMessage(new MessageRecord { RadioId = radio, ChannelIndex = 0, Text = "Keep", SortDate = 42 });
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = app.Db.Path }.ToString());
+        db.Open();
+        // Binary payloads also incur base64 expansion in the portable format.
+        db.Execute("""
+            WITH RECURSIVE slots(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM slots WHERE i < 50)
+            INSERT INTO RxLog(Id, RadioId, ReceivedAt, RawPayload)
+            SELECT 'rx' || i, @radio, i, zeroblob(1048576) FROM slots;
+            """, new { radio });
+        Assert.False(ProfileTransfer.Inspect(app.Db, radio, app.Settings.Current).Fits);
+        var smaller = ProfileTransfer.Inspect(app.Db, radio, app.Settings.Current, includeRx: false);
+        Assert.True(smaller.Fits);
+        var password = Guid.NewGuid().ToString();
+        var transfer = ProfileTransfer.Write(app.Db, radio, app.Settings.Current, password, includeRx: false);
+        Assert.Equal(smaller.Bytes, transfer.LongLength);
+        var file = ProfileTransfer.Read(transfer, password);
+        Assert.Equal(0, file.Rx);
+        Assert.Equal(1, file.Messages);
+        Assert.Equal(50, db.ExecuteScalar<int>("SELECT COUNT(*) FROM RxLog WHERE RadioId=@radio", new { radio }));
     }
 
     [Fact]

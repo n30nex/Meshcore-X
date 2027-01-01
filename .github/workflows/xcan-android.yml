@@ -70,6 +70,7 @@ jobs:
               !$meta.Contains("sdkVersion:'26'") -or !$meta.Contains("targetSdkVersion:'36'") -or
               !$meta.Contains("'arm64-v8a'") -or !$meta.Contains("'x86_64'") -or
               $meta.Contains("application-debuggable")) { throw "Unexpected APK metadata" }
+          if ($feature -and !$meta.Contains("label='$($feature.XcanLauncher)'")) { throw "Expected an isolated launcher label" }
           $hash = (Get-FileHash $apk -Algorithm SHA256).Hash.ToLowerInvariant()
           @{commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; sha256=$hash; bytes=(Get-Item $apk).Length} |
             ConvertTo-Json | Set-Content dist/phone/manifest.json -Encoding utf8

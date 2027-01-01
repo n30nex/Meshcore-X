@@ -13,8 +13,10 @@ using Permissions = Android.Manifest.Permission;
 
 namespace Xcan.Mobile;
 
-#if XCAN_PATCH_PREVIEW
-[Activity(Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+#if XCAN_PATCH_PREVIEW && XCAN_FDROID
+[Activity(Label = MC1.Core.Services.XcanBuild.FdroidLauncher, Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+#elif XCAN_PATCH_PREVIEW
+[Activity(Label = MC1.Core.Services.XcanBuild.Launcher, Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #elif XCAN_PERFORMANCE_PREVIEW && XCAN_FDROID
 [Activity(Label = "XCAN F-Droid test", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #elif XCAN_PERFORMANCE_PREVIEW

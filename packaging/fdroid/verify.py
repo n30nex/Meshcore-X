@@ -93,6 +93,9 @@ def check_output(folder, preview):
         version_name, code = version(preview)
     apk = folder / f"{app}.apk"
     badging = (folder / "badging.txt").read_text(encoding="utf-8")
+    if os.environ.get("XcanPatchPreview") == "true":
+        if f"label='{profile['XcanFdroidLauncher']}'" not in (folder / "badging.txt").read_text():
+            raise ValueError("Expected the F-Droid preview launcher label")
     for field in (f"name='{app}'", f"versionCode='{code}'", f"versionName='{version_name}'",
                   "sdkVersion:'26'", "targetSdkVersion:'36'", "'arm64-v8a'", "'x86_64'",
                   "android.permission.BLUETOOTH_CONNECT", "android.permission.POST_NOTIFICATIONS"):

@@ -110,7 +110,9 @@ internal static class ChatNavigationChecks
         bool reused = true;
         var switches = new List<double>();
         var returns = new List<double>();
-        for (int i = 0; i < 4; i++)
+        // A full benchmark exercises each direction 30 times. Keep smoke runs short.
+        int passes = Environment.GetEnvironmentVariable("XCAN_CHAT_BENCHMARK") == "1" ? 60 : 4;
+        for (int i = 0; i < passes; i++)
         {
             var slot = i % 2 == 0 ? 2 : 0;
             var rows = Named<ItemsControl>("MessageList").GetRealizedContainers().OfType<Border>().ToArray();
@@ -138,7 +140,16 @@ internal static class ChatNavigationChecks
         static double Median(List<double> values)
         {
             values.Sort();
-            return (values[1] + values[2]) / 2;
+            return (values[(values.Count - 1) / 2] + values[values.Count / 2]) / 2;
+        }
+        if (passes > 4)
+        {
+            foreach (var slot in new[] { 0, 2 })
+            {
+                var times = switches.Where((_, i) => (i % 2 == 0 ? 2 : 0) == slot).ToList();
+                var median = Median(times);
+                Console.WriteLine($"Channel {slot}, {times.Count} switches, median {median:F1} ms, P95 {times[(int)Math.Ceiling(times.Count * .95) - 1]:F1} ms");
+            }
         }
         Console.WriteLine($"Median switch {Median(switches):F1} ms, median return {Median(returns):F1} ms");
         SummaryChecks.Run(window, Check);

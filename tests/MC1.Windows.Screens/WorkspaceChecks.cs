@@ -199,7 +199,9 @@ internal static class WorkspaceChecks
         window.MouseDown(spot, MouseButton.Left);
         window.MouseUp(spot, MouseButton.Left);
         Until(() => chat.Reception is { Busy: false, Timeline.Count: 2 } && chat.InspectionOpen, "Two local paths in inspector");
-        Check(chat.Reception is { LocalCount: 2, BeaconCount: 0, LocalLabel: "1 repeat" },
+        Check(chat.Reception is { LocalCount: 2, BeaconCount: 0 } localPanel &&
+              localPanel.LocalLabel == L.T("1 repeat") &&
+              localPanel.ReceptionSummary.Contains(L.T("Heard twice here")),
             "Click on message body opens the local summary");
         capture("inspector");
         var packet = AppHost.Core.Db.GetBeaconChatLocal(match.Record!)!;
@@ -216,6 +218,8 @@ internal static class WorkspaceChecks
             && reception.Timeline[0].Receiver.StartsWith("Oak Park") && reception.Timeline[1].Local
             && reception.Timeline[3].Route == "Cedar Hill → Pine Ridge" && reception.Timeline[4].Local == false,
             "Multiple reports by one station keep each path in order, count one station");
+        Check(reception.ReceptionSummary.Contains(L.F("{0} on Beacon ({1})", 2, "YKF")) &&
+            !string.IsNullOrWhiteSpace(reception.BeaconChecked), "Beacon evidence includes the region, count and check time");
         var plot = ReceptionMiniMap.BuildPlot(reception.BuildRoutes(), reception.Timeline);
         Check(plot.Markers.Length == 4 && plot.Lines.Length == 4, "Mini map includes every located relay and station");
         pump(150);

@@ -12,8 +12,8 @@
     <ApplicationId Condition="'$(XcanFdroid)' == 'true'">org.canadaverse.meshcore.xcan.fdroid</ApplicationId>
     <ApplicationId Condition="'$(XcanPatchPreview)' == 'true' And '$(XcanFdroid)' == 'true'">$(XcanFdroidId)</ApplicationId>
     <ApplicationTitle>MeshCore-XCAN</ApplicationTitle>
-    <ApplicationTitle Condition="'$(XcanPatchPreview)' == 'true'">$(Product)</ApplicationTitle>
-    <ApplicationTitle Condition="'$(XcanPatchPreview)' == 'true' And '$(XcanFdroid)' == 'true'">XCAN F-Droid $(XcanMobileName)</ApplicationTitle>
+    <ApplicationTitle Condition="'$(XcanPatchPreview)' == 'true'">$(XcanLauncher)</ApplicationTitle>
+    <ApplicationTitle Condition="'$(XcanPatchPreview)' == 'true' And '$(XcanFdroid)' == 'true'">$(XcanFdroidLauncher)</ApplicationTitle>
     <ApplicationDisplayVersion>1.12.0</ApplicationDisplayVersion>
     <ApplicationDisplayVersion Condition="'$(Preview16)' == 'true'">1.6.0-android-preview.3</ApplicationDisplayVersion>
     <ApplicationDisplayVersion Condition="'$(XcanPatchPreview)' == 'true'">$(XcanMobileName)</ApplicationDisplayVersion>

@@ -33,6 +33,8 @@
     <Product>MeshCore-XCAN 1.12 Preview 1</Product>
     <XcanProfile>MeshCore-XCAN-112Preview1</XcanProfile>
     <XcanMobileName>1.12.0-preview.1</XcanMobileName>
+    <XcanLauncher>XCAN 1.12 P1</XcanLauncher>
+    <XcanFdroidLauncher>XCAN FD 1.12 P1</XcanFdroidLauncher>
     <XcanMobileCode>1120001</XcanMobileCode>
     <XcanMobileId>org.canadaverse.meshcore.xcan.p112p1</XcanMobileId>
     <XcanFdroidId>org.canadaverse.meshcore.xcan.fdroid.p112p1</XcanFdroidId>
@@ -42,7 +44,7 @@
     <Error Condition="'$(XcanProfile)' == '' Or '$(XcanProfile)' == 'MeshCore-XCAN' Or '$(XcanMobileId)' == '$(XcanFdroidId)' Or '$(XcanPublicPreview)' == 'true' Or '$(PerformancePreview)' == 'true' Or '$(Preview16)' == 'true' Or '$(XcanUiPreview)' == 'true' Or '$(XcanUpdaterPreview)' == 'true' Or '$(Preview15)' == 'true' Or '$(CartoPreview)' == 'true' Or '$(MapLab)' == 'true' Or '$(WorkspacePreview)' == 'true'"
            Text="A preview must use one isolated profile." />
     <WriteLinesToFile File="$(IntermediateOutputPath)XcanBuild.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"
-      Lines="namespace MC1.Core.Services { public static class XcanBuild { public const string Profile = &quot;$(XcanProfile)&quot;%3B public const string Title = &quot;$(Product)&quot;%3B } }"/>
+      Lines="namespace MC1.Core.Services { public static class XcanBuild { public const string Profile = &quot;$(XcanProfile)&quot;%3B public const string Title = &quot;$(Product)&quot;%3B public const string Launcher = &quot;$(XcanLauncher)&quot;%3B public const string FdroidLauncher = &quot;$(XcanFdroidLauncher)&quot;%3B } }"/>
     <ItemGroup>
       <Compile Include="$(IntermediateOutputPath)XcanBuild.g.cs" />
     </ItemGroup>
