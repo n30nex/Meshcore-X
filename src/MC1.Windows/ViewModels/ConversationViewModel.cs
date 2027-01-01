@@ -26,14 +26,16 @@ public sealed partial class ConversationViewModel : ViewModelBase
     internal void RememberPosition(ChatsViewModel.ReadingPosition? position)
     {
         if (_retired || !_open || _main?.Chats?.ReadingPositions is not { } positions) return;
-        positions.Remove(ReadingKey);
+        positions.Remove(ReadingKey, out var previous);
         if (position is null) return;
         if (positions.Count >= 64) positions.Remove(positions.Keys.First());
         // The marker is part of a bubble's height. Restoring just the row
         // would move the text by one full divider on a quick channel switch.
         positions[ReadingKey] = position.Value with
         {
-            DividerId = position.Value.Id != null && _keepDivider ? _dividerId : null
+            DividerId = position.Value.Id != null && _keepDivider ? _dividerId : null,
+            Focus = position.Value.SelectedId == null ? null : Reception != null ? Reception.CaptureFocus() :
+                (_inspectionPending != null && previous.SelectedId == position.Value.SelectedId ? previous.Focus : null)
         };
     }
     private readonly Debouncer _reload;

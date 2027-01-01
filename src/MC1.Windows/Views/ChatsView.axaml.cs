@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -27,6 +28,8 @@ public partial class ChatsView : UserControl
     public ChatsView()
     {
         InitializeComponent();
+        ThreadContent.DataTemplates.Add(new FuncDataTemplate(item => item is ConversationViewModel,
+            (_, _) => TakeThread(), supportsRecycling: true));
         void UpdateWidth() => Dispatcher.UIThread.Post(ApplyLayout);
         AttachedToVisualTree += (_, _) =>
         {
@@ -44,6 +47,7 @@ public partial class ChatsView : UserControl
         DetachedFromVisualTree += (_, _) =>
         {
             AppHost.Core.Settings.Changed -= UpdateWidth;
+            PreparedThread = null;
             BindChats(null);
         };
         DataContextChanged += (_, _) =>
@@ -74,6 +78,37 @@ public partial class ChatsView : UserControl
         {
             if (DataContext is ChatsViewModel vm && (e.Source as Control)?.DataContext is ConversationListItem row) vm.ReopenActive(row.Key);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    // No saved chat: prepare the empty controls only. Leave the view detached
+    // until a real selection, so it has no message, account, timer or input focus.
+    internal ConversationView? PreparedThread { get; private set; }
+    private bool _openedThread;
+
+    private ConversationView TakeThread()
+    {
+        _openedThread = true;
+        var view = PreparedThread ?? new ConversationView();
+        PreparedThread = null;
+        return view;
+    }
+
+    internal void PrepareEmptyThread()
+    {
+        if (_openedThread || PreparedThread != null || _vm is not { Active: null, Conversations.Count: > 0 }) return;
+        var thread = PreparedThread = new ConversationView();
+        thread.ApplyTemplate();
+        // Split the first viewport over idle turns. A click immediately takes
+        // ownership of whatever is ready and stops the remaining preparation.
+        int remaining = _phone ? 4 : 6;
+        void PrepareRow()
+        {
+            if (PreparedThread != thread || !IsLoaded || _vm is not { Active: null, Carto.Foreground: true } ||
+                TopLevel.GetTopLevel(this) is Window { WindowState: WindowState.Minimized }) return;
+            thread.PrepareEmptyRow();
+            if (--remaining > 0) Dispatcher.UIThread.Post(PrepareRow, DispatcherPriority.ApplicationIdle);
+        }
+        Dispatcher.UIThread.Post(PrepareRow, DispatcherPriority.ApplicationIdle);
     }
 
     // Build actions only on demand, for the original item even if the virtualized

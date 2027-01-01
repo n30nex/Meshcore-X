@@ -35,6 +35,18 @@ internal static class Reception15Checks
         if (busy.RouteChoices.Count != 0 || busy.Selected?.At != copies[^1].ReceivedAt ||
             busy.VisibleRoutes().Count != 1)
             throw new InvalidOperationException("Every path must be reachable beyond the preview");
+        var focus = busy.CaptureFocus()!;
+        var restored = new MessageReceptionViewModel(message, packet with { Receptions = copies }, null, offline);
+        restored.ResumeFocus(focus with { Hash = "different" });
+        restored.ResumeFocus(focus with { Radio = "other" });
+        restored.ResumeFocus(focus with { Channel = (byte)(focus.Channel ^ 1) });
+        restored.ResumeFocus(focus with { Region = "YKF" });
+        restored.ResumeFocus(focus with { At = first.AddMinutes(1) });
+        if (restored.TimelineExpanded || restored.Selected != null || restored.HasFocusedPath)
+            throw new InvalidOperationException("An unrelated report or absent arrival must not reopen a route");
+        restored.ShowTimelineCommand.Execute(null);
+        if (restored.CaptureFocus() != null)
+            throw new InvalidOperationException("Changing views must cancel a pending Beacon selection");
         busy.ShowTimelineCommand.Execute(null);
         if (busy.DisplayRows.Count != copies.Length || busy.HasFocusedPath || busy.Selected != null)
             throw new InvalidOperationException("Timeline should return to the complete report");

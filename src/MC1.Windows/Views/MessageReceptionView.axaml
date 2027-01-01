@@ -182,9 +182,9 @@
         </Grid>
       </Border>
       <StackPanel Spacing="4" IsVisible="{Binding !TimelineExpanded}">
-        <ItemsControl ItemsSource="{Binding RouteChoices}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ReceptionPath">
+        <StackPanel x:Name="PathRows">
+          <StackPanel.Resources>
+            <DataTemplate x:Key="PathTemplate" x:DataType="vm:ReceptionPath">
               <ctl:SummaryButton Classes="row path" AutomationProperties.Name="{Binding Summary}"
                       AutomationProperties.HelpText="View the route and its arrivals"
                       Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).PickRouteCommand}"
@@ -203,8 +203,8 @@
                 </Grid>
               </ctl:SummaryButton>
             </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+          </StackPanel.Resources>
+        </StackPanel>
         <Button Classes="action" IsVisible="{Binding HasMorePaths}" Command="{Binding TogglePathsCommand}"
                 Content="{Binding MoreLabel}"/>
       </StackPanel>

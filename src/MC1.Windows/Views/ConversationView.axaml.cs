@@ -107,6 +107,8 @@ public partial class ConversationView : UserControl
         Scroller.SizeChanged += (_, _) => { if (_stickToBottom && !_placingMessage) ScrollToEnd(); };
     }
 
+    internal void PrepareEmptyRow() => MessageList.PrepareEmptyRow();
+
     internal void RefreshVisibleTimes(bool prepareMedia = false)
     {
         if (_vm == null || MessageList == null) return;

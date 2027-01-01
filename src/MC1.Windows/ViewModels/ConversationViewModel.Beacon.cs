@@ -369,17 +369,28 @@ public sealed partial class ConversationViewModel
         InspectionError = null;
         try
         {
-            // Reserve the panel width immediately, but let the new chat paint its
-            // rows before restoring maps. A quick second switch can skip this read.
+            // Reserve the panel width now, but let the chat paint first. A quick
+            // second switch can cancel before either database read starts.
             if (restoring)
             {
                 await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
                     Avalonia.Threading.DispatcherPriority.ApplicationIdle);
                 if (ct.IsCancellationRequested || !Current()) return;
             }
+            // On restoration resolve local hops in the same worker pass to avoid
+            // a second trip through the dispatcher and rebuilding provisional rows.
             var queued = QueuedCandidates();
             var channelId = Channel?.Id;
-            var local = await Task.Run(() => Core.Db.GetBeaconChatLocal(message, queued, channelId), ct);
+            var db = Core.Db;
+            var (local, relays) = await Task.Run(() =>
+            {
+                var packet = db.GetBeaconChatLocal(message, queued, channelId);
+                ct.ThrowIfCancellationRequested();
+                var candidates = restoring && packet != null
+                    ? db.GetReceptionRelays(message.RadioId, packet.Receptions.SelectMany(r => r.Hops))
+                    : null;
+                return (packet, candidates);
+            }, ct);
             if (ct.IsCancellationRequested || !Current()) return;
             if (local == null && queued != null && _logging)
                 local = Feed.ResolveQueued(queued.GetValueOrDefault(message.Id));
@@ -393,7 +404,9 @@ public sealed partial class ConversationViewModel
             // the current map, timeline and controls interactive while Beacon loads.
             var previous = Reception;
             var summary = Feed.FindSummary(local);
-            var vm = new MessageReceptionViewModel(item, local, summary, Feed.Service);
+            var vm = new MessageReceptionViewModel(item, local, summary, Feed.Service, relays);
+            if (restoring && ReadingPosition is { Focus: { } focus } saved && saved.SelectedId == item.Id)
+                vm.ResumeFocus(focus);
             vm.UpdateIndexNotice(Feed.Notice(local, summary != null, DateTimeOffset.UtcNow));
             vm.ShowIndexTime(Feed.Fetched);
             // On a warm return, publish one complete map and timeline. Cold opens

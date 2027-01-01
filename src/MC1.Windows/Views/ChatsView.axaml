@@ -230,13 +230,7 @@
     <Panel x:Name="ThreadPane" Grid.Column="2">
       <!-- Rebind one thread view instead of reconstructing the composer and all
            of the visible message controls on every channel change. -->
-      <ContentControl Content="{Binding Active}">
-        <ContentControl.DataTemplates>
-          <DataTemplate DataType="vm:ConversationViewModel">
-            <views:ConversationView />
-          </DataTemplate>
-        </ContentControl.DataTemplates>
-      </ContentControl>
+      <ContentControl x:Name="ThreadContent" Content="{Binding Active}" />
       <Border IsVisible="{Binding Active, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" Margin="18"
               MaxWidth="380" Classes="glass" Padding="22">
         <StackPanel Spacing="14" HorizontalAlignment="Center">

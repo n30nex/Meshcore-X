@@ -193,11 +193,13 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private BeaconChannelSummary? _summary;
     private readonly string _radio;
     private readonly bool _outgoing;
-    private LocalRelay[] _repeaters = [];
+    private LocalRelay[]? _repeaters;
     private IReadOnlyDictionary<string, BeaconObserverLocation> _locations = new Dictionary<string, BeaconObserverLocation>();
 
-    public MessageReceptionViewModel(MessageItemViewModel item, BeaconChatLocal local, BeaconChannelSummary? summary, BeaconService service)
+    public MessageReceptionViewModel(MessageItemViewModel item, BeaconChatLocal local, BeaconChannelSummary? summary, BeaconService service,
+        LocalRelay[]? relays = null)
     {
+        _repeaters = relays;
         _local = local;
         _summary = summary;
         _service = service;
@@ -251,7 +253,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         SetProperty(ref _indexNotice, message, nameof(Status));
     }
     [ObservableProperty] private string _total = "";
-    private const int PathPreviewCount = 3;
+    internal const int PathPreviewCount = 3;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(TimelineTitle))]
     private IReadOnlyList<ReceptionRow> _timeline = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(RouteChoices))]
@@ -329,6 +331,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
 
     [RelayCommand] private void ShowAll()
     {
+        _pendingFocus = null;
         FocusedPath = null;
         Selected = null;
         DisplayRows = Timeline;
@@ -382,6 +385,44 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         row.Hops.Select(h => h.Point.Hash).SequenceEqual(
             previous.Hops.Select(h => h.Point.Hash), StringComparer.OrdinalIgnoreCase);
 
+    // Keep identifiers only. A saved selection must bind to the freshly loaded
+    // route and receiver, never a former report or an index in a reordered list.
+    internal sealed record PacketFocus(string Radio, string Region, byte Channel, string Hash,
+        string? Path, string? Observer, DateTimeOffset? At, string? Hops);
+    private PacketFocus? _pendingFocus;
+
+    private static string RecordedHops(ReceptionRow row) =>
+        string.Join("/", row.Hops.Select(h => h.Point.Hash));
+
+    internal PacketFocus? CaptureFocus() => _pendingFocus ??
+        (FocusedPath == null && Selected == null ? null :
+            new PacketFocus(_radio, _service.Region, _local.ChannelHash, PacketHash, FocusedPath?.Key,
+                Selected?.ObserverId, Selected?.At, Selected == null ? null : RecordedHops(Selected)));
+
+    // Local arrivals can be ready before the Beacon index. Retry once the
+    // matching report arrives, unless the user has already chosen another view.
+    partial void OnTimelineExpandedChanged(bool value) => _pendingFocus = null;
+    partial void OnAllPathsChanged(bool value) => _pendingFocus = null;
+
+    internal void ResumeFocus(PacketFocus focus)
+    {
+        if (_radio != focus.Radio || _service.Region != focus.Region ||
+            _local.ChannelHash != focus.Channel || PacketHash != focus.Hash) return;
+        _pendingFocus = HasBeacon ? null : focus;
+        var path = focus.Path == null ? null : Paths.FirstOrDefault(p => p.Key == focus.Path);
+        if (focus.Path != null && path == null) return;
+        var rows = path?.Arrivals ?? Timeline;
+        var selected = focus.At == null ? null : rows.FirstOrDefault(r =>
+            r.At == focus.At && r.ObserverId == focus.Observer &&
+            string.Equals(RecordedHops(r), focus.Hops, StringComparison.OrdinalIgnoreCase));
+        if (focus.At != null && selected == null) return;
+        _pendingFocus = null;
+        FocusedPath = path;
+        DisplayRows = rows;
+        Selected = selected;
+        TimelineExpanded = true;
+    }
+
     internal void RestoreState(MessageReceptionViewModel previous)
     {
         if (Conversation != previous.Conversation || _radio != previous._radio || _service.Region != previous._service.Region ||
@@ -391,6 +432,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         AllPaths = previous.AllPaths;
         TimelineExpanded = previous.TimelineExpanded;
         RestoreFocus(previous.FocusedPath, previous.Selected);
+        if (previous._pendingFocus is { } focus) ResumeFocus(focus);
         ScrollOffset = previous.ScrollOffset;
     }
 
@@ -412,11 +454,14 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         Busy = true;
         try
         {
-            if (_local.Receptions.Any(r => r.Hops.Count > 0))
-                _repeaters = await Task.Run(() => LocalRelay.Snapshot(Core.Db.GetContacts(_radio), Core.Db.GetDiscoveredNodes(_radio))
-                    .Where(c => c.Type == ContactType.Repeater).ToArray(), ct);
+            if (_repeaters == null && _local.Receptions.Any(r => r.Hops.Count > 0))
+            {
+                _repeaters = await Task.Run(() => Core.Db.GetReceptionRelays(_radio,
+                    _local.Receptions.SelectMany(r => r.Hops)), ct);
+                ct.ThrowIfCancellationRequested();
+                if (_repeaters.Length > 0 && restored == null) Present([]);
+            }
             ct.ThrowIfCancellationRequested();
-            if (_repeaters.Length > 0 && restored == null) Present([]);
             if (_service.Region.Length == 0) return;
             if (_summary is null && feed?.Service == _service && feed.Error == null &&
                 feed.OutsideRecentIndex(_local, DateTimeOffset.UtcNow))
@@ -462,7 +507,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         {
             // Rendering uses resolved hops. Do not retain all contacts and
             // discovery records for the lifetime of an open inspector.
-            _repeaters = [];
+            _repeaters = null;
             Busy = false;
         }
     }
@@ -475,7 +520,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         BeaconHop LocalHop(string hash)
         {
             if (!resolved.TryGetValue(hash, out var hop))
-                resolved[hash] = hop = ResolveLocal(hash, relays[hash], _repeaters);
+                resolved[hash] = hop = ResolveLocal(hash, relays[hash], _repeaters ?? []);
             return hop;
         }
         var rows = new List<ReceptionRow>();
@@ -500,6 +545,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         SharedRelayCounts = ReceptionPath.SharedRelays(Paths);
         OnPropertyChanged(nameof(SharedLabel));
         RestoreFocus(FocusedPath, Selected);
+        if (_pendingFocus is { } focus) ResumeFocus(focus);
         var local = _local.Queued != null ? L.T("Beacon only · No local recording") :
             LocalCount == 0 ? "" : _outgoing
                 ? L.Plural(LocalCount, "{0} local echo", "{0} local echoes")

@@ -23,6 +23,7 @@ public partial class MessageReceptionView : UserControl
             if (_packet != null) _packet.PropertyChanged -= PacketChanged;
             _packet = DataContext as MessageReceptionViewModel;
             if (_packet != null) _packet.PropertyChanged += PacketChanged;
+            UpdatePaths();
             UpdateTimeline();
             if (_packet is not { ScrollOffset: > 0 } vm)
             {
@@ -46,6 +47,7 @@ public partial class MessageReceptionView : UserControl
 
     private void PacketChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MessageReceptionViewModel.RouteChoices)) UpdatePaths();
         if (e.PropertyName is nameof(MessageReceptionViewModel.DisplayRows)
             or nameof(MessageReceptionViewModel.TimelineExpanded)) UpdateTimeline();
         if (e.PropertyName == nameof(MessageReceptionViewModel.TimelineExpanded))
@@ -55,12 +57,16 @@ public partial class MessageReceptionView : UserControl
     // A report progresses from local copies to resolved routes to Beacon arrivals.
     // Rebind the same row controls instead of tearing down each button, style and
     // binding at every step. Never retain a hidden arrival or truncate a long report.
-    private void UpdateTimeline()
+    private void UpdatePaths() => BindRows<ReceptionPath>(PathRows, "PathTemplate",
+        _packet?.RouteChoices ?? [], MessageReceptionViewModel.PathPreviewCount);
+
+    private void UpdateTimeline() => BindRows<ReceptionRow>(TimelineRows, "ArrivalTemplate",
+        _packet is { TimelineExpanded: true } vm ? vm.DisplayRows : [], 24);
+
+    private static void BindRows<T>(StackPanel host, string key, IReadOnlyList<T> rows, int idleCapacity)
     {
-        const int idleCapacity = 24;
-        IReadOnlyList<ReceptionRow> rows = _packet is { TimelineExpanded: true } vm ? vm.DisplayRows : [];
-        var controls = TimelineRows.Children;
-        var template = (IDataTemplate)TimelineRows.Resources["ArrivalTemplate"]!;
+        var controls = host.Children;
+        var template = (IDataTemplate)host.Resources[key]!;
         for (var i = 0; i < rows.Count; i++)
         {
             if (i == controls.Count)

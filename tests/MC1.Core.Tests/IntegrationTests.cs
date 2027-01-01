@@ -166,6 +166,19 @@ public partial class IntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ChatPunctuationAndOverlappingLinksPreserveTextAndPrecedence()
+    {
+        const string sentence = "RX at 8:05. SNR -4.5, thanks @Jo!";
+        Assert.Equal(new LinkDetector.Token(sentence, LinkDetector.TokenKind.Text), Assert.Single(LinkDetector.Tokenize(sentence)));
+        const string mixed = "WWW.EXAMPLE.ORG, @[Jo #ykf] https://site.ca/#news #local 43.100,-80.200";
+        var parts = LinkDetector.Tokenize(mixed);
+        Assert.Equal(mixed, string.Concat(parts.Select(t => t.Text)));
+        Assert.Equal(new[] { LinkDetector.TokenKind.Url, LinkDetector.TokenKind.Mention, LinkDetector.TokenKind.Url,
+            LinkDetector.TokenKind.Hashtag, LinkDetector.TokenKind.Coordinate },
+            parts.Where(t => t.Kind != LinkDetector.TokenKind.Text).Select(t => t.Kind));
+    }
+
+    [Fact]
     public void SharedContactsShowAsTheirName()
     {
         var key = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();

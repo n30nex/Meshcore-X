@@ -13,6 +13,16 @@ public sealed class MessageRows : LayoutItemsControl
 {
     private readonly HashSet<Control> _recycled = [];
     private bool _clearQueued;
+    private Stack<Control>? _firstRows;
+    internal int PreparedRowCount => _firstRows?.Count ?? 0;
+
+    // The template is content-independent. Bind it only when the virtualizer
+    // asks for an actual row, then let normal container recycling take over.
+    internal void PrepareEmptyRow()
+    {
+        if (ItemsSource == null && ItemTemplate?.Build(null) is { } child)
+            (_firstRows ??= new()).Push(child);
+    }
 
     protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
         new MessageContainer();
@@ -29,7 +39,12 @@ public sealed class MessageRows : LayoutItemsControl
         row.DataContext = item;
         if (row.Child is not { } content)
         {
-            content = ItemTemplate!.Build(item)!;
+            if (_firstRows?.TryPop(out var ready) == true)
+            {
+                content = ready;
+                if (_firstRows.Count == 0) _firstRows = null;
+            }
+            else content = ItemTemplate!.Build(item)!;
             content.DataContext = item;
             row.Child = content;
             return;
