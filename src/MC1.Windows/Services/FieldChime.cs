@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using MC1.Core.Services;
 
 namespace MC1.Windows.Services;
 
@@ -13,15 +14,35 @@ public static class FieldChime
 
     internal static double Pitch(double snr) => 330 * Math.Pow(2, Math.Clamp((snr + 20) / 35, 0, 1) * 1.75);
 
+    public static Action<byte[], int>? PlayMobileAlert { get; set; }
+
     public static void Play(double snr)
     {
-        if (!double.IsFinite(snr) || Interlocked.Exchange(ref _playing, 1) != 0) return;
+        if (double.IsFinite(snr)) Queue(() => Tone(snr), false);
+    }
+
+    internal static void Cue(AlertCue cue, AppSettings settings, bool sample = false)
+    {
+        if (cue == AlertCue.None || !settings.AllowsAlerts() || !settings.NotificationSound) return;
+        bool enabled = cue switch
+        {
+            AlertCue.Mention => settings.MentionCue,
+            AlertCue.Direct => settings.DirectCue,
+            AlertCue.Restored => settings.LinkCue,
+            _ => false
+        };
+        if (enabled || sample) Queue(() => Tone(0, cue), true);
+    }
+
+    private static void Queue(Func<byte[]> render, bool alert)
+    {
+        if (Interlocked.Exchange(ref _playing, 1) != 0) return;
         _ = Task.Run(() =>
         {
             try
             {
-                byte[] wav = Tone(snr);
-                if (OperatingSystem.IsAndroid()) PlayMobilePcm?.Invoke(wav[44..], SampleRate);
+                byte[] wav = render();
+                if (OperatingSystem.IsAndroid()) (alert ? PlayMobileAlert : PlayMobilePcm)?.Invoke(wav[44..], SampleRate);
                 else if (OperatingSystem.IsWindows()) PlaySound(wav, IntPtr.Zero, 0x0004 | 0x0002 | 0x0010);
                 else PlayUnix(wav);
             }
@@ -33,9 +54,10 @@ public static class FieldChime
     [DllImport("winmm.dll", EntryPoint = "PlaySoundW")]
     private static extern bool PlaySound(byte[] sound, IntPtr module, uint flags);
 
-    internal static byte[] Tone(double snr)
+    internal static byte[] Tone(double snr, AlertCue cue = AlertCue.None)
     {
-        const int samples = SampleRate * 110 / 1000;
+        int length = cue switch { AlertCue.Mention => 215, AlertCue.Direct => 130, AlertCue.Restored => 200, _ => 110 };
+        int samples = SampleRate * length / 1000;
         using var output = new MemoryStream(44 + samples * 2);
         using var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true);
         writer.Write("RIFF"u8);
@@ -50,11 +72,22 @@ public static class FieldChime
         writer.Write((short)16);
         writer.Write("data"u8);
         writer.Write(samples * 2);
-        double step = 2 * Math.PI * Pitch(snr) / SampleRate;
+        double step = 2 * Math.PI * (cue switch
+        {
+            AlertCue.Direct => 740,
+            AlertCue.Mention => 915,
+            AlertCue.Restored => 425,
+            _ => Pitch(snr)
+        }) / SampleRate;
         for (int i = 0; i < samples; i++)
         {
-            double edge = Math.Sin(Math.PI * i / (samples - 1));
-            writer.Write((short)(8200 * edge * edge * Math.Sin(step * i)));
+            // Two short taps, one soft ping or a rising sweep. No stored audio assets.
+            double t = i / (double)(samples - 1);
+            double edge = cue == AlertCue.Mention ? Math.Sin(Math.PI * Math.Min(1, (t % .62) / .38))
+                : Math.Sin(Math.PI * t);
+            double phase = step * i * (cue == AlertCue.Restored ? 1 + t * .43 : 1);
+            int peak = cue == AlertCue.None ? 8200 : 4200;
+            writer.Write((short)(peak * edge * edge * Math.Sin(phase)));
         }
         return output.ToArray();
     }

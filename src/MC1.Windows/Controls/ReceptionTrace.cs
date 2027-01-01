@@ -27,7 +27,9 @@ internal sealed class ReceptionTrace : Control
         IsHitTestVisible = false;
         _timer.Tick += (_, _) =>
         {
-            if (!IsEffectivelyVisible || !Services.Appearance.AllowMotion || Environment.TickCount64 - _started >= _duration)
+            if (!IsEffectivelyVisible || !Services.Appearance.MotionEnabled ||
+                TopLevel.GetTopLevel(this) is Window { WindowState: WindowState.Minimized } ||
+                Environment.TickCount64 - _started >= _duration)
             {
                 _timer.Stop();
                 _legs = [];

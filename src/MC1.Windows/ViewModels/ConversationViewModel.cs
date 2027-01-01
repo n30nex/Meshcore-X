@@ -328,9 +328,11 @@ public sealed partial class ConversationViewModel : ViewModelBase
         if (start) _readingQueue = true;
         if (!_readingQueue) return;
         ShowCatchUp = _followingLatest && !_unreadHeld && _radioId == Core.RadioId && !_retired;
-        if (ShowCatchUp)
-            CatchUpLabel = _main.Chats.AllItems.Any(row => row.Key != Key && row.HasUnreadActive)
-                ? L.T("Next unread") : L.T("Back to Home");
+        if (!ShowCatchUp) return;
+        var queue = HomeViewModel.UnreadQueue(_main.Chats.AllItems).Where(row => row.Key != Key).ToArray();
+        CatchUpLabel = queue.Length > 0
+            ? L.F("Next unread ({0}) · {1}", queue.Length, queue[0].Title)
+            : L.T("Back to Home");
     }
 
     [RelayCommand]

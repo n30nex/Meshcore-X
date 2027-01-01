@@ -29,8 +29,13 @@ public sealed class ToastNotifier : INotifier
         ShowMessage(title, body, conversationKey, allowReply, MessageAlertKind.Normal);
 
     public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind,
-        string? channelId = null)
+        string? channelId = null) =>
+        ShowChat(new(title, body, conversationKey, allowReply, kind, channelId, AlertCue.None, false));
+
+    public void ShowChat(ChatAlert notice)
     {
+        var (_, body, conversationKey, allowReply, _, channelId, _, silent, _) = notice;
+        var title = notice.DisplayTitle;
         try
         {
             // The radio the message came in on: a reply may only go out through that radio.
@@ -41,7 +46,7 @@ public sealed class ToastNotifier : INotifier
                 .AddArgument("radio", radio)
                 .AddText(title, hintMaxLines: 1)
                 .AddText(body)
-                .AddAudio(new Uri("ms-winsoundevent:Notification.IM"), silent: Silent);
+                .AddAudio(new Uri("ms-winsoundevent:Notification.IM"), silent: Silent || silent);
             if (allowReply)
             {
                 b.AddInputTextBox("reply", placeHolderContent: L.T("Reply"))

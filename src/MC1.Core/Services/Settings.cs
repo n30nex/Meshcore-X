@@ -16,7 +16,7 @@ public sealed record ConnectionTarget(ConnectionKind Kind, string Address, strin
     public string Describe() => Kind switch
     {
         ConnectionKind.Serial => L.F("USB · {0}", Address),
-        ConnectionKind.Tcp => L.F("WiFi · {0}:{1}", Address, Port),
+        ConnectionKind.Tcp => L.F("TCP / Wi-Fi · {0}:{1}", CompanionAddress.FormatHost(Address), Port),
         ConnectionKind.Bluetooth => L.F("Bluetooth · {0}", DisplayName ?? Address),
         _ => L.T("Demo radio (simulated)"),
     };
@@ -135,6 +135,12 @@ public sealed class AppSettings
     public bool NotifyNewContacts { get; set; } = true;
     public bool NotifyLowBattery { get; set; } = true;
     public bool NotificationSound { get; set; } = true;
+    public bool ImportantChatsOnly { get; set; }
+    public bool HideAlertText { get; set; }
+    public DateTimeOffset? PauseAlertsUntil { get; set; }
+    public bool MentionCue { get; set; }
+    public bool DirectCue { get; set; }
+    public bool LinkCue { get; set; }
     public bool MinimizeToTray { get; set; }
 
     // Map

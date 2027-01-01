@@ -15,7 +15,7 @@ public sealed record ProfileLink(ConnectionTarget Target, bool IsLive)
     public string Label => Target.Kind switch
     {
         ConnectionKind.Serial => "USB",
-        ConnectionKind.Tcp => L.T("WiFi"),
+        ConnectionKind.Tcp => L.T("TCP / Wi-Fi"),
         _ => L.T("Bluetooth")
     };
 }

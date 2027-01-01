@@ -29,6 +29,8 @@ public sealed class ReceptionMiniMap : Grid
     private bool _attached;
     private bool _allowLabels;
     private readonly ReceptionTrace _trace;
+    private readonly HopDiagram _diagram = new();
+    private (string Packet, string Observer, DateTimeOffset At, string Route)? _shown;
     private bool _refreshQueued;
 
     public ReceptionMiniMap()
@@ -39,6 +41,7 @@ public sealed class ReceptionMiniMap : Grid
         Children.Add(_map);
         Children.Add(_trace = new ReceptionTrace(_map));
         Children.Add(_empty);
+        Children.Add(_diagram);
         DataContextChanged += (_, _) => { if (_attached) BindMessage(DataContext as MessageReceptionViewModel); };
         SizeChanged += (_, _) => Fit();
     }
@@ -123,6 +126,7 @@ public sealed class ReceptionMiniMap : Grid
         if (_message is not { Busy: false } message)
         {
             _trace.Stop();
+            _diagram.Clear();
             Height = 48;
             _map.IsVisible = false;
             _map.Lines = _map.Markers = null;
@@ -141,12 +145,26 @@ public sealed class ReceptionMiniMap : Grid
         _allowLabels = markers.Length <= 4 && !overview;
         _map.Markers = markers;
         _map.Lines = lines;
+        var latest = rows.LastOrDefault(); // visible arrivals are chronological
+        var current = latest == null ? default : (message.PacketHash, latest.ObserverId ?? "", latest.At, latest.Route);
+        bool changed = latest != null && _shown != current;
+        _shown = current;
         _map.IsVisible = markers.Length > 0;
-        _empty.IsVisible = !_map.IsVisible;
-        Height = markers.Length == 0 ? 48 : 178;
-        _empty.Text = L.T("No known locations");
+        _empty.IsVisible = latest == null && !_map.IsVisible;
+        _empty.Text = L.T("No receptions were recorded for this message.");
+        Height = _map.IsVisible ? 178 : latest == null ? 48 : 112;
+        if (!_map.IsVisible && latest != null)
+        {
+            _trace.Stop();
+            _diagram.Show(message.Origin, latest, changed, rows.Count > 1);
+            return;
+        }
+        _diagram.Clear();
         Fit();
-        _trace.Plot(rows, routes, shared, message.Selected != null || message.HasFocusedPath);
+        // Pulse just the new or selected route. Refreshing an existing packet
+        // or opening a disclosure must not restart every trail on the map.
+        var pulse = changed && latest != null ? routes[rows.Count - 1] : null;
+        _trace.Plot(rows, pulse == null ? [] : [pulse], shared, pulse != null);
     }
 
     // Duplicate arrivals stay separate on the timeline. On a small map, draw one marker per

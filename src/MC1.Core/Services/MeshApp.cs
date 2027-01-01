@@ -398,7 +398,7 @@ public sealed partial class MeshApp : IAsyncDisposable
         {
             if (session != Session || !IsReady) return;
             if (OperatingSystem.IsAndroid() && !Messages.AppIsForeground &&
-                CurrentTarget?.Kind == ConnectionKind.Bluetooth && CanSkipBackgroundPoll(
+                CurrentTarget?.Kind is (ConnectionKind.Bluetooth or ConnectionKind.Tcp) && CanSkipBackgroundPoll(
                     Environment.TickCount64, Interlocked.Read(ref _lastInbound),
                     Interlocked.Read(ref _lastBattery), BatteryPercent)) return;
             await CheckLinkAsync(session).ConfigureAwait(false);
@@ -411,13 +411,13 @@ public sealed partial class MeshApp : IAsyncDisposable
         percent > 20 && battery > 0 && inbound > battery &&
         now - inbound is >= 0 and < 90_000 && now - battery < 6 * 60_000;
 
-    // A suspended laptop can wake with a stale BLE handle and no disconnect event.
+    // Sleep can leave a stale BLE handle or a half-open TCP stream without a disconnect event.
     // Reuse the battery query. Only two timeouts with no incoming frames justify teardown.
     public void ResumeBluetooth(bool afterSleep = false)
     {
         if (_userDisconnect) return;
         if (Status == LinkStatus.Reconnecting) RetryConnectionNow();
-        else if (Session is { } s && IsReady && CurrentTarget?.Kind == ConnectionKind.Bluetooth)
+        else if (Session is { } s && IsReady && CurrentTarget?.Kind is ConnectionKind.Bluetooth or ConnectionKind.Tcp)
         {
             var last = Interlocked.Read(ref _lastInbound);
             // A real resume can happen without a matching advance in the uptime clock.
@@ -442,7 +442,7 @@ public sealed partial class MeshApp : IAsyncDisposable
             if (!IsReady || Session != session || _userDisconnect || _sessionCts is not { } life) return;
             var ct = life.Token;
             long last = Interlocked.Read(ref _lastInbound);
-            if (await ReadBatteryAsync(session, ct).ConfigureAwait(false) || CurrentTarget?.Kind != ConnectionKind.Bluetooth
+            if (await ReadBatteryAsync(session, ct).ConfigureAwait(false) || CurrentTarget?.Kind is not (ConnectionKind.Bluetooth or ConnectionKind.Tcp)
                 || !Settings.Current.AutoReconnect || last != Interlocked.Read(ref _lastInbound)) return;
             await Task.Delay(2000, ct).ConfigureAwait(false);
             if (!IsReady || Session != session || last != Interlocked.Read(ref _lastInbound) ||

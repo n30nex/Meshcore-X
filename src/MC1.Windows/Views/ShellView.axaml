@@ -304,6 +304,7 @@
                     ToolTip.Tip="{Binding ReconnectHint}" Click="ConnectionAction"/>
             <Button Content="{l:T 'Radio profiles'}" Command="{Binding ShowConnectDialogCommand}" IsVisible="{Binding RadioReady}" Click="ConnectionAction" Margin="0,0,8,0"/>
             <Button Content="{l:T 'Retry now'}" Command="{Binding RetryConnectionCommand}" IsVisible="{Binding CanRetryConnection}" Margin="0,0,8,0"/>
+            <Button Content="{l:T 'TCP / Wi-Fi'}" Command="{Binding OpenTcpCommand}" Click="ConnectionAction" IsEnabled="{Binding !IsBusy}" Margin="0,0,8,0"/>
             <Button Content="{Binding ConnectButtonText}" Command="{Binding ConnectOrDisconnectCommand}" Click="ConnectionAction"/>
           </WrapPanel>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding RadioReady}">

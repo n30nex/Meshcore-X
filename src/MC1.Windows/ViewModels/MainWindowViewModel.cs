@@ -73,7 +73,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Track(() => Core.Settings.Changed -= settingsChanged);
         SyncCoreScope();
         RefreshStatus();
-        _healthClock.Tick += (_, _) => RefreshHealth();
+        _healthClock.Tick += (_, _) =>
+        {
+            RefreshHealth();
+            if (Settings.IsNotifications) Settings.RefreshAlertState();
+        };
         _healthClock.Start();
         Track(_healthClock.Stop);
     }
@@ -270,11 +274,20 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (Core.Messages.AppIsForeground) OnWindowActivated();
     }
 
+    private string? _restoringRadio;
     private void RefreshStatus()
     {
         if (_suspended) return;
         var c = Core;
         MaybeOfferRadioSetup();
+        if (c.Status == LinkStatus.Reconnecting) _restoringRadio = c.RadioId;
+        if (c.Status is LinkStatus.Disconnected or LinkStatus.Failed) _restoringRadio = null;
+        if (c.IsReady && _restoringRadio != null)
+        {
+            if (_restoringRadio == c.RadioId && c.Messages.AppIsForeground && !c.Messages.ScreenLocked)
+                FieldChime.Cue(AlertCue.Restored, c.Settings.Current);
+            _restoringRadio = null;
+        }
         IsConnected = c.IsConnected;
         RadioTitle = c.SelfInfo?.Name is { Length: > 0 } n ? n : c.Radio?.Name is { Length: > 0 } rn ? rn : L.T("No radio");
         RadioName = c.SelfInfo?.Name is not { Length: > 0 } && c.Radio?.Name is { Length: > 0 }
@@ -361,13 +374,25 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         BatteryHint = $"Estimated radio battery · {p}% remaining · measured voltage {voltage}";
     }
 
+    [ObservableProperty] private string _radioState = "";
     private void RefreshHealth()
     {
         var region = BeaconViewModel.CurrentRegion;
         var health = BeaconService.StatusFor(region);
         BeaconError = health?.Available == false;
-        BeaconHealth = region.Length == 0 ? "Beacon off" : health is null ? $"{region} · idle"
-            : BeaconError ? $"{region} · failed" : $"{region} · {Formatters.Ago(health.CheckedAt)}";
+        RadioState = Core.IsReady
+            ? Core.CurrentTarget?.Kind == ConnectionKind.Simulator ? L.T("Demo radio")
+                : Core.SyncFailedAt.HasValue ? L.T("Sync failed") : L.T("Listening")
+            : Core.Status switch
+            {
+                LinkStatus.Reconnecting => L.T("Reconnecting…"),
+                LinkStatus.Failed => L.T("Connection failed"),
+                LinkStatus.Disconnected => L.T("Offline"),
+                LinkStatus.Syncing => L.T("Syncing…"),
+                _ => L.T("Connecting…")
+            };
+        BeaconHealth = region.Length == 0 ? L.T("Beacon off") : health is null ? L.F("{0} · idle", region)
+            : BeaconError ? L.F("{0} · unavailable", region) : $"{region} · {Formatters.Ago(health.CheckedAt)}";
         BeaconHint = region.Length == 0 ? "Choose a region to enable Beacon."
             : health is null ? $"No Beacon lookups for {region} this session."
             : $"Beacon · {region} · last request {(BeaconError ? "failed" : "succeeded")} {health.CheckedAt.LocalDateTime:g}" +
@@ -450,6 +475,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task OpenTcp()
+    {
+        var dialog = new ConnectViewModel();
+        dialog.SelectTcp();
+        await AppHost.Dialogs.ShowDialog(dialog, L.T("Connect to a radio"), 560, 620);
+    }
+
+    [RelayCommand]
     public async Task ShowConnectDialog()
     {
         var vm = new ConnectViewModel();
@@ -504,11 +537,17 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Ui(() => _ = show(new RadioSetupViewModel(), 580));
     }
 
-    public void ShowToast(string title, string body, Action? onClick = null)
+    public void ShowToast(string title, string body, Action? onClick = null) =>
+        ShowToastFor(title, body, onClick, null);
+
+    internal void ShowToastFor(string title, string body, Action? onClick, string? group)
     {
         Ui(() =>
         {
-            var t = new ToastItem(title, body, onClick, WorkspaceVisible && (AppHost.SystemAnimationsEnabled?.Invoke() ?? true));
+            var previous = group == null ? null : Toasts.FirstOrDefault(i => i.Group == group);
+            if (previous != null) RemoveToast(previous);
+            var t = new ToastItem(title, body, onClick, previous == null && WorkspaceVisible && Appearance.MotionEnabled)
+                { Group = group };
             // A burst of messages after a sync must leave the composer accessible.
             while (Toasts.Count >= 2) RemoveToast(Toasts[0]);
             Toasts.Add(t);
@@ -576,6 +615,7 @@ public sealed partial class ToastItem(string title, string body, Action? onClick
 {
     internal static readonly TimeSpan FadeDuration = TimeSpan.FromMilliseconds(180);
     internal IDisposable? Timer { get; set; }
+    internal string? Group { get; init; }
     internal bool Animated { get; } = animated;
     public string Title { get; } = title;
     public string Body { get; } = body;

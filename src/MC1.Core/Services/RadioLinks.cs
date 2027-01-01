@@ -32,7 +32,7 @@ public sealed record RadioLinkRow(ConnectionKind Kind, ConnectionTarget? Target,
     /// <summary>The host (WiFi) or the radio's Bluetooth name/address, for display.</summary>
     public string? Address => Target is null ? null
         : Kind == ConnectionKind.Serial ? Target.Address
-        : Kind == ConnectionKind.Tcp ? (Target.Port == TcpTransport.DefaultPort ? Target.Address : $"{Target.Address}:{Target.Port}")
+        : Kind == ConnectionKind.Tcp ? (Target.Port == TcpTransport.DefaultPort ? Target.Address : $"{CompanionAddress.FormatHost(Target.Address)}:{Target.Port}")
         : Target.DisplayName ?? Target.Address;
 }
 
@@ -46,7 +46,7 @@ public static class RadioLinkRules
 
     /// <summary>A WiFi target for <paramref name="host"/>:<paramref name="port"/> (named like the Connect dialog does).</summary>
     public static ConnectionTarget WifiTarget(string host, int port = TcpTransport.DefaultPort) =>
-        new(ConnectionKind.Tcp, host, $"{host}:{port}", port);
+        new(ConnectionKind.Tcp, host, $"{CompanionAddress.FormatHost(host)}:{port}", port);
 
     private static bool IsDialable(ConnectionTarget? t) =>
         t is { Kind: ConnectionKind.Tcp } && !string.IsNullOrWhiteSpace(t.Address) && t.Port is >= 1 and <= 65535;

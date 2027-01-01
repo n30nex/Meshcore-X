@@ -113,6 +113,10 @@ public sealed partial class SettingsViewModel
         Add("looks", "ResetChatLooks", "Reset all chat looks…", "restore appearance themes");
 
         Add("notifications", "NotificationsEnabled", NotificationsLabel, "alerts banners");
+        Add("notifications", "PauseAlerts", "Pause 1 hour", "snooze mute alerts resume");
+        Add("notifications", "ImportantChatsOnly", "Important chats only", "direct messages mentions");
+        Add("notifications", "HideAlertText", "Hide message text", "privacy preview notification");
+        Add("notifications", "NotificationSound", "Notification sounds", "mention direct message link restored chime preview");
         if (!IsDesktop) Add("notifications", "AndroidNotifications", "Android notifications", "permission sound vibration lock screen background");
         if (HasWindowsIntegration) Add("notifications", "ShowUnreadOnTaskbar", "Unread badge", "taskbar tray icons");
         Add("notifications", "QuietHours", "Quiet hours", "do not disturb dnd schedule silence snooze start end pause night");

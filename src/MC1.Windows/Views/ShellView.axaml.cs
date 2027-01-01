@@ -149,6 +149,7 @@ public partial class ShellView : UserControl
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {
+            if (!mobile) ArrangeNavigation(e.NewSize);
             NavigationSize.IsVisible = !mobile && e.NewSize.Width >= 600;
             HeaderPins.IsVisible = !mobile && e.NewSize.Width >= 1220;
             VersionTag.IsVisible = e.NewSize.Width >= 960;
@@ -440,6 +441,44 @@ public partial class ShellView : UserControl
         CloseSearch.Content = L.T("Close");
         Query.Watermark = L.T("Search");
         SearchKeys.IsVisible = false;
+    }
+
+    private bool _rail;
+    private void ArrangeNavigation(Size size)
+    {
+        // Reuse the same list so selection, keyboard focus, unread badges and
+        // the larger touch targets survive resizing or switching displays.
+        bool rail = size.Width >= 1100 && size.Height >= 660;
+        if (rail == _rail) return;
+        _rail = rail;
+        DockPanel.SetDock(TabStrip, rail ? Dock.Left : Dock.Bottom);
+        TabStrip.Width = rail ? 92 : double.NaN;
+        TabStrip.Margin = rail ? new Thickness(9, 7, 4, 10) : new Thickness(12, 2, 12, 12);
+        TabStrip.CornerRadius = new CornerRadius(rail ? 24 : 36);
+        TabColumns.ColumnDefinitions = new ColumnDefinitions(rail ? "*,0,0" : "*,0,Auto");
+        TabColumns.RowDefinitions = new RowDefinitions(rail ? "*,Auto" : "*");
+        NavigationSize.HorizontalAlignment = HorizontalAlignment.Center;
+        Grid.SetColumn(NavigationSize, rail ? 0 : 2);
+        Grid.SetRow(NavigationSize, rail ? 1 : 0);
+        if (TabBar.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid panel)
+        {
+            panel.Rows = rail ? 0 : 1;
+            panel.Columns = rail ? 1 : 0;
+        }
+        else
+        {
+            TabBar.Loaded += OnDockLoaded;
+        }
+    }
+
+    private void OnDockLoaded(object? sender, RoutedEventArgs args)
+    {
+        TabBar.Loaded -= OnDockLoaded;
+        if (TabBar.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid panel)
+        {
+            panel.Rows = _rail ? 0 : 1;
+            panel.Columns = _rail ? 1 : 0;
+        }
     }
 
     private void NavigateFromMenu(object? sender, RoutedEventArgs e)

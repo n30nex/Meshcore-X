@@ -208,7 +208,7 @@ public sealed partial class HomeViewModel : ViewModelBase
             data.Pulse.Trend;
         PulseHint = L.F("Local RX log · {0:N0} packets in the preceding 15 minutes", data.Pulse.Previous);
         DailySummary = L.F("{0} received · {1} sent · {2} repeaters", Received, Sent, Heard);
-        LastHeard = packets == 0 ? L.T("No packets yet") : L.F("Last heard {0}", Formatters.AgoMs(report.A.Counts.LastMs));
+        LastHeard = !Core.Settings.Current.RxLogEnabled ? L.T("RX log off") : packets == 0 ? L.T("No packets yet") : L.F("Last heard {0}", Formatters.AgoMs(report.A.Counts.LastMs));
         var hourly = report.A.HourlyPackets;
         var peak = Math.Max(1, hourly.DefaultIfEmpty().Max());
         var next = hourly.Select((count, i) =>
@@ -273,6 +273,12 @@ public sealed partial class HomeViewModel : ViewModelBase
         Main.Tools.OpenRxLog();
         Main.Navigate(Page.Tools);
     }
+    [RelayCommand] private void OpenSavedChats() => Main.Navigate(Page.Chats);
+    [RelayCommand] private void StartCatchUp()
+    {
+        if (Core.RadioId is { } id && Main.Chats.ItemsRadioId == id) Main.Chats.BeginCatchUp(id);
+    }
+
     [RelayCommand] private void OpenRadio() => Main.Navigate(Page.Radio);
     [RelayCommand] private void OpenMap() => Main.Navigate(Page.Map);
     [RelayCommand] private void ViewActivity()

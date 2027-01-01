@@ -153,15 +153,16 @@
           <Button Classes="accent" Content="{l:T 'Connect'}" HorizontalAlignment="Right" Command="{Binding ConnectSerialCommand}" />
         </StackPanel>
       </TabItem>
-      <TabItem Header="{l:T 'WiFi'}">
+      <TabItem Header="{l:T 'TCP / Wi-Fi'}">
         <StackPanel Margin="0,12,0,0" Spacing="8">
-          <TextBlock Classes="hint" Text="{l:T 'For radios running MeshCore companion WiFi firmware on the same network as this device.'}" />
+          <TextBlock Classes="hint" Text="{l:T 'Use a TCP companion on a trusted network. Enter a host or paste an address with its port.'}" />
           <Grid ColumnDefinitions="*,Auto,76">
-            <TextBox Text="{Binding Host}" AutomationProperties.Name="{l:T 'IP address or host name'}" MinWidth="0" Watermark="{l:T 'IP address or host name'}" />
+            <TextBox Text="{Binding Host}" AutomationProperties.Name="{l:T 'IP address or host name'}" MinWidth="0" Watermark="radio.local:5000" />
             <TextBlock Grid.Column="1" Text=":" VerticalAlignment="Center" Margin="6,0" />
             <TextBox Grid.Column="2" Text="{Binding Port}" AutomationProperties.Name="{l:T 'Port'}" MinWidth="0" Watermark="5000" />
           </Grid>
-          <Button Classes="accent" Content="{l:T 'Connect'}" HorizontalAlignment="Right" Command="{Binding ConnectTcpCommand}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Port 5000 by default. Use brackets for IPv6 with a port. TCP is unencrypted.'}"/>
+          <Button Classes="accent" Content="{l:T 'Connect via TCP'}" HorizontalAlignment="Right" Command="{Binding ConnectTcpCommand}" />
         </StackPanel>
       </TabItem>
       <TabItem Header="{l:T 'Demo'}">

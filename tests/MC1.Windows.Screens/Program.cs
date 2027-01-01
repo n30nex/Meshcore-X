@@ -257,12 +257,12 @@ if (only is not null && only.Contains("splash"))
 if (only is null || only.Contains("00a-startup"))
 {
     win.ShowStartupSplash();
-    Pump(900);
+    Pump(275);
     Shot("00a-startup");
     var playing = win.GetVisualDescendants().OfType<StartupSplash>().FirstOrDefault();
     var t0 = DateTime.UtcNow;
     while (win.GetVisualDescendants().OfType<StartupSplash>().Any() && DateTime.UtcNow - t0 < TimeSpan.FromSeconds(6)) Pump(50);
-    Console.WriteLine($"startup animation: shown={playing is not null} removed after {(DateTime.UtcNow - t0).TotalMilliseconds + 900:0} ms");
+    Console.WriteLine($"startup animation: shown={playing is not null} removed after {(DateTime.UtcNow - t0).TotalMilliseconds + 275:0} ms");
     win.ShowStartupSplash();
     Pump(200);
     win.GetVisualDescendants().OfType<StartupSplash>().FirstOrDefault()?.Skip();
@@ -294,7 +294,10 @@ if (only is not null && only.Contains("00b-startup-order"))
         w2.DataContext = new MainWindowViewModel();
         var refreshed = false;
         new Debouncer(TimeSpan.FromMilliseconds(10), () => refreshed = true).Trigger();
-        Dispatch(350);
+        // A cold software renderer may consume a full dispatcher slice. The
+        // refresh must run before Start(), even under load on a shared CPU.
+        var beforeStart = System.Diagnostics.Stopwatch.StartNew();
+        do { Dispatch(50); } while (!refreshed && beforeStart.ElapsedMilliseconds < 1800);
         if (!refreshed || sp.Parent is null)
             throw new InvalidOperationException("Launch held a refresh or lost the first frame");
         w2.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "00b-startup-first-frame.png"));
@@ -307,7 +310,7 @@ if (only is not null && only.Contains("00b-startup-order"))
         sp.Start();
         core.Notify(DataKind.Conversations);
         Dispatch(1350);
-        if (StartupSplash.TotalDuration != 1100 || sp.Parent is not null)
+        if (sp.IsHitTestVisible || StartupSplash.TotalDuration != 650 || sp.Parent is not null)
             throw new InvalidOperationException("Launch overlay did not clear");
 
         var skipped = w2.ShowStartupSplash()!;
@@ -324,7 +327,6 @@ if (only is not null && only.Contains("00b-startup-order"))
         var still = w2.ShowStartupSplash(autoStart: false)!;
         still.Sound = true;
         still.Start();
-        Dispatch(600);
         if (Appearance.StartupEnabled || still.Parent is not null || audio != 0)
             throw new InvalidOperationException("Reduced-motion replay was not brief and silent");
         Console.WriteLine("PASS startup refresh, singleton, dismissal, skip and reduced motion");

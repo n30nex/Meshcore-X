@@ -264,16 +264,22 @@ public sealed partial class ConnectViewModel : ViewModelBase
     [RelayCommand]
     private Task ConnectTcp()
     {
-        var host = Host.Trim();
-        if (host.Length == 0) { Error = L.T("Enter the radio's IP address or host name."); return Task.CompletedTask; }
-        if (host.Contains(':') && !host.Contains("::") && int.TryParse(host[(host.LastIndexOf(':') + 1)..], out var embedded))
+        if (!CompanionAddress.TryParse(Host, Port, out var target, out var error))
         {
-            Port = embedded.ToString();
-            host = host[..host.LastIndexOf(':')];
-            Host = host;
+            Error = error;
+            return Task.CompletedTask;
         }
-        if (!int.TryParse(Port, out var port) || port is < 1 or > 65535) { Error = L.T("Enter a valid port (default 5000)."); return Task.CompletedTask; }
-        return Connect(new ConnectionTarget(ConnectionKind.Tcp, host, $"{host}:{port}", port));
+        Host = target.Address;
+        Port = target.Port.ToString();
+        return Connect(target, ProfileFor(target));
+    }
+
+    public void SelectTcp()
+    {
+        TabIndex = 2;
+        if (Host.Length != 0 || Recent.FirstOrDefault(r => r.Target.Kind == ConnectionKind.Tcp)?.Target is not { } last) return;
+        Host = last.Address;
+        Port = last.Port.ToString();
     }
 
     // "Demo radio" is saved with the recent connections, so it stays English here (translated in RecentConnectionRow.Title).
@@ -394,7 +400,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
             ConnectionKind.Serial when ex is MeshCoreException { Kind: MeshCoreErrorKind.Timeout } =>
                 L.T("The radio didn't answer. Make sure it runs MeshCore *companion USB* firmware (not repeater firmware)."),
             ConnectionKind.Tcp when ex.GetBaseException() is System.Net.Sockets.SocketException =>
-                L.F("Couldn't reach {0}:{1}. Check the radio is on the same network and runs companion WiFi firmware.", t.Address, t.Port),
+                L.F("Couldn't reach {0}:{1}. Check the radio is on the same network and runs companion WiFi firmware.", CompanionAddress.FormatHost(t.Address), t.Port),
             ConnectionKind.Bluetooth when OperatingSystem.IsWindows() && IsPairingError(ex) =>
                 L.F("{0} Check the PIN shown on the radio's screen (default 123456).", msg),
             ConnectionKind.Bluetooth when ex is not InvalidOperationException =>

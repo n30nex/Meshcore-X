@@ -174,8 +174,9 @@ public sealed partial class PropagationViewModel : ObservableObject
             Path = string.Join("  ›  ", Points.Select(p => p.Located ? p.Name : $"{p.Name} (?)"));
             if (Points.Count == 0) Path = "No route recorded";
             Steps = Points.Select((p, i) => new PropagationStep(
-                i == Points.Count - 1 ? "Receiver" : i == 0 ? "Sender" : $"Relay {i}", p.Name,
-                p.Located ? $"{p.Location.Lat:F4}, {p.Location.Lon:F4}" : "Position unknown")).ToList();
+                i == Points.Count - 1 ? L.T("Receiver") : i == 0 ? L.T("Sender") : L.F("Relay {0}", i), p.Name,
+                i == Points.Count - 1 ? L.F("Received at {0}", entry.Clock) :
+                p.Located ? $"{p.Location.Lat:F4}, {p.Location.Lon:F4}" : "")).ToList();
             HasLocations = Points.Any(p => p.Located);
             BuildMap();
             OnPropertyChanged(nameof(SelectedIndex));

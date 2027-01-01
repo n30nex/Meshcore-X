@@ -92,6 +92,16 @@ internal static class WorkspaceChecks
         var empty = ReceptionMiniMap.BuildPlot([missing], [local]);
         check(empty.Markers.Length == 0 && empty.Lines.Length == 0,
             "An unavailable GPS fix leaves the reception map empty");
+        check(HopDiagram.Labels("Sender", local).SequenceEqual(["Sender", local.Receiver]),
+            "Direct hop diagram connects just the sender and receiver");
+        var replay = new PropagationViewModel("No GPS", [missing]);
+        check(!replay.ShowMap && replay.Steps.Count == 2 && replay.Steps[0].Location == "" &&
+              replay.Steps[1].Location.Contains(local.Clock), "Only observed receiver time appears in replay");
+        var taps = MC1.Windows.Services.FieldChime.Tone(0, AlertCue.Mention);
+        var ping = MC1.Windows.Services.FieldChime.Tone(0, AlertCue.Direct);
+        var link = MC1.Windows.Services.FieldChime.Tone(0, AlertCue.Restored);
+        check(taps.Length > link.Length && link.Length > ping.Length && ping.Length > 44,
+            "Direct, restored and mention cues have distinct lengths");
     }
 
     public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<string> capture)
@@ -266,6 +276,14 @@ internal static class WorkspaceChecks
         Press(Key.Enter);
         Check(main.CurrentPage == main.Settings && main.Settings.RequestedSettingId == "QuietHours", "Direct settings navigation");
         capture("notifications");
+        var alertPrefs = AppHost.Core.Settings.Current;
+        var beforePause = AppHost.Core.Messages.TotalUnread();
+        main.Settings.PauseAlertsCommand.Execute(null);
+        Check(alertPrefs.PauseAlertsUntil > DateTimeOffset.Now.AddMinutes(59) && !alertPrefs.AllowsAlerts(),
+            "One-hour pause holds alerts");
+        main.Settings.PauseAlertsCommand.Execute(null);
+        Check(alertPrefs.PauseAlertsUntil == null && beforePause == AppHost.Core.Messages.TotalUnread(),
+            "Resuming alerts leaves unread state alone");
         var oldRead = AppHost.GetAutoStart;
         var oldWrite = AppHost.SetAutoStart;
         try
@@ -315,6 +333,11 @@ internal static class WorkspaceChecks
         Check(main.CurrentPage == main.Home, "Keyboard Home navigation");
         window.SavePlacement();
         Check(AppHost.Core.Settings.Current.WindowWidth == 1280, "Window placement persisted");
+        main.ShowToastFor("Public", "One", null, "a");
+        main.ShowToastFor("#test", "Other", null, "b");
+        main.ShowToastFor("Public", "Two", null, "a");
+        Check(main.Toasts.Count == 2 && main.Toasts[0].Body == "Other" && main.Toasts[1].Body == "Two",
+            "A follow-up replaces just the matching chat banner");
         for (var i = 0; i < 8; i++) main.ShowToast("Burst", i.ToString());
         Check(main.Toasts.Count == 2 && main.Toasts[0].Body == "6", "Burst leaves two newest alerts");
         var motion = AppHost.SystemAnimationsEnabled;

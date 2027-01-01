@@ -663,6 +663,19 @@
               <ctl:SettingRow x:Name="Setting_ShowUnreadOnTaskbar" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
+          <Border Classes="group">
+            <StackPanel>
+              <ctl:SettingRow x:Name="Setting_PauseAlerts" Title="{Binding AlertState}" Hint="{l:T 'Messages and unread counts keep updating.'}" WrapWidth="420">
+                <Button Command="{Binding PauseAlertsCommand}" Content="{Binding AlertAction}" IsEnabled="{Binding NotificationsEnabled}"/>
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_ImportantChatsOnly" Title="{l:T 'Important chats only'}" Hint="{l:T 'Only enabled direct messages and channel mentions. Muted chats stay silent.'}">
+                <ToggleSwitch IsChecked="{Binding ImportantChatsOnly}"/>
+              </ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_HideAlertText" Title="{l:T 'Hide message text'}" Hint="{l:T 'Show only the chat name and activity in new alerts.'}">
+                <ToggleSwitch IsChecked="{Binding HideAlertText}"/>
+              </ctl:SettingRow>
+            </StackPanel>
+          </Border>
           <TextBlock Classes="groupname" Text="{l:T 'Schedule'}" />
           <Border Classes="group" IsEnabled="{Binding NotificationsEnabled}">
             <StackPanel>
@@ -676,6 +689,32 @@
                 <TimePicker SelectedTime="{Binding QuietHoursEnd, Mode=TwoWay}" ClockIdentifier="24HourClock" />
               </ctl:SettingRow>
               <TextBlock Classes="hint" Text="{l:T 'The times match, so alerts are paused all day.'}" IsVisible="{Binding IsQuietAllDay}" TextWrapping="Wrap" Margin="0,0,0,8" />
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="groupname" Text="{l:T 'Sounds'}" />
+          <Border Classes="group" IsEnabled="{Binding NotificationsEnabled}">
+            <StackPanel>
+              <ctl:SettingRow x:Name="Setting_NotificationSound" Title="{l:T 'Notification sounds'}" Hint="{l:T 'Choose in-app cues below. Background alerts use system sounds. Regular channel traffic is silent.'}">
+                <ToggleSwitch IsChecked="{Binding NotificationSound}"/>
+              </ctl:SettingRow>
+              <ctl:SettingRow Title="{l:T 'Mention'}" WrapWidth="380" IsEnabled="{Binding NotificationSound}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="{l:T 'Listen'}" Command="{Binding SampleCueCommand}" CommandParameter="Mention" AutomationProperties.Name="{l:T 'Listen · Mention'}" />
+                  <ToggleSwitch IsChecked="{Binding MentionCue}" AutomationProperties.Name="{l:T 'Mention'}"/>
+                </StackPanel>
+              </ctl:SettingRow>
+              <ctl:SettingRow Title="{l:T 'Direct message'}" WrapWidth="380" IsEnabled="{Binding NotificationSound}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="{l:T 'Listen'}" Command="{Binding SampleCueCommand}" CommandParameter="Direct" AutomationProperties.Name="{l:T 'Listen · Direct message'}" />
+                  <ToggleSwitch IsChecked="{Binding DirectCue}" AutomationProperties.Name="{l:T 'Direct message'}"/>
+                </StackPanel>
+              </ctl:SettingRow>
+              <ctl:SettingRow Title="{l:T 'Link restored'}" WrapWidth="380" IsEnabled="{Binding NotificationSound}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="{l:T 'Listen'}" Command="{Binding SampleCueCommand}" CommandParameter="Restored" AutomationProperties.Name="{l:T 'Listen · Link restored'}" />
+                  <ToggleSwitch IsChecked="{Binding LinkCue}" AutomationProperties.Name="{l:T 'Link restored'}"/>
+                </StackPanel>
+              </ctl:SettingRow>
             </StackPanel>
           </Border>
           <TextBlock Classes="groupname" Text="{l:T 'Notify me about'}" />

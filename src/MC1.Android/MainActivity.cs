@@ -45,6 +45,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         _current = this;
         SurveyLocation.Phone = _surveyGps = new SurveyGps(this);
         FieldChime.PlayMobilePcm = AndroidFieldChime.Play;
+        FieldChime.PlayMobileAlert = AndroidFieldChime.Alert;
         // A notification can create a fresh process. Resolve it only after the
         // saved radio is available, before restoring the previously open chat.
         var token = state == null ? Intent?.Action : null;
@@ -141,7 +142,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         if (requestCode == AlertsRequest)
         {
             if (grants.Length == 0 || grants[0] != Permission.Granted)
-                MC1.Windows.ViewModels.AppHost.Main?.ShowToast("Alerts are off", "Bluetooth stays connected. Enable alerts in Settings → Notifications.");
+                MC1.Windows.ViewModels.AppHost.Main?.ShowToast("Alerts are off", "Your radio stays connected. Enable alerts in Settings → Notifications.");
             else if (_resumed) RadioService.OnVisibilityChanged(true);
             return;
         }

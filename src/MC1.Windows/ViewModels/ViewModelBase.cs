@@ -85,8 +85,8 @@ public sealed class Debouncer(TimeSpan delay, Action action)
     private static readonly HashSet<Debouncer> s_waiting = [];
 
     /// <summary>
-    /// Holds every refresh while the start-up animation plays (the radio syncs meanwhile), so the animation has the
-    /// UI thread to itself; <see cref="Release"/> then runs each held refresh once.
+    /// Hold refreshes for deterministic idle checks. Launch never holds the UI queue.
+    /// <see cref="Release"/> runs each held refresh once.
     /// </summary>
     public static void Hold() => s_held = true;
 

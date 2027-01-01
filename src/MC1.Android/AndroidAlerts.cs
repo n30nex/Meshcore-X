@@ -37,7 +37,7 @@ internal sealed class AndroidAlerts : INotifier
     {
         _core = core;
         _inApp = core.Notifier;
-        var radio = new NotificationChannel(RadioChannel, L.T("Bluetooth connection"), NotificationImportance.Low);
+        var radio = new NotificationChannel(RadioChannel, L.T("Radio connection"), NotificationImportance.Low);
         radio.SetShowBadge(false);
         radio.SetSound(null, null);
         var messages = new NotificationChannel(Messages, L.T("Messages"), NotificationImportance.Default);
@@ -93,6 +93,12 @@ internal sealed class AndroidAlerts : INotifier
         else Post(title, body, conversationKey, ChatId);
     }
 
+    public void ShowChat(ChatAlert notice)
+    {
+        if (_core.Messages.AppIsForeground) _inApp.ShowChat(notice);
+        else Post(notice.DisplayTitle, notice.Body, notice.Key, ChatId, notice.Silent);
+    }
+
     public void ShowInfo(string title, string body, string? actionKey = null)
     {
         if (_core.Messages.AppIsForeground) _inApp.ShowInfo(title, body, actionKey);
@@ -101,11 +107,11 @@ internal sealed class AndroidAlerts : INotifier
 
     public void UpdateBadge(int unread) => _inApp.UpdateBadge(unread);
 
-    private void Post(string title, string body, string? key, int id)
+    private void Post(string title, string body, string? key, int id, bool silent = false)
     {
         try
         {
-            var channel = _core.Settings.Current.NotificationSound ? Messages : Silent;
+            var channel = _core.Settings.Current.NotificationSound && !silent ? Messages : Silent;
             if (!Enabled || Manager.GetNotificationChannel(channel)?.Importance == NotificationImportance.None)
             {
                 if (id == TestId) AppHost.Main?.ShowToast(L.T("Alerts are off"), L.T("Open Android notifications to allow alerts."));
@@ -121,6 +127,7 @@ internal sealed class AndroidAlerts : INotifier
             var icon = Resource.Drawable.ic_xcan_chat;
             var hidden = Card(channel, icon, "MeshCore-XCAN", id == ChatId ? L.T("New message") : L.T("Radio update")).Build();
             var builder = Card(channel, icon, title, body);
+            if (silent) builder.SetOnlyAlertOnce(true);
             builder.SetPublicVersion(hidden);
             builder.SetCategory(id == ChatId ? Notification.CategoryMessage : Notification.CategoryStatus);
             builder.SetContentIntent(OpenApp(token));

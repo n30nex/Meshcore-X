@@ -52,7 +52,7 @@ public sealed class RadioService : Service
         if (_running != this || _survey == null || _surveyId != id) return;
         if (!AndroidAlerts.RadioCardEnabled)
         {
-            InterruptSurvey(L.T("Bluetooth notifications disabled. GPS stopped."));
+            InterruptSurvey(L.T("Radio notifications disabled. GPS stopped."));
             Refresh();
             return;
         }
@@ -110,9 +110,10 @@ public sealed class RadioService : Service
 
     private static string? StatusText()
     {
-        if (_core?.CurrentTarget?.Kind != ConnectionKind.Bluetooth) return null;
+        if (_core?.CurrentTarget?.Kind is not (ConnectionKind.Bluetooth or ConnectionKind.Tcp)) return null;
         return _core.Status switch
         {
+            LinkStatus.Ready when _core.CurrentTarget.Kind == ConnectionKind.Tcp => L.T("Listening via TCP / Wi-Fi"),
             LinkStatus.Ready => L.T("Listening for messages"),
             LinkStatus.Syncing => L.T("Syncing radio"),
             LinkStatus.Reconnecting => L.T("Reconnecting to radio"),
@@ -174,7 +175,7 @@ public sealed class RadioService : Service
             // card. A new attempt, radio switch or disconnect invalidates it.
             if (_running != this) StopSelf(startId);
             else if (intent.GetIntExtra("retry_generation", -1) == Volatile.Read(ref _generation) &&
-                     _core is { CanRetryNow: true, CurrentTarget.Kind: ConnectionKind.Bluetooth } core)
+                     _core is { CanRetryNow: true, CurrentTarget.Kind: ConnectionKind.Bluetooth or ConnectionKind.Tcp } core)
                 core.RetryConnectionNow();
         }
         else if (intent?.Action == Disconnect)
@@ -196,7 +197,7 @@ public sealed class RadioService : Service
     private void Present(string status)
     {
         if (_survey != null && _core?.Status != LinkStatus.Ready)
-            InterruptSurvey(L.T("Bluetooth disconnected. GPS stopped."));
+            InterruptSurvey(L.T("Radio disconnected. GPS stopped."));
         if (_survey != null) status = L.T("Recording GPS survey · ") + status;
         var name = _core?.SelfName;
         var title = string.IsNullOrWhiteSpace(name) ? "MeshCore-XCAN" : name;
@@ -275,7 +276,7 @@ public sealed class RadioService : Service
     private void Finish()
     {
         if (_running != this) return;
-        InterruptSurvey(L.T("Bluetooth stopped. GPS recording ended."));
+        InterruptSurvey(L.T("Radio stopped. GPS recording ended."));
         _running = null;
         _displayed = null;
         StopForeground(StopForegroundFlags.Remove);
@@ -292,7 +293,7 @@ public sealed class RadioService : Service
 
     public override void OnDestroy()
     {
-        InterruptSurvey(L.T("Bluetooth service stopped. GPS recording ended."));
+        InterruptSurvey(L.T("Radio service stopped. GPS recording ended."));
         if (_running == this) _running = null;
         base.OnDestroy();
     }

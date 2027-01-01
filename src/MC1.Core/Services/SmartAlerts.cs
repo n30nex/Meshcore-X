@@ -117,11 +117,17 @@ public sealed partial class MeshApp
     private int _queuedAlerts;
     private PendingAlert? _singleAlert;
 
+    internal ChatBursts Bursts { get; } = new();
     private readonly record struct PendingAlert(string Title, string Body, string Key,
-        bool AllowReply, MessageAlertKind Kind, string? ChannelId, bool Mentioned)
+        bool AllowReply, MessageAlertKind Kind, string? ChannelId, bool Mentioned);
+
+    private void Deliver(PendingAlert alert)
     {
-        public void Deliver(INotifier notifier) =>
-            notifier.ShowMessage(Title, Body, Key, AllowReply, Kind, ChannelId);
+        var settings = Settings.Current;
+        if (!settings.AllowsAlerts()) return;
+        var notice = Bursts.Next(settings, RadioId, alert.Key, alert.ChannelId, alert.Title, alert.Body,
+            alert.AllowReply, alert.Kind, alert.Mentioned, Environment.TickCount64);
+        Notifier.ShowChat(notice);
     }
 
     // Called only after deduplication, mute, quiet-hours and active-chat checks.
@@ -141,7 +147,7 @@ public sealed partial class MeshApp
                 }
             }
         }
-        alert.Deliver(Notifier);
+        Deliver(alert);
     }
 
     private void FinishSyncAlerts(bool completed)
@@ -161,7 +167,7 @@ public sealed partial class MeshApp
         {
             if (only is { } single)
             {
-                if (StillEligible(single)) single.Deliver(Notifier);
+                if (StillEligible(single)) Deliver(single);
             }
             else Notifier.ShowInfo("While disconnected", $"{count} new messages");
         }
@@ -180,7 +186,7 @@ public sealed partial class MeshApp
         if (alert.Key.StartsWith("ch:", StringComparison.Ordinal) && int.TryParse(alert.Key[3..], out var idx))
             return Db.GetChannel(radio, idx) is { UnreadCount: > 0 } channel &&
                    channel.Id == alert.ChannelId && settings.AllowsChannelAlert(channel, alert.Mentioned);
-        return alert.Key.StartsWith("room:", StringComparison.Ordinal) && settings.NotifyRoomMessages &&
+        return alert.Key.StartsWith("room:", StringComparison.Ordinal) && !settings.ImportantChatsOnly && settings.NotifyRoomMessages &&
                Db.GetRemoteSession(alert.Key[5..]) is { UnreadCount: > 0 } room &&
                room.NotificationLevel != (int)NotificationLevel.Muted;
     }

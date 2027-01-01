@@ -259,6 +259,7 @@ public sealed class MessageService
         else if (key.StartsWith("room:")) _app.Db.ClearRoomUnread(key[5..]);
         _app.Notify(DataKind.Conversations);
         UpdateBadge();
+        _app.Bursts.Read(radioId, key);
         try { ConversationRead?.Invoke(key); } catch { /* notifications are best effort */ }
     }
 
@@ -364,6 +365,7 @@ public sealed class MessageService
         foreach (var key in read)
         {
             if (_app.RadioId != radio) break;
+            _app.Bursts.Read(radio, key);
             try { ConversationRead?.Invoke(key); } catch { /* best-effort dismissal */ }
         }
     }

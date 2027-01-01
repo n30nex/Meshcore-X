@@ -76,8 +76,6 @@ public partial class App
         if (_dialogs?.Children.OfType<Controls.StartupSplash>().FirstOrDefault() is { } splash)
         {
             splash.Skip();
-            e.Handled = true;
-            return;
         }
         e.Handled = _dialogs?.DismissTop() == true || _phone?.HandleBack() == true;
     }

@@ -66,6 +66,7 @@ public sealed class AppLog
 /// <summary>Implemented by the UI layer to surface Windows notifications.</summary>
 public interface INotifier
 {
+    void ShowChat(ChatAlert notice) => ShowMessage(notice.Title, notice.Body, notice.Key, notice.AllowReply, notice.Kind, notice.ChannelId);
     void ShowMessage(string title, string body, string conversationKey, bool allowReply);
     // Priority decorations are foreground-only. The optional local channel ID
     // binds a notification reply to the channel that occupied the slot on receipt.

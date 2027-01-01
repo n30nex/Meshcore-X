@@ -81,7 +81,7 @@ internal sealed class SurveyGps(Activity activity) : Java.Lang.Object, ILocation
             {
                 if (!AndroidAlerts.RadioCardEnabled)
                 {
-                    Fail("Enable Bluetooth connection notifications to record with the screen off.");
+                    Fail("Enable radio connection notifications to record with the screen off.");
                     return;
                 }
                 if (!RadioService.StartSurvey(this))

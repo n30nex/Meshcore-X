@@ -407,9 +407,11 @@
     <!-- Composer -->
     <Border DockPanel.Dock="Bottom" x:Name="ComposerBar" Classes="composerbar" Background="Transparent" Padding="10,8,10,10">
       <StackPanel Spacing="6">
-        <ctl:SummaryButton Classes="link" Content="{Binding CatchUpLabel}" Command="{Binding NextUnreadCommand}"
+        <ctl:SummaryButton Classes="link" Command="{Binding NextUnreadCommand}"
                              IsVisible="{Binding ShowCatchUp}" MinHeight="44" HorizontalAlignment="Right"
-                             AutomationProperties.Name="{Binding CatchUpLabel}"/>
+                             AutomationProperties.Name="{Binding CatchUpLabel}">
+          <TextBlock Text="{Binding CatchUpLabel}" TextTrimming="CharacterEllipsis" MaxLines="1"/>
+        </ctl:SummaryButton>
         <!-- Reply preview -->
         <Border Classes="chip" CornerRadius="8" Padding="10,6" IsVisible="{Binding ReplyingTo, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Grid ColumnDefinitions="Auto,*,Auto">

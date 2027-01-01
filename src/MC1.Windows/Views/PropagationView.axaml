@@ -74,9 +74,9 @@
             </Panel>
             <ScrollViewer IsVisible="{Binding !ShowMap}" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="14" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="h3" Text="{l:T 'Recorded route'}" />
+                <TextBlock Classes="h3" Text="{l:T 'Relay order'}" />
                 <TextBlock Classes="caption" IsVisible="{Binding !HasLocations}" TextWrapping="Wrap"
-                           Text="{l:T 'No positions are available for this reception.'}" />
+                           Text="{l:T 'Only the receiver time was measured.'}" />
                 <ItemsControl x:Name="Stages" ItemsSource="{Binding Steps}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PropagationStep">
@@ -85,7 +85,7 @@
                           <TextBlock Classes="caption" Text="{Binding Role}" VerticalAlignment="Center" />
                           <StackPanel Grid.Column="1">
                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" MaxLines="1" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Classes="caption" Text="{Binding Location}" />
+                            <TextBlock Classes="caption" Text="{Binding Location}" IsVisible="{Binding Location, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                           </StackPanel>
                         </Grid>
                       </Border>
