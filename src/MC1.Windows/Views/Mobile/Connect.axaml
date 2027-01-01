@@ -114,17 +114,19 @@
       </TabItem>
       <!-- Keep the shared connection view-model indices stable. -->
       <TabItem IsVisible="False"/>
-      <TabItem Header="{l:T 'WiFi'}">
+      <TabItem Header="{l:T 'TCP / Wi-Fi'}">
         <ScrollViewer>
           <StackPanel Margin="0,8" Spacing="6">
             <TextBlock Classes="h3" Text="{l:T 'On your local network'}"/>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Use a TCP companion on a trusted network. Enter a host or paste an address with its port.'}"/>
             <Grid ColumnDefinitions="*,74" ColumnSpacing="6">
-              <TextBox Watermark="{l:T 'IP address or host name'}" Text="{Binding Host}" MinWidth="0" MinHeight="48"
+              <TextBox x:Name="TcpHost" Watermark="radio.local:5000" Text="{Binding Host}" MinWidth="0" MinHeight="48"
                        ime:TextInputOptions.ContentType="Url" AutomationProperties.Name="{l:T 'IP address or host name'}"/>
               <TextBox Grid.Column="1" Watermark="5000" Text="{Binding Port}" MinWidth="0" MinHeight="48" AutomationProperties.Name="{l:T 'Port'}"
                        ime:TextInputOptions.ContentType="Digits"/>
             </Grid>
-            <Button Classes="accent" Content="{l:T 'Connect'}" Command="{Binding ConnectTcpCommand}" HorizontalAlignment="Stretch"/>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Port 5000 by default. Use brackets for IPv6 with a port. TCP is unencrypted.'}"/>
+            <Button x:Name="TcpAction" Classes="accent" MinHeight="48" Content="{l:T 'Connect via TCP'}" Command="{Binding ConnectTcpCommand}" HorizontalAlignment="Stretch"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
