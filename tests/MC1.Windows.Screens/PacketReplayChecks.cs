@@ -26,9 +26,9 @@ internal static class PacketReplayChecks
         }
         var controls = scroll.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToArray();
         CheckEdge(controls.OfType<TextBox>().Single());
-        CheckEdge(controls.OfType<Button>().Single(b => b.Content is "Clear"));
-        CheckEdge(controls.OfType<Button>().Single(b => b.Content is "Match GPX"));
-        if (AppHost.GetPcLocation != null) CheckEdge(controls.OfType<Button>().Single(b => b.Content is "Use PC"));
+        CheckEdge(controls.OfType<Button>().Single(b => Equals(b.Content, L.T("Clear"))));
+        CheckEdge(controls.OfType<Button>().Single(b => Equals(b.Content, L.T("Match GPX"))));
+        if (AppHost.GetPcLocation != null) CheckEdge(controls.OfType<Button>().Single(b => Equals(b.Content, L.T("Use PC"))));
     }
 
     public static void Run(ShellView shell, MainWindowViewModel main, Action<int> pump,

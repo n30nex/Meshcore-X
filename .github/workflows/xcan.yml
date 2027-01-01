@@ -46,7 +46,10 @@ jobs:
         env:
           MC1_LANG: fr
           MC1_OVERFLOW: '1'
-        run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/fr" Dark workspace
+        run: |
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/fr" Dark workspace
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/fr-phone" Dark android-shell
       - name: Check appearance, day and night switching and startup
         run: |
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark appearance

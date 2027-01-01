@@ -127,16 +127,27 @@ public partial class IntegrationTests(ITestOutputHelper output)
         app.Messages.SetConversationOpen(key, true);
         app.Messages.MarkRead(key);
 
+        // Storage precedes the unread decision. Wait for the corresponding message
+        // notification before changing the lock state or checking the count.
+        var delivered = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>();
+        app.DataChanged += change =>
+        {
+            if (change.Kind == DataKind.Messages && change.Key == key && change.ItemId is { } id)
+                delivered.TryAdd(id, 0);
+        };
+        bool ReplyDelivered(string text) => app.Db.GetDirectMessages(alice.Id)
+            .Any(x => !x.IsOutgoing && x.Text.Contains(text) && delivered.ContainsKey(x.Id));
+
         // Chat on screen: Alice's reply is read on arrival.
         app.Messages.QueueDirectMessage(alice, "First");
-        Assert.True(await AppFixture.Eventually(() => app.Db.GetDirectMessages(alice.Id).Any(x => !x.IsOutgoing && x.Text.Contains("First"))));
+        Assert.True(await AppFixture.Eventually(() => ReplyDelivered("First")));
         Assert.Equal(0, app.Db.GetContact(alice.Id)!.UnreadCount);
 
         // Locked: the same open chat now counts new messages as unread (for the lock screen).
         app.Messages.ScreenLocked = true;
         var before = app.Messages.TotalUnread();
         app.Messages.QueueDirectMessage(alice, "Second");
-        Assert.True(await AppFixture.Eventually(() => app.Db.GetDirectMessages(alice.Id).Any(x => !x.IsOutgoing && x.Text.Contains("Second"))));
+        Assert.True(await AppFixture.Eventually(() => ReplyDelivered("Second")));
         Assert.True(await AppFixture.Eventually(() => app.Db.GetContact(alice.Id)!.UnreadCount == 1));
         Assert.Equal(before + 1, app.Messages.TotalUnread());
     }
