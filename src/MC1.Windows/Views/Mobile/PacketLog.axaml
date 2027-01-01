@@ -33,13 +33,13 @@
         <Button Grid.Column="3" Content="{l:T 'Clear'}" Classes="danger" Command="{Binding ClearCommand}" MinHeight="48" VerticalContentAlignment="Center"/>
       </Grid>
       <Grid Grid.Row="1" ColumnDefinitions="0.9*,1.1*" ColumnSpacing="6">
-        <ComboBox ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Packet type" HorizontalAlignment="Stretch" MinHeight="48" VerticalContentAlignment="Center" CornerRadius="16">
+        <ComboBox ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:T 'Packet type'}" HorizontalAlignment="Stretch" MinHeight="48" VerticalContentAlignment="Center" CornerRadius="16">
           <ComboBox.ItemTemplate>
             <DataTemplate><TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" TextTrimming="CharacterEllipsis"/></DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
         <TextBox Grid.Column="1" Watermark="{l:T 'Search'}" Text="{Binding Search}" MinHeight="48" VerticalContentAlignment="Center" CornerRadius="16"
-                 AutomationProperties.Name="Search packets" ime:TextInputOptions.ContentType="Search"/>
+                 AutomationProperties.Name="{l:T 'Search packets'}" ime:TextInputOptions.ContentType="Search"/>
       </Grid>
       <WrapPanel Grid.Row="2">
         <TextBlock Classes="caption" Text="{Binding CountText}"/>
@@ -48,7 +48,7 @@
       </WrapPanel>
       <Border Grid.Row="3" Classes="glass" CornerRadius="18" ClipToBounds="True">
       <Panel>
-      <ListBox x:Name="Packets" Classes="plain" AutomationProperties.Name="Received packets" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+      <ListBox x:Name="Packets" Classes="plain" AutomationProperties.Name="{l:T 'Received packets'}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:RxLogRow">
@@ -71,7 +71,7 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-        <TextBlock x:Name="EmptyPackets" IsVisible="{Binding !Rows.Count}" Text="No packets to show" TextAlignment="Center" TextWrapping="Wrap"
+        <TextBlock x:Name="EmptyPackets" IsVisible="{Binding !Rows.Count}" Text="{l:T 'No packets to show'}" TextAlignment="Center" TextWrapping="Wrap"
                    Margin="12" VerticalAlignment="Center" Classes="secondary" IsHitTestVisible="False"/>
       </Panel>
       </Border>

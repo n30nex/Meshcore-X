@@ -4,6 +4,7 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using MC1.Core.Services;
+using MC1.Core.Localization;
 using MC1.Windows.Controls;
 using MC1.Windows.Views;
 using MC1.Windows.ViewModels;
@@ -22,7 +23,7 @@ internal static class Reception15Checks
         var first = packet.Receptions.Min(r => r.ReceivedAt);
         var offline = new BeaconService("", http);
         var empty = new MessageReceptionViewModel(message, packet with { Receptions = [] }, null, offline);
-        if (empty.HasRoutes || empty.VisibleRoutes().Count != 0 || empty.ReceptionSummary != "No receptions")
+        if (empty.HasRoutes || empty.VisibleRoutes().Count != 0 || empty.ReceptionSummary != L.T("No receptions"))
             throw new InvalidOperationException("A missing capture must leave a usable empty panel");
         var copies = Enumerable.Range(1, 5).Select(i =>
             new BeaconChatReception(first.AddSeconds(i), [i.ToString("X2")], null, null)).ToArray();
@@ -89,7 +90,7 @@ internal static class Reception15Checks
         // Exercise the real overlay and its Back button, with a scrolled,
         // filtered view. Merely testing RestoreState misses the close/reopen path.
         var replayButton = viewer.GetVisualDescendants().OfType<Button>().Single(b =>
-            Avalonia.Automation.AutomationProperties.GetName(b) == "Replay");
+            Avalonia.Automation.AutomationProperties.GetName(b) == L.T("Replay"));
         replayButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         pump(80);
         var player = window.GetVisualDescendants().OfType<PropagationView>().Single();
@@ -158,7 +159,7 @@ internal static class Reception15Checks
         var direct = new ReceptionRow("Lake", "lake", at, "+2 dB", [], "");
         var paths = ReceptionPath.Group([remote, first, best, other, direct, remote]);
         Check(paths.Length == 3 && paths[0].Stations == 3 && paths[0].Arrivals.Count == 4 &&
-            paths[0].Receivers == "Local · Lake ×2 +1" && paths[1].HeardLocally && paths[2].Label == "Direct",
+            paths[0].Receivers == "Local · Lake ×2 +1" && paths[1].HeardLocally && paths[2].Label == L.T("Direct"),
             "Group exact local and Beacon paths together, count duplicate arrivals once per station");
         var common = ReceptionPath.SharedRelays(paths);
         Check(common.Count == 1 && common[hill.VerifiedKey!] == 2, "Count verified relays once per distinct path");
@@ -168,7 +169,7 @@ internal static class Reception15Checks
         Check(localOnly.Length == 1 && localOnly[0].Stations == 1 && localOnly[0].Receivers == "Local ×2",
             "Local repeats stay available when Beacon is unavailable");
         Check(ReceptionPath.Group([]).Length == 0, "Missing observations create no paths");
-        Check(direct.Signal.StartsWith("Direct") && other.Signal.StartsWith("Last hop"), "Mark the measured leg");
+        Check(direct.Signal.StartsWith(L.T("Direct")) && other.Signal.StartsWith(L.T("Last hop")), "Mark the measured leg");
         var ambiguous = new ReceptionHop("test", new BeaconHop("BB", "Hill", "ambiguous"));
         var uncertain = new ReceptionRow("Park", "park", at, "", [ambiguous], "");
         Check(ReceptionPath.Group([remote, uncertain]).Length == 2, "Never merge a hash collision into a confirmed route");
@@ -177,7 +178,7 @@ internal static class Reception15Checks
         var gap = new PropagationRoute("End", at, [hill.Point, ambiguous.Point, park.Point, new("End", 45.2, -76)]);
         Check(ReceptionTrace.ConnectedLegs(gap).Length == 1, "Selection pulse never crosses a missing hop");
         ReceptionRow.RankSignals(rows);
-        Check(best.SignalTag == "Strongest" && !remote.HasTag && !first.HasTag, "Signal levels belong to one receiver");
+        Check(best.SignalTag == L.T("Strongest") && !remote.HasTag && !first.HasTag, "Signal levels belong to one receiver");
         var routes = rows.Select(r => new PropagationRoute(r.Receiver, r.At,
             [new("Sender", null, null), .. r.Hops.Select(h => h.Point),
                 new(r.Receiver, 45.05, r.Local ? -76.1 : -75.8)])).ToArray();
@@ -194,7 +195,7 @@ internal static class Reception15Checks
         var snr = new ReceptionRow("Hill", "hill", at, "", [], "First") { Snr = 4 };
         var weaker = new ReceptionRow("Hill", "hill", at, "", [], "+1 s") { Snr = 2 };
         ReceptionRow.RankSignals([snr, weaker]);
-        Check(snr.SignalTag == "Clearest" && !weaker.HasTag, "Only call a signal strongest when RSSI is available");
+        Check(snr.SignalTag == L.T("Clearest") && !weaker.HasTag, "Only call a signal strongest when RSSI is available");
         ReceptionRow.RankSignals([snr, new("Hill", "hill", at, "", [], "")]);
         Check(!snr.HasTag, "Avoid ranking partial observations");
     }

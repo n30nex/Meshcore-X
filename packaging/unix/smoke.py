@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-from package import NAME, PACKAGE, PROFILE, DIST, run, sha
+from package import PATCH, NAME, PACKAGE, PROFILE, DIST, run, sha
 
 if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("Run on a fresh Actions runner only.")
@@ -20,7 +20,10 @@ for checksum in DIST.glob(f"{NAME}-{rid}.*.sha256"):
     digest, filename = checksum.read_text().split()
     assert digest == sha(DIST / filename)
 if mac:
-    manual, = DIST.glob(f"{NAME}-*-{rid}.zip")
+    if PATCH:  # The preview name already includes the version. It has no updater alias.
+        manual = DIST / f"{NAME}-{rid}.zip"
+    else:
+        manual, = DIST.glob(f"{NAME}-*-{rid}.zip")
     expected = sha(DIST / f"{NAME}-{rid}.zip")
     assert sha(manual) == expected
     assert manual.with_suffix(".zip.sha256").read_text().split() == [expected, manual.name]

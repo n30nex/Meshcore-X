@@ -647,6 +647,8 @@ public partial class ConversationView : UserControl
                     Avalonia.Styling.Selectors.Class(Avalonia.Styling.Selectors.OfType(null, typeof(Grid)), "newdivider")), typeof(Border)), "newline"),
                 (Visual.OpacityProperty, 0.9));
         }
+        // An empty style collection still walks every visible bubble on attachment.
+        if (st.Count == 0) return;
         _appearanceStyles = st;
         Styles.Add(st);
     }

@@ -95,7 +95,7 @@ if [[ "${XCAN_VERIFY_SOURCES:-}" == 1 ]]; then
 fi
 project=src/MC1.Android/MC1.Android.csproj
 settings=(
-    -p:XcanFdroid=true "-p:PerformancePreview=$preview"
+    -p:XcanFdroid=true "-p:XcanPatchPreview=${XcanPatchPreview:-false}" "-p:PerformancePreview=$preview"
     "-p:XcanSourceRoot=$scratch/sources"
     "-p:JavaSdkDirectory=$JAVA_HOME" "-p:AndroidSdkDirectory=$ANDROID_HOME"
     -p:Configuration=Release -p:UsedAvaloniaProducts= -p:ContinuousIntegrationBuild=true
@@ -126,6 +126,9 @@ if [[ -n "${XCAN_SOURCE_RUNTIME:-}" ]]; then
     grep 'XCAN pack ' "$scratch/build.log" | sort -u
 fi
 app=org.canadaverse.meshcore.xcan.fdroid
+if [[ "${XcanPatchPreview:-false}" == true ]]; then
+    app="$(python3 -IB packaging/fdroid/feature.py XcanFdroidId)"
+fi
 dest=dist/fdroid
 apk="$dest/$app.apk"
 mkdir -p "$dest"

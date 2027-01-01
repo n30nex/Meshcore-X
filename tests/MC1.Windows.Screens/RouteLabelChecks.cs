@@ -1,3 +1,4 @@
+using MC1.Core.Localization;
 using MC1.Core.Services;
 using MC1.Windows.ViewModels;
 
@@ -28,9 +29,9 @@ internal static class RouteLabelChecks
         };
         var paths = ReceptionPath.Group(rows);
         ReceptionPath Card(int i) => paths.Single(p => p.Arrivals.Contains(rows[i]));
-        Check(paths.Length == 4 && Card(0).CardLabel.StartsWith("5 hops · … → Park") &&
-              Card(1).CardLabel.StartsWith("5 hops · … → River") &&
-              Card(2).CardLabel.StartsWith("4 hops · … → Mill") && Card(3).CardLabel.EndsWith("77?"),
+        Check(paths.Length == 4 && Card(0).CardLabel.StartsWith(L.F("{0} hops", 5) + " · … → Park") &&
+              Card(1).CardLabel.StartsWith(L.F("{0} hops", 5) + " · … → River") &&
+              Card(2).CardLabel.StartsWith(L.F("{0} hops", 4) + " · … → Mill") && Card(3).CardLabel.EndsWith("77?"),
               "The first line should identify the branch, final hop or uncertain relay.");
         Check(paths.All(p => p.Label == p.Arrivals[0].Route &&
               p.Summary.StartsWith(p.Label) && p.Details.StartsWith(p.Label)),
@@ -44,7 +45,7 @@ internal static class RouteLabelChecks
               namesakes.Sum(p => p.Arrivals.Count) == 3, "Duplicate station names must not hide distinct paths.");
         var branches = ReceptionPath.Group([Row(warehouse, park, mill, gate), Row(warehouse, river, mill, gate),
             Row(warehouse, park, river, gate)]);
-        Check(branches.All(p => p.CardLabel.EndsWith("Gate") && p.CardLabel.Contains("4 hops")) &&
+        Check(branches.All(p => p.CardLabel.EndsWith("Gate") && p.CardLabel.Contains(L.F("{0} hops", 4))) &&
               branches.Select(p => p.CardLabel).Distinct().Count() == 3,
               "A rejoined path should identify its branch and last relay.");
         var similar = ReceptionPath.Group([Row(Hop('1', "Very long shared station heading East")),

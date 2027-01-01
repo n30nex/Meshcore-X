@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:MC1.Windows.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:ctl="using:MC1.Windows.Controls"
@@ -39,30 +40,30 @@
   <Grid MaxWidth="1260" RowDefinitions="Auto,Auto,Auto,*" Margin="10,4,10,8" RowSpacing="6">
     <Border Background="{DynamicResource App.Chip}" CornerRadius="18" Padding="3">
       <Grid ColumnDefinitions="*,*,*,*">
-        <Button Classes="preset" Classes.selected="{Binding Stations}" Content="Stations"
+        <Button Classes="preset" Classes.selected="{Binding Stations}" Content="{l:T 'Stations'}"
                 Command="{Binding OpenSectionCommand}" CommandParameter="Stations"/>
-        <Button Grid.Column="1" Classes="preset" Classes.selected="{Binding Coverage}" Content="Coverage"
+        <Button Grid.Column="1" Classes="preset" Classes.selected="{Binding Coverage}" Content="{l:T 'Coverage'}"
                 Command="{Binding OpenSectionCommand}" CommandParameter="Coverage"/>
-        <Button Grid.Column="2" Classes="preset" Classes.selected="{Binding Health}" Content="Health"
+        <Button Grid.Column="2" Classes="preset" Classes.selected="{Binding Health}" Content="{l:T 'Health'}"
                 Command="{Binding OpenSectionCommand}" CommandParameter="Health"/>
-        <Button Grid.Column="3" Classes="preset" Classes.selected="{Binding Routes}" Content="Routes"
+        <Button Grid.Column="3" Classes="preset" Classes.selected="{Binding Routes}" Content="{l:T 'Routes'}"
                 Command="{Binding OpenSectionCommand}" CommandParameter="Routes"/>
       </Grid>
     </Border>
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
-      <TextBox IsVisible="{Binding !CanGoBack}" Watermark="Find a station" MinHeight="41"
-               AutomationProperties.Name="Find a station by name or public key" Text="{Binding Search}"/>
+      <TextBox IsVisible="{Binding !CanGoBack}" Watermark="{l:T 'Find a station'}" MinHeight="41"
+               AutomationProperties.Name="{l:T 'Find a station by name or public key'}" Text="{Binding Search}"/>
       <Button IsVisible="{Binding CanGoBack}" Classes="link" Command="{Binding BackCommand}" MinHeight="41">
         <StackPanel Orientation="Horizontal" Spacing="5">
           <PathIcon Data="{StaticResource Icon.ArrowLeft}" Classes="small"/>
-          <TextBlock Text="Back" VerticalAlignment="Center"/>
+          <TextBlock Text="{l:T 'Back'}" VerticalAlignment="Center"/>
         </StackPanel>
       </Button>
       <ComboBox Grid.Column="1" Width="106" MinHeight="41" Padding="8,4" FontSize="13"
                 ItemsSource="{Binding Periods}" SelectedIndex="{Binding Period, Mode=TwoWay}"
-                AutomationProperties.Name="Time period"/>
+                AutomationProperties.Name="{l:T 'Time period'}"/>
       <Button Grid.Column="2" Classes="icon" Command="{Binding RefreshCommand}" IsEnabled="{Binding !Busy}"
-              AutomationProperties.Name="Refresh local history" ToolTip.Tip="Refresh local history">
+              AutomationProperties.Name="{l:T 'Refresh local history'}" ToolTip.Tip="{l:T 'Refresh local history'}">
         <PathIcon Data="{StaticResource Icon.Refresh}"/>
       </Button>
     </Grid>
@@ -76,10 +77,10 @@
           <ctl:MapControl x:Name="Map" Zoom="{Binding Zoom}" CenterLatitude="{Binding Latitude}"
                           CenterLongitude="{Binding Longitude}" Markers="{Binding Markers}" Lines="{Binding Lines}"
                           HeatPoints="{Binding Heat}" SelectedMarker="{Binding Picked}" Metric="{Binding Metric}"
-                          AutomationProperties.Name="Station locations and recorded paths"/>
+                          AutomationProperties.Name="{l:T 'Station locations and recorded paths'}"/>
           <Button Classes="icon" Background="{DynamicResource App.Chip}" HorizontalAlignment="Right"
-                  VerticalAlignment="Top" Command="{Binding FitCommand}" Margin="8" ToolTip.Tip="Fit stations"
-                  AutomationProperties.Name="Fit stations">
+                  VerticalAlignment="Top" Command="{Binding FitCommand}" Margin="8" ToolTip.Tip="{l:T 'Fit stations'}"
+                  AutomationProperties.Name="{l:T 'Fit stations'}">
             <PathIcon Data="{StaticResource Icon.Resize}"/>
           </Button>
         </Grid>
@@ -90,19 +91,19 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
               <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
                          TextWrapping="Wrap"/>
-              <ToggleButton Grid.Column="1" Content="Tracked" Classes="chip" MinHeight="38"
+              <ToggleButton Grid.Column="1" Content="{l:T 'Tracked'}" Classes="chip" MinHeight="38"
                             IsVisible="{Binding ShowTrackedFilter}" IsChecked="{Binding TrackedOnly, Mode=TwoWay}"
-                            AutomationProperties.Name="Only watched and favourite repeaters"/>
-              <Button Grid.Column="1" Content="Field survey" Classes="link" MinHeight="38"
+                            AutomationProperties.Name="{l:T 'Only watched and favourite repeaters'}"/>
+              <Button Grid.Column="1" Content="{l:T 'Field survey'}" Classes="link" MinHeight="38"
                       IsVisible="{Binding CanSurvey}" Command="{Binding FieldSurveyCommand}"
-                      AutomationProperties.Name="Open field surveys on the map"/>
+                      AutomationProperties.Name="{l:T 'Open field surveys on the map'}"/>
             </Grid>
             <TextBlock Classes="caption" Text="{Binding Caption}" TextWrapping="Wrap"/>
           </StackPanel>
         </ScrollViewer>
         <TextBlock Grid.Row="1" Text="{Binding Empty}" Classes="hint" TextWrapping="Wrap" Margin="4,8"/>
         <ListBox x:Name="Entries" Grid.Row="1" ItemsSource="{Binding Rows}" Classes="plain"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Network observations">
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Network observations'}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:ExplorerRow">
               <Button Classes="station" Margin="0,0,6,2" CommandParameter="{Binding}"

@@ -1,3 +1,4 @@
+using MC1.Core.Localization;
 using Android.App;
 using Android.Content;
 using MC1.Core.Services;
@@ -36,17 +37,17 @@ internal sealed class AndroidAlerts : INotifier
     {
         _core = core;
         _inApp = core.Notifier;
-        var radio = new NotificationChannel(RadioChannel, "Bluetooth connection", NotificationImportance.Low);
+        var radio = new NotificationChannel(RadioChannel, L.T("Bluetooth connection"), NotificationImportance.Low);
         radio.SetShowBadge(false);
         radio.SetSound(null, null);
-        var messages = new NotificationChannel(Messages, "Messages", NotificationImportance.Default);
-        var silent = new NotificationChannel(Silent, "Quiet messages", NotificationImportance.Low);
+        var messages = new NotificationChannel(Messages, L.T("Messages"), NotificationImportance.Default);
+        var silent = new NotificationChannel(Silent, L.T("Quiet messages"), NotificationImportance.Low);
         silent.SetSound(null, null);
         Manager.CreateNotificationChannels([radio, messages, silent]);
         core.Messages.ConversationRead += Clear;
         AppHost.OpenNotificationSettings = Settings;
         AppHost.TestSystemNotification = () =>
-            Post("MeshCore-XCAN", "Message alerts are working.", null, TestId);
+            Post("MeshCore-XCAN", L.T("Message alerts are working."), null, TestId);
     }
 
     private static void Settings()
@@ -59,7 +60,7 @@ internal sealed class AndroidAlerts : INotifier
         }
         catch (Java.Lang.RuntimeException)
         {
-            AppHost.Main?.ShowToast("Android settings", "Open Settings → Apps → MeshCore-XCAN → Notifications.");
+            AppHost.Main?.ShowToast(L.T("Android settings"), L.T("Open Settings → Apps → MeshCore-XCAN → Notifications."));
         }
     }
 
@@ -107,7 +108,7 @@ internal sealed class AndroidAlerts : INotifier
             var channel = _core.Settings.Current.NotificationSound ? Messages : Silent;
             if (!Enabled || Manager.GetNotificationChannel(channel)?.Importance == NotificationImportance.None)
             {
-                if (id == TestId) AppHost.Main?.ShowToast("Alerts are off", "Open Android notifications to allow alerts.");
+                if (id == TestId) AppHost.Main?.ShowToast(L.T("Alerts are off"), L.T("Open Android notifications to allow alerts."));
                 return;
             }
             // The exported launcher only accepts opaque pending-intent tokens minted here.
@@ -118,7 +119,7 @@ internal sealed class AndroidAlerts : INotifier
                 token = _routes.Value.For(radio, key);
             }
             var icon = Resource.Drawable.ic_xcan_chat;
-            var hidden = Card(channel, icon, "MeshCore-XCAN", id == ChatId ? "New message" : "Radio update").Build();
+            var hidden = Card(channel, icon, "MeshCore-XCAN", id == ChatId ? L.T("New message") : L.T("Radio update")).Build();
             var builder = Card(channel, icon, title, body);
             builder.SetPublicVersion(hidden);
             builder.SetCategory(id == ChatId ? Notification.CategoryMessage : Notification.CategoryStatus);
@@ -133,7 +134,7 @@ internal sealed class AndroidAlerts : INotifier
         catch (Java.Lang.RuntimeException ex)
         {
             _core.Log.Warn("Android", "Alert unavailable: " + ex.GetType().Name);
-            if (id == TestId) AppHost.Main?.ShowToast("Couldn't post an alert", "Check Android notifications.");
+            if (id == TestId) AppHost.Main?.ShowToast(L.T("Couldn't post an alert"), L.T("Check Android notifications."));
         }
     }
 

@@ -24,7 +24,7 @@
                 AutomationProperties.Name="{l:T 'Back to XCAN'}">
           <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}"/>
         </Button>
-        <TextBlock Grid.Column="1" Margin="4,0" VerticalAlignment="Center" Text="CartoLite"
+        <TextBlock Grid.Column="1" Margin="4,0" VerticalAlignment="Center" Text="{l:T 'CartoLite'}"
                    FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
         <Button x:Name="RegionButton" Grid.Column="2" CornerRadius="16" Padding="10,5" IsEnabled="False"
                 Background="{DynamicResource Glass.Field}" BorderBrush="{DynamicResource Glass.Hairline}"

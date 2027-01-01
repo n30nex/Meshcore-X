@@ -1,3 +1,4 @@
+using MC1.Core.Localization;
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
@@ -51,7 +52,7 @@ public sealed class RadioService : Service
         if (_running != this || _survey == null || _surveyId != id) return;
         if (!AndroidAlerts.RadioCardEnabled)
         {
-            InterruptSurvey("Bluetooth notifications disabled. GPS stopped.");
+            InterruptSurvey(L.T("Bluetooth notifications disabled. GPS stopped."));
             Refresh();
             return;
         }
@@ -112,9 +113,9 @@ public sealed class RadioService : Service
         if (_core?.CurrentTarget?.Kind != ConnectionKind.Bluetooth) return null;
         return _core.Status switch
         {
-            LinkStatus.Ready => "Listening for messages",
-            LinkStatus.Syncing => "Syncing radio",
-            LinkStatus.Reconnecting => "Reconnecting to radio",
+            LinkStatus.Ready => L.T("Listening for messages"),
+            LinkStatus.Syncing => L.T("Syncing radio"),
+            LinkStatus.Reconnecting => L.T("Reconnecting to radio"),
             _ => null
         };
     }
@@ -150,7 +151,7 @@ public sealed class RadioService : Service
         _starting = false;
         _startFailed = true;
         _core?.Log.Warn("Android", "Background service unavailable: " + error.GetType().Name);
-        if (_resumed) AppHost.Main?.ShowToast("Keep XCAN open", "Android couldn't start background listening.");
+        if (_resumed) AppHost.Main?.ShowToast(L.T("Keep XCAN open"), L.T("Android couldn't start background listening."));
     }
 
     public override IBinder? OnBind(Intent? intent) => null;
@@ -163,7 +164,7 @@ public sealed class RadioService : Service
             if (_running != this) StopSelf(startId);
             else if (_survey != null && intent?.GetLongExtra("survey_id", 0) == _surveyId)
             {
-                InterruptSurvey("GPS survey stopped from notification.");
+                InterruptSurvey(L.T("GPS survey stopped from notification."));
                 Refresh();
             }
         }
@@ -186,7 +187,7 @@ public sealed class RadioService : Service
             _running = this;
             // Always meet startForegroundService's deadline, even for a rapid connect/disconnect.
             var text = StatusText();
-            Present(text ?? "Disconnecting");
+            Present(text ?? L.T("Disconnecting"));
             if (text == null) Finish();
         }
         return StartCommandResult.NotSticky;
@@ -195,13 +196,13 @@ public sealed class RadioService : Service
     private void Present(string status)
     {
         if (_survey != null && _core?.Status != LinkStatus.Ready)
-            InterruptSurvey("Bluetooth disconnected. GPS stopped.");
-        if (_survey != null) status = "Recording GPS survey · " + status;
+            InterruptSurvey(L.T("Bluetooth disconnected. GPS stopped."));
+        if (_survey != null) status = L.T("Recording GPS survey · ") + status;
         var name = _core?.SelfName;
         var title = string.IsNullOrWhiteSpace(name) ? "MeshCore-XCAN" : name;
         var generation = Volatile.Read(ref _generation);
         var waiting = _core?.CanRetryNow == true;
-        if (waiting) status = "Waiting to reconnect";
+        if (waiting) status = L.T("Waiting to reconnect");
         var display = waiting ? title + status + generation : title + status;
         if (_displayed == display) return;
         try
@@ -210,7 +211,7 @@ public sealed class RadioService : Service
                 new Intent(this, typeof(RadioService)).SetAction(Disconnect), PendingIntentFlags.Immutable);
             var action = new Notification.Action.Builder(
                 Android.Graphics.Drawables.Icon.CreateWithResource(this, Resource.Drawable.ic_xcan_radio),
-                "Disconnect", stop);
+                L.T("Disconnect"), stop);
             if (OperatingSystem.IsAndroidVersionAtLeast(31)) action.SetAuthenticationRequired(true);
             var builder = AndroidAlerts.Card(AndroidAlerts.RadioChannel, Resource.Drawable.ic_xcan_radio, title, status)
                 .SetOngoing(true)!.SetShowWhen(false)!.SetOnlyAlertOnce(true)!
@@ -223,7 +224,7 @@ public sealed class RadioService : Service
                     PendingIntentFlags.Immutable | PendingIntentFlags.CancelCurrent | PendingIntentFlags.OneShot);
                 var retryAction = new Notification.Action.Builder(
                     Android.Graphics.Drawables.Icon.CreateWithResource(this, Resource.Drawable.ic_xcan_radio),
-                    "Retry now", retry);
+                    L.T("Retry now"), retry);
                 if (OperatingSystem.IsAndroidVersionAtLeast(31)) retryAction.SetAuthenticationRequired(true);
                 builder.AddAction(retryAction.Build());
             }
@@ -236,7 +237,7 @@ public sealed class RadioService : Service
                     PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
                 builder.AddAction(new Notification.Action.Builder(
                     Android.Graphics.Drawables.Icon.CreateWithResource(this, Resource.Drawable.ic_xcan_radio),
-                    "Stop survey", stopGps).Build());
+                    L.T("Stop survey"), stopGps).Build());
                 builder.SetDeleteIntent(stopGps);
             }
             if (OperatingSystem.IsAndroidVersionAtLeast(31))
@@ -253,7 +254,7 @@ public sealed class RadioService : Service
         {
             if (_survey != null)
             {
-                InterruptSurvey("Android could not start GPS. Start again with XCAN open.");
+                InterruptSurvey(L.T("Android could not start GPS. Start again with XCAN open."));
                 _displayed = null;
                 Refresh();
                 return;
@@ -274,7 +275,7 @@ public sealed class RadioService : Service
     private void Finish()
     {
         if (_running != this) return;
-        InterruptSurvey("Bluetooth stopped. GPS recording ended.");
+        InterruptSurvey(L.T("Bluetooth stopped. GPS recording ended."));
         _running = null;
         _displayed = null;
         StopForeground(StopForegroundFlags.Remove);
@@ -283,7 +284,7 @@ public sealed class RadioService : Service
 
     public override void OnTaskRemoved(Intent? rootIntent)
     {
-        InterruptSurvey("GPS survey stopped when XCAN closed.");
+        InterruptSurvey(L.T("GPS survey stopped when XCAN closed."));
         // Removing the app from Recents is an explicit end to this listening session.
         if (_running == this && StatusText() != null) _ = EndLinkAsync();
         base.OnTaskRemoved(rootIntent);
@@ -291,7 +292,7 @@ public sealed class RadioService : Service
 
     public override void OnDestroy()
     {
-        InterruptSurvey("Bluetooth service stopped. GPS recording ended.");
+        InterruptSurvey(L.T("Bluetooth service stopped. GPS recording ended."));
         if (_running == this) _running = null;
         base.OnDestroy();
     }

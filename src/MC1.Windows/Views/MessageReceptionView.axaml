@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:MC1.Windows.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="using:MC1.Windows.Views"
              xmlns:vm="using:MC1.Windows.ViewModels"
@@ -116,11 +117,13 @@
         <StackPanel VerticalAlignment="Center" Spacing="2">
           <TextBlock Text="{Binding ReceptionSummary}" FontSize="13" FontWeight="SemiBold"
                      TextWrapping="Wrap" ToolTip.Tip="{Binding Total}"/>
+          <TextBlock Classes="caption" Text="{Binding BeaconChecked}" TextWrapping="Wrap"
+                      IsVisible="{Binding BeaconChecked, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <TextBlock Classes="caption" Text="{Binding Status}" TextWrapping="Wrap"
                      IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         </StackPanel>
         <ctl:SummaryButton Classes="icon" Grid.Column="1" Height="44" Width="44" Command="{Binding Conversation.RefreshBeaconCommand}"
-                IsEnabled="{Binding !Conversation.BeaconBusy}" ToolTip.Tip="Refresh Beacon" AutomationProperties.Name="Refresh Beacon">
+                IsEnabled="{Binding !Conversation.BeaconBusy}" ToolTip.Tip="{l:T 'Refresh Beacon'}" AutomationProperties.Name="{l:T 'Refresh Beacon'}">
           <PathIcon Classes="small" Data="{StaticResource Icon.XcanRefresh}"/>
         </ctl:SummaryButton>
       </Grid>
@@ -128,31 +131,31 @@
       <Border CornerRadius="16" IsVisible="{Binding HasRoutes}" ClipToBounds="True" Background="{DynamicResource Glass.Field}"
               BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1">
         <StackPanel>
-          <ctl:ReceptionMiniMap x:Name="PathMap" Cursor="Hand" AutomationProperties.Name="Message paths. Select a marker or open the full map."/>
+          <ctl:ReceptionMiniMap x:Name="PathMap" Cursor="Hand" AutomationProperties.Name="{l:T 'Message paths. Select a marker or open the full map.'}"/>
           <Grid ColumnDefinitions="Auto,*" Margin="10,5,10,1" ColumnSpacing="6"
                 IsVisible="{Binding SharedLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                ToolTip.Tip="Gold rings mark verified repeaters on more than one recorded path.">
+                ToolTip.Tip="{l:T 'Gold rings mark verified repeaters on more than one recorded path.'}">
             <Border Background="#F6B641" Width="8" Height="8" CornerRadius="4" VerticalAlignment="Center"/>
             <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Text="{Binding SharedLabel}"
                        TextTrimming="CharacterEllipsis" MaxLines="1"/>
           </Grid>
           <UniformGrid Rows="1" IsEnabled="{Binding !Busy}">
-            <ctl:SummaryButton Classes="action" Click="OpenReplay" AutomationProperties.Name="Replay" ToolTip.Tip="Replay on the full map">
+            <ctl:SummaryButton Classes="action" Click="OpenReplay" AutomationProperties.Name="{l:T 'Replay'}" ToolTip.Tip="{l:T 'Replay on the full map'}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.XcanReplay}" Foreground="{DynamicResource Glass.Ink}"/>
-                <TextBlock Text="Replay" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Text="{l:T 'Replay'}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </StackPanel>
             </ctl:SummaryButton>
-            <ctl:SummaryButton Classes="action" Command="{Binding RepeatersCommand}" AutomationProperties.Name="Repeaters" ToolTip.Tip="Inspect repeaters">
+            <ctl:SummaryButton Classes="action" Command="{Binding RepeatersCommand}" AutomationProperties.Name="{l:T 'Repeaters'}" ToolTip.Tip="{l:T 'Inspect repeaters'}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.RadioTower}" Foreground="{DynamicResource Glass.Ink}"/>
-                <TextBlock Text="Repeaters" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Text="{l:T 'Repeaters'}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </StackPanel>
             </ctl:SummaryButton>
-            <ctl:SummaryButton Classes="action" Command="{Binding ShareCardCommand}" AutomationProperties.Name="Share packet card" ToolTip.Tip="Save a reception card">
+            <ctl:SummaryButton Classes="action" Command="{Binding ShareCardCommand}" AutomationProperties.Name="{l:T 'Share packet card'}" ToolTip.Tip="{l:T 'Save a reception card'}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.ShareVariant}" Foreground="{DynamicResource Glass.Ink}"/>
-                <TextBlock Text="Share" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Text="{l:T 'Share'}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </StackPanel>
             </ctl:SummaryButton>
           </UniformGrid>
@@ -162,12 +165,12 @@
         <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="3">
           <Button Classes="action" Classes.active="{Binding !TimelineExpanded}"
                   Command="{Binding ShowPathsCommand}" Content="{Binding PathsTitle}"
-                  ToolTip.Tip="Group receivers by the path they heard"/>
+                  ToolTip.Tip="{l:T 'Group receivers by the path they heard'}"/>
           <Button Grid.Column="1" Classes="action" Classes.active="{Binding TimelineExpanded}"
                   Command="{Binding ShowTimelineCommand}" Content="{Binding TimelineTitle}"
-                  ToolTip.Tip="All arrivals in time order. Receiver clocks may differ."/>
+                  ToolTip.Tip="{l:T 'All arrivals in time order. Receiver clocks may differ.'}"/>
           <ToggleButton Grid.Column="2" Classes="readout" IsChecked="{Binding RadioDetails, Mode=TwoWay}"
-                        ToolTip.Tip="Show exact times, signal levels and packet hash" AutomationProperties.Name="Radio details">
+                        ToolTip.Tip="{l:T 'Show exact times, signal levels and packet hash'}" AutomationProperties.Name="{l:T 'Radio details'}">
             <ToggleButton.IsVisible>
               <MultiBinding Converter="{x:Static BoolConverters.And}">
                 <Binding Path="TimelineExpanded"/>
@@ -207,9 +210,9 @@
       </StackPanel>
       <Grid IsVisible="{Binding HasFocusedPath}" ColumnDefinitions="*,Auto" ColumnSpacing="5" Margin="4,0">
         <TextBlock Text="{Binding FocusedLabel}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-        <Button Classes="link" Grid.Column="1" Content="Show all" Command="{Binding ShowAllCommand}"/>
+        <Button Classes="link" Grid.Column="1" Content="{l:T 'Show all'}" Command="{Binding ShowAllCommand}"/>
       </Grid>
-      <TextBlock Text="?  Unconfirmed repeater" Margin="4,0" Classes="caption" IsVisible="{Binding ShowUncertainty}" Foreground="{DynamicResource App.StatusAlert}"/>
+      <TextBlock Text="{l:T '?  Unconfirmed repeater'}" Margin="4,0" Classes="caption" IsVisible="{Binding ShowUncertainty}" Foreground="{DynamicResource App.StatusAlert}"/>
       <StackPanel x:Name="TimelineRows" IsVisible="{Binding TimelineExpanded}" Classes.withReadings="{Binding RadioDetails}" Classes.advanced="{Binding Conversation.AdvancedMode}">
         <StackPanel.Resources>
           <DataTemplate x:Key="ArrivalTemplate" x:DataType="vm:ReceptionRow">
@@ -240,7 +243,7 @@
                       <TextBlock Text="{Binding Clock}" FontSize="12" Margin="0,0,9,0" FontFamily="{StaticResource App.MonoFont}"/>
                       <TextBlock Text="{Binding Signal}" Classes="caption" TextWrapping="Wrap"/>
                       <TextBlock Text="{Binding SignalTag}" IsVisible="{Binding HasTag}" Margin="6,0,0,0" FontSize="12"
-                                 Foreground="{DynamicResource App.Local}" ToolTip.Tip="Among the arrivals at this receiver"/>
+                                 Foreground="{DynamicResource App.Local}" ToolTip.Tip="{l:T 'Among the arrivals at this receiver'}"/>
                     </WrapPanel>
                   </DataTemplate>
                 </ContentControl.ContentTemplate>
@@ -287,12 +290,12 @@
                           </StackPanel>
                         </Grid>
                       </Border>
-                      <ctl:SummaryButton Classes="link" IsVisible="{Binding HasHops}" Margin="26,0,0,0" AutomationProperties.Name="Terrain"
+                      <ctl:SummaryButton Classes="link" IsVisible="{Binding HasHops}" Margin="26,0,0,0" AutomationProperties.Name="{l:T 'Terrain'}"
                               Command="{Binding $parent[UserControl].((vm:MessageReceptionViewModel)DataContext).InspectArrivalCommand}"
                               CommandParameter="{Binding}">
                         <StackPanel Orientation="Horizontal" Spacing="5">
                           <PathIcon Classes="small" Data="{StaticResource Icon.XcanTerrain}" Foreground="{DynamicResource Glass.Ink}"/>
-                          <TextBlock Text="Terrain" VerticalAlignment="Center"/>
+                          <TextBlock Text="{l:T 'Terrain'}" VerticalAlignment="Center"/>
                         </StackPanel>
                       </ctl:SummaryButton>
                     </StackPanel>
@@ -305,7 +308,7 @@
       </StackPanel>
       <Panel IsVisible="{Binding TimelineExpanded}">
         <SelectableTextBlock Text="{Binding PacketHash}" FontSize="12" FontFamily="{StaticResource App.MonoFont}" TextWrapping="Wrap"
-                             ToolTip.Tip="Verified packet hash">
+                             ToolTip.Tip="{l:T 'Verified packet hash'}">
           <SelectableTextBlock.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="RadioDetails"/>

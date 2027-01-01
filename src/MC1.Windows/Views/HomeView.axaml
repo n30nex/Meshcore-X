@@ -113,7 +113,7 @@
           <ctl:SummaryButton Grid.Column="3" Classes="homeAction" IsVisible="{Binding Main.IsConnected}" Content="{l:T 'Radio'}" Command="{Binding OpenRadioCommand}" VerticalAlignment="Center"/>
           <ctl:SummaryButton Grid.Column="3" Classes="accent homeAction" IsVisible="{Binding !Main.IsConnected}" Content="{Binding Main.ConnectButtonText}" Command="{Binding Main.ConnectOrDisconnectCommand}" VerticalAlignment="Center"/>
           <ctl:SummaryButton x:Name="CustomizeHome" Grid.Column="4" Width="44" Height="44" VerticalAlignment="Center" Classes="icon" Click="ToggleEditor"
-                  ToolTip.Tip="Customise Home" AutomationProperties.Name="Customise Home">
+                  ToolTip.Tip="{l:T 'Customise Home'}" AutomationProperties.Name="{l:T 'Customise Home'}">
             <PathIcon Data="{StaticResource Icon.Tune}" Width="20" Height="20"/>
           </ctl:SummaryButton>
         </Grid>
@@ -121,11 +121,11 @@
       <Border x:Name="Editor" Classes="card" IsVisible="False">
         <StackPanel Spacing="4">
           <Grid ColumnDefinitions="*,Auto,Auto">
-            <TextBlock Classes="h3" Text="Customise Home" VerticalAlignment="Center"/>
-            <ctl:SummaryButton x:Name="ResetHome" Grid.Column="1" Classes="link" Content="Reset" VerticalContentAlignment="Center" Click="ResetLayout" MinHeight="44"/>
-            <ctl:SummaryButton Grid.Column="2" Classes="homeAction" Content="Done" Click="ToggleEditor"/>
+            <TextBlock Classes="h3" Text="{l:T 'Customise Home'}" VerticalAlignment="Center"/>
+            <ctl:SummaryButton x:Name="ResetHome" Grid.Column="1" Classes="link" Content="{l:T 'Reset'}" VerticalContentAlignment="Center" Click="ResetLayout" MinHeight="44"/>
+            <ctl:SummaryButton Grid.Column="2" Classes="homeAction" Content="{l:T 'Done'}" Click="ToggleEditor"/>
           </Grid>
-          <TextBlock Classes="caption" Text="Drag to reorder or use the arrows. Tap the eye to collapse a card." TextWrapping="Wrap"/>
+          <TextBlock Classes="caption" Text="{l:T 'Drag to reorder or use the arrows. Tap the eye to collapse a card.'}" TextWrapping="Wrap"/>
           <ItemsControl x:Name="WidgetEditor">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="views:HomeEditorRow">
@@ -153,8 +153,8 @@
       <Border Classes="card" IsVisible="{Binding ShowAway}">
         <StackPanel>
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h3" Text="While you were away" VerticalAlignment="Center"/>
-            <ctl:SummaryButton Grid.Column="1" Classes="icon" Width="44" Height="44" Command="{Binding DismissAwayCommand}" AutomationProperties.Name="Dismiss summary">
+            <TextBlock Classes="h3" Text="{l:T 'While you were away'}" VerticalAlignment="Center"/>
+            <ctl:SummaryButton Grid.Column="1" Classes="icon" Width="44" Height="44" Command="{Binding DismissAwayCommand}" AutomationProperties.Name="{l:T 'Dismiss summary'}">
               <PathIcon Classes="small" Data="{StaticResource Icon.Close}"/>
             </ctl:SummaryButton>
           </Grid>
@@ -164,16 +164,16 @@
           <ctl:SummaryButton AutomationProperties.Name="{Binding AwayNodes}" Classes="homeRow away" Command="{Binding OpenDiscoveredCommand}" IsVisible="{Binding AwayNodes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <TextBlock Text="{Binding AwayNodes}"/>
           </ctl:SummaryButton>
-          <ctl:SummaryButton AutomationProperties.Name="{Binding AwayRepeaters}" Classes="homeRow away" Command="{Binding OpenReturnedCommand}" IsVisible="{Binding AwayRepeaters, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="Open the first repeater heard after at least 30 minutes of silence">
+          <ctl:SummaryButton AutomationProperties.Name="{Binding AwayRepeaters}" Classes="homeRow away" Command="{Binding OpenReturnedCommand}" IsVisible="{Binding AwayRepeaters, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{l:T 'Open the first repeater heard after at least 30 minutes of silence'}">
             <TextBlock Text="{Binding AwayRepeaters}" TextTrimming="CharacterEllipsis"/>
           </ctl:SummaryButton>
         </StackPanel>
       </Border>
       <Border Classes="card" IsVisible="{Binding !HasRadio}">
         <StackPanel Spacing="6">
-          <TextBlock Classes="h3" Text="Get started"/>
-          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Connect a radio or try the demo from the connection menu."/>
-          <ctl:SummaryButton Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="Explore the map without a radio" Command="{Binding OpenMapCommand}"/>
+          <TextBlock Classes="h3" Text="{l:T 'Get started'}"/>
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{l:T 'Connect a radio or try the demo from the connection menu.'}"/>
+          <ctl:SummaryButton Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="{l:T 'Explore the map without a radio'}" Command="{Binding OpenMapCommand}"/>
         </StackPanel>
       </Border>
       <StackPanel x:Name="Summary"/>
@@ -185,31 +185,31 @@
                 <ctl:PulseLandscape IsHitTestVisible="False"/>
                 <ctl:RadioFlare Receiving="{Binding Receiving}" IsHitTestVisible="False"/>
                 <StackPanel VerticalAlignment="Center" Margin="12,6,0,6" HorizontalAlignment="Left">
-                  <TextBlock Classes="h3" Text="Network pulse" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Classes="caption" Text="Last 15 min"/>
+                  <TextBlock Classes="h3" Text="{l:T 'Network pulse'}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Classes="caption" Text="{l:T 'Last 15 min'}"/>
                 </StackPanel>
               </Grid>
             </Border>
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
               <ctl:SummaryButton AutomationProperties.Name="{Binding LiveStations, StringFormat='{}{0} Stations'}" Grid.Column="0" Classes="homeRow" Padding="2,4" MinHeight="48"
-                      Command="{Binding ExploreNetworkCommand}" CommandParameter="Stations" ToolTip.Tip="Identified stations in local reception history">
+                      Command="{Binding ExploreNetworkCommand}" CommandParameter="Stations" ToolTip.Tip="{l:T 'Identified stations in local reception history'}">
                 <StackPanel HorizontalAlignment="Center">
                   <TextBlock Classes="metric" HorizontalAlignment="Center" Text="{Binding LiveStations}" Foreground="{DynamicResource App.Local}"/>
-                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Stations"/>
+                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{l:T 'Stations'}"/>
                 </StackPanel>
               </ctl:SummaryButton>
               <ctl:SummaryButton AutomationProperties.Name="{Binding LivePackets, StringFormat='{}{0} Packets'}" Grid.Column="1" Classes="homeRow" Padding="2,4" MinHeight="48"
-                      Command="{Binding OpenLogCommand}"  ToolTip.Tip="Open the packet log">
+                      Command="{Binding OpenLogCommand}"  ToolTip.Tip="{l:T 'Open the packet log'}">
                 <StackPanel HorizontalAlignment="Center">
                   <TextBlock Classes="metric" HorizontalAlignment="Center" Text="{Binding LivePackets}" Foreground="{DynamicResource App.Beacon}"/>
-                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Packets"/>
+                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{l:T 'Packets'}"/>
                 </StackPanel>
               </ctl:SummaryButton>
               <ctl:SummaryButton AutomationProperties.Name="{Binding NewStations, StringFormat='{}{0} New nodes'}" Grid.Column="2" Classes="homeRow" Padding="2,4" MinHeight="48"
-                      Command="{Binding OpenDiscoveredCommand}"  ToolTip.Tip="View recently discovered nodes">
+                      Command="{Binding OpenDiscoveredCommand}"  ToolTip.Tip="{l:T 'View recently discovered nodes'}">
                 <StackPanel HorizontalAlignment="Center">
                   <TextBlock Classes="metric" HorizontalAlignment="Center" Text="{Binding NewStations}" Foreground="{DynamicResource Glass.Ink}"/>
-                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="New nodes"/>
+                  <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{l:T 'New nodes'}"/>
                 </StackPanel>
               </ctl:SummaryButton>
             </Grid>
@@ -220,18 +220,18 @@
             </Grid>
           </StackPanel>
           <ctl:SummaryButton x:Name="ActivityLog" Grid.Column="1" Classes="homeRow" Padding="4,3" Command="{Binding OpenLogCommand}"
-                  AutomationProperties.HelpText="{Binding DailySummary}" ToolTip.Tip="View packets heard by this radio"
+                  AutomationProperties.HelpText="{Binding DailySummary}" ToolTip.Tip="{l:T 'View packets heard by this radio'}"
                   AutomationProperties.Name="{Binding Packets, StringFormat='Open packet log · Last 24 hours · {0} RX · Packets per hour'}">
             <StackPanel Spacing="5">
               <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                 <PathIcon Width="16" Height="16" Data="{StaticResource Icon.Waveform}" Foreground="{DynamicResource App.Local}"/>
-                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="Last 24 hours" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{l:T 'Last 24 hours'}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="2" Text="{Binding Packets, StringFormat='{}{0} RX'}" Foreground="{DynamicResource Glass.Ink}" VerticalAlignment="Center"/>
                 <PathIcon Grid.Column="3" Width="13" Height="13" Data="{StaticResource Icon.ChevronRight}" Foreground="{DynamicResource Glass.Ink}"/>
               </Grid>
               <ctl:PacketHistogram Hours="{Binding Hours}" Height="30" UseLayoutRounding="False"
                                    BarBrush="{DynamicResource App.Local}" BaselineBrush="{DynamicResource Glass.Ink}"
-                                   AutomationProperties.Name="Packets per hour"/>
+                                   AutomationProperties.Name="{l:T 'Packets per hour'}"/>
               <TextBlock Classes="caption" Text="{Binding DailySummary}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </ctl:SummaryButton>
@@ -244,14 +244,19 @@
               <Grid ColumnDefinitions="*,Auto">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
                   <PathIcon Width="17" Height="17" Data="{StaticResource Icon.ChatOutline}" Foreground="{DynamicResource Glass.Ink}"/>
-                  <TextBlock Grid.Column="1" Classes="h3" Text="Recent chats" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Classes="h3" Text="{Binding ChatCardTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 </Grid>
-                <ctl:SummaryButton Grid.Column="1" Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="All chats" Command="{Binding OpenChatsCommand}"/>
+                <ctl:SummaryButton Grid.Column="1" Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="{l:T 'All chats'}" Command="{Binding OpenChatsCommand}"/>
               </Grid>
-              <TextBlock Classes="hint" Text="New messages will appear here." TextWrapping="Wrap" IsVisible="{Binding !RecentChats.Count}" Margin="0,6"/>
+              <TextBlock Classes="hint" Text="{l:T 'New messages will appear here.'}" TextWrapping="Wrap" IsVisible="{Binding !RecentChats.Count}" Margin="0,6"/>
               <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
                 <TextBlock Text="{Binding Briefing}" VerticalAlignment="Center" TextWrapping="Wrap" Classes="caption"/>
-                <ctl:SummaryButton Classes="link" Grid.Column="1" Content="Mentions" Command="{Binding Main.Chats.OpenMentionsCommand}" MinHeight="36"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                  <ctl:SummaryButton Classes="link" Content="{Binding ChatCardAction}" IsVisible="{Binding HasCatchUp}"
+                                     Command="{Binding SwitchChatCardCommand}" MinHeight="44" Padding="8,3"/>
+                  <ctl:SummaryButton Classes="link" Content="@" Command="{Binding Main.Chats.OpenMentionsCommand}"
+                                     ToolTip.Tip="{l:T Mentions}" AutomationProperties.Name="{l:T Mentions}" MinHeight="44" MinWidth="44"/>
+                </StackPanel>
               </Grid>
               <ctl:LayoutItemsControl ItemsSource="{Binding RecentChats}">
                 <ItemsControl.ItemTemplate>
@@ -274,7 +279,7 @@
                     </ctl:SummaryButton>
                     <ctl:SummaryButton Grid.Column="1" Classes="link" MinWidth="40" MinHeight="44" HorizontalContentAlignment="Center"
                             Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).QuickCommand}" CommandParameter="{Binding}"
-                            ToolTip.Tip="Quick reply" AutomationProperties.Name="Quick reply">
+                            ToolTip.Tip="{l:T 'Quick reply'}" AutomationProperties.Name="{l:T 'Quick reply'}">
                       <PathIcon Width="16" Height="16" Data="M10 3 1 11 10 19 10 14 C17 14 20 16 23 21 Q23 8 10 8Z"/>
                     </ctl:SummaryButton>
                     </Grid>
@@ -284,11 +289,11 @@
               <StackPanel IsVisible="{Binding QuickOpen}" Spacing="4">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="{Binding QuickTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                  <ctl:SummaryButton Classes="link" Grid.Column="1" Content="Cancel" Command="{Binding CancelQuickCommand}"/>
+                  <ctl:SummaryButton Classes="link" Grid.Column="1" Content="{l:T 'Cancel'}" Command="{Binding CancelQuickCommand}"/>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <TextBox Text="{Binding QuickText}" Watermark="Write a reply" MaxLength="200"/>
-                  <ctl:SummaryButton Grid.Column="1" Classes="accent" Content="Send" Command="{Binding SendQuickCommand}"/>
+                  <TextBox Text="{Binding QuickText}" Watermark="{l:T 'Write a reply'}" MaxLength="200"/>
+                  <ctl:SummaryButton Grid.Column="1" Classes="accent" Content="{l:T 'Send'}" Command="{Binding SendQuickCommand}"/>
                 </Grid>
               </StackPanel>
             </StackPanel>
@@ -297,7 +302,7 @@
             <StackPanel Spacing="5">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
                 <PathIcon Width="17" Height="17" Data="{StaticResource Icon.TransitConnectionVariant}" Foreground="{DynamicResource Glass.Ink}"/>
-                <TextBlock Grid.Column="1" Classes="h3" Text="Recent routes" ToolTip.Tip="Different paths heard by your radio in the last 24 hours." />
+                <TextBlock Grid.Column="1" Classes="h3" Text="{l:T 'Recent routes'}" ToolTip.Tip="{l:T 'Different paths heard by your radio in the last 24 hours.'}" />
               </Grid>
               <ctl:LayoutItemsControl ItemsSource="{Binding Routes}">
                 <ItemsControl.ItemTemplate>
@@ -319,8 +324,8 @@
             <StackPanel Spacing="6">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <PathIcon Width="17" Height="17" Data="{StaticResource Icon.Waveform}" Foreground="{DynamicResource App.Local}"/>
-                <TextBlock Grid.Column="1" Classes="h3" Text="Mesh health" VerticalAlignment="Center"/>
-                <ctl:SummaryButton Grid.Column="2" Classes="link" Content="Discover" VerticalContentAlignment="Center" Command="{Binding DiscoverRegionCommand}" MinHeight="44" ToolTip.Tip="Regional discovery"/>
+                <TextBlock Grid.Column="1" Classes="h3" Text="{l:T 'Mesh health'}" VerticalAlignment="Center"/>
+                <ctl:SummaryButton Grid.Column="2" Classes="link" Content="{l:T 'Discover'}" VerticalContentAlignment="Center" Command="{Binding DiscoverRegionCommand}" MinHeight="44" ToolTip.Tip="{l:T 'Regional discovery'}"/>
               </Grid>
               <TextBlock Text="{Binding RegionalActivity}" IsVisible="{Binding RegionalActivity,Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding Traffic}" IsVisible="{Binding HasRadio}" TextWrapping="Wrap"/>
@@ -328,12 +333,12 @@
               <TextBlock Classes="caption" Text="{Binding BatteryEstimate}" TextWrapping="Wrap" IsVisible="{Binding BatteryEstimate,Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <ctl:SummaryButton AutomationProperties.Name="{Binding LeadFinding, StringFormat='Insights, {0}'}" Classes="homeRow" Command="{Binding InsightsCommand}" IsVisible="{Binding HasRadio}" MinHeight="44">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <TextBlock FontWeight="SemiBold" Text="Insights" Foreground="{DynamicResource App.Local}"/>
+                  <TextBlock FontWeight="SemiBold" Text="{l:T 'Insights'}" Foreground="{DynamicResource App.Local}"/>
                   <TextBlock Grid.Column="1" Text="{Binding LeadFinding}" TextTrimming="CharacterEllipsis"/>
                 </Grid>
               </ctl:SummaryButton>
               <StackPanel IsVisible="{Binding ShowFindings}">
-                <TextBlock Classes="caption" Text="Local RX · last 24 h vs previous 24 h"/>
+                <TextBlock Classes="caption" Text="{l:T 'Local RX · last 24 h vs previous 24 h'}"/>
                 <ctl:LayoutItemsControl ItemsSource="{Binding Findings}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="svc19:MeshFinding">
@@ -350,13 +355,13 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <StackPanel Spacing="3" VerticalAlignment="Center">
                 <TextBlock Classes="h3" Text="{Binding Regional.Region, StringFormat='Beacon · {0}'}" IsVisible="{Binding Regional.Enabled}"/>
-                <TextBlock Classes="h3" Text="Beacon" IsVisible="{Binding !Regional.Enabled}"/>
+                <TextBlock Classes="h3" Text="{l:T 'Beacon'}" IsVisible="{Binding !Regional.Enabled}"/>
                 <TextBlock Classes="caption" Text="{Binding Regional.Recent, StringFormat='{}{0} repeaters heard in 24 h'}" IsVisible="{Binding Regional.Enabled}" TextWrapping="Wrap"/>
                 <TextBlock Classes="caption" Text="{Binding Regional.Summary}" TextWrapping="Wrap"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <ctl:SummaryButton Classes="icon" Command="{Binding Regional.RefreshCommand}" IsVisible="{Binding Regional.Enabled}"
-                        MinWidth="44" MinHeight="44" AutomationProperties.Name="Refresh Beacon" IsEnabled="{Binding !Regional.Busy}" ToolTip.Tip="Refresh Beacon">
+                        MinWidth="44" MinHeight="44" AutomationProperties.Name="{l:T 'Refresh Beacon'}" IsEnabled="{Binding !Regional.Busy}" ToolTip.Tip="{l:T 'Refresh Beacon'}">
                   <PathIcon Classes="small" Data="{StaticResource Icon.XcanRefresh}"/>
                 </ctl:SummaryButton>
                 <ctl:SummaryButton Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="{l:T 'Repeaters'}" Command="{Binding Main.BrowseRegionCommand}" IsVisible="{Binding Regional.Enabled}"/>
@@ -374,14 +379,14 @@
           </StackPanel.IsVisible>
           <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5" IsVisible="{Binding HasRadio}">
             <ctl:SummaryButton Classes="homeAction" Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Content="Coverage" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Coverage"
-                    ToolTip.Tip="Explore the reach of your RX history"/>
+                    Content="{l:T 'Coverage'}" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Coverage"
+                    ToolTip.Tip="{l:T 'Explore the reach of your RX history'}"/>
             <ctl:SummaryButton Classes="homeAction" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Content="Health" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Health"
-                    ToolTip.Tip="Check your watched repeaters"/>
+                    Content="{l:T 'Health'}" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Health"
+                    ToolTip.Tip="{l:T 'Check your watched repeaters'}"/>
             <ctl:SummaryButton Classes="homeAction" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Content="Routes" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Routes"
-                    ToolTip.Tip="Find shared relays and alternate routes"/>
+                    Content="{l:T 'Routes'}" MinHeight="44" Padding="2" Command="{Binding ExploreNetworkCommand}" CommandParameter="Routes"
+                    ToolTip.Tip="{l:T 'Find shared relays and alternate routes'}"/>
           </Grid>
           <Border Classes="card" Padding="10" IsVisible="{Binding Main.Carto.ShowHome}">
             <views:CartoMiniView x:Name="HomeMini" Height="318" DataContext="{Binding Main.Carto}"/>
@@ -392,11 +397,11 @@
                 <StackPanel VerticalAlignment="Center" Spacing="1">
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
                     <PathIcon Width="17" Height="17" Data="{StaticResource Icon.MapOutline}" Foreground="{DynamicResource Glass.Ink}"/>
-                    <TextBlock Grid.Column="1" Classes="h3" Text="Local activity"/>
+                    <TextBlock Grid.Column="1" Classes="h3" Text="{l:T 'Local activity'}"/>
                   </Grid>
                   <TextBlock Classes="caption" Text="{Binding MapNote}" TextWrapping="Wrap"/>
                 </StackPanel>
-                <ctl:SummaryButton Grid.Column="1" Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="Open map" Command="{Binding ViewActivityCommand}"/>
+                <ctl:SummaryButton Grid.Column="1" Classes="link" VerticalContentAlignment="Center" MinHeight="44" Content="{l:T 'Open map'}" Command="{Binding ViewActivityCommand}"/>
               </Grid>
               <Border Grid.Row="1" CornerRadius="14" ClipToBounds="True" MinHeight="162" IsVisible="{Binding ShowMap}">
                 <ctl:MapControl x:Name="RecentActivityMap" LayerId="{Binding Main.Map.LayerId, Mode=OneWay}" IsInteractive="False" ShowLabels="True" Metric="{Binding Metric}"
@@ -413,14 +418,14 @@
             <StackPanel Spacing="5">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
                 <PathIcon Width="17" Height="17" Data="{StaticResource Icon.RadioTower}" Foreground="{DynamicResource Glass.Ink}"/>
-                <TextBlock Grid.Column="1" Classes="h3" Text="Active repeaters" TextWrapping="Wrap"
-                         ToolTip.Tip="Ranked by how often each repeater was the last hop to your radio."/>
+                <TextBlock Grid.Column="1" Classes="h3" Text="{l:T 'Active repeaters'}" TextWrapping="Wrap"
+                         ToolTip.Tip="{l:T 'Ranked by how often each repeater was the last hop to your radio.'}"/>
               </Grid>
               <ctl:LayoutItemsControl ItemsSource="{Binding Stations}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:HomeRepeater">
                     <ctl:SummaryButton AutomationProperties.Name="{Binding AccessibleName}" Classes="homeRow" Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).ExploreStationCommand}"
-                            CommandParameter="{Binding}" ToolTip.Tip="Explore this repeater and its neighbours">
+                            CommandParameter="{Binding}" ToolTip.Tip="{l:T 'Explore this repeater and its neighbours'}">
                       <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="5">
                         <TextBlock Text="{Binding Station.Name}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Grid.Column="1" Text="{Binding Heard}" Classes="caption" VerticalAlignment="Center"/>

@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:MC1.Windows.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:MC1.Windows.Views"
              xmlns:vm="using:MC1.Windows.ViewModels"
@@ -48,32 +49,32 @@
     <Grid x:Name="ControlsOverlay" RowDefinitions="Auto,*" Margin="8,8,8,0" RowSpacing="6">
       <Border Classes="cartoGlass" MaxWidth="850" VerticalAlignment="Top">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
-          <Button x:Name="BackButton" Classes="carto" AutomationProperties.Name="Back to XCAN" ToolTip.Tip="Back to XCAN">
+          <Button x:Name="BackButton" Classes="carto" AutomationProperties.Name="{l:T 'Back to XCAN'}" ToolTip.Tip="{l:T 'Back to XCAN'}">
             <PathIcon Data="{StaticResource Icon.ArrowLeft}"/>
           </Button>
-          <TextBlock Grid.Column="1" x:Name="Title" Text="CartoMini" FontWeight="SemiBold" Margin="3,0"
+          <TextBlock Grid.Column="1" x:Name="Title" Text="{l:T 'CartoMini'}" FontWeight="SemiBold" Margin="3,0"
                      TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-          <Button Grid.Column="2" x:Name="ReplayButton" Classes="carto" AutomationProperties.Name="Playback" ToolTip.Tip="Playback">
+          <Button Grid.Column="2" x:Name="ReplayButton" Classes="carto" AutomationProperties.Name="{l:T 'Playback'}" ToolTip.Tip="{l:T 'Playback'}">
             <PathIcon Data="{StaticResource Icon.History}"/>
           </Button>
-          <Button Grid.Column="3" x:Name="FilterButton" Classes="carto" AutomationProperties.Name="Filter traffic" ToolTip.Tip="Filter traffic">
+          <Button Grid.Column="3" x:Name="FilterButton" Classes="carto" AutomationProperties.Name="{l:T 'Filter traffic'}" ToolTip.Tip="{l:T 'Filter traffic'}">
             <PathIcon Data="{StaticResource Icon.FilterVariant}"/>
           </Button>
-          <Button Grid.Column="4" x:Name="LayersButton" Classes="carto" AutomationProperties.Name="Map layers" ToolTip.Tip="Map layers">
+          <Button Grid.Column="4" x:Name="LayersButton" Classes="carto" AutomationProperties.Name="{l:T 'Map layers'}" ToolTip.Tip="{l:T 'Map layers'}">
             <PathIcon Data="{StaticResource Icon.Layers}"/>
           </Button>
-          <Button Grid.Column="5" x:Name="PlacesButton" Classes="carto" AutomationProperties.Name="Saved places" ToolTip.Tip="Saved places">
+          <Button Grid.Column="5" x:Name="PlacesButton" Classes="carto" AutomationProperties.Name="{l:T 'Saved places'}" ToolTip.Tip="{l:T 'Saved places'}">
             <PathIcon Data="{StaticResource Icon.MapMarkerOutline}"/>
           </Button>
-          <Button Grid.Column="6" x:Name="WebButton" Classes="carto" ToolTip.Tip="CartoLite with sound and effects"
-                  AutomationProperties.Name="CartoLite with sound and effects">
+          <Button Grid.Column="6" x:Name="WebButton" Classes="carto" ToolTip.Tip="{l:T 'CartoLite with sound and effects'}"
+                  AutomationProperties.Name="{l:T 'CartoLite with sound and effects'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock x:Name="WebLabel" Text="CartoLite" VerticalAlignment="Center"/>
+              <TextBlock x:Name="WebLabel" Text="{l:T 'CartoLite'}" VerticalAlignment="Center"/>
               <PathIcon Data="{StaticResource Icon.OpenInNew}"/>
             </StackPanel>
           </Button>
           <Button Grid.Column="7" x:Name="FullscreenButton" Classes="carto"
-                  AutomationProperties.Name="Toggle presentation" ToolTip.Tip="Toggle presentation">
+                  AutomationProperties.Name="{l:T 'Toggle presentation'}" ToolTip.Tip="{l:T 'Toggle presentation'}">
             <PathIcon Data="M3,3H10V5H5V10H3Z M21,3V10H19V5H14V3Z M3,21V14H5V19H10V21Z M21,21H14V19H19V14H21Z"/>
           </Button>
         </Grid>
@@ -82,30 +83,30 @@
               Margin="0,0,0,34" MaxWidth="540">
         <StackPanel>
           <Grid x:Name="Timeline" IsVisible="False" ColumnDefinitions="Auto,*,Auto" Margin="1,0">
-            <Button Classes="carto" x:Name="PlayButton" AutomationProperties.Name="Play or pause playback">
+            <Button Classes="carto" x:Name="PlayButton" AutomationProperties.Name="{l:T 'Play or pause playback'}">
               <PathIcon x:Name="PlayIcon" Data="{StaticResource Icon.Play}"/>
             </Button>
             <Slider Grid.Column="1" x:Name="Playhead" Minimum="0" Maximum="1000" SmallChange="5" LargeChange="50"
-                    AutomationProperties.Name="Playback position"/>
-            <Button Grid.Column="2" x:Name="ReturnLive" Classes="carto" Content="Live"/>
+                    AutomationProperties.Name="{l:T 'Playback position'}"/>
+            <Button Grid.Column="2" x:Name="ReturnLive" Classes="carto" Content="{l:T 'Live'}"/>
           </Grid>
           <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
-            <Button x:Name="ResetView" Classes="carto" ToolTip.Tip="Centre on region" AutomationProperties.Name="Centre on region">
+            <Button x:Name="ResetView" Classes="carto" ToolTip.Tip="{l:T 'Centre on region'}" AutomationProperties.Name="{l:T 'Centre on region'}">
               <PathIcon Data="{StaticResource Icon.CrosshairsGps}"/>
             </Button>
             <StackPanel Grid.Column="1" Margin="4,0" VerticalAlignment="Center">
               <TextBlock x:Name="Summary" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
               <TextBlock x:Name="Detail" FontSize="11" Foreground="{DynamicResource Glass.Ink}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <Button Grid.Column="2" x:Name="PauseButton" Classes="carto" AutomationProperties.Name="Pause or resume live trails"
-                    ToolTip.Tip="Pause or resume live trails">
+            <Button Grid.Column="2" x:Name="PauseButton" Classes="carto" AutomationProperties.Name="{l:T 'Pause or resume live trails'}"
+                    ToolTip.Tip="{l:T 'Pause or resume live trails'}">
               <Panel>
                 <PathIcon IsVisible="{Binding !Paused}" Data="{StaticResource Icon.Pause}"/>
                 <PathIcon IsVisible="{Binding Paused}" Data="{StaticResource Icon.Play}"/>
               </Panel>
             </Button>
-            <Button Grid.Column="3" x:Name="Minus" Classes="carto" AutomationProperties.Name="Zoom out" Content="−"/>
-            <Button Grid.Column="4" x:Name="Plus" Classes="carto" AutomationProperties.Name="Zoom in" Content="+"/>
+            <Button Grid.Column="3" x:Name="Minus" Classes="carto" AutomationProperties.Name="{l:T 'Zoom out'}" Content="−"/>
+            <Button Grid.Column="4" x:Name="Plus" Classes="carto" AutomationProperties.Name="{l:T 'Zoom in'}" Content="+"/>
           </Grid>
         </StackPanel>
       </Border>
@@ -114,16 +115,16 @@
         <Grid RowDefinitions="Auto,*">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock x:Name="InspectorTitle" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
-            <Button Grid.Column="1" x:Name="CloseInspector" Classes="carto" AutomationProperties.Name="Close panel">
+            <Button Grid.Column="1" x:Name="CloseInspector" Classes="carto" AutomationProperties.Name="{l:T 'Close panel'}">
               <PathIcon Data="{StaticResource Icon.Close}"/>
             </Button>
           </Grid>
           <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="0,0,8,0">
               <StackPanel Classes="pane" x:Name="ReplayPanel" Spacing="6">
-                <TextBlock Classes="section" Text="Play observations in this view"/>
+                <TextBlock Classes="section" Text="{l:T 'Play observations in this view'}"/>
                 <StackPanel Orientation="Horizontal" x:Name="Windows" Spacing="4">
-                  <Button Classes="carto" Content="Live"/>
+                  <Button Classes="carto" Content="{l:T 'Live'}"/>
                   <Button Classes="carto" Content="1 h"/>
                   <Button Classes="carto" Content="24 h"/>
                   <Button Classes="carto" Content="7 d"/>
@@ -131,56 +132,56 @@
                 <TextBlock x:Name="Coverage" FontSize="12" TextWrapping="Wrap"/>
               </StackPanel>
               <StackPanel Classes="pane" x:Name="FilterPanel" Spacing="6">
-                <CheckBox x:Name="Follow" Content="Follow my radio"/>
-                <TextBlock Classes="section" Text="Packet type"/>
-                <ComboBox x:Name="Traffic" AutomationProperties.Name="Packet type"/>
-                <WrapPanel x:Name="ColourKey" AutomationProperties.Name="Packet colours"/>
+                <CheckBox x:Name="Follow" Content="{l:T 'Follow my radio'}"/>
+                <TextBlock Classes="section" Text="{l:T 'Packet type'}"/>
+                <ComboBox x:Name="Traffic" AutomationProperties.Name="{l:T 'Packet type'}"/>
+                <WrapPanel x:Name="ColourKey" AutomationProperties.Name="{l:T 'Packet colours'}"/>
                 <StackPanel x:Name="ChannelPanel" Spacing="5">
-                  <TextBlock Classes="section" Text="Channel"/>
-                  <ComboBox x:Name="Channels" AutomationProperties.Name="Channel"/>
+                  <TextBlock Classes="section" Text="{l:T 'Channel'}"/>
+                  <ComboBox x:Name="Channels" AutomationProperties.Name="{l:T 'Channel'}"/>
                 </StackPanel>
                 <TextBlock x:Name="SourceNote" FontSize="12" TextWrapping="Wrap"/>
                 <TextBlock x:Name="FocusNote" TextWrapping="Wrap" FontSize="12"/>
-                <Button x:Name="ClearButton" Content="Clear filters" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                <Button x:Name="ClearButton" Content="{l:T 'Clear filters'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
               </StackPanel>
               <StackPanel Classes="pane" x:Name="LayerPanel" Spacing="6">
-                <ComboBox x:Name="Basemap" AutomationProperties.Name="Basemap"/>
-                <TextBlock Text="Links heard within" Classes="section"/>
+                <ComboBox x:Name="Basemap" AutomationProperties.Name="{l:T 'Basemap'}"/>
+                <TextBlock Text="{l:T 'Links heard within'}" Classes="section"/>
                 <StackPanel Orientation="Horizontal" x:Name="Ranges" Spacing="5">
-                  <Button Classes="carto" Content="Off" AutomationProperties.Name="Routes off"/>
-                  <Button Classes="carto" Content="1 h" AutomationProperties.Name="Routes · 1 h"/>
-                  <Button Classes="carto" Content="6 h" AutomationProperties.Name="Routes · 6 h"/>
-                  <Button Classes="carto" Content="24 h" AutomationProperties.Name="Routes · 24 h"/>
+                  <Button Classes="carto" Content="{l:T 'Off'}" AutomationProperties.Name="{l:T 'Routes off'}"/>
+                  <Button Classes="carto" Content="1 h" AutomationProperties.Name="{l:T 'Routes · 1 h'}"/>
+                  <Button Classes="carto" Content="6 h" AutomationProperties.Name="{l:T 'Routes · 6 h'}"/>
+                  <Button Classes="carto" Content="24 h" AutomationProperties.Name="{l:T 'Routes · 24 h'}"/>
                 </StackPanel>
-                <TextBlock Classes="section" Text="Trail duration"/>
+                <TextBlock Classes="section" Text="{l:T 'Trail duration'}"/>
                 <StackPanel Orientation="Horizontal" x:Name="Lengths" Spacing="5">
                   <Button Classes="carto" Content="1 s"/>
                   <Button Classes="carto" Content="2 s"/>
                   <Button Classes="carto" Content="4 s"/>
                   <Button Classes="carto" Content="8 s"/>
                 </StackPanel>
-                <CheckBox x:Name="Night" Content="Day and night"/>
+                <CheckBox x:Name="Night" Content="{l:T 'Day and night'}"/>
               </StackPanel>
               <StackPanel Classes="pane" x:Name="PlacesPanel" Spacing="6">
-                <TextBlock Text="Jump to region" Classes="section"/>
-                <ComboBox x:Name="Regions" AutomationProperties.Name="Region"/>
+                <TextBlock Text="{l:T 'Jump to region'}" Classes="section"/>
+                <ComboBox x:Name="Regions" AutomationProperties.Name="{l:T 'Region'}"/>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <Button x:Name="GoRegion" Content="Show region" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                  <Button Grid.Column="1" Classes="carto" x:Name="Star" AutomationProperties.Name="Favourite region">
+                  <Button x:Name="GoRegion" Content="{l:T 'Show region'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  <Button Grid.Column="1" Classes="carto" x:Name="Star" AutomationProperties.Name="{l:T 'Favourite region'}">
                     <PathIcon x:Name="StarIcon" Data="{StaticResource Icon.StarOutline}"/>
                   </Button>
                 </Grid>
-                <TextBlock Text="Saved places" Classes="section"/>
-                <ComboBox x:Name="Places" AutomationProperties.Name="Saved place"/>
+                <TextBlock Text="{l:T 'Saved places'}" Classes="section"/>
+                <ComboBox x:Name="Places" AutomationProperties.Name="{l:T 'Saved place'}"/>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <Button x:Name="GoPlace" Content="Show place" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                  <Button Grid.Column="1" Classes="carto" x:Name="RemovePlace" AutomationProperties.Name="Remove saved place">
+                  <Button x:Name="GoPlace" Content="{l:T 'Show place'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  <Button Grid.Column="1" Classes="carto" x:Name="RemovePlace" AutomationProperties.Name="{l:T 'Remove saved place'}">
                     <PathIcon Data="{StaticResource Icon.TrashCanOutline}"/>
                   </Button>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <TextBox x:Name="NewPlace" MaxLength="32" Watermark="Name this view" AutomationProperties.Name="Name this view"/>
-                  <Button x:Name="SavePlace" Grid.Column="1" Content="Save"/>
+                  <TextBox x:Name="NewPlace" MaxLength="32" Watermark="{l:T 'Name this view'}" AutomationProperties.Name="{l:T 'Name this view'}"/>
+                  <Button x:Name="SavePlace" Grid.Column="1" Content="{l:T 'Save'}"/>
                 </Grid>
                 <TextBlock x:Name="PlaceNotice" FontSize="12" TextWrapping="Wrap"/>
               </StackPanel>

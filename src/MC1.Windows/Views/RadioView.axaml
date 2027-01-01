@@ -180,26 +180,26 @@
               </ComboBox>
             </Grid>
             <TextBlock x:Name="ActivePreset" Text="{Binding MatchingPresetText}" Classes="caption" TextWrapping="Wrap" Margin="158,0,0,6" ToolTip.Tip="{x:Static vm:RadioHints.Preset}" />
-            <Expander Header="Manual LoRa settings" IsExpanded="{Binding ExpandManualTuning, Mode=OneTime}"
+            <Expander Header="{l:T 'Manual LoRa settings'}" IsExpanded="{Binding ExpandManualTuning, Mode=OneTime}"
                       HorizontalAlignment="Stretch" Margin="0,0,0,6">
               <StackPanel Spacing="8">
                 <TextBlock Classes="hint" Text="{x:Static vm:RadioHints.Preset}" TextWrapping="Wrap" />
                 <WrapPanel>
                   <StackPanel Width="132" Margin="0,0,8,4" Spacing="4" ToolTip.Tip="{x:Static vm:RadioHints.Frequency}">
-                    <TextBlock Classes="caption" Text="Frequency (MHz)" />
-                    <TextBox Text="{Binding EditFrequency}" Watermark="MHz" AutomationProperties.Name="Frequency in MHz" />
+                    <TextBlock Classes="caption" Text="{l:T 'Frequency (MHz)'}" />
+                    <TextBox Text="{Binding EditFrequency}" Watermark="{l:T 'MHz'}" AutomationProperties.Name="{l:T 'Frequency in MHz'}" />
                   </StackPanel>
                   <StackPanel Width="132" Margin="0,0,8,4" Spacing="4" ToolTip.Tip="{x:Static vm:RadioHints.Bandwidth}">
-                    <TextBlock Classes="caption" Text="Bandwidth (kHz)" />
-                    <ComboBox ItemsSource="{Binding Bandwidths}" SelectedItem="{Binding EditBandwidth}" HorizontalAlignment="Stretch" AutomationProperties.Name="Bandwidth in kHz" />
+                    <TextBlock Classes="caption" Text="{l:T 'Bandwidth (kHz)'}" />
+                    <ComboBox ItemsSource="{Binding Bandwidths}" SelectedItem="{Binding EditBandwidth}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Bandwidth in kHz'}" />
                   </StackPanel>
                   <StackPanel Width="132" Margin="0,0,8,4" Spacing="4" ToolTip.Tip="{x:Static vm:RadioHints.SpreadingFactor}">
-                    <TextBlock Classes="caption" Text="Spreading factor (SF)" />
-                    <ComboBox ItemsSource="{Binding SpreadingFactors}" SelectedItem="{Binding EditSf}" HorizontalAlignment="Stretch" AutomationProperties.Name="Spreading factor" />
+                    <TextBlock Classes="caption" Text="{l:T 'Spreading factor (SF)'}" />
+                    <ComboBox ItemsSource="{Binding SpreadingFactors}" SelectedItem="{Binding EditSf}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Spreading factor'}" />
                   </StackPanel>
                   <StackPanel Width="132" Margin="0,0,0,4" Spacing="4" ToolTip.Tip="{x:Static vm:RadioHints.CodingRate}">
-                    <TextBlock Classes="caption" Text="Coding rate (CR)" />
-                    <ComboBox ItemsSource="{Binding CodingRates}" SelectedItem="{Binding EditCr}" HorizontalAlignment="Stretch" AutomationProperties.Name="Coding rate" />
+                    <TextBlock Classes="caption" Text="{l:T 'Coding rate (CR)'}" />
+                    <ComboBox ItemsSource="{Binding CodingRates}" SelectedItem="{Binding EditCr}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Coding rate'}" />
                   </StackPanel>
                 </WrapPanel>
                 <Button Content="{l:T 'Apply radio settings…'}" Command="{Binding ApplyRadioCommand}" />
@@ -266,7 +266,7 @@
         <Border Classes="group">
           <StackPanel>
             <Grid ColumnDefinitions="158,*" Classes="setting">
-              <TextBlock ToolTip.Tip="Choose who may request the radio’s battery and status readings." Classes="label" Text="{l:T 'Battery &amp; status'}" />
+              <TextBlock ToolTip.Tip="{l:T 'Choose who may request the radio’s battery and status readings.'}" Classes="label" Text="{l:T 'Battery &amp; status'}" />
               <ComboBox Grid.Column="1" ItemsSource="{Binding TelemetryModes}" SelectedIndex="{Binding TelemetryBase}" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
             </Grid>
             <Grid ColumnDefinitions="158,*" Classes="setting">
@@ -323,19 +323,19 @@
           <Border Classes="group">
             <StackPanel Spacing="6">
               <CheckBox IsChecked="{Binding StepOnRetry}" IsEnabled="{Binding CanEditRadio}">
-                <TextBlock Text="Offer more power on a manual channel retry" TextWrapping="Wrap"/>
+                <TextBlock Text="{l:T 'Offer more power on a manual channel retry'}" TextWrapping="Wrap"/>
               </CheckBox>
               <StackPanel Spacing="4" IsVisible="{Binding StepOnRetry}">
-                <TextBlock Text="Retry limit for this connection (dBm)" TextWrapping="Wrap"/>
+                <TextBlock Text="{l:T 'Retry limit for this connection (dBm)'}" TextWrapping="Wrap"/>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                   <Slider Minimum="{Binding MinTxPower}" Maximum="{Binding MaxTxPower}" Value="{Binding RetryCeiling, Mode=TwoWay}"
-                          TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Retry limit in dBm" MinHeight="44"/>
+                          TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{l:T 'Retry limit in dBm'}" MinHeight="44"/>
                   <TextBlock Grid.Column="1" Text="{Binding RetryCeiling}" VerticalAlignment="Center"/>
                 </Grid>
-                <TextBlock Classes="hint" TextWrapping="Wrap" Text="After a missing echo, Resend can raise power by up to 3 dB. Each change needs confirmation and stays on the radio."/>
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'After a missing echo, Resend can raise power by up to 3 dB. Each change needs confirmation and stays on the radio.'}"/>
               </StackPanel>
               <StackPanel IsVisible="{Binding ShowDeviceAlerts}" Spacing="4">
-                <Button Content="Check Wio L1 alerts" Command="{Binding SyncAlertRulesCommand}" MinHeight="44"/>
+                <Button Content="{l:T 'Check Wio L1 alerts'}" Command="{Binding SyncAlertRulesCommand}" MinHeight="44"/>
                 <TextBlock Text="{Binding AlertSummary}" Classes="hint" TextWrapping="Wrap"/>
               </StackPanel>
             </StackPanel>

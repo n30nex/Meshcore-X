@@ -245,8 +245,8 @@
     <ScrollViewer x:Name="PageScroller" Grid.Column="1" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
       <StackPanel x:Name="PageHost" Margin="28,22,28,28" MaxWidth="760">
         <StackPanel IsVisible="{Binding IsSearching}" Spacing="6">
-          <TextBlock Classes="h2" Text="Search results" />
-          <TextBlock Classes="secondary" Text="No settings match. Try a shorter search." TextWrapping="Wrap" IsVisible="{Binding !SearchResults.Count}" />
+          <TextBlock Classes="h2" Text="{l:T 'Search results'}" />
+          <TextBlock Classes="secondary" Text="{l:T 'No settings match. Try a shorter search.'}" TextWrapping="Wrap" IsVisible="{Binding !SearchResults.Count}" />
           <ItemsControl ItemsSource="{Binding SearchResults}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SettingTarget">
@@ -273,8 +273,8 @@
         <StackPanel Classes="page" IsVisible="{Binding IsGeneral}">
           <TextBlock Classes="h2" Text="{l:T 'General'}" />
           <Border Classes="group" Margin="0,0,0,12">
-            <ctl:SettingRow x:Name="Setting_BeaconRegion" Title="Beacon region" Hint="Local repeaters and channels on live.meshcore.ca" WrapWidth="420">
-              <Button Content="{Binding RegionLabel}" Command="{Binding ChangeRegionCommand}" ToolTip.Tip="Choose your region or turn Beacon off" />
+            <ctl:SettingRow x:Name="Setting_BeaconRegion" Title="{l:T 'Beacon region'}" Hint="Local repeaters and channels on live.meshcore.ca" WrapWidth="420">
+              <Button Content="{Binding RegionLabel}" Command="{Binding ChangeRegionCommand}" ToolTip.Tip="{l:T 'Choose your region or turn Beacon off'}" />
             </ctl:SettingRow>
           </Border>
           <!-- The radio, as it's set up right now (read from the radio) -->
@@ -344,36 +344,36 @@
             </StackPanel>
           </Border>
           <!-- Once linked, CoreScope gets its own tab. -->
-          <TextBlock x:Name="Setting_CoreScope" Classes="groupname" Text="CoreScope" />
+          <TextBlock x:Name="Setting_CoreScope" Classes="groupname" Text="{l:T 'CoreScope'}" />
           <ContentControl Content="{Binding CoreScope}" />
         </StackPanel>
 
         <!-- Appearance -->
         <StackPanel Classes="page" IsVisible="{Binding IsAppearance}">
-          <TextBlock Classes="h2" Text="Appearance"/>
+          <TextBlock Classes="h2" Text="{l:T 'Appearance'}"/>
           <Border Classes="group" Padding="12" Background="{DynamicResource App.Background}">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding SelectedPalette.Name}" VerticalAlignment="Center" FontWeight="SemiBold"
                            Foreground="{DynamicResource Xcan.Cyan}" TextWrapping="Wrap"/>
-                <ctl:SummaryButton Grid.Column="1" Content="Replay startup" AutomationProperties.Name="Replay startup"
+                <ctl:SummaryButton Grid.Column="1" Content="{l:T 'Replay startup'}" AutomationProperties.Name="{l:T 'Replay startup'}"
                                    Command="{Binding PlayStartupAnimationCommand}" MinHeight="42" Margin="5,0,0,0"
                                    Padding="10,4" CornerRadius="18"/>
               </Grid>
               <ctl:SummaryGrid RowDefinitions="Auto,Auto" RowSpacing="{Binding PreviewSpacing}"
-                               AutomationProperties.Name="Chat preview. How's the signal? Loud and clear!">
+                               AutomationProperties.Name="{l:T &quot;Chat preview. How's the signal? Loud and clear!&quot;}">
                 <Border Classes="previewBubble" HorizontalAlignment="Left" Background="{DynamicResource App.BubbleIn}" CornerRadius="4,12,12,12">
-                  <TextBlock FontSize="{Binding ChatFontSize}" Text="How's the signal?" TextWrapping="Wrap"/>
+                  <TextBlock FontSize="{Binding ChatFontSize}" Text="{l:T &quot;How's the signal?&quot;}" TextWrapping="Wrap"/>
                 </Border>
                 <Border Grid.Row="1" Classes="previewBubble" HorizontalAlignment="Right" Background="{DynamicResource App.BubbleOut}" CornerRadius="12,4,12,12">
-                  <TextBlock FontSize="{Binding ChatFontSize}" Foreground="{DynamicResource App.BubbleOutText}" Text="Loud and clear!" TextWrapping="Wrap"/>
+                  <TextBlock FontSize="{Binding ChatFontSize}" Foreground="{DynamicResource App.BubbleOutText}" Text="{l:T 'Loud and clear!'}" TextWrapping="Wrap"/>
                 </Border>
               </ctl:SummaryGrid>
             </StackPanel>
           </Border>
 
           <Grid ColumnDefinitions="*,Auto" Margin="4,0">
-            <TextBlock x:Name="Setting_Palette" Text="Colour theme" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Setting_Palette" Text="{l:T 'Colour theme'}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
             <ctl:SummaryButton Grid.Column="1" Content="{Binding PaletteToggleLabel}" AutomationProperties.Name="{Binding PaletteToggleLabel}"
                                MinHeight="42" Padding="12,4" CornerRadius="18" Command="{Binding TogglePalettesCommand}"/>
           </Grid>
@@ -398,73 +398,73 @@
           </ItemsControl>
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_Theme" Title="Light and dark mode" Hint="Day &amp; night uses light from 7 am to 7 pm." WrapWidth="368">
+              <ctl:SettingRow x:Name="Setting_Theme" Title="{l:T 'Light and dark mode'}" Hint="Day &amp; night uses light from 7 am to 7 pm." WrapWidth="368">
                 <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" MinWidth="145"/>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_OledBlack" Title="OLED black" Hint="Use true black in dark mode.">
+              <ctl:SettingRow x:Name="Setting_OledBlack" Title="{l:T 'OLED black'}" Hint="Use true black in dark mode.">
                 <ToggleSwitch IsChecked="{Binding OledBlack}"/>
               </ctl:SettingRow>
             </StackPanel>
           </Border>
 
-          <TextBlock Classes="groupname" Text="Personal colours"/>
+          <TextBlock Classes="groupname" Text="{l:T 'Personal colours'}"/>
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_Accent" Title="Accent colour" WrapWidth="370">
+              <ctl:SettingRow x:Name="Setting_Accent" Title="{l:T 'Accent colour'}" WrapWidth="370">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <ColorPicker Classes="appearance" Color="{Binding AccentColour, Mode=TwoWay}" AutomationProperties.Name="Accent colour"/>
+                  <ColorPicker Classes="appearance" Color="{Binding AccentColour, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Accent colour'}"/>
                   <ctl:SummaryButton Content="{l:T 'Reset'}" Command="{Binding ResetAccentCommand}" IsEnabled="{Binding AccentIsCustom}"
-                                     AutomationProperties.Name="Reset accent colour"/>
+                                     AutomationProperties.Name="{l:T 'Reset accent colour'}"/>
                 </StackPanel>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_BubbleColour" Title="Outgoing bubble colour" Hint="Individual chat colours take priority." WrapWidth="370">
+              <ctl:SettingRow x:Name="Setting_BubbleColour" Title="{l:T 'Outgoing bubble colour'}" Hint="Individual chat colours take priority." WrapWidth="370">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <ColorPicker Classes="appearance" Color="{Binding BubbleColour, Mode=TwoWay}" AutomationProperties.Name="Outgoing bubble colour"/>
+                  <ColorPicker Classes="appearance" Color="{Binding BubbleColour, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Outgoing bubble colour'}"/>
                   <ctl:SummaryButton Content="{l:T 'Reset'}" Command="{Binding ResetBubbleCommand}" IsEnabled="{Binding BubbleIsCustom}"
-                                     AutomationProperties.Name="Reset outgoing bubble colour"/>
+                                     AutomationProperties.Name="{l:T 'Reset outgoing bubble colour'}"/>
                 </StackPanel>
               </ctl:SettingRow>
             </StackPanel>
           </Border>
 
-          <TextBlock Classes="groupname" Text="Background and glass"/>
+          <TextBlock Classes="groupname" Text="{l:T 'Background and glass'}"/>
           <Border Classes="group">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_BackgroundStyle" Title="{l:T 'Background'}" WrapWidth="342">
                 <ComboBox ItemsSource="{Binding BackgroundChoices}" SelectedIndex="{Binding BackgroundIndex, Mode=TwoWay}"
-                          MinWidth="160" AutomationProperties.Name="Background" />
+                          MinWidth="160" AutomationProperties.Name="{l:T 'Background'}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_BackgroundBrightness" Title="Background brightness" WrapWidth="410">
+              <ctl:SettingRow x:Name="Setting_BackgroundBrightness" Title="{l:T 'Background brightness'}" WrapWidth="410">
                 <Grid ColumnDefinitions="*,42" MinWidth="212" ColumnSpacing="6">
                   <Slider Minimum="0" Maximum="100" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True"
-                          AutomationProperties.Name="Background brightness" Value="{Binding BackgroundBrightness, Mode=TwoWay}"/>
+                          AutomationProperties.Name="{l:T 'Background brightness'}" Value="{Binding BackgroundBrightness, Mode=TwoWay}"/>
                   <TextBlock Grid.Column="1" Text="{Binding BrightnessLabel}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                 </Grid>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_GlassIntensity" Title="Glass intensity" WrapWidth="410">
+              <ctl:SettingRow x:Name="Setting_GlassIntensity" Title="{l:T 'Glass intensity'}" WrapWidth="410">
                 <Grid ColumnDefinitions="*,42" MinWidth="212" ColumnSpacing="6">
                   <Slider Minimum="0" Maximum="100" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True"
-                          AutomationProperties.Name="Glass intensity" Value="{Binding GlassIntensity, Mode=TwoWay}"/>
+                          AutomationProperties.Name="{l:T 'Glass intensity'}" Value="{Binding GlassIntensity, Mode=TwoWay}"/>
                   <TextBlock Grid.Column="1" Text="{Binding GlassLabel}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                 </Grid>
               </ctl:SettingRow>
             </StackPanel>
           </Border>
 
-          <TextBlock Classes="groupname" Text="Icons and spacing"/>
+          <TextBlock Classes="groupname" Text="{l:T 'Icons and spacing'}"/>
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_DuotoneIcons" Title="Icon style" WrapWidth="420">
-                <ListBox Classes="inlineChoice" AutomationProperties.Name="Icon style" KeyDown="InlineChoiceKeyDown"
+              <ctl:SettingRow x:Name="Setting_DuotoneIcons" Title="{l:T 'Icon style'}" WrapWidth="420">
+                <ListBox Classes="inlineChoice" AutomationProperties.Name="{l:T 'Icon style'}" KeyDown="InlineChoiceKeyDown"
                          ItemsSource="{Binding IconStyles}" SelectedIndex="{Binding IconStyleIndex, Mode=TwoWay}"/>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CompactLayout" Title="Display density" WrapWidth="420">
-                <ListBox Classes="inlineChoice" AutomationProperties.Name="Display density" KeyDown="InlineChoiceKeyDown"
+              <ctl:SettingRow x:Name="Setting_CompactLayout" Title="{l:T 'Display density'}" WrapWidth="420">
+                <ListBox Classes="inlineChoice" AutomationProperties.Name="{l:T 'Display density'}" KeyDown="InlineChoiceKeyDown"
                          ItemsSource="{Binding DensityOptions}" SelectedIndex="{Binding DensityIndex, Mode=TwoWay}"/>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_InterfaceScale" Title="Interface size" Hint="{Binding ScaleHint}">
+              <ctl:SettingRow x:Name="Setting_InterfaceScale" Title="{l:T 'Interface size'}" Hint="{Binding ScaleHint}">
                 <ComboBox ItemsSource="{Binding InterfaceScales}" SelectedItem="{Binding InterfaceScale}"
-                          MinWidth="160" AutomationProperties.Name="Interface size">
+                          MinWidth="160" AutomationProperties.Name="{l:T 'Interface size'}">
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:InterfaceScaleChoice">
                       <TextBlock Text="{Binding Label}" />
@@ -472,16 +472,16 @@
                   </ComboBox.ItemTemplate>
                 </ComboBox>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ChatFontSize" Title="Chat text size" Hint="Default 15">
+              <ctl:SettingRow x:Name="Setting_ChatFontSize" Title="{l:T 'Chat text size'}" Hint="Default 15">
                 <NumericUpDown Value="{Binding ChatFontSize}" Minimum="11" Maximum="28" Increment="1" FormatString="0" Width="124" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_BubbleSpacing" Title="Bubble spacing" Hint="Default 10">
+              <ctl:SettingRow x:Name="Setting_BubbleSpacing" Title="{l:T 'Bubble spacing'}" Hint="Default 10">
                 <NumericUpDown Value="{Binding BubbleSpacing}" Minimum="0" Maximum="24" Increment="1" FormatString="0" Width="124" />
               </ctl:SettingRow>
             </StackPanel>
           </Border>
 
-          <TextBlock Classes="groupname" Text="Motion and power"/>
+          <TextBlock Classes="groupname" Text="{l:T 'Motion and power'}"/>
           <Border Classes="group">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_StartupAnimation" Title="{l:T 'Start-up animation'}">
@@ -490,17 +490,17 @@
               <ctl:SettingRow x:Name="Setting_StartupSound" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Start-up sound'}" IsEnabled="{Binding StartupAnimation}">
                 <ToggleSwitch IsChecked="{Binding StartupSound}"/>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ReduceMotion" Title="Reduce motion" Hint="Limit decorative animations.">
+              <ctl:SettingRow x:Name="Setting_ReduceMotion" Title="{l:T 'Reduce motion'}" Hint="Limit decorative animations.">
                 <ToggleSwitch IsChecked="{Binding ReduceMotion}"/>
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_WindowsHardwareAcceleration" IsVisible="{Binding HasWindowsIntegration}"
-                              Title="Hardware acceleration" Hint="Can help on large displays. Uses more RAM. Restart XCAN to apply.">
+                              Title="{l:T 'Hardware acceleration'}" Hint="Can help on large displays. Uses more RAM. Restart XCAN to apply.">
                 <ToggleSwitch IsChecked="{Binding WindowsHardwareAcceleration}"/>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_LowPowerMode" Title="Low power mode" Hint="Reduce graphics work to save battery.">
+              <ctl:SettingRow x:Name="Setting_LowPowerMode" Title="{l:T 'Low power mode'}" Hint="Reduce graphics work to save battery.">
                 <ToggleSwitch IsChecked="{Binding LowPowerMode}"/>
               </ctl:SettingRow>
-              <ctl:SettingRow IsVisible="{Binding !IsDesktop}" IsEnabled="{Binding MotionEnabled}" Title="Animate horizon"
+              <ctl:SettingRow IsVisible="{Binding !IsDesktop}" IsEnabled="{Binding MotionEnabled}" Title="{l:T 'Animate horizon'}"
                               Hint="Play Canadaverse even when Android animations are off.">
                 <ToggleSwitch IsChecked="{Binding AndroidHorizonMotion, Mode=TwoWay}"/>
               </ctl:SettingRow>
@@ -510,23 +510,23 @@
 
         <!-- Workspace -->
         <StackPanel Classes="page" IsVisible="{Binding IsWorkspace}">
-          <TextBlock Classes="h2" Text="Workspace" />
-          <TextBlock Classes="pagehint" Text="Changes apply immediately and stay on this device." />
+          <TextBlock Classes="h2" Text="{l:T 'Workspace'}" />
+          <TextBlock Classes="pagehint" Text="{l:T 'Changes apply immediately and stay on this device.'}" />
           <Border Classes="group">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_AdvancedMode" Title="Advanced mode" Hint="Extra radio and reception details" ToolTip.Tip="Includes battery voltage and packet hashes.">
+              <ctl:SettingRow x:Name="Setting_AdvancedMode" Title="{l:T 'Advanced mode'}" Hint="Extra radio and reception details" ToolTip.Tip="{l:T 'Includes battery voltage and packet hashes.'}">
                 <ToggleSwitch IsChecked="{Binding AdvancedMode}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CompactSidebar" IsVisible="{Binding IsDesktop}" Title="Compact tab bar" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_ResetPaneWidths" IsVisible="{Binding IsDesktop}" Title="Reset panel widths" Hint="Chats, reception and contacts">
+              <ctl:SettingRow x:Name="Setting_CompactSidebar" IsVisible="{Binding IsDesktop}" Title="{l:T 'Compact tab bar'}" Hint="{l:T 'Icons only (Ctrl+B)'}"><ToggleSwitch IsChecked="{Binding CompactSidebar}" /></ctl:SettingRow>
+              <ctl:SettingRow x:Name="Setting_ResetPaneWidths" IsVisible="{Binding IsDesktop}" Title="{l:T 'Reset panel widths'}" Hint="Chats, reception and contacts">
                 <Button Content="{l:T 'Reset'}" Command="{Binding ResetPaneWidthsCommand}" />
               </ctl:SettingRow>
             </StackPanel>
           </Border>
-          <TextBlock x:Name="Setting_PinnedTools" Classes="groupname" Text="Pin tools" />
+          <TextBlock x:Name="Setting_PinnedTools" Classes="groupname" Text="{l:T 'Pin tools'}" />
           <Border Classes="group" Padding="14,8">
             <StackPanel Spacing="6">
-              <TextBlock Classes="hint" Text="Open from the top bar or the More menu." TextWrapping="Wrap" />
+              <TextBlock Classes="hint" Text="{l:T 'Open from the top bar or the More menu.'}" TextWrapping="Wrap" />
               <ItemsControl ItemsSource="{Binding ToolShortcuts}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
@@ -537,14 +537,14 @@
               </ItemsControl>
             </StackPanel>
           </Border>
-          <TextBlock Classes="groupname" Text="CartoMini" IsVisible="{Binding HasCarto}"/>
+          <TextBlock Classes="groupname" Text="{l:T 'CartoMini'}" IsVisible="{Binding HasCarto}"/>
           <Border Classes="group" IsVisible="{Binding HasCarto}">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_CartoHome" IsVisible="{Binding HasCarto}" Title="CartoMini on Home"
+              <ctl:SettingRow x:Name="Setting_CartoHome" IsVisible="{Binding HasCarto}" Title="{l:T 'CartoMini on Home'}"
                               Hint="Show public traffic from carto.canadaverse.org in place of Local activity.">
                 <ToggleSwitch IsChecked="{Binding CartoHome, Mode=TwoWay}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_CartoChats" IsVisible="{Binding HasCarto}" Title="CartoMini in Chats"
+              <ctl:SettingRow x:Name="Setting_CartoChats" IsVisible="{Binding HasCarto}" Title="{l:T 'CartoMini in Chats'}"
                               Hint="Use spare space below your conversations.">
                 <ToggleSwitch IsChecked="{Binding CartoChats, Mode=TwoWay}" />
               </ctl:SettingRow>
@@ -657,45 +657,45 @@
               <ctl:SettingRow x:Name="Setting_NotificationsEnabled" Title="{Binding NotificationsTitle}" Hint="{Binding NotificationsHint}">
                 <ToggleSwitch IsChecked="{Binding NotificationsEnabled}" />
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_AndroidNotifications" IsVisible="{Binding !IsDesktop}" Title="Android notifications" Hint="Permission, sound and lock screen">
-                <Button Content="{l:T 'Open'}" Command="{Binding OpenNotificationSettingsCommand}" AutomationProperties.Name="Open Android notification settings" />
+              <ctl:SettingRow x:Name="Setting_AndroidNotifications" IsVisible="{Binding !IsDesktop}" Title="{l:T 'Android notifications'}" Hint="Permission, sound and lock screen">
+                <Button Content="{l:T 'Open'}" Command="{Binding OpenNotificationSettingsCommand}" AutomationProperties.Name="{l:T 'Open Android notification settings'}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowUnreadOnTaskbar" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Unread badge'}" Hint="{l:T 'On the taskbar and tray icons'}"><ToggleSwitch IsChecked="{Binding ShowUnreadOnTaskbar}" /></ctl:SettingRow>
             </StackPanel>
           </Border>
-          <TextBlock Classes="groupname" Text="Schedule" />
+          <TextBlock Classes="groupname" Text="{l:T 'Schedule'}" />
           <Border Classes="group" IsEnabled="{Binding NotificationsEnabled}">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_QuietHours" Title="Quiet hours" Hint="Pause automatic alerts on this device. Messages still arrive and unread counts keep updating.">
+              <ctl:SettingRow x:Name="Setting_QuietHours" Title="{l:T 'Quiet hours'}" Hint="Pause automatic alerts on this device. Messages still arrive and unread counts keep updating.">
                 <ToggleSwitch IsChecked="{Binding QuietHoursEnabled}" />
               </ctl:SettingRow>
-              <ctl:SettingRow Title="From" Hint="Local time" IsVisible="{Binding QuietHoursEnabled}">
+              <ctl:SettingRow Title="{l:T 'From'}" Hint="Local time" IsVisible="{Binding QuietHoursEnabled}">
                 <TimePicker SelectedTime="{Binding QuietHoursStart, Mode=TwoWay}" ClockIdentifier="24HourClock" />
               </ctl:SettingRow>
-              <ctl:SettingRow Title="Until" Hint="An earlier time ends the next day." IsVisible="{Binding QuietHoursEnabled}">
+              <ctl:SettingRow Title="{l:T 'Until'}" Hint="An earlier time ends the next day." IsVisible="{Binding QuietHoursEnabled}">
                 <TimePicker SelectedTime="{Binding QuietHoursEnd, Mode=TwoWay}" ClockIdentifier="24HourClock" />
               </ctl:SettingRow>
-              <TextBlock Classes="hint" Text="The times match, so alerts are paused all day." IsVisible="{Binding IsQuietAllDay}" TextWrapping="Wrap" Margin="0,0,0,8" />
+              <TextBlock Classes="hint" Text="{l:T 'The times match, so alerts are paused all day.'}" IsVisible="{Binding IsQuietAllDay}" TextWrapping="Wrap" Margin="0,0,0,8" />
             </StackPanel>
           </Border>
           <TextBlock Classes="groupname" Text="{l:T 'Notify me about'}" />
           <Border Classes="group" IsEnabled="{Binding NotificationsEnabled}">
             <StackPanel>
-              <ctl:SettingRow x:Name="Setting_MarkPriorityAlerts" Title="Highlight important messages" Hint="In the app, mark mentions with @ and direct messages from favourites with a star.">
+              <ctl:SettingRow x:Name="Setting_MarkPriorityAlerts" Title="{l:T 'Highlight important messages'}" Hint="In the app, mark mentions with @ and direct messages from favourites with a star.">
                 <ToggleSwitch IsChecked="{Binding MarkPriorityAlerts}"/>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_NotifyWatchReturns" Title="Repeater watch alerts" Hint="For repeaters with return alerts enabled on Home.">
+              <ctl:SettingRow x:Name="Setting_NotifyWatchReturns" Title="{l:T 'Repeater watch alerts'}" Hint="For repeaters with return alerts enabled on Home.">
                 <ToggleSwitch IsChecked="{Binding NotifyWatchReturns}"/>
               </ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_NotifyCoverageChanges" Title="Coverage changes" Hint="Alert when median signal changes by 6 dB between groups of five packets. At most once every 15 minutes.">
+              <ctl:SettingRow x:Name="Setting_NotifyCoverageChanges" Title="{l:T 'Coverage changes'}" Hint="Alert when median signal changes by 6 dB between groups of five packets. At most once every 15 minutes.">
                 <ToggleSwitch IsChecked="{Binding NotifyCoverageChanges}"/>
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_NotifyDirectMessages" Title="{l:T 'Direct messages'}"><ToggleSwitch IsChecked="{Binding NotifyDirectMessages}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_NotifyFavoritesOnly" Title="Direct messages from favourites only" Hint="Uses the favourite flag on your radio. Muted and blocked contacts stay silent." IsEnabled="{Binding NotifyDirectMessages}">
+              <ctl:SettingRow x:Name="Setting_NotifyFavoritesOnly" Title="{l:T 'Direct messages from favourites only'}" Hint="Uses the favourite flag on your radio. Muted and blocked contacts stay silent." IsEnabled="{Binding NotifyDirectMessages}">
                 <ToggleSwitch IsChecked="{Binding NotifyFavoritesOnly}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_NotifyChannelMessages" Title="{l:T 'Channel messages'}" Hint="{l:T 'Each channel\'s own level applies'}"><ToggleSwitch IsChecked="{Binding NotifyChannelMessages}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_NotifyMentionsOnly" Title="Channel mentions only" Hint="Limit all unmuted channels to messages that mention you." IsEnabled="{Binding NotifyChannelMessages}">
+              <ctl:SettingRow x:Name="Setting_NotifyMentionsOnly" Title="{l:T 'Channel mentions only'}" Hint="Limit all unmuted channels to messages that mention you." IsEnabled="{Binding NotifyChannelMessages}">
                 <ToggleSwitch IsChecked="{Binding NotifyMentionsOnly}" />
               </ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_NotifyRoomMessages" Title="{l:T 'Room posts'}"><ToggleSwitch IsChecked="{Binding NotifyRoomMessages}" /></ctl:SettingRow>
@@ -704,11 +704,11 @@
             </StackPanel>
           </Border>
           <views:SmartAlertSettings x:Name="Setting_SmartAlerts"/>
-          <TextBlock x:Name="Setting_ChannelRules" Classes="groupname" Text="Per-channel alerts" />
-          <TextBlock Classes="hint" Text="These levels follow the selected radio. Muting a channel also removes it from the unread badge." TextWrapping="Wrap" />
+          <TextBlock x:Name="Setting_ChannelRules" Classes="groupname" Text="{l:T 'Per-channel alerts'}" />
+          <TextBlock Classes="hint" Text="{l:T 'These levels follow the selected radio. Muting a channel also removes it from the unread badge.'}" TextWrapping="Wrap" />
           <Border Classes="group">
             <StackPanel>
-              <TextBlock Classes="hint" Text="Connect a radio with configured channels to choose their alert levels." IsVisible="{Binding !ChannelRules.Count}" TextWrapping="Wrap" Margin="0,10" />
+              <TextBlock Classes="hint" Text="{l:T 'Connect a radio with configured channels to choose their alert levels.'}" IsVisible="{Binding !ChannelRules.Count}" TextWrapping="Wrap" Margin="0,10" />
               <ItemsControl ItemsSource="{Binding ChannelRules}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ChannelRuleRow">
@@ -746,11 +746,11 @@
           <TextBlock Classes="h2" Text="{l:T 'Backup &amp; storage'}" />
           <Border Classes="group" Padding="14,10" x:Name="Setting_ProfileTransfer">
             <StackPanel Spacing="6">
-              <TextBlock Classes="h3" Text="Move a profile"/>
-              <TextBlock Classes="hint" TextWrapping="Wrap" Text="Transfer the selected radio’s history and bookmarks between your devices in a passphrase-protected file. Saved logins, survey history and pairing stay here."/>
+              <TextBlock Classes="h3" Text="{l:T 'Move a profile'}"/>
+              <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'Transfer the selected radio’s history and bookmarks between your devices in a passphrase-protected file. Saved logins, survey history and pairing stay here.'}"/>
               <WrapPanel IsEnabled="{Binding CanTransfer}">
-                <Button Content="Export profile" MinHeight="44" Margin="0,0,6,4" Command="{Binding ExportProfileCommand}"/>
-                <Button Content="Import" MinHeight="44" Margin="0,0,6,4" Command="{Binding ImportProfileCommand}"/>
+                <Button Content="{l:T 'Export profile'}" MinHeight="44" Margin="0,0,6,4" Command="{Binding ExportProfileCommand}"/>
+                <Button Content="{l:T 'Import'}" MinHeight="44" Margin="0,0,6,4" Command="{Binding ImportProfileCommand}"/>
               </WrapPanel>
             </StackPanel>
           </Border>
@@ -800,15 +800,15 @@
         <StackPanel Classes="page" IsVisible="{Binding IsDiagnostics}">
           <Border Classes="group" Padding="12">
             <StackPanel Spacing="6">
-              <TextBlock Classes="hint" TextWrapping="Wrap" Text="Share app version, platform, connection status and memory usage without logs, names or location."/>
+              <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'Share app version, platform, connection status and memory usage without logs, names or location.'}"/>
               <WrapPanel>
-                <Button x:Name="Setting_QuickCheck" Command="{Binding CheckStorageCommand}" Content="Check database" MinHeight="44" />
+                <Button x:Name="Setting_QuickCheck" Command="{Binding CheckStorageCommand}" Content="{l:T 'Check database'}" MinHeight="44" />
                 <TextBlock VerticalAlignment="Center" Margin="10,4" Text="{Binding StorageHealth}" TextWrapping="Wrap"/>
               </WrapPanel>
-              <Button x:Name="Setting_Health" Content="Save diagnostic summary" MinHeight="44" Command="{Binding ExportHealthCommand}"/>
+              <Button x:Name="Setting_Health" Content="{l:T 'Save diagnostic summary'}" MinHeight="44" Command="{Binding ExportHealthCommand}"/>
             </StackPanel>
           </Border>
-          <TextBlock Classes="h2" Text="Packet history" />
+          <TextBlock Classes="h2" Text="{l:T 'Packet history'}" />
           <Border Classes="group">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_RxLogEnabled" Title="{l:T 'Record RX log'}"><ToggleSwitch IsChecked="{Binding RxLogEnabled}" /></ctl:SettingRow>
@@ -816,16 +816,16 @@
                 <NumericUpDown Value="{Binding RxLogMaxEntries}" Minimum="100" Maximum="50000" Increment="500" FormatString="0" Width="140" />
               </ctl:SettingRow>
               <StackPanel Margin="14,10" Spacing="6">
-                <TextBlock Text="RX age limit in days" />
-                <TextBlock Classes="hint" TextWrapping="Wrap" Text="0 keeps history up to the entry limit. Applies to each radio during maintenance."/>
+                <TextBlock Text="{l:T 'RX age limit in days'}" />
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T '0 keeps history up to the entry limit. Applies to each radio during maintenance.'}"/>
                 <WrapPanel>
                   <ComboBox x:Name="Setting_Retention" ItemsSource="{Binding RetentionChoices}" SelectedItem="{Binding PendingRetention, Mode=TwoWay}" MinWidth="110" MinHeight="44" />
-                  <Button Command="{Binding ApplyRetentionCommand}" Content="Apply" Margin="8,0,0,0" MinHeight="44"/>
+                  <Button Command="{Binding ApplyRetentionCommand}" Content="{l:T 'Apply'}" Margin="8,0,0,0" MinHeight="44"/>
                 </WrapPanel>
               </StackPanel>
             </StackPanel>
           </Border>
-          <Expander Header="Advanced logs" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <Expander Header="{l:T 'Advanced logs'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
             <StackPanel>
               <ctl:SettingRow x:Name="Setting_DebugLogging" Title="{l:T 'Verbose logging'}" Hint="{l:T 'Every frame to and from the radio'}"><ToggleSwitch IsChecked="{Binding DebugLogging}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_ShowLog" Title="{l:T 'App log'}"><Button Content="{l:T 'View…'}" Command="{Binding ShowLogCommand}" /></ctl:SettingRow>
@@ -835,7 +835,7 @@
 
         <!-- About -->
         <StackPanel Classes="page" IsVisible="{Binding IsAbout}">
-          <TextBlock x:Name="Setting_Updates" Classes="h2" Text="Updates" />
+          <TextBlock x:Name="Setting_Updates" Classes="h2" Text="{l:T 'Updates'}" />
           <Border Classes="group">
             <views:UpdateSettings />
           </Border>
@@ -844,13 +844,13 @@
             <Grid ColumnDefinitions="Auto,*">
               <Image Source="/Assets/Xcan.png" Width="56" Height="56" VerticalAlignment="Top" />
               <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3">
-                <TextBlock Text="MeshCore-XCAN" FontWeight="SemiBold" FontSize="16" />
+                <TextBlock Text="{l:T 'MeshCore-XCAN'}" FontWeight="SemiBold" FontSize="16" />
                 <TextBlock Text="{Binding Version, StringFormat={l:T 'Version {0}'}}" Classes="caption" />
                 <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding PlatformDescription}" />
                 <WrapPanel Margin="0,4,0,0">
-                  <Button Classes="link" Content="Quick tour" Command="{Binding ShowTourCommand}" Margin="0,0,16,0"/>
-                  <Button Classes="link" Content="meshcore.io" ToolTip.Tip="{l:T 'The official MeshCore website'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://meshcore.io" Margin="0,0,16,0" />
-                  <Button Classes="link" Content="XCAN source" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/n30nex/Meshcore-X" Margin="0,0,16,0" />
+                  <Button Classes="link" Content="{l:T 'Quick tour'}" Command="{Binding ShowTourCommand}" Margin="0,0,16,0"/>
+                  <Button Classes="link" Content="{l:T 'meshcore.io'}" ToolTip.Tip="{l:T 'The official MeshCore website'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://meshcore.io" Margin="0,0,16,0" />
+                  <Button Classes="link" Content="{l:T 'XCAN source'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/n30nex/Meshcore-X" Margin="0,0,16,0" />
                   <Button Classes="link" Content="{l:T 'MeshCore on GitHub'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/meshcore-dev/MeshCore" />
                 </WrapPanel>
               </StackPanel>
@@ -872,10 +872,10 @@
           </Border>
 
           <TextBlock Classes="groupname" Text="{l:T 'Credits'}" />
-          <Button Classes="link" Content="Canadaverse · MeshCore-XCAN" Command="{Binding OpenUrlCommand}" CommandParameter="https://canadaverse.org/meshcore-xcan/" />
-          <Button Classes="link" Content="MeshCore-X · YndreW" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Yandi9/Meshcore-X" />
-          <Button Classes="link" Content="MeshCore One — Avi0n and contributors" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Avi0n/MeshCoreOne" />
-          <TextBlock Classes="hint" Text="Desktop adaptation: YndreW" TextWrapping="Wrap" />
+          <Button Classes="link" Content="{l:T 'Canadaverse · MeshCore-XCAN'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://canadaverse.org/meshcore-xcan/" />
+          <Button Classes="link" Content="{l:T 'MeshCore-X · YndreW'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Yandi9/Meshcore-X" />
+          <Button Classes="link" Content="{l:T 'MeshCore One — Avi0n and contributors'}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Avi0n/MeshCoreOne" />
+          <TextBlock Classes="hint" Text="{l:T 'Desktop adaptation: YndreW'}" TextWrapping="Wrap" />
           <Border Classes="group" Padding="16,12">
             <TextBlock Classes="hint" TextWrapping="Wrap"
                        Text="{l:T 'Based on MeshCore One (GPL-3.0); this app is GPL-3.0 too. Icons: Material Design Icons (Apache 2.0). Maps: © OpenStreetMap contributors, OpenFreeMap, OpenTopoMap, Esri. Elevation: Open-Meteo. Pictures: meshpic.org.'}" />

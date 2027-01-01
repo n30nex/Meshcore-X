@@ -45,6 +45,8 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public string Body => Parsed.Body;
     public string? QuoteName => Parsed.QuoteName;
     public string? QuoteText => Parsed.QuoteText;
+    public MessageItemViewModel? QuoteContent => HasQuote ? this : null;
+    public MessageItemViewModel? OutgoingContent => IsOutgoing ? this : null;
     public bool HasQuote => QuoteName is not null;
     public bool IsOutgoing { get; private set; }
     public string? SenderName { get; private set; }
@@ -74,7 +76,9 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [ObservableProperty] private string? _dayHeader;
     [ObservableProperty] private bool _showSender;
     /// <summary>Shows the "New messages" line above this message (the first one not yet seen).</summary>
-    [ObservableProperty] private bool _showNewDivider;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DividerContent))]
+    private bool _showNewDivider;
+    public MessageItemViewModel? DividerContent => ShowNewDivider ? this : null;
     [ObservableProperty] private string _statusIcon = "";
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowDelivery))] private bool _isFailed;

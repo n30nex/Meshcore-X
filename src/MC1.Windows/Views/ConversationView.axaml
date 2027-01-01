@@ -21,7 +21,7 @@
         <MenuItem Header="{Binding BookmarkAction}" Command="{Binding Conversation.ToggleSavedCommand}" CommandParameter="{Binding}">
           <MenuItem.Icon><PathIcon Classes="small" Data="{Binding BookmarkGlyph, Converter={x:Static conv:IconConverter.Instance}}"/></MenuItem.Icon>
         </MenuItem>
-        <MenuItem Header="View thread" Command="{Binding Conversation.OpenThreadCommand}" CommandParameter="{Binding}">
+        <MenuItem Header="{l:T 'View thread'}" Command="{Binding Conversation.OpenThreadCommand}" CommandParameter="{Binding}">
           <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.ChatProcessingOutline}"/></MenuItem.Icon>
         </MenuItem>
         <MenuItem Header="{l:T 'Copy text'}" Command="{Binding Conversation.CopyCommand}" CommandParameter="{Binding}">
@@ -31,7 +31,7 @@
         <MenuItem Header="{l:T 'Send again'}" Command="{Binding Conversation.ResendCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanResend}">
           <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
         </MenuItem>
-        <MenuItem Header="Reception" Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}" IsVisible="{Binding Conversation.IsBeaconChannel}">
+        <MenuItem Header="{l:T 'Reception'}" Command="{Binding Conversation.OpenReceptionCommand}" CommandParameter="{Binding}" IsVisible="{Binding Conversation.IsBeaconChannel}">
           <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" /></MenuItem.Icon>
         </MenuItem>
         <MenuItem Header="{l:T 'Details (path, repeats, SNR)'}" Command="{Binding Conversation.ShowDetailsCommand}" CommandParameter="{Binding}">
@@ -85,7 +85,7 @@
       <StackPanel Orientation="Horizontal" Spacing="6">
         <TextBlock Text="{Binding StatusText}" Classes="tertiary" Classes.error="{Binding IsFailed}" IsVisible="{Binding !NoRepeat}" />
         <TextBlock Text="{l:T 'No repeat heard'}" Classes="tertiary" VerticalAlignment="Center" IsVisible="{Binding NoRepeat}"
-                   ToolTip.Tip="Your radio heard no repeat. Others may still have received the message." />
+                   ToolTip.Tip="{l:T 'Your radio heard no repeat. Others may still have received the message.'}" />
         <Button Classes="link" Content="{l:T 'Send again'}" FontSize="12" IsVisible="{Binding NoRepeat}"
                 Command="{Binding Conversation.ResendUnheardCommand}" CommandParameter="{Binding}" />
         <Button Classes="link" Content="{l:T 'Retry'}" FontSize="12" IsVisible="{Binding IsFailed}"
@@ -291,7 +291,7 @@
     <Border DockPanel.Dock="Top" x:Name="ThreadHeader" IsVisible="{Binding !Finding}" Classes="glassChrome chathead" Padding="8,5" Margin="0,0,0,3">
       <Grid x:Name="ThreadHeading" ColumnDefinitions="Auto,*,Auto">
         <ctl:SummaryButton x:Name="BackToChats" Classes="icon" IsVisible="{Binding $parent[views:ChatsView].IsNarrow}"
-                Click="BackToChats_OnClick" ToolTip.Tip="Back to chats (Esc)" AutomationProperties.Name="Back to chats">
+                Click="BackToChats_OnClick" ToolTip.Tip="{l:T 'Back to chats (Esc)'}" AutomationProperties.Name="{l:T 'Back to chats'}">
           <PathIcon Data="{StaticResource Icon.ChevronLeft}" Foreground="{DynamicResource Glass.Ink}" Width="22" Height="22"/>
         </ctl:SummaryButton>
         <ctl:SummaryButton Grid.Column="1" Classes="row" HorizontalContentAlignment="Stretch" Command="{Binding OpenInfoCommand}"
@@ -303,8 +303,8 @@
               <TextBlock Text="{Binding Title}" Classes="h3 headtitle" TextTrimming="CharacterEllipsis" />
               <DockPanel>
                 <PathIcon DockPanel.Dock="Left" Data="{StaticResource Icon.Lock}" Classes="tiny" Margin="0,0,5,0"
-                          IsVisible="{Binding !IsBeaconChannel}" AutomationProperties.Name="Beacon unavailable for private chats"
-                          ToolTip.Tip="Beacon only checks Public and standard hashtag channels. Direct messages, rooms and custom keys stay private." />
+                          IsVisible="{Binding !IsBeaconChannel}" AutomationProperties.Name="{l:T 'Beacon unavailable for private chats'}"
+                          ToolTip.Tip="{l:T 'Beacon only checks Public and standard hashtag channels. Direct messages, rooms and custom keys stay private.'}" />
                 <TextBlock x:Name="ChatSubtitle" Text="{Binding HeaderSubtitle}" Classes="caption headsub" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subtitle}" />
               </DockPanel>
             </StackPanel>
@@ -314,7 +314,7 @@
           <Button Classes="accent" Content="{l:T 'Sign in'}" Margin="0,0,6,0" IsVisible="{Binding IsRoom}" IsEnabled="{Binding !IsRoomSignedIn}"
                   Command="{Binding SignInToRoomCommand}" />
           <ctl:SummaryButton Classes="icon" IsVisible="{Binding IsBeaconChannel}" IsEnabled="{Binding !BeaconBusy}"
-                  ToolTip.Tip="{Binding BeaconStatus}" AutomationProperties.Name="Refresh Beacon" Command="{Binding RefreshBeaconCommand}">
+                  ToolTip.Tip="{Binding BeaconStatus}" AutomationProperties.Name="{l:T 'Refresh Beacon'}" Command="{Binding RefreshBeaconCommand}">
             <PathIcon Data="{StaticResource Icon.XcanRefresh}" Foreground="{DynamicResource App.Beacon}" />
           </ctl:SummaryButton>
           <ctl:SummaryButton Classes="icon" Command="{Binding OpenFindCommand}" ToolTip.Tip="{l:T 'Find in chat'}" AutomationProperties.Name="{l:T 'Find in chat'}">
@@ -325,10 +325,10 @@
             <Button.Flyout>
               <MenuFlyout>
                 <MenuItem Header="{l:T 'Conversation details'}" Command="{Binding OpenInfoCommand}" />
-                <MenuItem Header="Latest Beacon report" Command="{Binding OpenReceptionCommand}"
+                <MenuItem Header="{l:T 'Latest Beacon report'}" Command="{Binding OpenReceptionCommand}"
                           CommandParameter="{Binding LatestBeaconMatch}" IsVisible="{Binding HasBeaconMatch}"/>
-                <MenuItem Header="Radio details" ToggleType="CheckBox" IsChecked="{Binding AdvancedMode, Mode=TwoWay}"
-                          ToolTip.Tip="Show signal strength, hops, repeats and advanced details throughout the app" />
+                <MenuItem Header="{l:T 'Radio details'}" ToggleType="CheckBox" IsChecked="{Binding AdvancedMode, Mode=TwoWay}"
+                          ToolTip.Tip="{l:T 'Show signal strength, hops, repeats and advanced details throughout the app'}" />
                 <MenuItem Header="{l:T 'Pin'}" Command="{Binding TogglePinCommand}" IsVisible="{Binding !IsPinned}">
                   <MenuItem.Icon><PathIcon Classes="small" Data="{StaticResource Icon.PinOutline}" /></MenuItem.Icon>
                 </MenuItem>
@@ -355,9 +355,9 @@
       <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
         <TextBox x:Name="FindBox" Text="{Binding FindText, Mode=TwoWay}" Watermark="{l:T 'Find in chat'}"
                  MinWidth="0" MaxLength="256" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Find in chat'}"
-                 ToolTip.Tip="Search message text and sender names in the latest 5,000 messages" />
+                 ToolTip.Tip="{l:T 'Search message text and sender names in the latest 5,000 messages'}" />
         <TextBlock Grid.Column="1" Text="{Binding FindCounter}" FontSize="12" VerticalAlignment="Center" Margin="5,0,2,0"
-                   ToolTip.Tip="Position among matching messages, oldest to newest" />
+                   ToolTip.Tip="{l:T 'Position among matching messages, oldest to newest'}" />
         <ctl:SummaryButton Grid.Column="2" Classes="icon" Command="{Binding FindOlderCommand}" IsEnabled="{Binding CanStep}"
                 ToolTip.Tip="{l:T 'Older match'}" AutomationProperties.Name="{l:T 'Older match'}">
           <PathIcon Data="{StaticResource Icon.ChevronUp}" />
@@ -381,8 +381,8 @@
         </MultiBinding>
       </Border.IsVisible>
       <Grid x:Name="AdvancedActions" ColumnDefinitions="Auto,*,Auto">
-        <Button Classes="link" Command="{Binding ChooseBeaconRegionCommand}" ToolTip.Tip="Change Beacon region"
-                AutomationProperties.Name="Change Beacon region" VerticalAlignment="Center">
+        <Button Classes="link" Command="{Binding ChooseBeaconRegionCommand}" ToolTip.Tip="{l:T 'Change Beacon region'}"
+                AutomationProperties.Name="{l:T 'Change Beacon region'}" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{StaticResource Icon.Broadcast}" Foreground="{DynamicResource App.Accent}" VerticalAlignment="Center" />
             <TextBlock Text="{Binding BeaconRegionLabel}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -390,8 +390,8 @@
         </Button>
         <TextBlock x:Name="AdvancedStatus" Grid.Column="1" Classes="hint" Text="{Binding BeaconStatus}" TextWrapping="NoWrap"
                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BeaconStatus}" VerticalAlignment="Center" Margin="8,0" />
-        <Button Grid.Column="2" Classes="link" IsVisible="{Binding HasBeaconMatch}" Content="Latest" FontSize="13"
-                ToolTip.Tip="Open the latest Beacon report" AutomationProperties.Name="Latest Beacon report" Command="{Binding OpenReceptionCommand}"
+        <Button Grid.Column="2" Classes="link" IsVisible="{Binding HasBeaconMatch}" Content="{l:T 'Latest'}" FontSize="13"
+                ToolTip.Tip="{l:T 'Open the latest Beacon report'}" AutomationProperties.Name="{l:T 'Latest Beacon report'}" Command="{Binding OpenReceptionCommand}"
                 CommandParameter="{Binding LatestBeaconMatch}" />
       </Grid>
     </Border>
@@ -407,6 +407,9 @@
     <!-- Composer -->
     <Border DockPanel.Dock="Bottom" x:Name="ComposerBar" Classes="composerbar" Background="Transparent" Padding="10,8,10,10">
       <StackPanel Spacing="6">
+        <ctl:SummaryButton Classes="link" Content="{Binding CatchUpLabel}" Command="{Binding NextUnreadCommand}"
+                             IsVisible="{Binding ShowCatchUp}" MinHeight="44" HorizontalAlignment="Right"
+                             AutomationProperties.Name="{Binding CatchUpLabel}"/>
         <!-- Reply preview -->
         <Border Classes="chip" CornerRadius="8" Padding="10,6" IsVisible="{Binding ReplyingTo, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Grid ColumnDefinitions="Auto,*,Auto">
@@ -425,7 +428,7 @@
           <ListBox x:Name="MentionResults" ItemsSource="{Binding MentionSuggestions}"
                    SelectedIndex="{Binding MentionIndex, Mode=TwoWay}" AutoScrollToSelectedItem="True"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" BorderThickness="0" Background="Transparent"
-                   AutomationProperties.Name="Mention a sender">
+                   AutomationProperties.Name="{l:T 'Mention a sender'}">
             <ListBox.Styles>
               <Style Selector="ListBoxItem">
                 <Setter Property="Padding" Value="0"/>
@@ -580,7 +583,7 @@
               <TextBlock Grid.Column="1" Text="{Binding ByteCounter}" Classes="tertiary" Margin="0,0,8,13" VerticalAlignment="Bottom"
                          IsVisible="{Binding ByteCounter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Classes.error="{Binding OverLimit}" />
               <ctl:SummaryButton Grid.Column="2" x:Name="QuickButton" Classes="icon" Width="42" Height="42" CornerRadius="21" VerticalAlignment="Bottom"
-                      AutomationProperties.Name="Emoji and quick replies" ToolTip.Tip="Emoji and quick replies" IsEnabled="{Binding CanPost}">
+                      AutomationProperties.Name="{l:T 'Emoji and quick replies'}" ToolTip.Tip="{l:T 'Emoji and quick replies'}" IsEnabled="{Binding CanPost}">
                 <PathIcon Data="{StaticResource Icon.EmoticonOutline}"/>
                 <Button.Flyout>
                   <Flyout Placement="Top" Opening="QuickFlyout_OnOpening">
@@ -619,7 +622,7 @@
                     <TextBlock Text="{Binding DayHeader}" Classes="caption" FontWeight="SemiBold" />
                   </Border>
                   <!-- "New Messages" line above the first message not yet seen -->
-                  <ContentControl Content="{Binding}" IsVisible="{Binding ShowNewDivider}" HorizontalContentAlignment="Stretch"
+                  <ContentControl Content="{Binding DividerContent}" IsVisible="{Binding ShowNewDivider}" HorizontalContentAlignment="Stretch"
                                   ContentTemplate="{StaticResource UnreadDivider}" />
                   <Grid x:Name="Row" Background="Transparent" ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}"
                         ContextRequested="MessageRow_OnContextRequested" DataContextChanged="MessageOwner_OnChanged" DetachedFromVisualTree="MessageOwner_OnDetached">
@@ -627,7 +630,7 @@
                     <Grid Grid.Column="1" Classes="messageBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto"
                           Tapped="MessageBody_OnTapped" HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                       <TextBlock Classes="sender" Text="{Binding SenderDisplay}" FontWeight="SemiBold" HorizontalAlignment="Left"
-                                 IsVisible="{Binding ShowSender}" ToolTip.Tip="Mention sender" Cursor="Hand"
+                                 IsVisible="{Binding ShowSender}" ToolTip.Tip="{l:T 'Mention sender'}" Cursor="Hand"
                                  Tapped="MentionSender_OnTapped">
                         <TextBlock.Foreground>
                           <MultiBinding Converter="{x:Static conv:SenderBrushConverter.Instance}">
@@ -641,7 +644,7 @@
                               HorizontalAlignment="{Binding IsOutgoing, Converter={x:Static conv:AlignConverter.Instance}}">
                         <StackPanel Spacing="4">
                           <!-- Quote -->
-                          <ContentControl Content="{Binding}" IsVisible="{Binding HasQuote}" HorizontalContentAlignment="Stretch"
+                          <ContentControl Content="{Binding QuoteContent}" IsVisible="{Binding HasQuote}" HorizontalContentAlignment="Stretch"
                                           ContentTemplate="{StaticResource MessageQuote}" />
                           <ctl:MessageText Tokens="{Binding Tokens}" LinkCommand="{Binding Conversation.OpenLinkCommand}" FontSize="{Binding Conversation.ChatFontSize}"
                                            Classes.out="{Binding IsOutgoing}" />
@@ -703,7 +706,7 @@
                                 <DataTemplate DataType="vm:MessageItemViewModel">
                                   <StackPanel Orientation="Horizontal" Spacing="4" Opacity="0.86">
                                     <TextBlock Text="{Binding MetaText}" FontSize="11" IsVisible="{Binding HasMeta}" VerticalAlignment="Center"
-                                               ToolTip.Tip="Signal-to-noise ratio in dB and any region scope" />
+                                               ToolTip.Tip="{l:T 'Signal-to-noise ratio in dB and any region scope'}" />
                                     <Border Classes="footchip" IsVisible="{Binding HasHopChip}" ToolTip.Tip="{Binding HopTip}" AutomationProperties.Name="{Binding HopTip}" BorderBrush="{Binding #HopCount.Foreground}">
                                       <StackPanel Orientation="Horizontal" Spacing="2">
                                         <PathIcon Classes="chip" Data="{StaticResource Icon.Hop}" />
@@ -726,7 +729,7 @@
                                 </DataTemplate>
                               </ContentControl.DataTemplates>
                             </ContentControl>
-                            <PathIcon Classes="tiny" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Beacon}" IsVisible="{Binding IsSaved}" AutomationProperties.Name="Saved" />
+                            <PathIcon Classes="tiny" Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Beacon}" IsVisible="{Binding IsSaved}" AutomationProperties.Name="{l:T 'Saved'}" />
                             <ctl:SummaryButton AutomationProperties.ItemStatus="{Binding TimeText}" Classes="detailStamp" Click="ToggleStamp" Background="Transparent" Padding="4,0" BorderThickness="0"
                                     MinHeight="0" MinWidth="0" VerticalAlignment="Center"
                                     ToolTip.Tip="{Binding DetailAction}" AutomationProperties.Name="{Binding DetailAction}">
@@ -752,7 +755,7 @@
                       <!-- Delivery status -->
                       <Border Grid.Row="4" Grid.ColumnSpan="2" Classes="underpill delivery" IsVisible="{Binding ShowDelivery}"
                               HorizontalAlignment="Right" Margin="0,4,6,2" CornerRadius="8">
-                        <ContentControl Content="{Binding}" HorizontalContentAlignment="Right"
+                        <ContentControl Content="{Binding OutgoingContent}" HorizontalContentAlignment="Right"
                                         ContentTemplate="{StaticResource DeliveryActions}" />
                       </Border>
                     </Grid>
@@ -785,7 +788,7 @@
   <Border x:Name="SheetScrim" Height="48" IsVisible="False" VerticalAlignment="Top"
           Background="Transparent" Tapped="SheetScrim_OnTapped"/>
   <GridSplitter x:Name="InspectorSplitter" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
-                Background="Transparent" AutomationProperties.Name="Resize reception panel" ToolTip.Tip="Resize reception panel"/>
+                Background="Transparent" AutomationProperties.Name="{l:T 'Resize reception panel'}" ToolTip.Tip="{l:T 'Resize reception panel'}"/>
   <Border x:Name="Inspector" Grid.Column="2" Classes="glass" IsVisible="{Binding InspectionOpen}" ClipToBounds="True"
           Padding="1,0,1,6">
     <DockPanel>
@@ -809,20 +812,20 @@
         <Border Width="44" Height="4" CornerRadius="2" Background="{DynamicResource Glass.Ink}"/>
       </Border>
       <Grid DockPanel.Dock="Top" Classes="receptionBar" ColumnDefinitions="*,Auto,Auto">
-        <TextBlock Classes="h2" Text="Reception" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Classes="h2" Text="{l:T 'Reception'}" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         <StackPanel Orientation="Horizontal" Grid.Column="1" IsVisible="{Binding CanPost}">
           <Button Classes="icon" MinHeight="44" MinWidth="44" Content="👍" FontSize="17" Click="QuickReaction_OnClick"
-                  AutomationProperties.Name="React with thumbs up" ToolTip.Tip="React with thumbs up"/>
+                  AutomationProperties.Name="{l:T 'React with thumbs up'}" ToolTip.Tip="{l:T 'React with thumbs up'}"/>
           <Button Classes="icon" MinHeight="44" MinWidth="44" Content="❤️" FontSize="17" Click="QuickReaction_OnClick"
-                  AutomationProperties.Name="React with a heart" ToolTip.Tip="React with a heart"/>
+                  AutomationProperties.Name="{l:T 'React with a heart'}" ToolTip.Tip="{l:T 'React with a heart'}"/>
           <ctl:SummaryButton Classes="icon" MinHeight="44" MinWidth="44" Click="PacketReply_OnClick"
-                  AutomationProperties.Name="Reply to this message" ToolTip.Tip="Reply to this message">
+                  AutomationProperties.Name="{l:T 'Reply to this message'}" ToolTip.Tip="{l:T 'Reply to this message'}">
             <PathIcon Classes="small" Data="{StaticResource Icon.Reply}"/>
           </ctl:SummaryButton>
         </StackPanel>
         <ctl:SummaryButton x:Name="CloseReception" Grid.Column="2" Classes="icon" MinHeight="42" MinWidth="42" CornerRadius="21"
                 Background="{DynamicResource Glass.Field}" Command="{Binding CloseInspectionCommand}"
-                AutomationProperties.Name="Close reception panel" ToolTip.Tip="Close reception panel (Esc)">
+                AutomationProperties.Name="{l:T 'Close reception panel'}" ToolTip.Tip="{l:T 'Close reception panel (Esc)'}">
           <PathIcon Data="{StaticResource Icon.Close}" Foreground="{DynamicResource Glass.Ink}" Width="16" Height="16"/>
         </ctl:SummaryButton>
       </Grid>
@@ -834,7 +837,7 @@
             <TextBlock Text="{Binding InspectedMessage.ReceptionBadge.Label}" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding InspectedMessage.ReceptionBadge.Hint}" Classes="hint" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding InspectionError}" TextWrapping="Wrap"/>
-            <Button Content="Refresh Beacon" Command="{Binding RefreshBeaconCommand}" IsEnabled="{Binding !BeaconBusy}"/>
+            <Button Content="{l:T 'Refresh Beacon'}" Command="{Binding RefreshBeaconCommand}" IsEnabled="{Binding !BeaconBusy}"/>
           </StackPanel>
         </ScrollViewer>
         <Border x:Name="ReceptionHost" IsVisible="{Binding Reception, Converter={x:Static ObjectConverters.IsNotNull}}"/>

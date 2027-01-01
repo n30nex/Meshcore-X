@@ -1,10 +1,11 @@
 <Window xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:MC1.Windows.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MC1.Windows.ViewModels"
         xmlns:views="using:MC1.Windows.Views"
         x:Class="MC1.Windows.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="MeshCore-XCAN"
+        Title="{l:T 'MeshCore-XCAN'}"
         Icon="/Assets/Xcan.ico"
         Width="1280" Height="820" MinWidth="520" MinHeight="540"
         WindowStartupLocation="CenterScreen">

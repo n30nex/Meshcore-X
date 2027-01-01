@@ -145,7 +145,7 @@
     <Grid x:Name="MapTools" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,14,76,40"
           RowDefinitions="Auto,*" IsVisible="{Binding !IsDownloadPanelOpen}">
       <StackPanel Orientation="Horizontal" Spacing="6">
-      <ComboBox x:Name="MapStylePicker" AutomationProperties.Name="Map style" ToolTip.Tip="Change map style"
+      <ComboBox x:Name="MapStylePicker" AutomationProperties.Name="{l:T 'Map style'}" ToolTip.Tip="{l:T 'Change map style'}"
                 ItemsSource="{Binding Layers}" SelectedItem="{Binding SelectedLayer, Mode=TwoWay}"
                 Background="{DynamicResource Glass.Chrome}" Foreground="{DynamicResource Glass.Ink}"
                 BorderBrush="{DynamicResource Glass.Rim}" HorizontalAlignment="Left" MinWidth="186"
@@ -165,12 +165,12 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Button x:Name="LiveCarto" MinHeight="40" VerticalContentAlignment="Center" AutomationProperties.Name="Live Carto" CornerRadius="22" Padding="13,7" IsVisible="False"
+      <Button x:Name="LiveCarto" MinHeight="40" VerticalContentAlignment="Center" AutomationProperties.Name="{l:T 'Live Carto'}" CornerRadius="22" Padding="13,7" IsVisible="False"
               Background="{DynamicResource Glass.Chrome}" Foreground="{DynamicResource Glass.Ink}"
-              BorderBrush="{DynamicResource Glass.Rim}" ToolTip.Tip="Watch live packets on CartoLite">
+              BorderBrush="{DynamicResource Glass.Rim}" ToolTip.Tip="{l:T 'Watch live packets on CartoLite'}">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Classes="small" Data="{StaticResource Icon.RadioTower}"/>
-          <TextBlock x:Name="LiveCartoLabel" Text="CartoMini" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock x:Name="LiveCartoLabel" Text="{l:T 'CartoMini'}" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </StackPanel>
       </Button>
       </StackPanel>
@@ -181,41 +181,41 @@
         <Button Classes="link" IsVisible="{Binding ShowReturnToChat}" Command="{Binding ReturnToChatCommand}" MinHeight="38">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{StaticResource Icon.ArrowLeft}" />
-            <TextBlock Text="Back to chat" VerticalAlignment="Center" FontWeight="SemiBold"/>
+            <TextBlock Text="{l:T 'Back to chat'}" VerticalAlignment="Center" FontWeight="SemiBold"/>
           </StackPanel>
         </Button>
         <Border Background="{DynamicResource Glass.Field}" CornerRadius="21" Padding="4">
           <Grid ColumnDefinitions="1*,1*,1.28*,0.92*" ColumnSpacing="2">
-            <Button Classes="mapPreset" Classes.selected="{Binding IsExplore}" AutomationProperties.Name="Nodes"
+            <Button Classes="mapPreset" Classes.selected="{Binding IsExplore}" AutomationProperties.Name="{l:T 'Nodes'}"
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Explore}"
-                    ToolTip.Tip="Find nearby nodes and repeaters">
+                    ToolTip.Tip="{l:T 'Find nearby nodes and repeaters'}">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
                 <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanExplore}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
-                <TextBlock Text="Nodes" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
+                <TextBlock Text="{l:T 'Nodes'}" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
-            <Button Grid.Column="1" Classes="mapPreset" Classes.selected="{Binding IsLive}" AutomationProperties.Name="Radio activity"
+            <Button Grid.Column="1" Classes="mapPreset" Classes.selected="{Binding IsLive}" AutomationProperties.Name="{l:T 'Radio activity'}"
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Live}"
-                    ToolTip.Tip="Stations and paths heard in the past 15 minutes">
+                    ToolTip.Tip="{l:T 'Stations and paths heard in the past 15 minutes'}">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
                 <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanLive}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
-                <TextBlock Text="Radio" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
+                <TextBlock Text="{l:T 'Radio'}" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
-            <Button Grid.Column="2" Classes="mapPreset" Classes.selected="{Binding IsCoverage}" AutomationProperties.Name="Coverage"
+            <Button Grid.Column="2" Classes="mapPreset" Classes.selected="{Binding IsCoverage}" AutomationProperties.Name="{l:T 'Coverage'}"
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Coverage}"
-                    ToolTip.Tip="Last hop, relay traffic or a private field survey">
+                    ToolTip.Tip="{l:T 'Last hop, relay traffic or a private field survey'}">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
                 <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanCoverage}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
-                <TextBlock Text="Coverage" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
+                <TextBlock Text="{l:T 'Coverage'}" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
-            <Button Grid.Column="3" Classes="mapPreset" Classes.selected="{Binding IsPaths}" AutomationProperties.Name="Paths"
+            <Button Grid.Column="3" Classes="mapPreset" Classes.selected="{Binding IsPaths}" AutomationProperties.Name="{l:T 'Paths'}"
                     Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static vm:MapPreset.Paths}"
-                    ToolTip.Tip="View one recent path at a time">
+                    ToolTip.Tip="{l:T 'View one recent path at a time'}">
               <StackPanel Spacing="3" HorizontalAlignment="Center">
                 <PathIcon Width="18" Height="18" Data="{StaticResource Icon.XcanPaths}" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
-                <TextBlock Text="Paths" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
+                <TextBlock Text="{l:T 'Paths'}" HorizontalAlignment="Center" FontSize="12" Foreground="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
           </Grid>
@@ -233,99 +233,99 @@
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding !SurveyVisible}">
           <TextBlock Classes="caption" Text="{Binding MapSummary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-          <Button Grid.Column="1" Classes="link" Content="Fit" MinWidth="44" IsVisible="{Binding CanFitLayers}"
-                  ToolTip.Tip="Fit this view on the map" Click="FitVisibleLayers"/>
+          <Button Grid.Column="1" Classes="link" Content="{l:T 'Fit'}" MinWidth="44" IsVisible="{Binding CanFitLayers}"
+                  ToolTip.Tip="{l:T 'Fit this view on the map'}" Click="FitVisibleLayers"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasPath}">
-          <Button Classes="mapTool" Content="Terrain" Command="{Binding InspectPathCommand}" ToolTip.Tip="View hops and terrain for this path" />
-          <Button Grid.Column="1" Classes="link" Content="Clear path" Command="{Binding ClearPathCommand}"/>
+          <Button Classes="mapTool" Content="{l:T 'Terrain'}" Command="{Binding InspectPathCommand}" ToolTip.Tip="{l:T 'View hops and terrain for this path'}" />
+          <Button Grid.Column="1" Classes="link" Content="{l:T 'Clear path'}" Command="{Binding ClearPathCommand}"/>
         </Grid>
         <ComboBox ItemsSource="{Binding CoverageModes}" IsVisible="{Binding ShowHeat}" HorizontalAlignment="Stretch"
-                  SelectedIndex="{Binding CoverageMode, Mode=TwoWay}" AutomationProperties.Name="Coverage mode"/>
+                  SelectedIndex="{Binding CoverageMode, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Coverage mode'}"/>
         <StackPanel Spacing="5" IsVisible="{Binding RelayVisible}">
           <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
             <ComboBox ItemsSource="{Binding RelayWindows}" SelectedIndex="{Binding RelayInterval, Mode=TwoWay}"
-                      AutomationProperties.Name="Relay time window" HorizontalAlignment="Stretch"/>
+                      AutomationProperties.Name="{l:T 'Relay time window'}" HorizontalAlignment="Stretch"/>
             <ComboBox Grid.Column="1" ItemsSource="{Binding RelayWeights}" SelectedIndex="{Binding RelayMetric, Mode=TwoWay}"
-                      AutomationProperties.Name="Heatmap measure" HorizontalAlignment="Stretch"/>
+                      AutomationProperties.Name="{l:T 'Heatmap measure'}" HorizontalAlignment="Stretch"/>
           </Grid>
-          <TextBlock Classes="caption" Text="Local RX · all known hops. Select a relay for counts." TextWrapping="Wrap"/>
+          <TextBlock Classes="caption" Text="{l:T 'Local RX · all known hops. Select a relay for counts.'}" TextWrapping="Wrap"/>
         </StackPanel>
         <StackPanel Spacing="6" IsVisible="{Binding SurveyVisible}">
-          <Button Classes="mapTool selected" Content="Field mode" Command="{Binding FieldCommand}" MinHeight="48"/>
+          <Button Classes="mapTool selected" Content="{l:T 'Field mode'}" Command="{Binding FieldCommand}" MinHeight="48"/>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
             <TextBlock Classes="caption" Text="{Binding SurveySummary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="link" Content="Fit" IsVisible="{Binding CanFitLayers}"
-                    ToolTip.Tip="Fit survey readings on the map" Click="FitVisibleLayers"/>
+            <Button Grid.Column="1" Classes="link" Content="{l:T 'Fit'}" IsVisible="{Binding CanFitLayers}"
+                    ToolTip.Tip="{l:T 'Fit survey readings on the map'}" Click="FitVisibleLayers"/>
           </Grid>
           <ComboBox ItemsSource="{Binding SurveyFilters}" SelectedIndex="{Binding SurveyFilter, Mode=TwoWay}"
-                    AutomationProperties.Name="Survey results" HorizontalAlignment="Stretch"/>
-          <CheckBox Content="Colour by signal" IsChecked="{Binding ColourBySignal}"/>
+                    AutomationProperties.Name="{l:T 'Survey results'}" HorizontalAlignment="Stretch"/>
+          <CheckBox Content="{l:T 'Colour by signal'}" IsChecked="{Binding ColourBySignal}"/>
           <TextBlock Classes="caption" Text="{Binding SurveyLegend}" TextWrapping="Wrap"/>
           <StackPanel Spacing="5" IsVisible="{Binding !SurveyRecording}" IsEnabled="{Binding !SurveyBusy}">
             <CheckBox Content="{Binding TrackingLabel}" IsChecked="{Binding UseSurveyGps}" IsVisible="{Binding HasSurveyGps}"/>
-            <CheckBox Content="Keep GPS on with screen off" IsChecked="{Binding ScreenOffGps}" IsVisible="{Binding OfferScreenOffGps}"/>
+            <CheckBox Content="{l:T 'Keep GPS on with screen off'}" IsChecked="{Binding ScreenOffGps}" IsVisible="{Binding OfferScreenOffGps}"/>
             <TextBlock Classes="caption" IsVisible="{Binding UseSurveyGps}" TextWrapping="Wrap" Text="{Binding TrackingHint}"/>
             <StackPanel Spacing="5" IsVisible="{Binding !UseSurveyGps}">
-              <TextBlock Classes="caption" Text="Stationary position" />
-              <TextBox Text="{Binding SurveyCoordinates, Mode=TwoWay}" Watermark="Latitude, longitude" MinHeight="44"
-                       AutomationProperties.Name="Stationary latitude and longitude"/>
+              <TextBlock Classes="caption" Text="{l:T 'Stationary position'}" />
+              <TextBox Text="{Binding SurveyCoordinates, Mode=TwoWay}" Watermark="{l:T 'Latitude, longitude'}" MinHeight="44"
+                       AutomationProperties.Name="{l:T 'Stationary latitude and longitude'}"/>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                <Button Classes="mapTool" Content="Choose on map" Click="ChooseSurveyPosition" />
-                <Button Grid.Column="1" Classes="link" Content="Use PC" Command="{Binding UsePcPositionCommand}" IsVisible="{Binding CanUsePcLocation}" />
+                <Button Classes="mapTool" Content="{l:T 'Choose on map'}" Click="ChooseSurveyPosition" />
+                <Button Grid.Column="1" Classes="link" Content="{l:T 'Use PC'}" Command="{Binding UsePcPositionCommand}" IsVisible="{Binding CanUsePcLocation}" />
               </Grid>
             </StackPanel>
           </StackPanel>
-          <CheckBox Content="Follow my position" IsVisible="{Binding UseSurveyGps}" IsChecked="{Binding FollowSurvey}"/>
+          <CheckBox Content="{l:T 'Follow my position'}" IsVisible="{Binding UseSurveyGps}" IsChecked="{Binding FollowSurvey}"/>
           <TextBlock Classes="caption" Text="{Binding SurveyStatus}" TextWrapping="Wrap"
                      IsVisible="{Binding SurveyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsEnabled="{Binding !SurveyBusy}">
-            <Button Classes="mapTool" Content="Start recording" Command="{Binding StartSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
-            <Button Classes="mapTool selected" Content="Stop recording" Command="{Binding StopSurveyCommand}" IsVisible="{Binding SurveyRecording}"/>
-            <Button Grid.Column="1" Classes="link" Content="Clear" Command="{Binding ClearSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
+            <Button Classes="mapTool" Content="{l:T 'Start recording'}" Command="{Binding StartSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
+            <Button Classes="mapTool selected" Content="{l:T 'Stop recording'}" Command="{Binding StopSurveyCommand}" IsVisible="{Binding SurveyRecording}"/>
+            <Button Grid.Column="1" Classes="link" Content="{l:T 'Clear'}" Command="{Binding ClearSurveyCommand}" IsVisible="{Binding !SurveyRecording}"/>
           </Grid>
           <StackPanel Spacing="4" IsVisible="{Binding !SurveyRecording}" IsEnabled="{Binding !SurveyBusy}">
-            <Button Classes="mapTool selected" Content="Save survey locally" IsVisible="{Binding UnsavedSurvey}"
+            <Button Classes="mapTool selected" Content="{l:T 'Save survey locally'}" IsVisible="{Binding UnsavedSurvey}"
                     Command="{Binding SaveSurveyCommand}"/>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-              <Button Classes="mapTool" Content="History" Classes.selected="{Binding HistoryOpen}" Command="{Binding ToggleHistoryCommand}"/>
-              <Button Grid.Column="1" Classes="mapTool" Content="Match GPX" Command="{Binding ImportTrackCommand}"
-                      ToolTip.Tip="Match a timestamped GPX track to this radio’s RX log"/>
+              <Button Classes="mapTool" Content="{l:T 'History'}" Classes.selected="{Binding HistoryOpen}" Command="{Binding ToggleHistoryCommand}"/>
+              <Button Grid.Column="1" Classes="mapTool" Content="{l:T 'Match GPX'}" Command="{Binding ImportTrackCommand}"
+                      ToolTip.Tip="{l:T 'Match a timestamped GPX track to this radio’s RX log'}"/>
             </Grid>
             <StackPanel Spacing="4" IsVisible="{Binding HistoryOpen}">
               <ComboBox ItemsSource="{Binding SavedSurveys}" SelectedItem="{Binding ChosenSurvey, Mode=TwoWay}"
-                        IsVisible="{Binding HasSavedSurvey}" HorizontalAlignment="Stretch" AutomationProperties.Name="Saved surveys">
+                        IsVisible="{Binding HasSavedSurvey}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Saved surveys'}">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="data:CoverageSession">
                     <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis"/>
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-              <Button Content="Compare with current" Classes="mapTool" IsVisible="{Binding HasSavedSurvey}" Command="{Binding CompareSurveyCommand}"/>
+              <Button Content="{l:T 'Compare with current'}" Classes="mapTool" IsVisible="{Binding HasSavedSurvey}" Command="{Binding CompareSurveyCommand}"/>
               <Grid ColumnDefinitions="*,*" ColumnSpacing="4" IsVisible="{Binding HasSavedSurvey}">
-                <Button Classes="mapTool" Content="Show" Command="{Binding OpenSurveyCommand}"/>
-                <Button Grid.Column="1" Classes="link" Content="Delete" Command="{Binding RemoveSurveyCommand}"/>
+                <Button Classes="mapTool" Content="{l:T 'Show'}" Command="{Binding OpenSurveyCommand}"/>
+                <Button Grid.Column="1" Classes="link" Content="{l:T 'Delete'}" Command="{Binding RemoveSurveyCommand}"/>
               </Grid>
             </StackPanel>
-            <Expander Header="Export and notes" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6">
+            <Expander Header="{l:T 'Export and notes'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6">
               <StackPanel Spacing="4">
                 <UniformGrid Columns="3" Rows="1">
-                  <Button Classes="mapTool" Content="GPX" Command="{Binding ExportSurveyCommand}" CommandParameter="gpx"/>
-                  <Button Classes="mapTool" Content="CSV" Command="{Binding ExportSurveyCommand}" CommandParameter="csv"/>
-                  <Button Classes="mapTool" Content="Card" Command="{Binding ExportSurveyCommand}" CommandParameter="png"/>
+                  <Button Classes="mapTool" Content="{l:T 'GPX'}" Command="{Binding ExportSurveyCommand}" CommandParameter="gpx"/>
+                  <Button Classes="mapTool" Content="{l:T 'CSV'}" Command="{Binding ExportSurveyCommand}" CommandParameter="csv"/>
+                  <Button Classes="mapTool" Content="{l:T 'Card'}" Command="{Binding ExportSurveyCommand}" CommandParameter="png"/>
                 </UniformGrid>
                 <WrapPanel>
-                  <Button Classes="link" Content="Mark spot" Command="{Binding AddFieldNoteCommand}"/>
-                  <Button Classes="link" Content="Save notes" Command="{Binding FieldNotesCommand}"/>
-                  <Button Classes="link" Content="Clear notes" Command="{Binding ClearNotesCommand}"/>
+                  <Button Classes="link" Content="{l:T 'Mark spot'}" Command="{Binding AddFieldNoteCommand}"/>
+                  <Button Classes="link" Content="{l:T 'Save notes'}" Command="{Binding FieldNotesCommand}"/>
+                  <Button Classes="link" Content="{l:T 'Clear notes'}" Command="{Binding ClearNotesCommand}"/>
                 </WrapPanel>
               </StackPanel>
             </Expander>
           </StackPanel>
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="Last 2,000 readings. Save to keep them. Recording stops on disconnect."/>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Last 2,000 readings. Save to keep them. Recording stops on disconnect.'}"/>
         </StackPanel>
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding HeatVisible}">
-          <TextBlock Classes="caption" Text="Less active"/>
+          <TextBlock Classes="caption" Text="{l:T 'Less active'}"/>
           <Border Grid.Column="1" Height="6" CornerRadius="3">
             <Border.Background>
               <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
@@ -335,12 +335,12 @@
               </LinearGradientBrush>
             </Border.Background>
           </Border>
-          <TextBlock Grid.Column="2" Classes="caption" Text="More active"/>
+          <TextBlock Grid.Column="2" Classes="caption" Text="{l:T 'More active'}"/>
         </Grid>
         <StackPanel Spacing="6" IsVisible="{Binding HasRecentRoute}">
           <ComboBox ItemsSource="{Binding RouteChoices}" SelectedItem="{Binding SelectedRoute}"
                     HorizontalAlignment="Stretch" ToolTip.Tip="{Binding SelectedRoute.Detail}"
-                    AutomationProperties.Name="Recent path">
+                    AutomationProperties.Name="{l:T 'Recent path'}">
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="svc:MapRoute">
                 <TextBlock Text="{Binding Label}" MaxWidth="236" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
@@ -348,16 +348,16 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-            <Button Classes="mapTool" Click="ReplayRoute" ToolTip.Tip="Replay this path">
+            <Button Classes="mapTool" Click="ReplayRoute" ToolTip.Tip="{l:T 'Replay this path'}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource Icon.XcanReplay}" />
-                <TextBlock Text="Replay" />
+                <TextBlock Text="{l:T 'Replay'}" />
               </StackPanel>
             </Button>
-            <Button Grid.Column="1" Classes="mapTool" Command="{Binding InspectPathCommand}" ToolTip.Tip="View hops and terrain for this path">
+            <Button Grid.Column="1" Classes="mapTool" Command="{Binding InspectPathCommand}" ToolTip.Tip="{l:T 'View hops and terrain for this path'}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource Icon.XcanTerrain}" />
-                <TextBlock Text="Terrain" />
+                <TextBlock Text="{l:T 'Terrain'}" />
               </StackPanel>
             </Button>
           </Grid>
@@ -366,7 +366,7 @@
           <TextBlock Text="{Binding Regional.Region}" FontWeight="SemiBold" Foreground="{DynamicResource Xcan.Cyan}" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Regional.Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
           <Button Grid.Column="2" Classes="icon" Command="{Binding Regional.RefreshCommand}" IsVisible="{Binding Regional.Enabled}"
-                  IsEnabled="{Binding !Regional.Busy}" ToolTip.Tip="Refresh Beacon repeaters" AutomationProperties.Name="Refresh Beacon repeaters">
+                  IsEnabled="{Binding !Regional.Busy}" ToolTip.Tip="{l:T 'Refresh Beacon repeaters'}" AutomationProperties.Name="{l:T 'Refresh Beacon repeaters'}">
             <PathIcon Classes="small" Data="{StaticResource Icon.Refresh}"/>
           </Button>
         </Grid>
@@ -393,33 +393,33 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding !SurveyVisible}">
-          <Button x:Name="LayersButton" Classes="mapTool" AutomationProperties.Name="Filters" Command="{Binding ToggleLayersCommand}"
-                  Classes.selected="{Binding LayersOpen}" ToolTip.Tip="Choose which stations to show">
+          <Button x:Name="LayersButton" Classes="mapTool" AutomationProperties.Name="{l:T 'Filters'}" Command="{Binding ToggleLayersCommand}"
+                  Classes.selected="{Binding LayersOpen}" ToolTip.Tip="{l:T 'Choose which stations to show'}">
             <StackPanel Orientation="Horizontal" Spacing="5">
               <PathIcon Data="{StaticResource Icon.FilterVariant}"/>
-              <TextBlock Text="Filters"/>
+              <TextBlock Text="{l:T 'Filters'}"/>
               <Ellipse Width="6" Height="6" Fill="{DynamicResource Xcan.Cyan}" IsVisible="{Binding HasMapOptions}"
-                       ToolTip.Tip="Custom map options active"/>
+                       ToolTip.Tip="{l:T 'Custom map options active'}"/>
             </StackPanel>
           </Button>
           <Button Grid.Column="1" x:Name="ExtraToolsButton" Classes="mapTool" Command="{Binding ToggleToolsCommand}"
-                  Classes.selected="{Binding ToolsOpen}" AutomationProperties.Name="Map tools">
+                  Classes.selected="{Binding ToolsOpen}" AutomationProperties.Name="{l:T 'Map tools'}">
             <StackPanel Orientation="Horizontal" Spacing="5">
               <PathIcon Data="{StaticResource Icon.LayersOutline}"/>
-              <TextBlock Text="Tools"/>
+              <TextBlock Text="{l:T 'Tools'}"/>
             </StackPanel>
           </Button>
         </Grid>
         <StackPanel Classes="mapExtras" Spacing="4" IsVisible="{Binding LayersOpen}">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="Show on map" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="link" Content="Reset" IsVisible="{Binding HasMapOptions}"
-                    Command="{Binding ResetMapOptionsCommand}" ToolTip.Tip="Clear extra layers and restore all node types"/>
+            <TextBlock Text="{l:T 'Show on map'}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="link" Content="{l:T 'Reset'}" IsVisible="{Binding HasMapOptions}"
+                    Command="{Binding ResetMapOptionsCommand}" ToolTip.Tip="{l:T 'Clear extra layers and restore all node types'}"/>
           </Grid>
-          <CheckBox Content="Beacon repeaters" IsChecked="{Binding ShowRegional}"/>
-          <CheckBox Content="Recent radio paths · 15 min" IsChecked="{Binding ShowLive}" IsVisible="{Binding HeatVisible}"/>
-          <CheckBox Content="Node labels" IsChecked="{Binding ShowLabels}"/>
-          <CheckBox IsVisible="{Binding !IsExplore}" Content="Other nodes" IsChecked="{Binding ShowOtherNodes}"/>
+          <CheckBox Content="{l:T 'Beacon repeaters'}" IsChecked="{Binding ShowRegional}"/>
+          <CheckBox Content="{l:T 'Recent radio paths · 15 min'}" IsChecked="{Binding ShowLive}" IsVisible="{Binding HeatVisible}"/>
+          <CheckBox Content="{l:T 'Node labels'}" IsChecked="{Binding ShowLabels}"/>
+          <CheckBox IsVisible="{Binding !IsExplore}" Content="{l:T 'Other nodes'}" IsChecked="{Binding ShowOtherNodes}"/>
           <StackPanel Spacing="4" IsVisible="{Binding ShowNodeFilters}">
             <Separator/>
             <WrapPanel>
@@ -428,22 +428,22 @@
               <CheckBox Content="{l:T 'Rooms'}" IsChecked="{Binding ShowRooms}" Margin="0,0,10,0"/>
               <CheckBox Content="{l:T 'Discovered'}" IsChecked="{Binding ShowDiscovered}"/>
             </WrapPanel>
-            <Button Classes="mapTool" Content="Last heard and hop count" Command="{Binding ShowAdvancedFiltersCommand}"/>
+            <Button Classes="mapTool" Content="{l:T 'Last heard and hop count'}" Command="{Binding ShowAdvancedFiltersCommand}"/>
           </StackPanel>
         </StackPanel>
         <StackPanel Classes="mapExtras" Spacing="6" IsVisible="{Binding ToolsOpen}">
-          <Button Classes="mapTool" Content="Offline maps" Command="{Binding ToggleDownloadPanelCommand}"/>
+          <Button Classes="mapTool" Content="{l:T 'Offline maps'}" Command="{Binding ToggleDownloadPanelCommand}"/>
         <Grid x:Name="ActivityTools" ColumnDefinitions="*,*" ColumnSpacing="6">
-          <Button Classes="mapTool" Command="{Binding HeatmapCommand}" ToolTip.Tip="Explore your radio’s reception history">
+          <Button Classes="mapTool" Command="{Binding HeatmapCommand}" ToolTip.Tip="{l:T 'Explore your radio’s reception history'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.MapMarkerRadius}" />
-              <TextBlock Text="History" />
+              <TextBlock Text="{l:T 'History'}" />
             </StackPanel>
           </Button>
-          <Button Grid.Column="1" Classes="mapTool" Command="{Binding AntennasCommand}" ToolTip.Tip="Compare antenna performance">
+          <Button Grid.Column="1" Classes="mapTool" Command="{Binding AntennasCommand}" ToolTip.Tip="{l:T 'Compare antenna performance'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.Antenna}" />
-              <TextBlock Text="Antennas" />
+              <TextBlock Text="{l:T 'Antennas'}" />
             </StackPanel>
           </Button>
         </Grid>
@@ -451,14 +451,14 @@
           <Button Classes="mapTool" Command="{Binding RegionsCommand}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.Earth}" />
-              <TextBlock Text="Regions" />
+              <TextBlock Text="{l:T 'Regions'}" />
             </StackPanel>
           </Button>
           <Button Grid.Column="1" Classes="mapTool" IsVisible="{Binding !IsPaths}" Command="{Binding InspectPathCommand}"
-                  ToolTip.Tip="View terrain along a selected path or a recent route">
+                  ToolTip.Tip="{l:T 'View terrain along a selected path or a recent route'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.XcanTerrain}" />
-              <TextBlock Text="Terrain" />
+              <TextBlock Text="{l:T 'Terrain'}" />
             </StackPanel>
           </Button>
         </Grid>
@@ -473,11 +473,11 @@
     <Border x:Name="MapRail" Classes="glassChrome" Background="{DynamicResource Glass.MapPanel}" CornerRadius="27" Padding="4" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top">
       <StackPanel Spacing="2">
         <ToggleButton x:Name="ShowTools" Classes="toolsSwitch" IsChecked="True" IsVisible="{Binding !IsDownloadPanelOpen}"
-                      ToolTip.Tip="Show or hide map tools" AutomationProperties.Name="Map tools">
+                      ToolTip.Tip="{l:T 'Show or hide map tools'}" AutomationProperties.Name="{l:T 'Map tools'}">
           <PathIcon Data="{StaticResource Icon.Tune}" Width="20" Height="20"/>
         </ToggleButton>
         <Button Classes="icon" Command="{Binding StopSurveyCommand}" IsVisible="{Binding SurveyRecording}"
-                AutomationProperties.Name="Stop survey recording" ToolTip.Tip="Stop survey recording">
+                AutomationProperties.Name="{l:T 'Stop survey recording'}" ToolTip.Tip="{l:T 'Stop survey recording'}">
           <Border Width="14" Height="14" CornerRadius="3" Background="#FF6D78"/>
         </Button>
         <Button Classes="icon" Command="{Binding ZoomInCommand}" ToolTip.Tip="{l:T 'Zoom in'}" AutomationProperties.Name="{l:T 'Zoom in'}"><PathIcon Data="{StaticResource Icon.Plus}" /></Button>
@@ -501,7 +501,7 @@
         <StackPanel Spacing="6" IsEnabled="{Binding !AreaBusy}">
           <StackPanel Spacing="5" IsVisible="{Binding HasAreas}">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-              <ComboBox AutomationProperties.Name="Saved areas" ItemsSource="{Binding Areas}"
+              <ComboBox AutomationProperties.Name="{l:T 'Saved areas'}" ItemsSource="{Binding Areas}"
                         HorizontalAlignment="Stretch" SelectedItem="{Binding SelectedArea}">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="svc:OfflineArea">
@@ -509,22 +509,22 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-              <Button Grid.Column="1" Content="Open" Command="{Binding OpenSavedAreaCommand}" IsEnabled="{Binding !IsDownloading}"/>
-              <Button Grid.Column="2" Classes="icon" Command="{Binding RemoveSavedAreaCommand}" ToolTip.Tip="Remove saved area"
-                      AutomationProperties.Name="Remove saved area"><PathIcon Data="{StaticResource Icon.TrashCanOutline}"/></Button>
+              <Button Grid.Column="1" Content="{l:T 'Open'}" Command="{Binding OpenSavedAreaCommand}" IsEnabled="{Binding !IsDownloading}"/>
+              <Button Grid.Column="2" Classes="icon" Command="{Binding RemoveSavedAreaCommand}" ToolTip.Tip="{l:T 'Remove saved area'}"
+                      AutomationProperties.Name="{l:T 'Remove saved area'}"><PathIcon Data="{StaticResource Icon.TrashCanOutline}"/></Button>
             </Grid>
             <TextBlock Classes="caption" Text="{Binding SelectedArea.Description}" TextWrapping="Wrap"/>
           </StackPanel>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5" IsVisible="{Binding LayerAllowsDownload}">
-            <TextBox Watermark="Area name" MaxLength="40" AutomationProperties.Name="Area name" Text="{Binding AreaName}"/>
-            <Button Grid.Column="1" Content="Save cached" Command="{Binding SaveCachedAreaCommand}"
-                    IsEnabled="{Binding !IsDownloading}" ToolTip.Tip="Keep cached tiles inside the frame, even after clearing the map cache."/>
+            <TextBox Watermark="{l:T 'Area name'}" MaxLength="40" AutomationProperties.Name="{l:T 'Area name'}" Text="{Binding AreaName}"/>
+            <Button Grid.Column="1" Content="{l:T 'Save cached'}" Command="{Binding SaveCachedAreaCommand}"
+                    IsEnabled="{Binding !IsDownloading}" ToolTip.Tip="{l:T 'Keep cached tiles inside the frame, even after clearing the map cache.'}"/>
           </Grid>
         </StackPanel>
         <TextBlock Classes="caption" Text="{Binding AreaStatus}" TextWrapping="Wrap"
                    IsVisible="{Binding AreaStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         <StackPanel Spacing="8" IsVisible="{Binding LayerAllowsDownload}">
-          <TextBlock Classes="hint" TextWrapping="Wrap" Text="Download fills the frame. Save cached keeps a separate copy of tiles already on this device." />
+          <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'Download fills the frame. Save cached keeps a separate copy of tiles already on this device.'}" />
           <Grid ColumnDefinitions="Auto,*">
             <TextBlock Text="{l:T 'Detail'}" VerticalAlignment="Center" Margin="0,0,10,0" />
             <ComboBox Grid.Column="1" ItemsSource="{Binding DetailOptions}" SelectedItem="{Binding SelectedDetail}" HorizontalAlignment="Stretch"
@@ -583,13 +583,13 @@
         <TextBlock Text="{Binding SelDetail}" Classes="caption" TextWrapping="Wrap" />
         <WrapPanel>
           <Button Classes="accent" Content="{l:T 'Message'}" Margin="0,4,6,0" Command="{Binding MessageSelectedCommand}" IsVisible="{Binding SelCanMessage}" />
-          <Button Content="Node profile" Margin="0,4,6,0" Command="{Binding ShowSelectedContactCommand}" IsVisible="{Binding SelIsContact}" />
-          <Button Content="Node profile" Margin="0,4,6,0" Command="{Binding OpenDiscoveredProfileCommand}" IsVisible="{Binding SelCanOpenLocalProfile}" />
-          <Button Content="Beacon profile" Margin="0,4,6,0" Command="{Binding RepeaterInfoCommand}" IsVisible="{Binding SelIsRepeater}" />
+          <Button Content="{l:T 'Node profile'}" Margin="0,4,6,0" Command="{Binding ShowSelectedContactCommand}" IsVisible="{Binding SelIsContact}" />
+          <Button Content="{l:T 'Node profile'}" Margin="0,4,6,0" Command="{Binding OpenDiscoveredProfileCommand}" IsVisible="{Binding SelCanOpenLocalProfile}" />
+          <Button Content="{l:T 'Beacon profile'}" Margin="0,4,6,0" Command="{Binding RepeaterInfoCommand}" IsVisible="{Binding SelIsRepeater}" />
           <Button Content="{l:T 'Add to radio'}" Margin="0,4,6,0" Command="{Binding AddSelectedCommand}" IsVisible="{Binding SelIsDiscovered}" />
           <Button Classes="link" Margin="0,4,0,0" Command="{Binding ToggleSelectionToolsCommand}">
             <StackPanel Orientation="Horizontal" Spacing="4">
-              <TextBlock Text="Tools" />
+              <TextBlock Text="{l:T 'Tools'}" />
               <PathIcon Classes="small" IsVisible="{Binding SelectionToolsOpen}" Data="{StaticResource Icon.ChevronUp}" />
               <PathIcon Classes="small" IsVisible="{Binding !SelectionToolsOpen}" Data="{StaticResource Icon.ChevronDown}" />
             </StackPanel>
@@ -621,7 +621,7 @@
       </Grid>
       <Border Classes="glassChrome" CornerRadius="24" Padding="12,6" Margin="8,10"
               HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
-        <TextBlock Text="Move the map under the target" FontSize="13" FontWeight="SemiBold"
+        <TextBlock Text="{l:T 'Move the map under the target'}" FontSize="13" FontWeight="SemiBold"
                    Foreground="{DynamicResource Glass.Ink}" TextAlignment="Center" TextWrapping="Wrap"/>
       </Border>
       <Border Classes="glassChrome" CornerRadius="28" Padding="5" Margin="6,0,6,48"
@@ -629,7 +629,7 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Classes="mapTool" MinHeight="48" Content="{l:T 'Cancel'}" Click="CancelSurveyPosition"/>
           <Button x:Name="ConfirmSpot" Classes="accent" MinHeight="48" CornerRadius="24" Padding="18,6"
-                  Content="Use this spot" Click="ConfirmSurveyPosition"/>
+                  Content="{l:T 'Use this spot'}" Click="ConfirmSurveyPosition"/>
         </StackPanel>
       </Border>
     </Panel>
@@ -640,22 +640,22 @@
             <TextBlock Text="{Binding FieldSignal}" Foreground="#B9FF79" FontWeight="Bold" TextWrapping="Wrap" FontSize="20"/>
             <TextBlock Text="{Binding SurveyStatus}" MaxLines="2" TextWrapping="Wrap" Foreground="White"/>
           </StackPanel>
-          <Button Grid.Column="1" Classes="mapTool" MinHeight="48" Content="Exit" Command="{Binding FieldCommand}"/>
+          <Button Grid.Column="1" Classes="mapTool" MinHeight="48" Content="{l:T 'Exit'}" Command="{Binding FieldCommand}"/>
         </Grid>
       </Border>
       <Border Grid.Row="2" Background="#F0071621" CornerRadius="18" Padding="10" MaxWidth="520" HorizontalAlignment="Center">
         <StackPanel Spacing="6">
-          <TextBlock IsVisible="{Binding UseSurveyGps}" Text="Following device location" Foreground="#8DEADB"/>
+          <TextBlock IsVisible="{Binding UseSurveyGps}" Text="{l:T 'Following device location'}" Foreground="#8DEADB"/>
           <TextBlock IsVisible="{Binding !UseSurveyGps}" Text="{Binding SurveyCoordinates, StringFormat='Fixed location · {0}'}" Foreground="#8DEADB" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding SurveySummary}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-            <CheckBox Content="Signal tones" Foreground="White" IsChecked="{Binding AudibleSignal}"/>
-            <Button Grid.Column="1" Classes="mapTool" Content="Mark spot" Command="{Binding AddFieldNoteCommand}"/>
+            <CheckBox Content="{l:T 'Signal tones'}" Foreground="White" IsChecked="{Binding AudibleSignal}"/>
+            <Button Grid.Column="1" Classes="mapTool" Content="{l:T 'Mark spot'}" Command="{Binding AddFieldNoteCommand}"/>
           </Grid>
           <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="54" FontSize="18"
-                  IsVisible="{Binding !SurveyRecording}" Content="Start recording" Command="{Binding StartSurveyCommand}"/>
+                  IsVisible="{Binding !SurveyRecording}" Content="{l:T 'Start recording'}" Command="{Binding StartSurveyCommand}"/>
           <Button Classes="mapTool selected" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="54" FontSize="18"
-                  IsVisible="{Binding SurveyRecording}" Content="Stop recording" Command="{Binding StopSurveyCommand}"/>
+                  IsVisible="{Binding SurveyRecording}" Content="{l:T 'Stop recording'}" Command="{Binding StopSurveyCommand}"/>
         </StackPanel>
       </Border>
     </Grid>

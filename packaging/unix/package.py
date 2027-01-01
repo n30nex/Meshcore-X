@@ -16,9 +16,10 @@ PERFORMANCE = os.environ.get("PerformancePreview", "").lower() == "true"
 PATCH = os.environ.get("XcanPatchPreview", "").lower() == "true"
 if PATCH and PERFORMANCE:
     raise SystemExit("Choose one preview profile")
-NAME = ("MeshCore-XCAN-1.11.3-Preview-2" if PATCH else
+PREVIEW = ET.parse(ROOT / 'Directory.Build.props').find("./PropertyGroup[@Label='XcanPatchPreview']")
+NAME = (PREVIEW.findtext("Product").replace(" ", "-") if PATCH else
         "MeshCore-XCAN-Performance-Preview-8" if PERFORMANCE else "MeshCore-XCAN")
-PROFILE = ("MeshCore-XCAN-1113Preview2" if PATCH else
+PROFILE = (PREVIEW.findtext("XcanProfile") if PATCH else
            "MeshCore-XCAN-1111PerformancePreview8" if PERFORMANCE else NAME)
 PACKAGE = NAME.lower()
 ICON = ROOT / "src/MC1.Windows/Assets/Xcan.png"

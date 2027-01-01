@@ -655,14 +655,18 @@ public sealed partial class MeshApp : IAsyncDisposable
     public void ForgetRadio(string radioId)
     {
         var links = RadioLinksFor(radioId);
-        if (links != null)
-            Settings.Update(s =>
-            {
-                s.RadioLinks.Remove(radioId);
-                s.RecentConnections.RemoveAll(links.Contains);
-                if (s.LastConnection is { } target && links.Contains(target)) s.LastConnection = null;
-            });
         Db.DeleteRadioData(radioId);
+        Settings.Update(s =>
+        {
+            s.RepeaterWatches?.Remove(radioId);
+            s.LastForeground?.Remove(radioId);
+            s.AppliedRadioPresets.Remove(radioId);
+            s.PreRepeatRadio.Remove(radioId);
+            s.RadioLinks.Remove(radioId);
+            if (links == null) return;
+            s.RecentConnections.RemoveAll(links.Contains);
+            if (s.LastConnection is { } target && links.Contains(target)) s.LastConnection = null;
+        });
         if (Radio?.Id == radioId && !IsConnected) Radio = null;
         Notify(DataKind.Radio);
         Notify(DataKind.Conversations);

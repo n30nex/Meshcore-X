@@ -9,7 +9,8 @@ using MC1.Windows.Services;
 
 namespace MC1.Windows.ViewModels;
 
-public enum Page { Chats, Contacts, Map, Tools, Radio, Settings, CoreScope, Home }
+public enum Page {
+ Chats, Contacts, Map, Tools, Radio, Settings, CoreScope, Home }
 
 public sealed partial class NavItem(Page page, string label, string iconKey) : ObservableObject, ISummaryRow
 {
@@ -373,7 +374,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 (BeaconError && health.LastSuccess is { } ok ? $"\nLast successful response {ok.LocalDateTime:g}" : "");
         var synced = Core.LastSyncRadioId == Core.RadioId ? Core.LastSyncAt : null;
         var failed = Core.SyncFailedAt.HasValue && Core.IsConnected;
-        SyncAge = failed ? "Sync failed" : synced is { } at ? $"Sync {Formatters.Ago(at)}" : "No sync yet";
+        SyncAge = failed ? L.T("Sync failed") : synced is { } at ? L.F("Sync {0}", Formatters.Ago(at)) : L.T("No sync yet");
         SyncHint = failed ? Core.SyncFailure ?? "Radio sync failed"
             : synced is { } time ? $"Last radio sync this session · {time.LocalDateTime:g}" : "No radio sync this session";
         var target = Core.ReconnectTarget;

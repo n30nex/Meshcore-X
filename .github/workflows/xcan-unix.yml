@@ -2,7 +2,7 @@ name: MeshCore-XCAN macOS and Linux
 
 on:
   push:
-    branches: ['codex/xcan-mac-linux-*', 'codex/xcan-release-*', codex/xcan-cross-platform-fdroid]
+    branches: [codex/xcan-112-preview1, 'codex/xcan-mac-linux-*', 'codex/xcan-release-*', codex/xcan-cross-platform-fdroid]
   pull_request:
     branches: [main]
     paths-ignore: ['docs/**', '**.md']
@@ -13,7 +13,7 @@ permissions:
 jobs:
   package:
     name: ${{ matrix.rid }}
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'codex/xcan-mac-linux-')
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || (!startsWith(github.head_ref, 'codex/xcan-mac-linux-') && github.head_ref != 'codex/xcan-112-preview1')
     strategy:
       fail-fast: false
       matrix:
@@ -25,6 +25,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     env:
+      XcanPatchPreview: ${{ github.ref == 'refs/heads/codex/xcan-112-preview1' }}
       PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
@@ -74,12 +75,12 @@ jobs:
           compression-level: 0
       # Cross packages are for previews only. Public packages must pass the native launch check.
       - name: Build and verify a second Apple silicon package on Intel
-        if: github.event_name == 'push' && matrix.rid == 'osx-x64' && env.PerformancePreview == 'true'
+        if: github.event_name == 'push' && matrix.rid == 'osx-x64' && (env.PerformancePreview == 'true' || env.XcanPatchPreview == 'true')
         run: |
           python3 packaging/unix/package.py osx-arm64 --from-intel
           python3 packaging/unix/smoke.py osx-arm64 --from-intel
       - name: Upload cross-built Apple silicon ZIP and checksum
-        if: github.event_name == 'push' && matrix.rid == 'osx-x64' && env.PerformancePreview == 'true'
+        if: github.event_name == 'push' && matrix.rid == 'osx-x64' && (env.PerformancePreview == 'true' || env.XcanPatchPreview == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: MeshCore-XCAN-osx-arm64-cross

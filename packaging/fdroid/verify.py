@@ -81,10 +81,19 @@ def check_identity(report, badging):
 
 
 def check_output(folder, preview):
-    version_name, code = version(preview)
-    apk = folder / f"{APP}.apk"
+    app = APP
+    if os.environ.get("XcanPatchPreview") == "true":
+        from feature import feature
+        profile = feature()
+        app = profile["XcanFdroidId"]
+        version_name = profile["XcanMobileName"]
+        code = int(profile["XcanMobileCode"])
+        preview = True
+    else:
+        version_name, code = version(preview)
+    apk = folder / f"{app}.apk"
     badging = (folder / "badging.txt").read_text(encoding="utf-8")
-    for field in (f"name='{APP}'", f"versionCode='{code}'", f"versionName='{version_name}'",
+    for field in (f"name='{app}'", f"versionCode='{code}'", f"versionName='{version_name}'",
                   "sdkVersion:'26'", "targetSdkVersion:'36'", "'arm64-v8a'", "'x86_64'",
                   "android.permission.BLUETOOTH_CONNECT", "android.permission.POST_NOTIFICATIONS"):
         if field not in badging:
@@ -157,7 +166,7 @@ def check_output(folder, preview):
         "workloadLockSha256": hashlib.sha256(workload.LOCK.read_bytes()).hexdigest(),
         "workloadInputs": workload.read_lock(),
         "files": apk_files,
-        "applicationId": APP,
+        "applicationId": app,
         "versionName": version_name,
         "versionCode": code,
         "preview": preview,
@@ -190,7 +199,7 @@ def check_output(folder, preview):
     }
     check_identity(report, badging)
     (folder / "review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Checked {APP} {version_name}. {len(projects)} projects built from source, "
+    print(f"Checked {app} {version_name}. {len(projects)} projects built from source, "
           f"{len(compiled)} native libraries compiled, no app NuGet packages.")
 
 

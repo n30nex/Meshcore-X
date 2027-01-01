@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:MC1.Windows.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MC1.Windows.ViewModels"
              x:Class="MC1.Windows.Views.BeaconView"
@@ -11,7 +12,7 @@
           <TextBlock Classes="hint" Text="Compare adverts by full public key on live.meshcore.ca." TextWrapping="Wrap" />
         </StackPanel>
         <Button Grid.Column="1" Content="Load Beacon" Classes="accent" Command="{Binding RefreshCommand}" IsVisible="{Binding !Opened}" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshCommand}" IsVisible="{Binding Opened}" IsEnabled="{Binding !Busy}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="{l:T 'Refresh'}" Command="{Binding RefreshCommand}" IsVisible="{Binding Opened}" IsEnabled="{Binding !Busy}" VerticalAlignment="Center" />
       </Grid>
       <ProgressBar IsIndeterminate="{Binding Busy}" Height="3" IsVisible="{Binding Busy}" />
       <TextBlock Classes="hint" Foreground="{DynamicResource App.Warning}" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -39,7 +40,7 @@
         <TextBlock Text="{Binding AdvertSummary}" IsVisible="{Binding Standalone}" TextWrapping="Wrap" />
         <StackPanel IsVisible="{Binding HasAdverts}" Spacing="6" IsEnabled="{Binding !Busy}">
           <WrapPanel>
-            <Button Content="Latest" Command="{Binding LatestCommand}" Margin="0,0,6,3" />
+            <Button Content="{l:T 'Latest'}" Command="{Binding LatestCommand}" Margin="0,0,6,3" />
             <Button Content="Last shared" Command="{Binding LastSharedCommand}" IsEnabled="{Binding HasShared}" Margin="0,0,0,3"
                     ToolTip.Tip="Most recent advert in both Beacon and this radio’s RX log." ToolTip.ShowOnDisabled="True" />
           </WrapPanel>

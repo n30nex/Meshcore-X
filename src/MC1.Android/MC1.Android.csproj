@@ -7,19 +7,21 @@
     <ApplicationId>org.canadaverse.meshcore.xcan.preview</ApplicationId>
     <!-- Development installs must never claim the public app's update identity. -->
     <ApplicationId Condition="'$(XcanPublicPreview)' == 'true'">org.canadaverse.meshcore.xcan</ApplicationId>
-    <ApplicationId Condition="'$(XcanPatchPreview)' == 'true'">org.canadaverse.meshcore.xcan.p1113p2</ApplicationId>
+    <ApplicationId Condition="'$(XcanPatchPreview)' == 'true'">$(XcanMobileId)</ApplicationId>
     <ApplicationId Condition="'$(PerformancePreview)' == 'true'">org.canadaverse.meshcore.xcan.perf8</ApplicationId>
     <ApplicationId Condition="'$(XcanFdroid)' == 'true'">org.canadaverse.meshcore.xcan.fdroid</ApplicationId>
+    <ApplicationId Condition="'$(XcanPatchPreview)' == 'true' And '$(XcanFdroid)' == 'true'">$(XcanFdroidId)</ApplicationId>
     <ApplicationTitle>MeshCore-XCAN</ApplicationTitle>
-    <ApplicationTitle Condition="'$(XcanPatchPreview)' == 'true'">XCAN 1.11.3 Preview 2</ApplicationTitle>
-    <ApplicationDisplayVersion>1.11.3</ApplicationDisplayVersion>
+    <ApplicationTitle Condition="'$(XcanPatchPreview)' == 'true'">$(Product)</ApplicationTitle>
+    <ApplicationTitle Condition="'$(XcanPatchPreview)' == 'true' And '$(XcanFdroid)' == 'true'">XCAN F-Droid $(XcanMobileName)</ApplicationTitle>
+    <ApplicationDisplayVersion>1.12.0</ApplicationDisplayVersion>
     <ApplicationDisplayVersion Condition="'$(Preview16)' == 'true'">1.6.0-android-preview.3</ApplicationDisplayVersion>
-    <ApplicationDisplayVersion Condition="'$(XcanPatchPreview)' == 'true'">1.11.3-preview.2</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion Condition="'$(XcanPatchPreview)' == 'true'">$(XcanMobileName)</ApplicationDisplayVersion>
     <ApplicationDisplayVersion Condition="'$(PerformancePreview)' == 'true'">1.11.1-perf.8</ApplicationDisplayVersion>
     <Version>$(ApplicationDisplayVersion)</Version>
-    <ApplicationVersion>1110310</ApplicationVersion>
+    <ApplicationVersion>1120010</ApplicationVersion>
     <ApplicationVersion Condition="'$(Preview16)' == 'true'">1060003</ApplicationVersion>
-    <ApplicationVersion Condition="'$(XcanPatchPreview)' == 'true'">1110302</ApplicationVersion>
+    <ApplicationVersion Condition="'$(XcanPatchPreview)' == 'true'">$(XcanMobileCode)</ApplicationVersion>
     <ApplicationVersion Condition="'$(PerformancePreview)' == 'true'">1110118</ApplicationVersion>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
@@ -55,11 +57,11 @@
     <AndroidNativeLibrary Include="$(XcanSourceRoot)/lib/x86_64/libe_sqlite3.so" Abi="x86_64" />
   </ItemGroup>
   <Target Name="CheckDistribution" BeforeTargets="PrepareForBuild">
-    <Error Condition="'$(XcanPatchPreview)' == 'true' And ('$(XcanPublicPreview)' == 'true' Or '$(XcanFdroid)' == 'true' Or '$(PerformancePreview)' == 'true' Or '$(Preview16)' == 'true' Or '$(ApplicationId)' != 'org.canadaverse.meshcore.xcan.p1113p2')"
-           Text="The 1.11.3 preview requires its own Android identity." />
+    <Error Condition="'$(XcanPatchPreview)' == 'true' And ('$(XcanPublicPreview)' == 'true' Or '$(PerformancePreview)' == 'true' Or '$(Preview16)' == 'true' Or ('$(XcanFdroid)' != 'true' And '$(ApplicationId)' != '$(XcanMobileId)') Or ('$(XcanFdroid)' == 'true' And '$(ApplicationId)' != '$(XcanFdroidId)') Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ApplicationId)', '^org\.canadaverse\.meshcore\.xcan\.(fdroid\.)?p[0-9]+p[0-9]+$')))"
+           Text="Choose one isolated Android preview." />
     <Error Condition="'$(XcanPublicPreview)' == 'true' And ('$(PerformancePreview)' == 'true' Or '$(XcanFdroid)' == 'true')"
            Text="Select a single Android distribution. The public GitHub package cannot use another identity." />
-    <Error Condition="'$(XcanFdroid)' == 'true' And '$(ApplicationId)' != 'org.canadaverse.meshcore.xcan.fdroid'"
+    <Error Condition="'$(XcanFdroid)' == 'true' And '$(XcanPatchPreview)' != 'true' And '$(ApplicationId)' != 'org.canadaverse.meshcore.xcan.fdroid'"
            Text="F-Droid uses a separate package ID and signing identity." />
   </Target>
 </Project>

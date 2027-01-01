@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>1.11.3-xcan.1</Version>
+    <Version>1.12.0-xcan.1</Version>
     <Authors>MeshCore contributors</Authors>
     <Product>MeshCore-XCAN</Product>
   </PropertyGroup>
@@ -29,9 +29,24 @@
   </PropertyGroup>
   <PropertyGroup Label="XcanPatchPreview" Condition="'$(XcanPatchPreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PATCH_PREVIEW</DefineConstants>
-    <Version>1.11.3-xcan.preview.2</Version>
-    <Product>MeshCore-XCAN 1.11.3 Preview 2</Product>
+    <Version>1.12.0-xcan.preview.1</Version>
+    <Product>MeshCore-XCAN 1.12 Preview 1</Product>
+    <XcanProfile>MeshCore-XCAN-112Preview1</XcanProfile>
+    <XcanMobileName>1.12.0-preview.1</XcanMobileName>
+    <XcanMobileCode>1120001</XcanMobileCode>
+    <XcanMobileId>org.canadaverse.meshcore.xcan.p112p1</XcanMobileId>
+    <XcanFdroidId>org.canadaverse.meshcore.xcan.fdroid.p112p1</XcanFdroidId>
   </PropertyGroup>
+  <Target Name="XcanPreviewMetadata" BeforeTargets="CoreCompile"
+          Condition="'$(XcanPatchPreview)' == 'true' And '$(MSBuildProjectName)' == 'MC1.Core'">
+    <Error Condition="'$(XcanProfile)' == '' Or '$(XcanProfile)' == 'MeshCore-XCAN' Or '$(XcanMobileId)' == '$(XcanFdroidId)' Or '$(XcanPublicPreview)' == 'true' Or '$(PerformancePreview)' == 'true' Or '$(Preview16)' == 'true' Or '$(XcanUiPreview)' == 'true' Or '$(XcanUpdaterPreview)' == 'true' Or '$(Preview15)' == 'true' Or '$(CartoPreview)' == 'true' Or '$(MapLab)' == 'true' Or '$(WorkspacePreview)' == 'true'"
+           Text="A preview must use one isolated profile." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)XcanBuild.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"
+      Lines="namespace MC1.Core.Services { public static class XcanBuild { public const string Profile = &quot;$(XcanProfile)&quot;%3B public const string Title = &quot;$(Product)&quot;%3B } }"/>
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)XcanBuild.g.cs" />
+    </ItemGroup>
+  </Target>
   <PropertyGroup Label="PerformancePreview" Condition="'$(PerformancePreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PERFORMANCE_PREVIEW</DefineConstants>
     <Version>1.11.1-xcan.perf.8</Version>

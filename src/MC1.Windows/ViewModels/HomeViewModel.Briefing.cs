@@ -30,9 +30,9 @@ public sealed partial class HomeViewModel
         var rows=Main.Chats.AllItems.Where(i=>!i.IsMuted && i.IsUnread).ToArray();
         var count=rows.Sum(c=>c.Unread);
         var mentions=rows.Sum(c=>c.Mentions);
-        Briefing = rows.Length == 0 ? "All caught up" :
-            $"{count:N0} unread · {rows.Length:N0} {(rows.Length==1?"chat":"chats")}" +
-            (mentions>0 ? $" · {mentions:N0} {(mentions==1?"mention":"mentions")}" : "");
+        Briefing = rows.Length == 0 ? L.T("All caught up") :
+            L.Plural(rows.Length, "{1} unread in {0} chat", "{1} unread in {0} chats", count) +
+            (mentions > 0 ? " · " + L.Plural(mentions, "{0} mention", "{0} mentions") : "");
     }
 
     private void ResetInsights(MapSnapshot? data)
@@ -61,7 +61,7 @@ public sealed partial class HomeViewModel
             var before=ActivityWindow.EndingAt(today.StartMs-1,TimeSpan.FromDays(1));
             var rows=await Task.Run(()=>MeshInsights.Summarize(MapActivity.Read(db,radio,today,before,includeLinks:false)));
             if (!_activeHome || _disposed || Core.RadioId!=radio || epoch!=_insightEpoch || Core.Messages.ScreenLocked) return;
-            Findings=rows.Count>0?rows:[new MeshFinding("Waiting for local traffic","Keep RX logging on to see trends.")];
+            Findings=rows.Count>0?rows:[new MeshFinding(L.T("Waiting for local traffic"),L.T("Keep RX logging on to see trends."))];
             ShowFindings=true;
         });
     }
@@ -72,7 +72,7 @@ public sealed partial class HomeViewModel
         if (!Findings.Contains(item) || _displayedRadio!=Core.RadioId) return;
         if (item.Station is { } station)
         {
-            if (await AppHost.Dialogs.Confirm(item.Title,item.Evidence,"Open node") && _displayedRadio==Core.RadioId && Findings.Contains(item))
+            if (await AppHost.Dialogs.Confirm(item.Title,item.Evidence,L.T("Open node")) && _displayedRadio==Core.RadioId && Findings.Contains(item))
                 await OpenRepeater(new HomeRepeater(station,0,"",0));
         }
         else await AppHost.Dialogs.ShowInfo(item.Title,item.Evidence);
@@ -110,7 +110,7 @@ public sealed partial class HomeViewModel
         if (_destination is not { } target || Core.RadioId!=target.Radio || Core.Messages.ScreenLocked) return;
         string text=QuickText.Trim();
         if (text.Length==0) return;
-        if (!Core.IsConnected) { await AppHost.Dialogs.ShowInfo("Offline","Connect this companion before replying."); return; }
+        if (!Core.IsConnected) { await AppHost.Dialogs.ShowInfo(L.T("Offline"),L.T("Connect this companion before replying.")); return; }
         if (target.Channel != null && int.TryParse(target.Key.AsSpan(3),out var slot))
             Core.Messages.QueueChannelMessage(slot,text,target.Channel);
         else if(target.Key.StartsWith("dm:") && Core.Db.GetContact(target.Key[3..]) is { IsBlocked:false } contact && contact.RadioId==target.Radio)

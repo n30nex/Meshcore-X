@@ -1,12 +1,12 @@
 #requires -Version 7.4
-# Only the isolated 1.11.3 preview may also be packaged from a local checkout.
+# Only the isolated feature preview may also be packaged from a local checkout.
 param([switch]$LocalPreview)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $revision = git rev-parse --verify HEAD
 if ($LocalPreview -and ($env:XcanPatchPreview -ne 'true' -or $env:GITHUB_ACTIONS)) {
-    throw 'Local packaging is restricted to an isolated 1.11.3 preview outside Actions.'
+    throw 'Local packaging is restricted to an isolated feature preview outside Actions.'
 }
 if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40}$' -or (!$LocalPreview -and $revision -ne $env:GITHUB_SHA)) {
     throw 'The checkout does not match the Actions commit.'
@@ -63,8 +63,8 @@ Copy-Item -LiteralPath licenses -Recurse -Destination $work
     'Unsigned community build. See LICENSE and THIRD-PARTY-NOTICES.md.'
     "Source commit $revision"
     "Source archive $name-source.zip"
-    if ($LocalPreview) {
-        'Local preview. Uses MeshCore-XCAN-1113Preview2. Disconnect any other app before connecting the same radio.'
+    if ($env:XcanPatchPreview -eq 'true') {
+        "Preview. Uses $($preview.XcanProfile). Disconnect any other app before connecting the same radio."
     } else {
         "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$revision"
         "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
@@ -95,7 +95,7 @@ $checksum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvar
 "$checksum  $name-x64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
 Write-Output "$name $version ($revision) SHA-256 $checksum"
 
-# The isolated 1.11.3 preview already carries its version in the archive name.
+# The isolated preview already carries its version in the archive name.
 if ($env:XcanPatchPreview -eq 'true') {
     if ($env:GITHUB_OUTPUT) { "download=dist/$name-x64.zip" >> $env:GITHUB_OUTPUT }
     return

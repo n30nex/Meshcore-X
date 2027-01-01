@@ -81,7 +81,7 @@ public sealed partial class ConversationViewModel
         if (!_hasScanned)
         {
             if (Messages.Count != 0 && _beaconTimer?.IsEnabled != true)
-                ArmBeaconTimer(TimeSpan.FromMilliseconds(24), first: true);
+                ArmBeaconTimer(TimeSpan.FromMilliseconds(75), first: true);
             return;
         }
         _beaconDelay ??= new Debouncer(TimeSpan.FromMilliseconds(400), () => _ = ScanBeaconAsync(false));
@@ -92,7 +92,7 @@ public sealed partial class ConversationViewModel
     {
         if (_beaconTimer is null)
         {
-            _beaconTimer = new();
+            _beaconTimer = new(Avalonia.Threading.DispatcherPriority.Background);
             _beaconTimer.Tick += (_, _) =>
             {
                 _beaconTimer.Stop();
@@ -264,7 +264,10 @@ public sealed partial class ConversationViewModel
                 else _ = OpenReception(selected);
             }
             else if (evidence != null)
+            {
                 Reception?.UpdateIndexNotice(Feed.Notice(evidence, summary != null, now));
+                Reception?.ShowIndexTime(Feed.Fetched);
+            }
         }
         LatestBeaconMatch = latest;
         if (Feed.Service.Region.Length == 0)
@@ -380,6 +383,7 @@ public sealed partial class ConversationViewModel
             var summary = Feed.FindSummary(local);
             var vm = new MessageReceptionViewModel(item, local, summary, Feed.Service);
             vm.UpdateIndexNotice(Feed.Notice(local, summary != null, DateTimeOffset.UtcNow));
+            vm.ShowIndexTime(Feed.Fetched);
             // On a warm return, publish one complete map and timeline. Cold opens
             // still expose local copies immediately, even on a slow connection.
             var cached = summary != null ? Feed.RecentPacket(summary, local.ChannelHash) : null;

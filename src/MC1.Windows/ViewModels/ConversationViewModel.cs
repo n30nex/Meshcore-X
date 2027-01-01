@@ -309,6 +309,26 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private bool _unreadHeld;
     private bool _retired;
     private bool _followingLatest = true;
+    private bool _readingQueue;
+    [ObservableProperty] private bool _showCatchUp;
+    [ObservableProperty] private string _catchUpLabel = "";
+
+    internal void RefreshCatchUp(bool start = false)
+    {
+        if (start) _readingQueue = true;
+        if (!_readingQueue) return;
+        ShowCatchUp = _followingLatest && !_unreadHeld && _radioId == Core.RadioId && !_retired;
+        if (ShowCatchUp)
+            CatchUpLabel = _main.Chats.AllItems.Any(row => row.Key != Key && row.HasUnreadActive)
+                ? L.T("Next unread") : L.T("Back to Home");
+    }
+
+    [RelayCommand]
+    private void NextUnread()
+    {
+        if (ShowCatchUp && _active && _open && _main.Chats.Active == this)
+            _main.Chats.BeginCatchUp(_radioId, exclude: Key);
+    }
     private int _loadedUnread;
 
     internal void ReadFromDivider()
@@ -323,6 +343,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (!_active || !_open || _followingLatest == following || _radioId != Core.RadioId) return;
         _followingLatest = following;
+        RefreshCatchUp();
         if (_unreadHeld) return;
         Core.Messages.SetConversationOpen(Key, true, following);
         if (!CanReadLatest) return;
@@ -345,6 +366,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (!_active) return;
         _unreadHeld = true;
+        RefreshCatchUp();
         IsMarkedUnread = true;
         Core.Messages.SetConversationOpen(Key, false);
     }
@@ -354,6 +376,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (!_unreadHeld) return;
         _unreadHeld = false;
+        RefreshCatchUp();
         IsMarkedUnread = false;
         SetOpen(_open);
     }
@@ -565,8 +588,15 @@ public sealed partial class ConversationViewModel : ViewModelBase
             // The unread ones are the most recently *received* messages; messages the radio kept while the app was
             // closed are sorted by when they were sent, so they may sit above older ones. The line goes above the
             // first of them in the chat.
-            var newest = items.Where(i => !i.IsOutgoing).OrderByDescending(i => i.ReceivedAt).Take(unread).Select(i => i.Id).ToHashSet();
-            var id = items.FirstOrDefault(i => newest.Contains(i.Id))?.Id;
+            string? id;
+            if (unread == 1)
+                id = items.Where(i => !i.IsOutgoing).MaxBy(i => i.ReceivedAt)?.Id;
+            else
+            {
+                var newest = items.Where(i => !i.IsOutgoing).OrderByDescending(i => i.ReceivedAt)
+                    .Take(unread).Select(i => i.Id).ToHashSet();
+                id = items.FirstOrDefault(i => newest.Contains(i.Id))?.Id;
+            }
             if (id is not null && id != _dividerId)
             {
                 // A delayed packet can extend the unread range upwards. A
