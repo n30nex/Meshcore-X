@@ -34,6 +34,7 @@ public partial class ConversationView : UserControl
             if (OperatingSystem.IsAndroid() || this.FindAncestorOfType<MobileShell>() is not null)
                 UsePhoneLayout();
             _clock.Start();
+            PrimeFirstViewport();
             if (_vm != null) _vm.LeavingChat += RememberPosition;
         };
         DetachedFromVisualTree += (_, _) =>
@@ -108,6 +109,25 @@ public partial class ConversationView : UserControl
     }
 
     internal void PrepareEmptyRow() => MessageList.PrepareEmptyRow();
+
+    private bool _firstViewport;
+    internal void PrepareLayout(MessageItemViewModel? placeholder)
+    {
+        MessageList.SetCurrentValue(ItemsControl.ItemsSourceProperty, placeholder == null ? null : new[] { placeholder });
+        _firstViewport = placeholder == null;
+    }
+
+    private void PrimeFirstViewport()
+    {
+        if (!_firstViewport || _vm == null || !this.IsAttachedToVisualTree() ||
+            !IsEffectivelyVisible || MessageList.ItemsSource != _vm.Messages) return;
+        _firstViewport = false;
+        if (_vm.SearchMatch != null || _vm.ReadingPosition != null ||
+            MessageList.ItemsPanelRoot is not Controls.MessageStackPanel panel) return;
+        var index = _vm.HasNewDivider && _vm.Messages.FirstOrDefault(m => m.ShowNewDivider) is { } divider
+            ? _vm.Messages.IndexOf(divider) : -1;
+        panel.StartAt(Scroller, _vm.Messages.Count, index);
+    }
 
     internal void RefreshVisibleTimes(bool prepareMedia = false)
     {
@@ -224,7 +244,8 @@ public partial class ConversationView : UserControl
     {
         base.OnDataContextEndUpdate();
         if (Composer is { } editor) editor.IsUndoEnabled = true;
-        if (_vm is { ReadingPosition: null, HasNewDivider: false }) PrimeLongThread();
+        PrimeFirstViewport();
+        if (_vm is { ReadingPosition: null }) PrimeLongThread();
     }
 
     // Resetting the list otherwise binds the old channel's viewport before the
@@ -235,10 +256,14 @@ public partial class ConversationView : UserControl
         _previousRows = 0;
         if (previous <= 0 || MessageList.ItemCount == 0 ||
             MessageList.ItemsPanelRoot is not Controls.MessageStackPanel panel ||
-            _vm is not { SearchMatch: null, HasNewDivider: false } chat ||
+            _vm is not { SearchMatch: null } chat ||
             Scroller.Viewport.Height <= 0 || !IsEffectivelyVisible || MessageList.ItemsSource != chat.Messages) return;
-        var target = _readingAnchor is { } saved ? chat.Messages.IndexOf(saved.Message) : -1;
+        // An unread marker can survive multiple switches. Starting at the
+        // former offset, then at the tail, binds two unrelated pages first.
+        var anchor = _readingAnchor?.Message ?? (chat.HasNewDivider ? chat.Messages.FirstOrDefault(m => m.ShowNewDivider) : null);
+        var target = anchor == null ? -1 : chat.Messages.IndexOf(anchor);
         if (Math.Abs(MessageList.ItemCount - previous) > 40 ||
+            (target >= 0 && MessageList.ContainerFromIndex(target) == null) ||
             (target < 0 && panel.FirstRealizedIndex > 0 && panel.LastRealizedIndex == MessageList.ItemCount - 1))
             panel.Prime(Scroller, MessageList.ItemCount, target);
     }
@@ -250,6 +275,7 @@ public partial class ConversationView : UserControl
         if (!IsEffectivelyVisible || (_readingAnchor != null && !_openedAtDivider) || Scroller is not { Viewport.Height: > 0 } ||
             MessageList is not { ItemCount: > 0 } list || _vm is not { SearchMatch: null } chat ||
             list.ItemsSource != chat.Messages || chat.ReadingPosition is { Id: not null }) return;
+        _firstViewport = false;
         var index = list.ItemCount - 1;
         if (chat.HasNewDivider)
         {
@@ -382,7 +408,8 @@ public partial class ConversationView : UserControl
         var selected = _vm?.InspectedMessage;
         var anchor = selected ?? _anchor;
         var newSelection = selected != null && selected != _anchor;
-        var position = anchor == null ? null : MessageContainer(anchor)?.TranslatePoint(default, Scroller);
+        var restoring = _vm?.RestoringInspection == true;
+        var position = anchor == null || restoring ? null : MessageContainer(anchor)?.TranslatePoint(default, Scroller);
         _anchor = selected;
         var dockRight = selected != null && Workspace.Bounds.Width >= 744;
         var overlay = selected != null && !dockRight;
@@ -413,7 +440,9 @@ public partial class ConversationView : UserControl
         // Preserve its viewport position unless a header shortcut selected a distant row.
         // Reopening a docked inspector also changes the available width. Its selected
         // packet need not be the row the reader scrolled to before leaving this chat.
-        if (anchor == null || _restoringRequest == _scrollRequest) return;
+        // On a channel return RestoreReading owns the viewport. Revealing the
+        // inspected packet too would force a second, often unrelated page.
+        if (restoring || anchor == null || _restoringRequest == _scrollRequest) return;
         if (position == null)
         {
             // A header action can select a packet outside the realized window.

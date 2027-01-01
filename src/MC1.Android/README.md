@@ -6,7 +6,7 @@ XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or n
 
 - **Direct APK** uses the GitHub release and Android’s install prompt. Use the same channel for updates.
 - **F-Droid** uses a separate app ID, `org.canadaverse.meshcore.xcan.fdroid`, and the [Canadaverse repository](https://canadaverse.org/fdroid/repo/). In F-Droid, go to Settings → Repositories, add the repository and check its signing fingerprint against the [Canadaverse download page](https://canadaverse.org/meshcore-xcan/). Install and update XCAN from that source. This community feed is independent of the official F-Droid catalog.
-- **[1.12 Preview 2](../../XCAN-1.12-PREVIEW.md)** keeps both of these installations separate. Each app has its own history. Export an encrypted profile to move history between editions. Disconnect the other app before using the same radio.
+- **[1.12 Preview 3](../../XCAN-1.12-PREVIEW.md)** keeps both of these installations separate. Each app has its own history. Export an encrypted profile to move history between editions. Disconnect the other app before using the same radio.
 
 ## Install or update
 

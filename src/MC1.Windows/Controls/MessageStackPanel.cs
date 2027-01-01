@@ -107,12 +107,12 @@ public sealed class MessageStackPanel : VirtualizingStackPanel
 
     private bool TryRebindTail(IReadOnlyList<object?> items, int oldCount)
     {
-        // A packet can be selected while following the tail. Only an actual
-        // history anchor, search result or unread divider needs another page.
+        // A docked packet can save a reading anchor even at the tail.
+        // Reuse that page only if it will contain the saved row.
         if (ItemsControl is not MessageRows rows || FirstRealizedIndex < 0 ||
             rows.GetRealizedContainers().LastOrDefault()?.DataContext is not MessageItemViewModel last ||
             items.Count == 0 || items[^1] is not MessageItemViewModel next ||
-            next.Conversation is not { SearchMatch: null, HasNewDivider: false } chat || chat.ReadingPosition?.Id != null ||
+            next.Conversation is not { SearchMatch: null, HasNewDivider: false } chat ||
             last.Conversation == chat || rows.ItemsSource != chat.Messages) return false;
 
         var previous = last.Conversation.Messages;
@@ -120,6 +120,9 @@ public sealed class MessageStackPanel : VirtualizingStackPanel
             items.Count <= LastRealizedIndex - FirstRealizedIndex || previous.Count > 500 || items.Count > 500)
             return false;
         var delta = items.Count - previous.Count;
+        if (chat.ReadingPosition?.Id is { } id &&
+            !items.Skip(FirstRealizedIndex + delta).Any(m => m is MessageItemViewModel row && row.Id == id))
+            return false;
         if (delta > 0)
             base.OnItemsChanged(items, new(NotifyCollectionChangedAction.Add, items.Take(delta).ToArray(), 0));
         else if (delta < 0)
@@ -136,6 +139,25 @@ public sealed class MessageStackPanel : VirtualizingStackPanel
         }
         InvalidateMeasure();
         return true;
+    }
+
+    // Give the scroll viewer a real extent before the first arrange. Otherwise
+    // it binds row zero, an estimated middle page, and finally the requested page.
+    internal void StartAt(ScrollViewer scroll, int count, int anchor)
+    {
+        if (FirstRealizedIndex >= 0 || _stride <= 0 || _estimate > 0 || count < 24 || anchor is >= 0 and < 12) return;
+        _estimate = _stride * count;
+        var source = ItemsControl?.ItemsSource;
+        InvalidateMeasure();
+        Dispatcher.UIThread.Post(() =>
+        {
+            _estimate = 0;
+            InvalidateMeasure();
+            if (source == null || source != ItemsControl?.ItemsSource || ItemsControl.ItemCount != count ||
+                scroll.Viewport.Height <= 0) return;
+            if (anchor < 0) scroll.ScrollToEnd();
+            else scroll.Offset = new Vector(0, _stride * anchor);
+        }, DispatcherPriority.Loaded);
     }
 
     internal void Prime(ScrollViewer scroll, int count, int anchor)

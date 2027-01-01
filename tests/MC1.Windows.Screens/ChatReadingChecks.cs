@@ -119,8 +119,16 @@ internal static class ChatReadingChecks
             {
                 // Leave before the arrival's queued layout pass has run.
                 Open("ch:2");
-                Open("ch:3");
+                var returningList = Viewer().GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "MessageList");
+                var bound = new List<int>();
+                void Track(object? sender, ContainerPreparedEventArgs e) => bound.Add(e.Index);
+                returningList.ContainerPrepared += Track;
+                try { Open("ch:3"); }
+                finally { returningList.ContainerPrepared -= Track; }
                 chat = main.Chats.Active!;
+                var divider = chat.Messages.IndexOf(chat.Messages.Single(m => m.ShowNewDivider));
+                check(bound.Count > 0 && Math.Abs(bound[0] - divider) <= 6,
+                    "Returning to an unread chat starts near the saved line instead of binding the tail first");
                 view = Viewer();
                 jump = view.FindAncestorOfType<ConversationView>()!.FindControl<Button>("JumpButton")!;
             }

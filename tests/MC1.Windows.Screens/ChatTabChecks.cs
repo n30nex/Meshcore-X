@@ -40,10 +40,11 @@ internal static class ChatTabChecks
 
         var list = window.GetVisualDescendants().OfType<ChatsView>().Single();
         if (list.PreparedThread is not { DataContext: null } ready || ready.IsAttachedToVisualTree() ||
-            ready.FindControl<MessageRows>("MessageList") is not { ItemCount: 0, PreparedRowCount: > 0 and <= 6 } ||
+            ready.FindControl<ScrollViewer>("Scroller") is not { Viewport.Height: > 0 } ||
+            ready.FindControl<MessageRows>("MessageList") is not { ItemsSource: null, ItemCount: 0, PreparedRowCount: > 0 and <= 6 } ||
             main.Chats.Active != null)
             throw new InvalidOperationException("Home must leave prepared chat controls detached and unbound");
-        Console.WriteLine("PASS Home preloads only empty, detached message templates");
+        Console.WriteLine("PASS Home measures the chat viewport and releases its placeholder without selecting a chat");
 
         void ClickIcon(bool collapsed = false)
         {

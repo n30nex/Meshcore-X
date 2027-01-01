@@ -237,7 +237,7 @@ public partial class ShellView : UserControl
                             main.Carto.Expanded || !main.Carto.Foreground) return;
                         if (active == null)
                         {
-                            list.PrepareEmptyThread();
+                            list.PrepareEmptyThread(ChatsHost, main);
                             return;
                         }
                         // A late selection can still have an unmeasured template.

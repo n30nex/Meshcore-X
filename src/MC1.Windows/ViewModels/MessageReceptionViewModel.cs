@@ -197,7 +197,7 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
     private IReadOnlyDictionary<string, BeaconObserverLocation> _locations = new Dictionary<string, BeaconObserverLocation>();
 
     public MessageReceptionViewModel(MessageItemViewModel item, BeaconChatLocal local, BeaconChannelSummary? summary, BeaconService service,
-        LocalRelay[]? relays = null)
+        LocalRelay[]? relays = null, bool deferLocal = false)
     {
         _repeaters = relays;
         _local = local;
@@ -212,7 +212,9 @@ public sealed partial class MessageReceptionViewModel : ViewModelBase
         var scope = service.Region.Length > 0 ? $"{channelName} · {service.Region}" : channelName;
         Caption = $"{scope}   ·   {item.Time.LocalDateTime:MMM d, HH:mm:ss}";
         Body = item.Body;
-        Present([]);
+        // A validated cached packet is merged synchronously in LoadAsync.
+        // Do not sort, group and notify for a local-only report nobody sees.
+        if (!deferLocal) Present([]);
     }
 
     public string Origin { get; }

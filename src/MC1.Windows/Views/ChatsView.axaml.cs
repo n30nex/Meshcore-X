@@ -80,8 +80,8 @@ public partial class ChatsView : UserControl
         }, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
-    // No saved chat: prepare the empty controls only. Leave the view detached
-    // until a real selection, so it has no message, account, timer or input focus.
+    // No saved chat: prepare an unbound shell. Never select a conversation,
+    // read its messages or retain an active timer while Home is visible.
     internal ConversationView? PreparedThread { get; private set; }
     private bool _openedThread;
 
@@ -93,11 +93,26 @@ public partial class ChatsView : UserControl
         return view;
     }
 
-    internal void PrepareEmptyThread()
+    internal void PrepareEmptyThread(ContentControl host, MainWindowViewModel main)
     {
         if (_openedThread || PreparedThread != null || _vm is not { Active: null, Conversations.Count: > 0 }) return;
         var thread = PreparedThread = new ConversationView();
-        thread.ApplyTemplate();
+        // A detached ApplyTemplate skips inherited styles and the virtual list's
+        // first layout. Use the hidden host once, then return the empty shell to
+        // the pool before anything can be drawn or receive input.
+        thread.DataContext = null;
+        try
+        {
+            ThreadPane.Children.Add(thread);
+            thread.PrepareLayout(ConversationViewModel.LayoutRow(main));
+            PrepareViewport(host);
+        }
+        finally
+        {
+            thread.PrepareLayout(null);
+            ThreadPane.Children.Remove(thread);
+            thread.ClearValue(DataContextProperty);
+        }
         // Split the first viewport over idle turns. A click immediately takes
         // ownership of whatever is ready and stops the remaining preparation.
         int remaining = _phone ? 4 : 6;
@@ -201,6 +216,7 @@ public partial class ChatsView : UserControl
             host.SetCurrentValue(IsVisibleProperty, true);
             thread.PositionLatestPage();
             host.UpdateLayout();
+            if (thread.DataContext == null) return;
             // On a late restore the scroller can start without an extent.
             // Once measured, prime the actual target instead of leaving the
             // first real visit to replace a viewport of unrelated rows.

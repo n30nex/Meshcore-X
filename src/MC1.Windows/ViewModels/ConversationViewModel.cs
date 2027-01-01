@@ -54,6 +54,14 @@ public sealed partial class ConversationViewModel : ViewModelBase
         ReadDisplaySettings();
     }
 
+    // Measure one anonymous bubble during idle layout. No channel, message
+    // record, history query, subscription or open/read state is involved.
+    internal static MessageItemViewModel LayoutRow(MainWindowViewModel main) => new()
+    {
+        Id = string.Empty,
+        Conversation = new ConversationViewModel(string.Empty, ConversationKind.Channel, main)
+    };
+
     public static ConversationViewModel? Create(string key, MainWindowViewModel main)
     {
         ConversationViewModel? vm = null;

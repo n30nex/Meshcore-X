@@ -350,6 +350,8 @@ public sealed partial class ConversationViewModel
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task OpenReception(MessageItemViewModel? item) => LoadReception(item);
 
+    internal bool RestoringInspection { get; private set; }
+
     private Task LoadReception(MessageItemViewModel? item, bool restoring = false) => Guard(async () =>
     {
         if (item?.Record is not { ContactId: null } message || item.Conversation != this) return;
@@ -364,27 +366,21 @@ public sealed partial class ConversationViewModel
         _inspectionChanged = false;
         using var pending = _inspectionPending = new CancellationTokenSource();
         var ct = pending.Token;
-        InspectedMessage = item;
+        RestoringInspection = restoring;
+        try { InspectedMessage = item; }
+        finally { RestoringInspection = false; }
         item.IsHighlighted = true;
         InspectionError = null;
         try
         {
-            // Reserve the panel width now, but let the chat paint first. A quick
-            // second switch can cancel before either database read starts.
-            if (restoring)
-            {
-                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
-                    Avalonia.Threading.DispatcherPriority.ApplicationIdle);
-                if (ct.IsCancellationRequested || !Current()) return;
-            }
-            // On restoration resolve local hops in the same worker pass to avoid
-            // a second trip through the dispatcher and rebuilding provisional rows.
+            // Overlap the read with chat layout. Only publish after layout and
+            // input have had a turn, even if the worker finished immediately.
             var queued = QueuedCandidates();
             var channelId = Channel?.Id;
             var db = Core.Db;
             var (local, relays) = await Task.Run(() =>
             {
-                var packet = db.GetBeaconChatLocal(message, queued, channelId);
+                var packet = db.GetBeaconChatLocal(message, queued, channelId, ct);
                 ct.ThrowIfCancellationRequested();
                 var candidates = restoring && packet != null
                     ? db.GetReceptionRelays(message.RadioId, packet.Receptions.SelectMany(r => r.Hops))
@@ -392,6 +388,12 @@ public sealed partial class ConversationViewModel
                 return (packet, candidates);
             }, ct);
             if (ct.IsCancellationRequested || !Current()) return;
+            if (restoring)
+            {
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
+                    Avalonia.Threading.DispatcherPriority.Background);
+                if (ct.IsCancellationRequested || !Current()) return;
+            }
             if (local == null && queued != null && _logging)
                 local = Feed.ResolveQueued(queued.GetValueOrDefault(message.Id));
             if (local is null)
@@ -404,14 +406,15 @@ public sealed partial class ConversationViewModel
             // the current map, timeline and controls interactive while Beacon loads.
             var previous = Reception;
             var summary = Feed.FindSummary(local);
-            var vm = new MessageReceptionViewModel(item, local, summary, Feed.Service, relays);
+            var cached = summary != null ? Feed.RecentPacket(summary, local.ChannelHash) : null;
+            var vm = new MessageReceptionViewModel(item, local, summary, Feed.Service, relays,
+                deferLocal: cached != null);
             if (restoring && ReadingPosition is { Focus: { } focus } saved && saved.SelectedId == item.Id)
                 vm.ResumeFocus(focus);
             vm.UpdateIndexNotice(Feed.Notice(local, summary != null, DateTimeOffset.UtcNow));
             vm.ShowIndexTime(Feed.Fetched);
             // On a warm return, publish one complete map and timeline. Cold opens
             // still expose local copies immediately, even on a slow connection.
-            var cached = summary != null ? Feed.RecentPacket(summary, local.ChannelHash) : null;
             if (previous == null && cached == null) Reception = vm;
             // A cached report is ready to read even if observer coordinates
             // need a network refresh. The map follows when Busy clears.

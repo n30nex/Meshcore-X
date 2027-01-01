@@ -1,6 +1,8 @@
-# MeshCore-XCAN 1.12 Preview 2
+# MeshCore-XCAN 1.12 Preview 3
 
 This branch packages a test version for Windows x64, Linux x64 and ARM64, both Mac architectures and both Android editions. Stable downloads and update channels stay on 1.11.3. Clean builds contain no user history.
+
+Preview 3 prepares the first chat layout while Home is idle and targets the unread line or newest messages. Returning to a packet keeps the reading position separate from the selected packet. Cached Beacon details can populate the panel in one pass.
 
 ## Check chat performance
 
@@ -8,7 +10,7 @@ Open Chats from Home. Check that the newest message or first unread row appears 
 
 ## Try the preview
 
-1. Use a fresh folder for the desktop package. Windows, Mac and Linux use the MeshCore-XCAN-112Preview2 data folder. On Android, look for **XCAN 1.12 P2** (.p112p2) or **XCAN FD 1.12 P2** (.fdroid.p112p2). Both need a preview signature to install. Automated builds export unsigned APKs and use a temporary signature in the emulator.
+1. Use a fresh folder for the desktop package. Windows, Mac and Linux use the MeshCore-XCAN-112Preview3 data folder. On Android, look for **XCAN 1.12 P3** (.p112p3) or **XCAN FD 1.12 P3** (.fdroid.p112p3). Both need a preview signature to install. Automated builds export unsigned APKs and use a temporary signature in the emulator.
 2. For a clean install, use the encrypted profile export in your current app if you want to move history. Verify the imported data before making any changes to the source. Keep private exports out of bug reports.
 3. Open Home with unread conversations. Catch up puts mentions first, followed by direct messages and other chats. Recent switches back to the usual list. Choose a chat, read to the end and use Next unread. Muted chats stay out of the queue and the combined count.
 4. Open a channel packet. Check the local reception count, Beacon stations and check time. Expand a path to follow individual arrivals or replay the packet. A missing radio capture is labelled separately.
