@@ -10,11 +10,13 @@ from zipfile import ZipFile
 
 import graphics
 import native_graphics
-from metadata import APP, ROOT, git, version
+from metadata import APP, ROOT, version
 from sources import PROJECTS, RELEASES
 import bindings
 import native_sqlite
 import runtime_audit
+import workload
+import reproducible
 
 
 def check_sources():
@@ -71,11 +73,30 @@ def check_elf(z, name):
         raise ValueError("No loadable segments in " + name)
 
 
+def check_identity(report, badging):
+    package = (f"package: name='{report['applicationId']}' versionCode='{report['versionCode']}' "
+               f"versionName='{report['versionName']}'")
+    if not badging.startswith(package):
+        raise ValueError("Review identity differs from the packaged Android manifest")
+
+
 def check_output(folder, preview):
-    name, code = version(preview)
-    apk = folder / f"{APP}.apk"
+    app = APP
+    if os.environ.get("XcanPatchPreview") == "true":
+        from feature import feature
+        profile = feature()
+        app = profile["XcanFdroidId"]
+        version_name = profile["XcanMobileName"]
+        code = int(profile["XcanMobileCode"])
+        preview = True
+    else:
+        version_name, code = version(preview)
+    apk = folder / f"{app}.apk"
     badging = (folder / "badging.txt").read_text(encoding="utf-8")
-    for field in (f"name='{APP}'", f"versionCode='{code}'", f"versionName='{name}'",
+    if os.environ.get("XcanPatchPreview") == "true":
+        if f"label='{profile['XcanFdroidLauncher']}'" not in (folder / "badging.txt").read_text():
+            raise ValueError("Expected the F-Droid preview launcher label")
+    for field in (f"name='{app}'", f"versionCode='{code}'", f"versionName='{version_name}'",
                   "sdkVersion:'26'", "targetSdkVersion:'36'", "'arm64-v8a'", "'x86_64'",
                   "android.permission.BLUETOOTH_CONNECT", "android.permission.POST_NOTIFICATIONS"):
         if field not in badging:
@@ -94,6 +115,21 @@ def check_output(folder, preview):
                               p.upper().startswith("META-INF/") for p in z.namelist()):
             raise ValueError("Corrupt or signed APK")
         runtime = runtime_audit.audit(z, mobile)
+        if z.namelist() != sorted(set(z.namelist())) or any(
+                info.date_time != (1980, 1, 1, 0, 0, 0) for info in z.infolist()):
+            raise ValueError("Unexpected APK metadata")
+        apk_files = {entry: hashlib.sha256(z.read(entry)).hexdigest() for entry in z.namelist()}
+        for entry, digest in apk_files.items():
+            if entry.startswith("lib/") or "/" not in entry:
+                print("XCAN_ENTRY", digest, entry)
+        for abi in ("arm64-v8a", "x86_64"):
+            for assembly_name, digest in sorted(runtime["architectures"][abi]["applicationAssemblies"].items()):
+                print("XCAN_ASSEMBLY", digest, abi, assembly_name)
+            blob = z.read(f"lib/{abi}/libassemblies.{abi}.blob.so")
+            [designer] = [data for name, data in runtime_audit.assemblies(blob)
+                          if name == "_Microsoft.Android.Resource.Designer.dll"]
+            if designer != reproducible.designer(designer):
+                raise ValueError("Non-deterministic generated Android resource module")
         notices = {f"{repo.replace('/', '-')}-{ver}-{filename}"
                    for repo, (ver, *files) in RELEASES.items() for filename in files}
         notices.update(bindings.NOTICES)
@@ -129,9 +165,12 @@ def check_output(folder, preview):
 
     report = {
         "runtimeAudit": runtime,
-        "source": git("rev-parse", "HEAD"),
-        "applicationId": APP,
-        "versionName": name,
+        "source": os.environ["XCAN_SOURCE_COMMIT"],
+        "workloadLockSha256": hashlib.sha256(workload.LOCK.read_bytes()).hexdigest(),
+        "workloadInputs": workload.read_lock(),
+        "files": apk_files,
+        "applicationId": app,
+        "versionName": version_name,
         "versionCode": code,
         "preview": preview,
         "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
@@ -161,8 +200,9 @@ def check_output(folder, preview):
         "sourceProjects": projects,
         "appNuGetPackages": [],
     }
+    check_identity(report, badging)
     (folder / "review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Checked {APP} {name}. {len(projects)} projects built from source, "
+    print(f"Checked {app} {version_name}. {len(projects)} projects built from source, "
           f"{len(compiled)} native libraries compiled, no app NuGet packages.")
 
 

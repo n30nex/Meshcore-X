@@ -234,21 +234,32 @@ public sealed class InAppNotifier : INotifier
         ShowMessage(title, body, conversationKey, allowReply, MessageAlertKind.Normal);
 
     public void ShowMessage(string title, string body, string conversationKey, bool allowReply, MessageAlertKind kind,
-        string? channelId = null)
+        string? channelId = null) =>
+        ShowChat(new(title, body, conversationKey, allowReply, kind, channelId, AlertCue.None, false));
+
+    public void ShowChat(ChatAlert notice)
     {
+        var radio = AppHost.Core?.RadioId;
         Dispatcher.UIThread.Post(() =>
         {
+            var core = AppHost.Core;
+            if (core == null || radio != core.RadioId || !core.Settings.Current.AllowsAlerts()) return;
             if (WindowActive || System is null)
             {
-                var label = kind switch
+                var label = notice.Kind switch
                 {
-                    MessageAlertKind.Favourite => $"★ {title}",
-                    MessageAlertKind.Mention => $"@ {title}",
-                    _ => title
+                    MessageAlertKind.Favourite => $"★ {notice.DisplayTitle}",
+                    MessageAlertKind.Mention => $"@ {notice.DisplayTitle}",
+                    _ => notice.DisplayTitle
                 };
-                AppHost.Main?.ShowToast(label, body, () => AppHost.Main?.OpenConversation(conversationKey));
+                if (!notice.Silent && core.Messages.AppIsForeground && !core.Messages.ScreenLocked)
+                    FieldChime.Cue(notice.Cue, core.Settings.Current);
+                AppHost.Main?.ShowToastFor(label, notice.Body, () =>
+                {
+                    if (core.RadioId == radio) AppHost.Main?.OpenConversation(notice.Key);
+                }, $"{radio}|{notice.Key}|{notice.ChannelId}");
             }
-            else System.ShowMessage(title, body, conversationKey, allowReply, kind, channelId);
+            else System.ShowChat(notice);
         });
     }
 

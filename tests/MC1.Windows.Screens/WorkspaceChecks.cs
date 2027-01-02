@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using MC1.Core.Models;
 using MC1.Core.Services;
+using MC1.Core.Localization;
 using MC1.Windows;
 using MC1.Windows.Controls;
 using MC1.Windows.ViewModels;
@@ -91,6 +92,16 @@ internal static class WorkspaceChecks
         var empty = ReceptionMiniMap.BuildPlot([missing], [local]);
         check(empty.Markers.Length == 0 && empty.Lines.Length == 0,
             "An unavailable GPS fix leaves the reception map empty");
+        check(HopDiagram.Labels("Sender", local).SequenceEqual(["Sender", local.Receiver]),
+            "Direct hop diagram connects just the sender and receiver");
+        var replay = new PropagationViewModel("No GPS", [missing]);
+        check(!replay.ShowMap && replay.Steps.Count == 2 && replay.Steps[0].Location == "" &&
+              replay.Steps[1].Location.Contains(local.Clock), "Only observed receiver time appears in replay");
+        var taps = MC1.Windows.Services.FieldChime.Tone(0, AlertCue.Mention);
+        var ping = MC1.Windows.Services.FieldChime.Tone(0, AlertCue.Direct);
+        var link = MC1.Windows.Services.FieldChime.Tone(0, AlertCue.Restored);
+        check(taps.Length > link.Length && link.Length > ping.Length && ping.Length > 44,
+            "Direct, restored and mention cues have distinct lengths");
     }
 
     public static void Run(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<string> capture)
@@ -163,6 +174,15 @@ internal static class WorkspaceChecks
             homeChat with { Key = "mention", SortKey = 20, Mentions = 1 }]);
         Check(ranked.Select(c => c.Key).SequenceEqual(["mention", "unread", "new", "read"]),
             "Home puts unread chats first, skips muted and empty ones and caps the list at four");
+        var queue = HomeViewModel.UnreadQueue([
+            homeChat with { Key = "muted", IsMuted = true, Mentions = 3 },
+            homeChat with { Key = "channel", Unread = 2, SortKey = 90 },
+            homeChat with { Key = "recent", Unread = 0, SortKey = 100 },
+            homeChat with { Key = "direct", Kind = ChatFilter.Direct, Unread = 1, SortKey = 8 },
+            homeChat with { Key = "mention", Mentions = 1, Unread = 1, SortKey = 1 },
+            homeChat with { Key = "older", Unread = 1, SortKey = 7 }]);
+        Check(queue.Select(c => c.Key).SequenceEqual(["mention", "direct", "channel", "older"]),
+            "Catch up prioritizes mentions and DMs, then newest unread chats, without muted or read chats");
         main.Home.OpenChatCommand.Execute(homeChat);
         Until(() => main.CurrentPage == main.Chats && main.Chats.Active?.Key == "ch:2", "Home opens the exact conversation");
         main.Navigate(Page.Home);
@@ -189,7 +209,9 @@ internal static class WorkspaceChecks
         window.MouseDown(spot, MouseButton.Left);
         window.MouseUp(spot, MouseButton.Left);
         Until(() => chat.Reception is { Busy: false, Timeline.Count: 2 } && chat.InspectionOpen, "Two local paths in inspector");
-        Check(chat.Reception is { LocalCount: 2, BeaconCount: 0, LocalLabel: "1 repeat" },
+        Check(chat.Reception is { LocalCount: 2, BeaconCount: 0 } localPanel &&
+              localPanel.LocalLabel == L.T("1 repeat") &&
+              localPanel.ReceptionSummary.Contains(L.T("Heard twice here")),
             "Click on message body opens the local summary");
         capture("inspector");
         var packet = AppHost.Core.Db.GetBeaconChatLocal(match.Record!)!;
@@ -206,6 +228,8 @@ internal static class WorkspaceChecks
             && reception.Timeline[0].Receiver.StartsWith("Oak Park") && reception.Timeline[1].Local
             && reception.Timeline[3].Route == "Cedar Hill → Pine Ridge" && reception.Timeline[4].Local == false,
             "Multiple reports by one station keep each path in order, count one station");
+        Check(reception.ReceptionSummary.Contains(L.F("{0} on Beacon ({1})", 2, "YKF")) &&
+            !string.IsNullOrWhiteSpace(reception.BeaconChecked), "Beacon evidence includes the region, count and check time");
         var plot = ReceptionMiniMap.BuildPlot(reception.BuildRoutes(), reception.Timeline);
         Check(plot.Markers.Length == 4 && plot.Lines.Length == 4, "Mini map includes every located relay and station");
         pump(150);
@@ -252,6 +276,14 @@ internal static class WorkspaceChecks
         Press(Key.Enter);
         Check(main.CurrentPage == main.Settings && main.Settings.RequestedSettingId == "QuietHours", "Direct settings navigation");
         capture("notifications");
+        var alertPrefs = AppHost.Core.Settings.Current;
+        var beforePause = AppHost.Core.Messages.TotalUnread();
+        main.Settings.PauseAlertsCommand.Execute(null);
+        Check(alertPrefs.PauseAlertsUntil > DateTimeOffset.Now.AddMinutes(59) && !alertPrefs.AllowsAlerts(),
+            "One-hour pause holds alerts");
+        main.Settings.PauseAlertsCommand.Execute(null);
+        Check(alertPrefs.PauseAlertsUntil == null && beforePause == AppHost.Core.Messages.TotalUnread(),
+            "Resuming alerts leaves unread state alone");
         var oldRead = AppHost.GetAutoStart;
         var oldWrite = AppHost.SetAutoStart;
         try
@@ -301,6 +333,11 @@ internal static class WorkspaceChecks
         Check(main.CurrentPage == main.Home, "Keyboard Home navigation");
         window.SavePlacement();
         Check(AppHost.Core.Settings.Current.WindowWidth == 1280, "Window placement persisted");
+        main.ShowToastFor("Public", "One", null, "a");
+        main.ShowToastFor("#test", "Other", null, "b");
+        main.ShowToastFor("Public", "Two", null, "a");
+        Check(main.Toasts.Count == 2 && main.Toasts[0].Body == "Other" && main.Toasts[1].Body == "Two",
+            "A follow-up replaces just the matching chat banner");
         for (var i = 0; i < 8; i++) main.ShowToast("Burst", i.ToString());
         Check(main.Toasts.Count == 2 && main.Toasts[0].Body == "6", "Burst leaves two newest alerts");
         var motion = AppHost.SystemAnimationsEnabled;
@@ -375,7 +412,7 @@ internal static class WorkspaceChecks
         var ahead = session.SetTimeAsync(DateTimeOffset.UtcNow.AddMinutes(2));
         Until(() => ahead.IsCompletedSuccessfully, "Simulated clock advanced for drift test");
         var checkAhead = main.Radio.SyncClockCommand.ExecuteAsync(null);
-        Until(() => checkAhead.IsCompletedSuccessfully && main.Radio.ClockNotice?.Contains("ahead") == true,
+        Until(() => checkAhead.IsCompletedSuccessfully && !string.IsNullOrEmpty(main.Radio.ClockNotice),
             "Radio explains forward-only sync when the companion is ahead");
         Check(!main.Radio.CanReviewClock, "No contact repair on an unverified firmware");
         main.ToggleConnectionCommand.Execute(null);
@@ -387,8 +424,12 @@ internal static class WorkspaceChecks
         var behind = session.SetTimeAsync(DateTimeOffset.UtcNow.AddMinutes(-2));
         Until(() => behind.IsCompletedSuccessfully, "Simulated clock moved behind for drift test");
         var checkBehind = main.Radio.SyncClockCommand.ExecuteAsync(null);
-        Until(() => checkBehind.IsCompletedSuccessfully && main.Radio.Message?.Contains("updated and verified") == true,
-            "Radio reports verified forward correction after reconnect");
+        Until(() => checkBehind.IsCompletedSuccessfully && !string.IsNullOrEmpty(main.Radio.Message),
+            "Radio reports the result of the forward correction");
+        var verifiedClock = session.GetTimeAsync();
+        Until(() => verifiedClock.IsCompletedSuccessfully &&
+            new RadioClockResult(0, (long)(verifiedClock.Result - DateTimeOffset.UtcNow).TotalSeconds, false).WithinTolerance,
+            "The simulated radio confirms the clock correction in any language");
         Check(main.Radio.ClockNotice == null, "Successful sync clears the clock warning");
         var stop = core.DisconnectAsync();
         Until(() => stop.IsCompletedSuccessfully && !main.IsConnected, "Simulator disconnected");
@@ -406,21 +447,21 @@ internal static class WorkspaceChecks
         Check(main.Radio.Message == null, "No stale clock status from a previous connection");
         main.Toasts.Clear();
         capture("clock-review");
-        Check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Review clock fix" &&
+        Check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Command == main.Radio.ReviewClockCommand &&
             b.IsEffectivelyVisible && b.IsEnabled), "Clock review is visible on the Radio page");
         Check(clockRadio.LastContactUpdateLength == 0, "Opening clock review page sends no contact writes");
         main.ToggleConnectionCommand.Execute(null);
-        Until(() => main.BuzzerAvailable && !main.BuzzerBusy && main.BuzzerAction == "Mute", "Read T1000-E buzzer state");
+        Until(() => main.BuzzerAvailable && !main.BuzzerBusy && main.BuzzerAction == L.T("Mute"), "Read T1000-E buzzer state");
         Check(clockRadio.BuzzerWrites == 0, "Opening connection settings is read-only");
         capture("connection");
         clockRadio.BuzzerMuted = true;
         var refresh = main.ChangeBuzzerCommand.ExecuteAsync(null);
-        Until(() => refresh.IsCompletedSuccessfully && main.BuzzerAction == "Unmute", "Refresh after hardware button press");
+        Until(() => refresh.IsCompletedSuccessfully && main.BuzzerAction == L.T("Unmute"), "Refresh after hardware button press");
         Check(clockRadio.BuzzerWrites == 0, "Do not act on stale buzzer settings");
         foreach (var action in new[] { "Mute", "Unmute", "Mute" })
         {
             var change = main.ChangeBuzzerCommand.ExecuteAsync(null);
-            Until(() => change.IsCompletedSuccessfully && main.BuzzerAction == action, "Buzzer verified after change");
+            Until(() => change.IsCompletedSuccessfully && main.BuzzerAction == L.T(action), "Buzzer verified after change");
             Check(clockRadio.BuzzerMuted == (action == "Unmute"), "Buzzer control reflects radio readback");
         }
         Check(clockRadio.BuzzerWrites == 3, "One write per explicit change");
@@ -431,9 +472,45 @@ internal static class WorkspaceChecks
             "Disconnect clears the clock banner");
         main.Navigate(Page.Home);
         core.SetOfflineRadio(Radio);
-        Until(() => main.SyncAge == "No sync yet" && !main.CanReconnect, "Selected radio owns sync time and reconnect target");
+        Until(() => main.SyncAge == L.T("No sync yet") && !main.CanReconnect, "Selected radio owns sync time and reconnect target");
         IdlePageChecks.Run(main, pump, Check);
         NetworkExplorerChecks.Run(window, main, pump, Check);
         capture("network");
+        main.Navigate(Page.Home);
+        main.Chats.CloseActive();
+        core.SetOfflineRadio(Radio);
+        core.Db.ClearChannelUnread(Radio, 0);
+        core.Db.ClearChannelUnread(Radio, 2);
+        foreach (int slot in new[] { 2, 0 })
+        {
+            var now = DateTimeOffset.UtcNow;
+            core.Db.SaveMessage(new() { RadioId = Radio, ChannelIndex = slot, Id = "catch" + slot, Text = "Catch up",
+                Timestamp = (uint)now.ToUnixTimeSeconds(), SortDate = now.ToUnixTimeMilliseconds(),
+                CreatedAt = now.ToUnixTimeMilliseconds(), IsRead = false, SenderName = "Trail" });
+            core.Db.IncrementChannelUnread(Radio, slot, slot == 2);
+        }
+        main.Chats.Reload();
+        Until(() => main.Home.CatchingUp && main.Home.RecentChats.FirstOrDefault()?.Key == "ch:2",
+            "Home puts an older mention above a newer public message");
+        main.Home.SwitchChatCardCommand.Execute(null);
+        Check(!main.Home.CatchingUp && core.Messages.UnreadCount("ch:0") == 1 && core.Messages.UnreadCount("ch:2") == 1,
+            "Switching from Catch up to Recent leaves both conversations unread");
+        main.Home.SwitchChatCardCommand.Execute(null);
+        capture("catch-up");
+        main.Home.OpenChatCommand.Execute(main.Home.RecentChats.First());
+        Until(() => main.CurrentPage == main.Chats && main.Chats.Active?.Key == "ch:2" && core.Messages.UnreadCount("ch:0") == 1,
+            "Catch up opens the mentioned thread and preserves the other unread");
+        foreach (var expected in new[] { "ch:2", "ch:0" })
+        {
+            pump(150);
+            var scroller = window.GetVisualDescendants().OfType<ScrollViewer>()
+                .Single(s => s.Name == "Scroller" && s.IsEffectivelyVisible);
+            scroller.ScrollToEnd();
+            Until(() => main.Chats.Active is { ShowCatchUp: true } active && active.Key == expected,
+                "End of thread offers the next step");
+            main.Chats.Active!.NextUnreadCommand.Execute(null);
+        }
+        Until(() => main.CurrentPage == main.Home && core.Messages.UnreadCount("ch:0") == 0 &&
+            core.Messages.UnreadCount("ch:2") == 0, "Completing Catch up returns to Home");
     }
 }

@@ -1,0 +1,270 @@
+{
+  "sdk": "10.0.405",
+  "repository": "1F4B311D9ACC115C8DC8018B5A49E00FCE6DA8E2855F9F014CA6F34570BC482D",
+  "packages": [
+    {
+      "id": "Microsoft.Android.Ref.36",
+      "version": "36.1.2",
+      "sha256": "219adb33c965dc55a97bec397f8a7e4a5265c373e4c021f23bf6862074a7b2cf",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.36.android",
+      "version": "36.1.2",
+      "sha256": "030ab4658afbf1746efba3138eb1405ebb01dd3d3b960ba41abd69197fb9e096",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.CoreCLR.36.android-arm64",
+      "version": "36.1.2",
+      "sha256": "81db2cf698747637c1b143cef3ebb255abf0dfd15b2c46475908be1d46449f31",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.CoreCLR.36.android-x64",
+      "version": "36.1.2",
+      "sha256": "37090373ace2996fd23927c8c431375c5bbd93e66abbfbb8877b7f8d05e54f76",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.Mono.36.android-arm",
+      "version": "36.1.2",
+      "sha256": "ec59819dd0fcf60434e9bdc56b7b220d0c8b36ef60cb0fee8a91c87154ca573b",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.Mono.36.android-arm64",
+      "version": "36.1.2",
+      "sha256": "dcba417e2bf20cc27de2a72ab64a8e98b55c9c401a5b797bdf3b2b90660012eb",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.Mono.36.android-x64",
+      "version": "36.1.2",
+      "sha256": "01c7090f0de5fdbad87873ff940496d946dc57b3f3d7f67e36f0688c38219f4e",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.Mono.36.android-x86",
+      "version": "36.1.2",
+      "sha256": "bc8a969ffdecb6dec0cdc90ed3618348521960e0048145925b8ba6fd90e6b06e",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.NativeAOT.36.android-arm64",
+      "version": "36.1.2",
+      "sha256": "843ee60a6238c9812d59806e4098e32c655595ef3f8a59044040169d9755b7aa",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Runtime.NativeAOT.36.android-x64",
+      "version": "36.1.2",
+      "sha256": "bb0bd845852401a82c8d81fe962caaf17fbaf16e7cf02ed663f43d42618645c7",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Sdk.Linux",
+      "version": "35.0.105",
+      "sha256": "953b313feab6c30349d7edfefff641f54e0e1fb978e6a7a8fd3d48dda9fe2f78",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "1dcfb6f8779c33b6f768c996495cb90ecd729329",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Sdk.Linux",
+      "version": "36.1.2",
+      "sha256": "59534edda7d1455aee02cf3a39b0d23bcece0eb74351615f96c98db87e8a6b99",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Android.Templates",
+      "version": "36.1.2",
+      "sha256": "c6e24d76ddd5b0487d3bf8a330ff2db97e9255c3769310e4b4df627ec117fab3",
+      "author": "566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353",
+      "commit": "01024bb616e7b80417a2c6d320885bfdb956f20a",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.NET.Runtime.MonoAOTCompiler.Task",
+      "version": "10.0.16",
+      "sha256": "76f7cf220b4fb322198b3ad694bcfa82547d207537b88f4f9b0b576c5c9dc5aa",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NET.Runtime.MonoAOTCompiler.Task",
+      "version": "9.0.23",
+      "sha256": "ecdacd764638784343f036347b76327a7dfe54a7e31df5144d5bb7ea3498e55a",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NET.Runtime.MonoTargets.Sdk",
+      "version": "10.0.16",
+      "sha256": "af2d63c20a3a4c0e7e50f070453cb0dffb61330b138614352cc8a8825d4b4f98",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NET.Runtime.MonoTargets.Sdk",
+      "version": "9.0.23",
+      "sha256": "d863d34de2e44ff4ebe3a5d2e67bc7d3155e9a4f91ea92ea8544736b62a18804",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.android-arm",
+      "version": "10.0.16",
+      "sha256": "bc66b2a912eb5f80dfae473863053a5d1a6160c362e9bf7fad246e28dfbe58f3",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.android-arm",
+      "version": "9.0.23",
+      "sha256": "cba11d58f79ca937912159de2da8023c3f81bb5cdfe6105b9f7e3bfb10f13bb7",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.android-arm64",
+      "version": "10.0.16",
+      "sha256": "3b8618872c11bcced60454b9a992a4e05b22b5f84f2d89b8696c97fe4697599f",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.android-arm64",
+      "version": "9.0.23",
+      "sha256": "9274d03c6911675086cf9ee2aa9b00a5af6fc809c642fb25d21b09b548f7ac5b",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.android-x64",
+      "version": "10.0.16",
+      "sha256": "734c4ca5f801722608767a3b47f4d7965f96f0935f2a4a9a1a663d0a01ad18a9",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.android-x64",
+      "version": "9.0.23",
+      "sha256": "dc17b44e3e2fb97b78f022492a8a1fc985f94ab7eafaf404d8ea7fe0da4ec097",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.android-x86",
+      "version": "10.0.16",
+      "sha256": "83e23be98081e161f319c9f0a80824688daa13500701518a2331c55c03476834",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.AOT.linux-x64.Cross.android-x86",
+      "version": "9.0.23",
+      "sha256": "6205f62ce9988ce4776178216c3bf9625672a3a1612bd873288782e1410fa8b1",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.Mono.android-arm",
+      "version": "10.0.16",
+      "sha256": "2ed757e9b3683aef4733b186928f828f72dc3412477d5e988bcd88b0ca22c504",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.Mono.android-arm",
+      "version": "9.0.23",
+      "sha256": "20c6aff42d0aecfb4b151dc6e4ec2357aac8b574dbc26012d78237e3d285d2f2",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.Mono.android-arm64",
+      "version": "10.0.16",
+      "sha256": "cd9285510423bf9487f6fb496635f66212e99589dc262e5595d19e639cb9afc3",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.Mono.android-arm64",
+      "version": "9.0.23",
+      "sha256": "1c2a65da2cffce28d159d5f26533d7305b6be27bdd084a1db6b0b9ee12ae2542",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.Mono.android-x64",
+      "version": "10.0.16",
+      "sha256": "d9ba6d5575e4fbcc2bec849a2bf7c58a8b34cd58cf41fad9c88d61976ce4a004",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.Mono.android-x64",
+      "version": "9.0.23",
+      "sha256": "62a5c0a537a5df40fc1052a3a382d6b4f86cb6d24546ad1284a31ea85521930d",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.Mono.android-x86",
+      "version": "10.0.16",
+      "sha256": "5d94f7e265bcf3017c7e8cba72f2dd3188f683eee950327ca3fe8ac0980d2b1f",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "license": "MIT"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.Mono.android-x86",
+      "version": "9.0.23",
+      "sha256": "f7d0cfff0e79031a2a8a4d2f54d8f8d329e77bc359475550c88336c6d89814c6",
+      "author": "9A1B131BEE0605433056A4EA3815478A8E177961A968C6C0027C1093D1FEB630",
+      "commit": "9d2830390d962a3d36a049497d764036c6786837",
+      "license": "MIT"
+    }
+  ]
+}

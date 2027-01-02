@@ -259,6 +259,7 @@ public sealed class MessageService
         else if (key.StartsWith("room:")) _app.Db.ClearRoomUnread(key[5..]);
         _app.Notify(DataKind.Conversations);
         UpdateBadge();
+        _app.Bursts.Read(radioId, key);
         try { ConversationRead?.Invoke(key); } catch { /* notifications are best effort */ }
     }
 
@@ -352,14 +353,21 @@ public sealed class MessageService
         MarkRead(key);
     }
 
-    public int TotalUnread()
+    public int TotalUnread() => _app.RadioId is { } radio ? _app.Db.CountUnread(radio) : 0;
+
+    public void MarkAllRead(string radio)
     {
-        var radioId = _app.RadioId;
-        if (radioId is null) return 0;
-        var contacts = _app.Db.GetContacts(radioId).Where(c => !c.IsBlocked && !c.IsMuted).Sum(c => c.UnreadCount);
-        var channels = _app.Db.GetChannels(radioId).Where(c => !c.IsMuted).Sum(c => c.UnreadCount);
-        var rooms = _app.Db.GetRemoteSessions(radioId).Where(r => r.IsRoom && r.NotificationLevel != (int)NotificationLevel.Muted).Sum(r => r.UnreadCount);
-        return contacts + channels + rooms;
+        if (radio != _app.RadioId) return;
+        var read = _app.Db.ReadAllConversations(radio);
+        if (read.Length == 0) return;
+        _app.Notify(DataKind.Conversations);
+        UpdateBadge();
+        foreach (var key in read)
+        {
+            if (_app.RadioId != radio) break;
+            _app.Bursts.Read(radio, key);
+            try { ConversationRead?.Invoke(key); } catch { /* best-effort dismissal */ }
+        }
     }
 
     /// <summary>Recounts the unread total for the badges (taskbar, tray, lock screen).</summary>

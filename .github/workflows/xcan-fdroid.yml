@@ -7,26 +7,41 @@ on:
     branches: [main]
     paths: ['packaging/fdroid/**', 'fastlane/**', 'src/MC1.Android/**', '.github/workflows/xcan-fdroid.yml']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Stable Android tag to build with fdroidserver (empty for a preview)
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   review:
+    if: github.head_ref != 'codex/xcan-112-preview1' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
       APP: org.canadaverse.meshcore.xcan.fdroid
       PYTHONDONTWRITEBYTECODE: '1'
+      RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Prepare source review and preview metadata
+      - name: Prepare source review and catalog metadata
         run: |
           review="$RUNNER_TEMP/review"
           mkdir -p "$review/config"
-          python3 packaging/fdroid/metadata.py --preview --output "$review/metadata"
+          if [[ -n "$RELEASE_TAG" ]]; then
+            [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 1
+            git fetch --no-tags --depth=1 origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+            python3 packaging/fdroid/metadata.py --tag "$RELEASE_TAG" --output "$review/metadata"
+            source_sha="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+            echo "Building $RELEASE_TAG ($source_sha) with packaging from $GITHUB_SHA"
+          else
+            python3 packaging/fdroid/metadata.py --preview --output "$review/metadata"
+          fi
           # The upstream linter also loads every icon referenced by these files.
           curl --fail --silent --show-error --location --retry 3 \
             'https://gitlab.com/fdroid/fdroiddata/-/archive/master/fdroiddata-master.tar.gz?path=config' \
@@ -54,28 +69,31 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends generate-ninja ninja-build python3-lz4
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          # fdroid build --test skips the recipe's sudo block. Ubuntu 24.04 uses ICU 74.
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config \
+            generate-ninja ninja-build python3-lz4 openjdk-21-jdk-headless libicu74 libgssapi-krb5-2 tzdata
+          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           if [[ ! -e "$ANDROID_NDK_HOME/source.properties" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358'
+            sdkmanager 'ndk;28.2.13676358'
           fi
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push || -n "$RELEASE_TAG" ]]; then
             bash packaging/fdroid/rehearse.sh
           else
             # GitHub can test a merge commit that the public remote doesn't expose.
+            sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
             XCAN_VERIFY_SOURCES=1 bash packaging/fdroid/build.sh --preview
           fi
       - name: Check APK with the F-Droid binary scanner
         working-directory: ${{ runner.temp }}/review
         run: fdroid scanner --exit-code "$GITHUB_WORKSPACE/dist/fdroid/$APP.apk"
       - name: Test cold launch and restart in a disposable Android emulator
-        if: ${{ github.event_name == 'push' && success() }}
+        if: ${{ (github.event_name == 'push' || inputs.release_tag != '') && success() }}
         timeout-minutes: 12
         run: bash packaging/fdroid/smoke.sh
       - name: Upload review evidence
-        if: ${{ !cancelled() && github.event_name == 'push' }}
+        if: ${{ !cancelled() && (github.event_name == 'push' || inputs.release_tag != '') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: MeshCore-XCAN-fdroid-review
@@ -86,7 +104,7 @@ jobs:
             ${{ runner.temp }}/review/metadata/
           if-no-files-found: warn
       - name: Upload unsigned candidate
-        if: github.event_name == 'push' && success()
+        if: (github.event_name == 'push' || inputs.release_tag != '') && success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: MeshCore-XCAN-fdroid-unsigned

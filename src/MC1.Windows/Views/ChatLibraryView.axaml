@@ -5,7 +5,7 @@
              x:Class="MC1.Windows.Views.ChatLibraryView"
              x:DataType="vm:ChatLibraryViewModel">
   <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10" Margin="14,8,14,12">
-    <TextBox Text="{Binding Search}" Watermark="Find a message or sender" AutomationProperties.Name="Filter messages"
+    <TextBox Text="{Binding Search}" Watermark="{l:T 'Find a message or sender'}" AutomationProperties.Name="{l:T 'Filter messages'}"
              MinHeight="44" CornerRadius="20" VerticalContentAlignment="Center">
       <TextBox.InnerLeftContent>
         <PathIcon Data="{StaticResource Icon.Magnify}" Classes="small" Margin="10,0,0,0" Foreground="{DynamicResource App.TextSecondary}"/>
@@ -40,7 +40,7 @@
               </StackPanel>
             </Button>
             <Button Grid.Column="1" Classes="icon" Width="48" Height="48" CornerRadius="24"
-                    AutomationProperties.Name="Remove bookmark" ToolTip.Tip="Remove bookmark" CommandParameter="{Binding}"
+                    AutomationProperties.Name="{l:T 'Remove bookmark'}" ToolTip.Tip="{l:T 'Remove bookmark'}" CommandParameter="{Binding}"
                     IsVisible="{Binding $parent[UserControl].((vm:ChatLibraryViewModel)DataContext).Saved}"
                     Command="{Binding $parent[UserControl].((vm:ChatLibraryViewModel)DataContext).ForgetCommand}">
               <PathIcon Data="{StaticResource Icon.Star}" Foreground="{DynamicResource App.Warning}" Width="18" Height="18"/>
@@ -54,10 +54,10 @@
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
       <StackPanel Orientation="Horizontal" Spacing="3" IsVisible="{Binding ShowPages}" IsEnabled="{Binding !Searching}">
         <Button Classes="icon" Width="44" Height="44" Command="{Binding PreviousCommand}" IsEnabled="{Binding HasPrevious}"
-                Content="‹" FontSize="22" ToolTip.Tip="Previous page" AutomationProperties.Name="Previous page"/>
+                Content="‹" FontSize="22" ToolTip.Tip="{l:T 'Previous page'}" AutomationProperties.Name="{l:T 'Previous page'}"/>
         <TextBlock Text="{Binding Page}" Classes="caption" VerticalAlignment="Center"/>
         <Button Classes="icon" Width="44" Height="44" Command="{Binding NextCommand}" IsEnabled="{Binding HasNext}"
-                Content="›" FontSize="22" ToolTip.Tip="Next page" AutomationProperties.Name="Next page"/>
+                Content="›" FontSize="22" ToolTip.Tip="{l:T 'Next page'}" AutomationProperties.Name="{l:T 'Next page'}"/>
       </StackPanel>
       <Button Grid.Column="1" Content="{l:T 'Close'}" HorizontalAlignment="Right" MinHeight="44" Command="{Binding DismissCommand}"/>
     </Grid>

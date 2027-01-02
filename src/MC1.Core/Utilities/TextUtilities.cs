@@ -10,7 +10,7 @@ namespace MC1.Core.Utilities;
 public static partial class MentionUtilities
 {
     [GeneratedRegex(@"@\[([^\]]+)\]")]
-    private static partial Regex MentionRegex();
+    internal static partial Regex MentionRegex();
 
     public static string CreateMention(string name) => $"@[{name}]";
 
@@ -311,29 +311,48 @@ public static partial class LinkDetector
         // shares include a colon, coordinates and www links include a dot.
         if (text.Length == 0) return [];
         if (!text.AsSpan().ContainsAny(":.#@")) return [new Token(text, TokenKind.Text)];
-        var spans = new List<(int Start, int Length, TokenKind Kind, string? Target)>();
+        List<(int Start, int Length, TokenKind Kind, string? Target)>? spans = null;
         void Add(int s, int l, TokenKind k, string? t)
         {
-            if (spans.Any(x => s < x.Start + x.Length && x.Start < s + l)) return;
+            spans ??= [];
+            foreach (var span in spans)
+                if (s < span.Start + span.Length && span.Start < s + l) return;
             spans.Add((s, l, k, t));
         }
-        // Shared contacts (<PUBKEY:type:name>, from "Share contact" / "Share my info"): shown as the contact's name.
-        foreach (var (index, length, raw) in ContactShareUtilities.FindTokens(text)) Add(index, length, TokenKind.Contact, raw);
-        foreach (Match m in MeshCoreRegex().Matches(text)) Add(m.Index, m.Length, TokenKind.MeshCoreLink, m.Value);
-        foreach (Match m in UrlRegex().Matches(text))
+        // Punctuation is common in chats. Only start a matcher if its required
+        // delimiters are present, retaining the precedence of overlapping links.
+        if (text.Contains('<') && text.Contains(':'))
+            foreach (var (index, length, raw) in ContactShareUtilities.FindTokens(text))
+                Add(index, length, TokenKind.Contact, raw);
+        bool scheme = text.Contains("://", StringComparison.Ordinal);
+        if (scheme)
+            foreach (Match m in MeshCoreRegex().Matches(text))
+                Add(m.Index, m.Length, TokenKind.MeshCoreLink, m.Value);
+        if (scheme || text.Contains("www.", StringComparison.OrdinalIgnoreCase))
         {
-            var v = m.Value.TrimEnd('.', ',', ')', '!', '?', ';', ':');
-            Add(m.Index, v.Length, TokenKind.Url, v.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + v : v);
+            foreach (Match m in UrlRegex().Matches(text))
+            {
+                var v = m.Value.TrimEnd('.', ',', ')', '!', '?', ';', ':');
+                Add(m.Index, v.Length, TokenKind.Url, v.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + v : v);
+            }
         }
-        foreach (Match m in Regex.Matches(text, @"@\[([^\]]+)\]")) Add(m.Index, m.Length, TokenKind.Mention, m.Groups[1].Value);
-        foreach (var h in HashtagUtilities.ExtractHashtags(text)) Add(h.Index, h.Length, TokenKind.Hashtag, h.Name);
-        foreach (Match m in CoordinateRegex().Matches(text))
+        if (text.Contains("@[", StringComparison.Ordinal))
+            foreach (Match m in MentionUtilities.MentionRegex().Matches(text))
+                Add(m.Index, m.Length, TokenKind.Mention, m.Groups[1].Value);
+        if (text.Contains('#'))
+            foreach (var h in HashtagUtilities.ExtractHashtags(text))
+                Add(h.Index, h.Length, TokenKind.Hashtag, h.Name);
+        if (text.Contains(',') && text.Contains('.'))
         {
-            if (double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) &&
-                double.TryParse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lon) &&
-                lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
-                Add(m.Index, m.Length, TokenKind.Coordinate, MeshCoreUrl.MapUri(lat, lon));
+            foreach (Match m in CoordinateRegex().Matches(text))
+            {
+                if (double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) &&
+                    double.TryParse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lon) &&
+                    lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
+                    Add(m.Index, m.Length, TokenKind.Coordinate, MeshCoreUrl.MapUri(lat, lon));
+            }
         }
+        if (spans is null) return [new Token(text, TokenKind.Text)];
         spans.Sort((a, b) => a.Start.CompareTo(b.Start));
         var result = new List<Token>();
         var pos = 0;

@@ -21,10 +21,10 @@
         <StackPanel Orientation="Horizontal" Spacing="6">
           <Image Source="/Assets/Xcan.png" Width="18" Height="18"/>
           <TextBlock VerticalAlignment="Center" Foreground="#71DFED" FontSize="12" LetterSpacing="1.5"
-                     FontWeight="SemiBold" Text="CANADAVERSE"/>
+                     FontWeight="SemiBold" Text="{l:T 'CANADAVERSE'}"/>
         </StackPanel>
         <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
-          <TextBlock FontSize="22" FontWeight="Bold" Foreground="#F1FFF9" Text="MeshCore-XCAN"/>
+          <TextBlock FontSize="22" FontWeight="Bold" Foreground="#F1FFF9" Text="{l:T 'MeshCore-XCAN'}"/>
         </Viewbox>
       </StackPanel>
       <Border Height="2" VerticalAlignment="Bottom" Classes="spectrum"/>
@@ -34,10 +34,10 @@
       <StackPanel x:Name="Heading" Spacing="3">
         <TextBlock Classes="h2" Text="{l:T 'Choose your Beacon region'}" TextWrapping="Wrap"/>
         <TextBlock Classes="caption" TextWrapping="Wrap"
-                   Text="See local reports from live.meshcore.ca. Your radio settings stay the same."/>
+                   Text="{l:T 'See local reports from live.meshcore.ca. Your radio settings stay the same.'}"/>
       </StackPanel>
       <TextBox x:Name="RegionSearch" Grid.Row="1" Text="{Binding Search, Mode=TwoWay}" MaxLength="80"
-               Watermark="City, province or IATA code" AutomationProperties.Name="{l:T 'Find a Canadian region'}"
+               Watermark="{l:T 'City, province or IATA code'}" AutomationProperties.Name="{l:T 'Find a Canadian region'}"
                ime:TextInputOptions.ContentType="Search" MinHeight="48" VerticalContentAlignment="Center"/>
       <Border Grid.Row="2" CornerRadius="14" ClipToBounds="True" Background="{DynamicResource App.SurfaceAlt}">
         <Panel>
@@ -61,7 +61,7 @@
       <StackPanel Grid.Row="3" x:Name="Suggestion" Spacing="3">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
           <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
-                     Text="Optional. Shares your IP with ipwho.is to suggest a region."/>
+                     Text="{l:T 'Optional. Shares your IP with ipwho.is to suggest a region.'}"/>
           <Button Grid.Column="1" Command="{Binding SuggestCommand}" MinHeight="48" VerticalAlignment="Center"
                   Content="{l:T 'Suggest by IP'}"/>
         </Grid>

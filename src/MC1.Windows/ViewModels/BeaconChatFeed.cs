@@ -185,11 +185,11 @@ internal sealed class BeaconChatFeed(BeaconService service)
 
     internal string Notice(BeaconChatLocal packet, bool matched, DateTimeOffset now)
     {
-        if (Service.Region.Length == 0) return "Choose a Beacon region";
-        if (Error != null) return matched ? "Cached Beacon reports" : "Beacon unavailable";
-        if (matched) return now - Fetched >= Normal ? "Cached Beacon reports" : "";
-        if (OutsideRecentIndex(packet, now)) return "Outside the recent Beacon window";
+        if (Service.Region.Length == 0) return L.T("Choose a Beacon region");
+        if (Error != null) return matched ? L.T("Cached Beacon reports") : L.T("Beacon unavailable");
+        if (matched) return now - Fetched >= Normal ? L.T("Cached Beacon reports") : "";
+        if (OutsideRecentIndex(packet, now)) return L.T("Outside the recent Beacon window");
         return Fetched == default || now - Fetched >= Normal || NextProbe(packet, now) != null
-            ? "Checking Beacon…" : $"No match in {Service.Region}";
+            ? L.T("Checking Beacon…") : L.F("No match in {0}", Service.Region);
     }
 }

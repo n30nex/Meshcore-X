@@ -27,6 +27,34 @@ public class DesktopTransportTests
     }
 
     [Fact]
+    public async Task CompanionRecoversAfterFragmentedFrameAndRemoteClose()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var ct = timeout.Token;
+        await using var link = new TcpTransport("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port);
+        var dropped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        link.Disconnected += _ => dropped.TrySetResult();
+        await link.ConnectAsync(ct);
+        using (var server = await listener.AcceptTcpClientAsync(ct))
+        {
+            var stream = server.GetStream();
+            await stream.WriteAsync(new byte[] { 62, 2 }, ct);
+            await stream.WriteAsync(new byte[] { 0, 1, 2, 62, 1, 0, 3 }, ct);
+            Assert.Equal(new byte[] { 1, 2 }, await link.Received.ReadAsync(ct));
+            Assert.Equal(new byte[] { 3 }, await link.Received.ReadAsync(ct));
+        }
+        await dropped.Task.WaitAsync(ct);
+        Assert.False(link.IsConnected);
+        await link.DisconnectAsync();
+        await link.ConnectAsync(ct);
+        using var next = await listener.AcceptTcpClientAsync(ct);
+        await next.GetStream().WriteAsync(new byte[] { 62, 1, 0, 4 }, ct);
+        Assert.Equal(new byte[] { 4 }, await link.Received.ReadAsync(ct));
+    }
+
+    [Fact]
     public async Task TcpCompanionExchangesFramesAfterReconnect()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

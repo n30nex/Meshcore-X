@@ -65,6 +65,13 @@ internal static class AndroidShellChecks
             connect.SelectedBle = connect.BleDevices[0];
             Capture("scan");
             Check(Named("ScanAction").Bounds.Height >= 48, "Bluetooth scan has a phone-sized tap target");
+            connect.SelectTcp();
+            pump(150);
+            Check(Named("TcpHost") is TextBox { IsEffectivelyVisible: true } &&
+                  Named("TcpAction") is Button { IsEffectivelyVisible: true } tcp && tcp.Bounds.Height >= 48 &&
+                  tcp.Command == connect.ConnectTcpCommand && !connect.IsScanning,
+                  "Phone TCP action opens without a Bluetooth scan and accepts a pasted host");
+            Capture("tcp");
             dialogs.DismissTop();
             Until(() => prompt.IsCompleted, "Close the connection sheet");
             Tap(Named("More"));

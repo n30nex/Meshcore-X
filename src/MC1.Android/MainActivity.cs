@@ -13,8 +13,10 @@ using Permissions = Android.Manifest.Permission;
 
 namespace Xcan.Mobile;
 
-#if XCAN_PATCH_PREVIEW
-[Activity(Label = "XCAN 1.11.3 Preview 2", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+#if XCAN_PATCH_PREVIEW && XCAN_FDROID
+[Activity(Label = MC1.Core.Services.XcanBuild.FdroidLauncher, Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
+#elif XCAN_PATCH_PREVIEW
+[Activity(Label = MC1.Core.Services.XcanBuild.Launcher, Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #elif XCAN_PERFORMANCE_PREVIEW && XCAN_FDROID
 [Activity(Label = "XCAN F-Droid test", Theme = "@style/XcanTheme", MainLauncher = true, Exported = true,
 #elif XCAN_PERFORMANCE_PREVIEW
@@ -28,7 +30,8 @@ namespace Xcan.Mobile;
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
                            ConfigChanges.SmallestScreenSize | ConfigChanges.KeyboardHidden | ConfigChanges.UiMode |
                            ConfigChanges.Density)]
-public sealed class MainActivity : AvaloniaMainActivity<App>
+[IntentFilter(new[] { Intent.ActionSend }, Categories = new[] { Intent.CategoryDefault }, DataMimeType = "image/*")]
+public sealed partial class MainActivity : AvaloniaMainActivity<App>
 {
     private const int RadioRequest = 702;
     private const int AlertsRequest = 703;
@@ -41,8 +44,10 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     protected override void OnCreate(Bundle? state)
     {
         _current = this;
+        MC1.Windows.ViewModels.AppHost.TakeSstvPhoto = TakePhoto;
         SurveyLocation.Phone = _surveyGps = new SurveyGps(this);
         FieldChime.PlayMobilePcm = AndroidFieldChime.Play;
+        FieldChime.PlayMobileAlert = AndroidFieldChime.Alert;
         // A notification can create a fresh process. Resolve it only after the
         // saved radio is available, before restoring the previously open chat.
         var token = state == null ? Intent?.Action : null;
@@ -61,6 +66,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
                 core.Settings.Current.AndroidHorizonMotion || Android.Animation.ValueAnimator.AreAnimatorsEnabled();
         };
         base.OnCreate(state);
+        if (state == null) HandleSharedImage(Intent);
 
         // Android 15 enforces edge-to-edge. Keep the Avalonia surface inside the
         // cutout, navigation area and keyboard, including after a rotation.
@@ -139,7 +145,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         if (requestCode == AlertsRequest)
         {
             if (grants.Length == 0 || grants[0] != Permission.Granted)
-                MC1.Windows.ViewModels.AppHost.Main?.ShowToast("Alerts are off", "Bluetooth stays connected. Enable alerts in Settings → Notifications.");
+                MC1.Windows.ViewModels.AppHost.Main?.ShowToast("Alerts are off", "Your radio stays connected. Enable alerts in Settings → Notifications.");
             else if (_resumed) RadioService.OnVisibilityChanged(true);
             return;
         }
@@ -161,6 +167,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
+        if (intent?.Action == Intent.ActionSend) { HandleSharedImage(intent); return; }
         if (MC1.Windows.ViewModels.AppHost.Core?.Notifier is AndroidAlerts alerts)
             alerts.Open(intent?.Action);
     }
@@ -180,6 +187,8 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         if (SurveyLocation.Phone == _surveyGps) SurveyLocation.Phone = null;
         _permission?.TrySetResult(false);
         _permission = null;
+        _camera?.TrySetResult(null);
+        _camera = null;
         if (_current == this)
         {
             _current = null;

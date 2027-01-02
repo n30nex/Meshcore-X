@@ -5,10 +5,18 @@ set -euo pipefail
 case "${1:-fdroid}" in
     fdroid)
         app=org.canadaverse.meshcore.xcan.fdroid
+    if [[ "${XcanPatchPreview:-false}" == true ]]; then
+        app="$(python3 -IB packaging/fdroid/feature.py XcanFdroidId)"
+    fi
         apk="$GITHUB_WORKSPACE/dist/fdroid/$app.apk"
         expected="$(awk '{print $1}' "$GITHUB_WORKSPACE/dist/fdroid/SHA256SUMS")"
         ;;
-    preview)
+    feature)
+    app="$(python3 -IB packaging/fdroid/feature.py XcanMobileId)"
+    apk="$RUNNER_TEMP/phone/$(python3 -IB packaging/fdroid/feature.py Archive)"
+    expected="$(jq -er --arg commit "$GITHUB_SHA" 'select(.commit==$commit) | .sha256' "$RUNNER_TEMP/phone/manifest.json")"
+    ;;
+  preview)
         app=org.canadaverse.meshcore.xcan.perf8
         apk="$RUNNER_TEMP/phone/MeshCore-XCAN-Performance-Preview-8-unsigned.apk"
         expected="$(jq -er --arg commit "$GITHUB_SHA" 'select(.commit==$commit) | .sha256' "$RUNNER_TEMP/phone/manifest.json")"

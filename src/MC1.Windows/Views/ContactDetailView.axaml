@@ -77,18 +77,18 @@
                      IsVisible="{Binding RegionalHeard, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <WrapPanel>
             <TextBlock Text="{Binding LastHeard}" Classes="caption" Margin="0,0,12,0"/>
-            <TextBlock Text="{Binding Distance}" Classes="caption" ToolTip.Tip="Straight-line distance from your radio"/>
+            <TextBlock Text="{Binding Distance}" Classes="caption" ToolTip.Tip="{l:T 'Straight-line distance from your radio'}"/>
           </WrapPanel>
           <TextBlock Text="{Binding LocationText}" Classes="caption" IsVisible="{Binding !HasLocation}"/>
           <TextBlock Text="{Binding RouteText}" IsVisible="{Binding RouteText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                     Classes="caption" TextWrapping="Wrap" ToolTip.Tip="Outgoing route stored on this radio. A hop is one relay along the path."/>
+                     Classes="caption" TextWrapping="Wrap" ToolTip.Tip="{l:T 'Outgoing route stored on this radio. A hop is one relay along the path.'}"/>
         </StackPanel>
       </Grid>
 
       <!-- Actions -->
       <Button Classes="link" Command="{Binding WatchNodeCommand}" Content="{Binding WatchLabel}"
               IsVisible="{Binding CanWatchNode}" HorizontalAlignment="Left"/>
-      <Button Classes="link" Content="Share station card" Command="{Binding ShareNodeCommand}" MinHeight="40"/>
+      <Button Classes="link" Content="{l:T 'Share station card'}" Command="{Binding ShareNodeCommand}" MinHeight="40"/>
       <WrapPanel x:Name="ProfileActions" Classes="profileActions" Margin="0,10,0,0" IsVisible="{Binding !ProfileOnly}">
         <Button Classes="accent" Margin="0,0,8,8" Command="{Binding MessageCommand}" IsVisible="{Binding CanMessage}">
           <StackPanel Spacing="4">
@@ -170,40 +170,40 @@
       <Border x:Name="History" Classes="card" Padding="18,10,18,14" Margin="0,2,0,4">
         <StackPanel Spacing="6">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h3" Foreground="{DynamicResource App.Local}" Text="On this radio · 7 days" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="link" Command="{Binding RefreshHistoryCommand}" Content="Refresh" ToolTip.Tip="Read this radio’s RX log again"/>
+            <TextBlock Classes="h3" Foreground="{DynamicResource App.Local}" Text="{l:T 'On this radio · 7 days'}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="link" Command="{Binding RefreshHistoryCommand}" Content="{l:T 'Refresh'}" ToolTip.Tip="{l:T 'Read this radio’s RX log again'}"/>
           </Grid>
           <TextBlock Classes="caption" Text="{Binding SampleNote}" TextWrapping="Wrap"/>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14" Margin="0,6"
                 IsVisible="{Binding RecentPaths.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
             <StackPanel Spacing="2">
-              <TextBlock Classes="caption" Text="Most common path"/>
+              <TextBlock Classes="caption" Text="{l:T 'Most common path'}"/>
               <TextBlock FontWeight="SemiBold" Text="{Binding Reception.Path}" FontSize="17" TextWrapping="Wrap"/>
               <TextBlock Classes="caption" Text="{Binding Reception.Frequency}"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="2" ToolTip.Tip="Median of available local signal readings">
+            <StackPanel Grid.Column="1" Spacing="2" ToolTip.Tip="{l:T 'Median of available local signal readings'}">
               <TextBlock Classes="caption" Text="{Binding Reception.SignalLabel}"/>
               <TextBlock FontWeight="SemiBold" Text="{Binding Reception.TypicalSignal}" FontSize="17"/>
             </StackPanel>
           </Grid>
           <StackPanel Spacing="4" IsVisible="{Binding HasSignal}">
-            <TextBlock Text="Signal history" FontWeight="SemiBold"/>
+            <TextBlock Text="{l:T 'Signal history'}" FontWeight="SemiBold"/>
             <WrapPanel>
               <ComboBox ItemsSource="{Binding Metrics}" SelectedIndex="{Binding MetricIndex}" MinWidth="104" Padding="5,4"
-                        AutomationProperties.Name="Signal metric" Margin="0,0,6,4"/>
+                        AutomationProperties.Name="{l:T 'Signal metric'}" Margin="0,0,6,4"/>
               <ComboBox ItemsSource="{Binding SignalRanges}" SelectedIndex="{Binding RangeIndex}" MinWidth="90" Padding="5,4"
-                        AutomationProperties.Name="Time range" Margin="0,0,0,4"/>
-              <CheckBox Content="Direct only" IsChecked="{Binding DirectOnly}" Margin="6,0,0,4"/>
+                        AutomationProperties.Name="{l:T 'Time range'}" Margin="0,0,0,4"/>
+              <CheckBox Content="{l:T 'Direct only'}" IsChecked="{Binding DirectOnly}" Margin="6,0,0,4"/>
             </WrapPanel>
             <ctl:SignalPlot Height="88" Samples="{Binding Samples}" Selected="{Binding SampleIndex, Mode=TwoWay}"
                        IsVisible="{Binding Samples.Count, Converter={x:Static conv:PositiveConverter.Instance}}"
-                       AutomationProperties.Name="Signal history. Tap a point or use the arrow keys."
-                       ToolTip.Tip="Pick a sample. The signal of a relayed advert describes only its last hop."/>
+                       AutomationProperties.Name="{l:T 'Signal history. Tap a point or use the arrow keys.'}"
+                       ToolTip.Tip="{l:T 'Pick a sample. The signal of a relayed advert describes only its last hop.'}"/>
             <TextBlock Classes="caption" Text="{Binding PlotSpan}" TextWrapping="Wrap"
                        IsVisible="{Binding PlotSpan, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding SampleLabel}" TextWrapping="Wrap" FontWeight="SemiBold"/>
           </StackPanel>
-          <TextBlock Classes="caption" FontWeight="SemiBold" Margin="0,8,0,0" Text="Recent receptions"
+          <TextBlock Classes="caption" FontWeight="SemiBold" Margin="0,8,0,0" Text="{l:T 'Recent receptions'}"
                      IsVisible="{Binding RecentPaths.Count, Converter={x:Static conv:PositiveConverter.Instance}}"/>
           <ItemsControl ItemsSource="{Binding RecentPaths}">
             <ItemsControl.ItemTemplate>
@@ -223,8 +223,8 @@
       <StackPanel Spacing="4" IsVisible="{Binding HasLocation}" Margin="2,0">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBlock Classes="caption" Text="{Binding LocationText}" TextWrapping="Wrap"
-                     VerticalAlignment="Center" ToolTip.Tip="Last advertised location"/>
-          <Button Grid.Column="1" Classes="link" Command="{Binding ShowOnMapCommand}" Content="Show on map"/>
+                     VerticalAlignment="Center" ToolTip.Tip="{l:T 'Last advertised location'}"/>
+          <Button Grid.Column="1" Classes="link" Command="{Binding ShowOnMapCommand}" Content="{l:T 'Show on map'}"/>
         </Grid>
         <Border IsVisible="{Binding ShowLocationMap}" Height="160" CornerRadius="20" BorderThickness="1" BorderBrush="{DynamicResource Glass.Rim}" ClipToBounds="True">
           <ctl:MapControl IsInteractive="False" Focusable="False" ShowLabels="False" Metric="{Binding Metric}"
@@ -250,8 +250,8 @@
       </StackPanel>
       <StackPanel Spacing="4" Margin="0,6"
                   IsVisible="{Binding Nearby.Count, Converter={x:Static conv:PositiveConverter.Instance}}">
-        <TextBlock FontWeight="SemiBold" Text="Near this node" />
-        <TextBlock Classes="caption" Text="Heard by your radio in the last 24 hours" TextWrapping="Wrap"/>
+        <TextBlock FontWeight="SemiBold" Text="{l:T 'Near this node'}" />
+        <TextBlock Classes="caption" Text="{l:T 'Heard by your radio in the last 24 hours'}" TextWrapping="Wrap"/>
         <ItemsControl ItemsSource="{Binding Nearby}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:NearbyStation">
@@ -271,7 +271,7 @@
         </ItemsControl>
       </StackPanel>
       <ContentControl Content="{Binding Beacon}" HorizontalContentAlignment="Stretch" Margin="0,8,0,0" />
-      <Expander Header="Contact details" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+      <Expander Header="{l:T 'Contact details'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
         <StackPanel Spacing="4">
           <Border Classes="group">
             <ItemsControl ItemsSource="{Binding Info}">
@@ -292,7 +292,7 @@
           </Border>
         </StackPanel>
       </Expander>
-      <Expander Header="Notifications and sharing" IsVisible="{Binding !ProfileOnly}"
+      <Expander Header="{l:T 'Notifications and sharing'}" IsVisible="{Binding !ProfileOnly}"
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
         <StackPanel Spacing="4">
           <TextBlock Classes="section" Text="{l:T 'NOTIFICATIONS'}" IsVisible="{Binding CanMessage}" />

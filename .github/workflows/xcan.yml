@@ -2,7 +2,7 @@ name: MeshCore-XCAN Windows x64
 
 on:
   push:
-    branches: [codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater, codex/xcan-render-perf-1111, codex/xcan-cross-platform-fdroid]
+    branches: [codex/xcan-112-preview1, codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater, codex/xcan-render-perf-1111, codex/xcan-cross-platform-fdroid]
   pull_request:
     branches: [main]
 
@@ -11,9 +11,11 @@ permissions:
 
 jobs:
   package:
+    if: github.head_ref != 'codex/xcan-112-preview1' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-2025
     timeout-minutes: 40
     env:
+      XcanPatchPreview: ${{ github.ref == 'refs/heads/codex/xcan-112-preview1' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       XcanUiPreview: ${{ startsWith(github.ref, 'refs/heads/codex/xcan-ui') }}
       PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-render-perf-1111' || github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' }}
@@ -40,6 +42,14 @@ jobs:
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/updates" Dark updates
       - name: Exercise the workspace with simulated traffic and no network requests
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark workspace
+      - name: Check French workspace, narrow reception and Catch up
+        env:
+          MC1_LANG: fr
+          MC1_OVERFLOW: '1'
+        run: |
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/fr" Dark workspace
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/fr-phone" Dark android-shell
       - name: Check appearance, day and night switching and startup
         run: |
           dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/screens" Dark appearance
@@ -70,7 +80,11 @@ jobs:
         id: smoke
         run: |
           $name = $profileName = 'MeshCore-XCAN'
-          if ($env:XcanUpdaterPreview -eq 'true') {
+          if ($env:XcanPatchPreview -eq 'true') {
+            $preview = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode("/Project/PropertyGroup[@Label='XcanPatchPreview']")
+            $name = $preview.Product.Replace(' ', '-')
+            $profileName = $preview.XcanProfile
+          } elseif ($env:XcanUpdaterPreview -eq 'true') {
             $name = 'MeshCore-XCAN-Updater-Preview'
             $profileName = 'MeshCore-XCAN-UpdaterPreview'
           } elseif ($env:PerformancePreview -eq 'true') {

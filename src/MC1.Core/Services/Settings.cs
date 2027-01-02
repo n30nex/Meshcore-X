@@ -16,7 +16,7 @@ public sealed record ConnectionTarget(ConnectionKind Kind, string Address, strin
     public string Describe() => Kind switch
     {
         ConnectionKind.Serial => L.F("USB · {0}", Address),
-        ConnectionKind.Tcp => L.F("WiFi · {0}:{1}", Address, Port),
+        ConnectionKind.Tcp => L.F("TCP / Wi-Fi · {0}:{1}", CompanionAddress.FormatHost(Address), Port),
         ConnectionKind.Bluetooth => L.F("Bluetooth · {0}", DisplayName ?? Address),
         _ => L.T("Demo radio (simulated)"),
     };
@@ -133,8 +133,16 @@ public sealed class AppSettings
     public TimeSpan QuietHoursEnd { get; set; } = TimeSpan.FromHours(7);
     public bool NotifyRoomMessages { get; set; } = true;
     public bool NotifyNewContacts { get; set; } = true;
+    public bool NotifySstv { get; set; }
+    public bool KeepSstvHistory { get; set; } = true;
     public bool NotifyLowBattery { get; set; } = true;
     public bool NotificationSound { get; set; } = true;
+    public bool ImportantChatsOnly { get; set; }
+    public bool HideAlertText { get; set; }
+    public DateTimeOffset? PauseAlertsUntil { get; set; }
+    public bool MentionCue { get; set; }
+    public bool DirectCue { get; set; }
+    public bool LinkCue { get; set; }
     public bool MinimizeToTray { get; set; }
 
     // Map
@@ -388,7 +396,7 @@ public static class AppPaths
 {
     // The public upgrade reuses XCAN. Opt-in test builds have a separate profile and activation pipe.
 #if XCAN_PATCH_PREVIEW
-    public const string ProfileName = "MeshCore-XCAN-1113Preview2";
+    public const string ProfileName = XcanBuild.Profile;
 #elif XCAN_UPDATER_PREVIEW
     public const string ProfileName = "MeshCore-XCAN-UpdaterPreview";
 #elif XCAN_UI_PREVIEW

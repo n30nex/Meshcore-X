@@ -57,8 +57,13 @@ public sealed partial class MeshApp
                 }
                 break;
 
+            case MeshEvent.ChannelDataReceived d:
+                if (d.Datagram.DataType == 0xffff) Pictures.PrivateData(session, d.Datagram);
+                else Pictures.Receive(session, d.Datagram);
+                break;
+
             case MeshEvent.ChannelMessageReceived m:
-                Messages.IngestChannel(m.Message, _initialSyncRunning);
+                if (!Pictures.PrivateText(session, m.Message)) Messages.IngestChannel(m.Message, _initialSyncRunning);
                 break;
 
             case MeshEvent.Acknowledgement a:
@@ -111,6 +116,7 @@ public sealed partial class MeshApp
                 break;
 
             case MeshEvent.RxLogData r:
+                Pictures.HeardTraffic();
                 await RxLog.ProcessAsync(r.Info).ConfigureAwait(false);
                 break;
 

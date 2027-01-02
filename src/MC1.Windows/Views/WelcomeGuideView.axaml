@@ -7,8 +7,8 @@
              x:DataType="vm:WelcomeGuideViewModel">
   <Grid RowDefinitions="Auto,*,Auto" Margin="28,20,28,22" MinHeight="400">
     <!-- Skip -->
-    <Button Grid.Row="0" Classes="link" Content="Browse regional repeaters" HorizontalAlignment="Left" Command="{Binding BrowseBeaconCommand}"
-            ToolTip.Tip="View live regional repeaters and advert paths without connecting a radio." />
+    <Button Grid.Row="0" Classes="link" Content="{l:T 'Browse regional repeaters'}" HorizontalAlignment="Left" Command="{Binding BrowseBeaconCommand}"
+            ToolTip.Tip="{l:T 'View live regional repeaters and advert paths without connecting a radio.'}" />
     <Button Grid.Row="0" Classes="link" Content="{l:T 'Skip'}" HorizontalAlignment="Right" Command="{Binding SkipCommand}" IsVisible="{Binding ShowSkip}" />
 
     <!-- The page -->
@@ -68,7 +68,7 @@
       <StackPanel Orientation="Horizontal" Spacing="22" HorizontalAlignment="Center" IsVisible="{Binding Step.IsConnect}" Margin="0,4,0,0">
         <StackPanel Spacing="4">
           <PathIcon Data="{StaticResource Icon.Bluetooth}" Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Center" />
-          <TextBlock Text="Bluetooth" Classes="caption" HorizontalAlignment="Center" />
+          <TextBlock Text="{l:T 'Bluetooth'}" Classes="caption" HorizontalAlignment="Center" />
         </StackPanel>
         <StackPanel Spacing="4">
           <PathIcon Data="{StaticResource Icon.Usb}" Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Center" />
@@ -76,7 +76,7 @@
         </StackPanel>
         <StackPanel Spacing="4">
           <PathIcon Data="{StaticResource Icon.Wifi}" Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Center" />
-          <TextBlock Text="WiFi" Classes="caption" HorizontalAlignment="Center" />
+          <TextBlock Text="{l:T 'WiFi'}" Classes="caption" HorizontalAlignment="Center" />
         </StackPanel>
       </StackPanel>
     </StackPanel>

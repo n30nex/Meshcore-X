@@ -136,7 +136,7 @@
             </TextBox>
             <!-- On a phone all seven types are reachable without sideways scrolling. -->
             <ComboBox x:Name="ContactTypePicker" Grid.Column="1" Classes="typePicker" Margin="5,0,0,0" MinWidth="84" MaxWidth="126"
-                      MinHeight="48" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" AutomationProperties.Name="Filter contacts"
+                      MinHeight="48" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" AutomationProperties.Name="{l:T 'Filter contacts'}"
                       ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding TypeFilter, Mode=TwoWay}">
               <ComboBox.ItemTemplate>
                 <DataTemplate>
@@ -256,7 +256,7 @@
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <ctl:Avatar Classes="directoryAvatar" Emoji="{Binding Emoji}" IconKey="{Binding IconKey}" Color="{Binding Color}" Opacity="0.85" />
                   <Button Grid.Column="1" Classes="link" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          Padding="0" MinHeight="44" ToolTip.Tip="Open node profile"
+                          Padding="0" MinHeight="44" ToolTip.Tip="{l:T 'Open node profile'}"
                           Command="{Binding $parent[UserControl].((vm:ContactsViewModel)DataContext).InspectDiscoveryCommand}"
                           CommandParameter="{Binding}">
                     <StackPanel Classes="directoryInfo" Spacing="2" VerticalAlignment="Center">
@@ -288,7 +288,7 @@
     </Border>
 
     <GridSplitter Grid.Column="1" x:Name="ResizeList" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
-                  Background="Transparent" HorizontalAlignment="Stretch" ToolTip.Tip="Resize contact list"/>
+                  Background="Transparent" HorizontalAlignment="Stretch" ToolTip.Tip="{l:T 'Resize contact list'}"/>
     <DockPanel x:Name="ProfilePane" Grid.Column="2">
       <Button x:Name="BackToContacts" Classes="link" DockPanel.Dock="Top" MinHeight="42" Padding="10,0"
               Command="{Binding CloseInspectorCommand}" Foreground="{DynamicResource Glass.Ink}">
@@ -302,7 +302,7 @@
         <Button x:Name="CloseProfile" Classes="icon" Command="{Binding CloseInspectorCommand}"
                 Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Rim}" BorderThickness="1" CornerRadius="24" Margin="0,8,10,0"
                 HorizontalAlignment="Right" VerticalAlignment="Top"
-                ToolTip.Tip="Close contact details (Esc)" AutomationProperties.Name="Close contact details">
+                ToolTip.Tip="{l:T 'Close contact details (Esc)'}" AutomationProperties.Name="{l:T 'Close contact details'}">
           <PathIcon Classes="small" Data="{StaticResource Icon.Close}"/>
         </Button>
         <StackPanel IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">

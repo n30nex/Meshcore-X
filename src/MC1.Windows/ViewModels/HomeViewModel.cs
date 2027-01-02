@@ -74,7 +74,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         // A brief trip to the lock screen should not tear down the map while
         // loading a replacement snapshot. Never show another radio's history.
         if (!resuming || _displayedRadio == null || _displayedRadio != Core.RadioId)
-            Update(null, "Loading local history…");
+            Update(null, L.T("Loading local history…"));
         Regional.Start(RefreshRegion);
         RefreshRegion();
         _feed.Start();
@@ -90,10 +90,31 @@ public sealed partial class HomeViewModel : ViewModelBase
         Regional.Stop();
     }
 
+    private bool _preferRecent;
+    [ObservableProperty] private bool _hasCatchUp;
+    [ObservableProperty] private bool _catchingUp;
+    [ObservableProperty] private string _chatCardTitle = L.T("Recent chats");
+    [ObservableProperty] private string _chatCardAction = L.T("Catch up");
+
+    [RelayCommand]
+    private void SwitchChatCard()
+    {
+        _preferRecent = !_preferRecent;
+        RefreshChats();
+    }
+
+    internal static IOrderedEnumerable<ConversationListItem> UnreadQueue(IEnumerable<ConversationListItem> items) =>
+        items.Where(c => c.HasUnreadActive)
+             .OrderByDescending(c => c.HasMentions)
+             .ThenByDescending(c => c.Kind == ChatFilter.Direct)
+             .ThenByDescending(c => c.SortKey);
+
     // Reuse the chat list's coalesced snapshots. Home has no separate polling or message query.
     internal static ConversationListItem[] PickChats(IEnumerable<ConversationListItem> items) =>
         items.Where(c => !c.IsMuted && (c.SortKey > 0 || c.IsPinned || c.IsUnread))
             .OrderByDescending(c => c.IsUnread)
+            .ThenByDescending(c => c.HasMentions)
+            .ThenByDescending(c => c.IsUnread && c.Kind == ChatFilter.Direct)
             .ThenByDescending(c => c.SortKey)
             .Take(4).ToArray();
 
@@ -101,7 +122,15 @@ public sealed partial class HomeViewModel : ViewModelBase
     {
         var radio = Core.RadioId;
         HasRadio = radio != null;
-        var next = radio != null && Main.Chats.ItemsRadioId == radio ? PickChats(Main.Chats.AllItems) : [];
+        var items = radio != null && Main.Chats.ItemsRadioId == radio ? Main.Chats.AllItems : [];
+        HasCatchUp = items.Any(c => c.HasUnreadActive);
+        if (!HasCatchUp) _preferRecent = false;
+        CatchingUp = HasCatchUp && !_preferRecent;
+        ChatCardTitle = CatchingUp ? L.T("Catch up") : L.T("Recent chats");
+        ChatCardAction = CatchingUp ? L.T("Recent") : L.T("Catch up");
+        var next = CatchingUp ? UnreadQueue(items).Take(4).ToArray() :
+            _preferRecent ? items.Where(c => !c.IsMuted && (c.SortKey > 0 || c.IsPinned || c.IsUnread))
+                .OrderByDescending(c => c.SortKey).Take(4).ToArray() : PickChats(items);
         if (!RecentChats.SequenceEqual(next)) RecentChats = next;
         UpdateAwayChats();
         RefreshBriefing();
@@ -111,7 +140,8 @@ public sealed partial class HomeViewModel : ViewModelBase
     private void OpenChat(ConversationListItem item)
     {
         if (Core.RadioId is not { } radio || Main.Chats.ItemsRadioId != radio || !RecentChats.Any(c => ReferenceEquals(c, item))) return;
-        Main.OpenConversation(item.Key);
+        if (CatchingUp && item.HasUnreadActive) Main.Chats.BeginCatchUp(radio, item.Key);
+        else Main.OpenConversation(item.Key);
     }
 
     private void HideMap(string note)
@@ -174,28 +204,28 @@ public sealed partial class HomeViewModel : ViewModelBase
         LivePackets = data.Pulse.Packets.ToString("N0");
         LiveStations = data.Pulse.Active.ToString("N0");
         NewStations = data.Pulse.NewNodes.ToString("N0");
-        PulseChange = !Core.Settings.Current.RxLogEnabled ? "RX log off" :
+        PulseChange = !Core.Settings.Current.RxLogEnabled ? L.T("RX log off") :
             data.Pulse.Trend;
-        PulseHint = $"Local RX log · {data.Pulse.Previous:N0} packets in the preceding 15 minutes";
-        DailySummary = $"{Received} received · {Sent} sent · {Heard} repeaters";
-        LastHeard = packets == 0 ? "No packets yet" : $"Last heard {Formatters.AgoMs(report.A.Counts.LastMs)}";
+        PulseHint = L.F("Local RX log · {0:N0} packets in the preceding 15 minutes", data.Pulse.Previous);
+        DailySummary = L.F("{0} received · {1} sent · {2} repeaters", Received, Sent, Heard);
+        LastHeard = !Core.Settings.Current.RxLogEnabled ? L.T("RX log off") : packets == 0 ? L.T("No packets yet") : L.F("Last heard {0}", Formatters.AgoMs(report.A.Counts.LastMs));
         var hourly = report.A.HourlyPackets;
         var peak = Math.Max(1, hourly.DefaultIfEmpty().Max());
         var next = hourly.Select((count, i) =>
         {
             var from = Time.FromMs(report.A.Window.StartMs + i * 3_600_000L);
             return new HomeHour(count, count == 0 ? 0 : Math.Max(3, count * 30d / peak),
-                $"{from.LocalDateTime:t} – {from.AddHours(1).LocalDateTime:t} · {count:N0} {(count == 1 ? "packet" : "packets")}");
+                $"{from.LocalDateTime:t} – {from.AddHours(1).LocalDateTime:t} · " + L.Plural(count, "{0:N0} packet", "{0:N0} packets"));
         }).ToArray();
         if (!Hours.SequenceEqual(next)) Hours = next;
-        Status = $"Updated {Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime:t}";
+        Status = L.F("Updated {0:t}", Time.FromMs(report.A.Window.EndMs - 1).LocalDateTime);
         var stations = repeaters.Take(4).Select(r => new HomeRepeater(r.Station, r.A!.Total,
             Formatters.AgoMs(r.A.LastMs), 100d * r.A.Total / repeaters[0].A!.Total)).ToArray();
         UpdateRows(data.Radio, stations, data.Routes.Take(4).ToArray());
 
         if (!Core.Settings.Current.ShowMapPreviews)
         {
-            HideMap("Map previews are off in Settings.");
+            HideMap(L.T("Map previews are off in Settings."));
             return;
         }
         if (Main.Carto.ShowHome)
@@ -209,7 +239,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         var rows = !_usingDailyActivity ? live : report.Rows.Where(r => r.Station.Located).ToArray();
         if (rows.Length == 0 && lines.Length == 0)
         {
-            HideMap("No known locations yet.");
+            HideMap(L.T("No known locations yet."));
             return;
         }
         var markers = rows.Select(r => new MapMarker
@@ -221,7 +251,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         if (Core.SelfInfo is { } s && (s.Latitude != 0 || s.Longitude != 0))
             markers.Add(new MapMarker { Id = "self", Kind = MapMarkerKind.Self, Latitude = s.Latitude, Longitude = s.Longitude, Label = s.Name });
         var points = markers.Select(m => (Lat: m.Latitude, Lon: m.Longitude)).Concat(lines.SelectMany(l => l.Points)).ToArray();
-        MapNote = _usingDailyActivity ? "Last 24 hours" : "Last 15 minutes";
+        MapNote = _usingDailyActivity ? L.T("Last 24 hours") : L.T("Last 15 minutes");
         var north = points.Max(p => p.Lat);
         var south = points.Min(p => p.Lat);
         var east = points.Max(p => p.Lon);
@@ -243,6 +273,12 @@ public sealed partial class HomeViewModel : ViewModelBase
         Main.Tools.OpenRxLog();
         Main.Navigate(Page.Tools);
     }
+    [RelayCommand] private void OpenSavedChats() => Main.Navigate(Page.Chats);
+    [RelayCommand] private void StartCatchUp()
+    {
+        if (Core.RadioId is { } id && Main.Chats.ItemsRadioId == id) Main.Chats.BeginCatchUp(id);
+    }
+
     [RelayCommand] private void OpenRadio() => Main.Navigate(Page.Radio);
     [RelayCommand] private void OpenMap() => Main.Navigate(Page.Map);
     [RelayCommand] private void ViewActivity()

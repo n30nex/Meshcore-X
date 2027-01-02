@@ -60,13 +60,14 @@ public sealed partial class ChatsViewModel : ViewModelBase
 {
     // In-memory and scoped to this window. Never retain bubbles, message bodies or channel secrets.
     internal readonly record struct ReadingPosition(string? Id, double Top, int Depth, string? SelectedId,
-        string? LastId = null, int Pending = 0, string? DividerId = null);
+        string? LastId = null, int Pending = 0, string? DividerId = null, MessageReceptionViewModel.PacketFocus? Focus = null);
     internal Dictionary<(string Radio, string Chat, string ChannelId), ReadingPosition> ReadingPositions { get; } = new();
 
     private readonly MainWindowViewModel _main;
     public CartoViewModel Carto => _main.Carto;
     private readonly Debouncer _reload;
     private bool _saveSelectionQueued;
+    private int _changes, _loadedChanges;
     private List<ConversationListItem> _all = new();
     private bool _visible = true;
     [RelayCommand] private Task BrowseRegion() => BeaconViewModel.BrowseAsync();
@@ -78,7 +79,10 @@ public sealed partial class ChatsViewModel : ViewModelBase
         OnData(c =>
         {
             if (c.Kind is DataKind.Conversations or DataKind.Contacts or DataKind.Channels or DataKind.Rooms or DataKind.Sessions or DataKind.Radio)
+            {
+                Interlocked.Increment(ref _changes);
                 _reload.Trigger();
+            }
         });
     }
 
@@ -193,9 +197,37 @@ public sealed partial class ChatsViewModel : ViewModelBase
         if (Active is { } a && a.Key == key) a.ReleaseUnreadHold();
     }
 
+    internal void BeginCatchUp(string radio, string? requested = null, string? exclude = null)
+    {
+        if (Core.RadioId != radio || Core.Messages.ScreenLocked) return;
+        Reload();
+        var target = HomeViewModel.UnreadQueue(_all).FirstOrDefault(c => c.Key != exclude &&
+            (requested == null || c.Key == requested));
+        if (target == null)
+        {
+            if (requested == null) _main.Navigate(Page.Home);
+            return;
+        }
+        // A deliberate unread jump overrides an older viewport in this chat alone.
+        // The usual chat picker and replay still restore saved positions unchanged.
+        if (Active?.Key == target.Key) CloseActive();
+        foreach (var saved in ReadingPositions.Keys.Where(k => k.Radio == radio && k.Chat == target.Key).ToArray())
+            ReadingPositions.Remove(saved);
+        Filter = ChatFilter.All;
+        Search = "";
+        if (_collapsed.Remove(GroupOf(target))) ApplyFilter();
+        Selected = target;
+        if (Active?.Key != target.Key) SwitchChat(target);
+        Active?.RefreshCatchUp(start: true);
+        _main.Navigate(Page.Chats);
+    }
+
     public void OpenByKey(string key)
     {
-        Reload();
+        // Home already has this list. Resolve a known row directly unless the
+        // radio changed or a notification arrived during/after the last query.
+        if (ItemsRadioId != Core.RadioId || _loadedChanges != Volatile.Read(ref _changes) || !_all.Any(c => c.Key == key))
+            Reload();
         var item = _all.FirstOrDefault(c => c.Key == key);
         if (item is null) return;
         Filter = ChatFilter.All;
@@ -215,6 +247,7 @@ public sealed partial class ChatsViewModel : ViewModelBase
 
     public void Reload()
     {
+        var version = Volatile.Read(ref _changes);
         var radioId = Core.RadioId;
         if (radioId is null)
         {
@@ -308,10 +341,12 @@ public sealed partial class ChatsViewModel : ViewModelBase
         _all = list.OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.SortKey)
             .Select(row => previous.TryGetValue(row.Key, out var old) && old == row ? old : row).ToList();
         TotalUnread = _all.Where(x => !x.IsMuted).Sum(x => x.Unread);
-        var chats = _all.Count(x => x.Unread > 0);
+        var chats = _all.Count(x => x.HasUnreadActive);
         UnreadSummary = TotalUnread == 0 ? "" : L.Plural(chats, "{1} unread in {0} chat", "{1} unread in {0} chats", TotalUnread);
         ApplyFilter();
         ItemsRadioId = radioId;
+        _loadedChanges = version;
+        Active?.RefreshCatchUp();
         ItemsUpdated?.Invoke();
     }
 
@@ -512,7 +547,8 @@ public sealed partial class ChatsViewModel : ViewModelBase
     [RelayCommand]
     private void MarkAllRead()
     {
-        foreach (var c in _all.Where(c => c.IsUnread)) Core.Messages.MarkRead(c.Key);
+        if (ItemsRadioId is not { } radio || Core.RadioId != radio) return;
+        Core.Messages.MarkAllRead(radio);
         Active?.ReleaseUnreadHold();
         Reload();
     }

@@ -52,8 +52,11 @@ public partial class ShellView : UserControl
         }, DispatcherPriority.Background);
     }
 
+    private readonly bool _mobile;
+
     internal ShellView(bool mobile)
     {
+        _mobile = mobile;
         InitializeComponent();
         // The mobile shell draws the vector sky directly. Desktop caches it and
         // only recaptures it on a palette change, never on a brightness drag.
@@ -89,17 +92,19 @@ public partial class ShellView : UserControl
         };
         ChatsHost.PropertyChanged += (_, e) =>
         {
-            if (e.Property == IsVisibleProperty && ChatsHost.IsVisible && IsLoaded)
+            if (e.Property == IsVisibleProperty && ChatsHost.IsVisible && IsLoaded && DataContext is MainWindowViewModel { IsChatsShown: true })
                 RevealMobile(ChatsHost);
         };
         NavigationSize.IsVisible = !mobile;
         AddHandler(PointerPressedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, (_, _) => Horizon.YieldForInput(), RoutingStrategies.Tunnel);
+        Loaded += (_, _) => QueueChats();
+        DataContextChanged += (_, _) => QueueChats();
         if (mobile) ConfigurePhone();
         else
         {
-            Loaded += (_, _) => { QueueChats(); QueueSky(); };
+            Loaded += (_, _) => QueueSky();
             ActualThemeVariantChanged += (_, _) => QueueSky();
             Unloaded += (_, _) =>
             {
@@ -108,7 +113,6 @@ public partial class ShellView : UserControl
                 SkyArtwork.IsVisible = true;
                 old?.Dispose();
             };
-            DataContextChanged += (_, _) => QueueChats();
         }
         // Re-read the motion preference on interaction, including after a settings change.
         void UpdateMotion() => TabStrip.Classes.Set("motion",
@@ -145,6 +149,7 @@ public partial class ShellView : UserControl
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {
+            if (!mobile) ArrangeNavigation(e.NewSize);
             NavigationSize.IsVisible = !mobile && e.NewSize.Width >= 600;
             HeaderPins.IsVisible = !mobile && e.NewSize.Width >= 1220;
             VersionTag.IsVisible = e.NewSize.Width >= 960;
@@ -173,7 +178,7 @@ public partial class ShellView : UserControl
             else
             {
                 if (ConnectionButton.IsEffectivelyVisible) ConnectionButton.Focus();
-                if (!mobile) QueueChats();
+                QueueChats();
             }
         };
         AddHandler(KeyDownEvent, (_, e) =>
@@ -187,7 +192,7 @@ public partial class ShellView : UserControl
             if (e.Property != IsVisibleProperty) return;
             if (SearchLayer.IsVisible)
                 Dispatcher.UIThread.Post(() => { if (Query.IsEffectivelyVisible) Query.Focus(); });
-            else if (!mobile) QueueChats();
+            else QueueChats();
         };
     }
 
@@ -196,7 +201,7 @@ public partial class ShellView : UserControl
     private void QueueChats()
     {
         if (!IsLoaded || DataContext is not MainWindowViewModel main || main.CurrentPage != main.Home ||
-            TopLevel.GetTopLevel(this) is not Window window || main.ChatsPage != null) return;
+            TopLevel.GetTopLevel(this) is not { } root || main.ChatsPage != null) return;
         Queue();
 
         // Let the list receive channels as they sync, even if it starts empty.
@@ -204,7 +209,7 @@ public partial class ShellView : UserControl
         // Opening Chats immediately still wins over any queued preparation.
         void Queue() => DispatcherTimer.RunOnce(() =>
         {
-            if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || window.WindowState == WindowState.Minimized ||
+            if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || root is Window { WindowState: WindowState.Minimized } ||
                 main.CurrentPage != main.Home || main.ChatsPage != null || main.ConnectionOpen || main.Search.IsOpen) return;
             main.ChatsPage = main.Chats;
             ChatsHost.ApplyTemplate();
@@ -222,15 +227,20 @@ public partial class ShellView : UserControl
 
                 void PrepareThread()
                 {
-                    if (main.Chats.Active is not { } active) return;
+                    var active = main.Chats.Active;
                     // Yield between preparing the shell and its one viewport.
                     // Input, notification navigation and overlays take priority.
                     Dispatcher.UIThread.Post(() =>
                     {
                         if (!IsLoaded || !IsEffectivelyVisible || DataContext != main || main.CurrentPage != main.Home ||
                             main.Chats.Active != active || ChatsHost.IsVisible || ChatsHost.Presenter?.Child != list ||
-                            window.WindowState == WindowState.Minimized || main.ConnectionOpen || main.Search.IsOpen || main.Carto.Expanded)
+                            root is Window { WindowState: WindowState.Minimized } || main.ConnectionOpen || main.Search.IsOpen ||
+                            main.Carto.Expanded || !main.Carto.Foreground) return;
+                        if (active == null)
+                        {
+                            list.PrepareEmptyThread(ChatsHost, main);
                             return;
+                        }
                         // A late selection can still have an unmeasured template.
                         list.Measure(ActivePage.Bounds.Size);
                         list.Arrange(new Rect(ActivePage.Bounds.Size));
@@ -261,6 +271,7 @@ public partial class ShellView : UserControl
                     !main.Search.IsOpen && !main.ConnectionOpen)
                     ChatsHost.GetVisualDescendants().OfType<ConversationView>().FirstOrDefault()?.PositionLatestPage();
             }, DispatcherPriority.Send);
+            if (_mobile) return;
             Dispatcher.UIThread.Post(() =>
             {
                 if (ChatsHost.IsEffectivelyVisible && DataContext == main && !main.Search.IsOpen && !main.ConnectionOpen)
@@ -384,10 +395,6 @@ public partial class ShellView : UserControl
 
     private void ConfigurePhone()
     {
-        ChatsHost.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == IsVisibleProperty && ChatsHost.IsLoaded && ChatsHost.IsVisible) RevealMobile(ChatsHost);
-        };
         ActivePage.PropertyChanged += (_, e) =>
         {
             if (e.Property == ContentControl.ContentProperty && ActivePage.IsLoaded) RevealMobile(ActivePage);
@@ -434,6 +441,44 @@ public partial class ShellView : UserControl
         CloseSearch.Content = L.T("Close");
         Query.Watermark = L.T("Search");
         SearchKeys.IsVisible = false;
+    }
+
+    private bool _rail;
+    private void ArrangeNavigation(Size size)
+    {
+        // Reuse the same list so selection, keyboard focus, unread badges and
+        // the larger touch targets survive resizing or switching displays.
+        bool rail = size.Width >= 1100 && size.Height >= 660;
+        if (rail == _rail) return;
+        _rail = rail;
+        DockPanel.SetDock(TabStrip, rail ? Dock.Left : Dock.Bottom);
+        TabStrip.Width = rail ? 92 : double.NaN;
+        TabStrip.Margin = rail ? new Thickness(9, 7, 4, 10) : new Thickness(12, 2, 12, 12);
+        TabStrip.CornerRadius = new CornerRadius(rail ? 24 : 36);
+        TabColumns.ColumnDefinitions = new ColumnDefinitions(rail ? "*,0,0" : "*,0,Auto");
+        TabColumns.RowDefinitions = new RowDefinitions(rail ? "*,Auto" : "*");
+        NavigationSize.HorizontalAlignment = HorizontalAlignment.Center;
+        Grid.SetColumn(NavigationSize, rail ? 0 : 2);
+        Grid.SetRow(NavigationSize, rail ? 1 : 0);
+        if (TabBar.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid panel)
+        {
+            panel.Rows = rail ? 0 : 1;
+            panel.Columns = rail ? 1 : 0;
+        }
+        else
+        {
+            TabBar.Loaded += OnDockLoaded;
+        }
+    }
+
+    private void OnDockLoaded(object? sender, RoutedEventArgs args)
+    {
+        TabBar.Loaded -= OnDockLoaded;
+        if (TabBar.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid panel)
+        {
+            panel.Rows = _rail ? 0 : 1;
+            panel.Columns = _rail ? 1 : 0;
+        }
     }
 
     private void NavigateFromMenu(object? sender, RoutedEventArgs e)

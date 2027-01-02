@@ -96,7 +96,7 @@
     </StackPanel>
 
     <TabControl Grid.Row="1" Classes="pages" SelectedIndex="{Binding TabIndex}" IsEnabled="{Binding !IsConnecting}" IsVisible="{Binding !EditingProfile}">
-      <TabItem Header="Bluetooth" IsVisible="{Binding BluetoothSupported}">
+      <TabItem Header="{l:T 'Bluetooth'}" IsVisible="{Binding BluetoothSupported}">
         <DockPanel Margin="0,10,0,0">
           <StackPanel DockPanel.Dock="Top" Spacing="6">
             <Grid ColumnDefinitions="*,Auto">
@@ -125,7 +125,7 @@
                     <TextBlock Text="{Binding AddressText}" Classes="caption mono" />
                   </StackPanel>
                   <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <TextBlock ToolTip.Tip="Bluetooth signal strength between this device and the radio. A value closer to zero indicates a stronger Bluetooth link." Text="{Binding Signal}" Classes="caption" HorizontalAlignment="Right" />
+                    <TextBlock ToolTip.Tip="{l:T 'Bluetooth signal strength between this device and the radio. A value closer to zero indicates a stronger Bluetooth link.'}" Text="{Binding Signal}" Classes="caption" HorizontalAlignment="Right" />
                     <TextBlock Text="{l:T 'Paired'}" Classes="tertiary" IsVisible="{Binding IsPaired}" HorizontalAlignment="Right" />
                   </StackPanel>
                 </Grid>
@@ -134,7 +134,7 @@
           </ListBox>
         </DockPanel>
       </TabItem>
-      <TabItem Header="USB" IsVisible="{Binding SerialSupported}">
+      <TabItem Header="{l:T 'USB'}" IsVisible="{Binding SerialSupported}">
         <StackPanel Margin="0,12,0,0" Spacing="8">
           <TextBlock Classes="hint" Text="{l:T 'Connect the radio with a USB data cable. It must run MeshCore companion USB (serial) firmware.'}" />
           <Grid ColumnDefinitions="*,Auto">
@@ -153,15 +153,16 @@
           <Button Classes="accent" Content="{l:T 'Connect'}" HorizontalAlignment="Right" Command="{Binding ConnectSerialCommand}" />
         </StackPanel>
       </TabItem>
-      <TabItem Header="WiFi">
+      <TabItem Header="{l:T 'TCP / Wi-Fi'}">
         <StackPanel Margin="0,12,0,0" Spacing="8">
-          <TextBlock Classes="hint" Text="{l:T 'For radios running MeshCore companion WiFi firmware on the same network as this device.'}" />
+          <TextBlock Classes="hint" Text="{l:T 'Use a TCP companion on a trusted network. Enter a host or paste an address with its port.'}" />
           <Grid ColumnDefinitions="*,Auto,76">
-            <TextBox Text="{Binding Host}" AutomationProperties.Name="{l:T 'IP address or host name'}" MinWidth="0" Watermark="{l:T 'IP address or host name'}" />
+            <TextBox Text="{Binding Host}" AutomationProperties.Name="{l:T 'IP address or host name'}" MinWidth="0" Watermark="radio.local:5000" />
             <TextBlock Grid.Column="1" Text=":" VerticalAlignment="Center" Margin="6,0" />
-            <TextBox Grid.Column="2" Text="{Binding Port}" AutomationProperties.Name="Port" MinWidth="0" Watermark="5000" />
+            <TextBox Grid.Column="2" Text="{Binding Port}" AutomationProperties.Name="{l:T 'Port'}" MinWidth="0" Watermark="5000" />
           </Grid>
-          <Button Classes="accent" Content="{l:T 'Connect'}" HorizontalAlignment="Right" Command="{Binding ConnectTcpCommand}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Port 5000 by default. Use brackets for IPv6 with a port. TCP is unencrypted.'}"/>
+          <Button Classes="accent" Content="{l:T 'Connect via TCP'}" HorizontalAlignment="Right" Command="{Binding ConnectTcpCommand}" />
         </StackPanel>
       </TabItem>
       <TabItem Header="{l:T 'Demo'}">
@@ -191,7 +192,7 @@
       </StackPanel>
       </ScrollViewer>
       <Grid ColumnDefinitions="*,Auto">
-        <Button Classes="link" Content="Browse regional repeaters" Command="{Binding BrowseBeaconCommand}" IsEnabled="{Binding !IsConnecting}" />
+        <Button Classes="link" Content="{l:T 'Browse regional repeaters'}" Command="{Binding BrowseBeaconCommand}" IsEnabled="{Binding !IsConnecting}" />
         <Button Grid.Column="1" Content="{l:T 'Close'}" HorizontalAlignment="Right" Command="{Binding CancelCommand}" />
       </Grid>
     </StackPanel>

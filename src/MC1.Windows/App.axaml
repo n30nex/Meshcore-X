@@ -1,4 +1,5 @@
 <Application xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:MC1.Windows.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:MC1.Windows"
              x:Class="MC1.Windows.App"
@@ -99,7 +100,7 @@
           <NativeMenu>
             <NativeMenuItem Header="Open MeshCore-XCAN" Click="TrayOpen_OnClick" />
             <NativeMenuItemSeparator />
-            <NativeMenuItem Header="Quit" Click="TrayQuit_OnClick" />
+            <NativeMenuItem Header="{l:T 'Quit'}" Click="TrayQuit_OnClick" />
           </NativeMenu>
         </TrayIcon.Menu>
       </TrayIcon>

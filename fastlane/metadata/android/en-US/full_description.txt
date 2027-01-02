@@ -1,9 +1,12 @@
-Connect a compatible MeshCore companion over Bluetooth, or try Demo without a radio. Read direct messages and channels, see where a packet was heard, and replay recorded paths. Message history and radio contacts stay on this device.
+Connect a compatible MeshCore companion over Bluetooth or TCP on a trusted network, or try Demo without a radio. Read direct messages and channels, see where a packet was heard, and replay recorded paths. Message history and radio contacts stay on this device.
 
+• Send and receive pictures with regional #sstv, zero-hop Nearby or one-to-one offers.
 • Follow Public, standard hashtag channels and direct conversations.
 • Keep listening with the screen off using a visible connection notification.
 • Inspect reception times, repeaters and signal strength.
 • Choose a Canadian region to compare local radio receptions with public Beacon reports. Explore live packets and routes on CartoMini.
+
+TCP connections are unencrypted. Public #sstv pictures and station names can be seen by anyone listening. Private picture discovery also shares your station name.
 
 Mesh messaging works without internet access. Maps, public reports, link previews, terrain checks and the optional region suggestion use online services. Providers can see your network address. Map tiles and terrain requests can reveal the area viewed. The IP suggestion runs only on request. Coverage surveys can use your location.
 

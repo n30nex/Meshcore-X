@@ -16,13 +16,13 @@ public sealed record ReactionChip(string Emoji, int Count)
 
 public sealed record ReceptionBadge(string Label, string Hint, bool Matched = false, bool LocalOnly = false, int? Count = null)
 {
-    public static readonly ReceptionBadge Checking = new("Checking…", "Looking for this packet in the local RX log.");
-    internal static readonly ReceptionBadge SendFailed = new("Send failed", "No return path available.");
-    internal static readonly ReceptionBadge Pending = new("Pending", "Waiting for the radio.");
-    internal static readonly ReceptionBadge RecordingOff = new("Recording off", "Turn on RX logging in Settings to save future paths.");
-    internal static readonly ReceptionBadge NoEcho = new("No echo", "Your radio hasn’t recorded a matching repeat.");
-    internal static readonly ReceptionBadge NotRecorded = new("No recording", "No matching packet in your radio log.");
-    public string AccessibleName => $"{Label}. {Hint} Open reception details.";
+    public static readonly ReceptionBadge Checking = new(L.T("Checking…"), L.T("Looking for this packet in the local RX log."));
+    internal static readonly ReceptionBadge SendFailed = new(L.T("Send failed"), L.T("No return path available."));
+    internal static readonly ReceptionBadge Pending = new(L.T("Pending"), L.T("Waiting for the radio."));
+    internal static readonly ReceptionBadge RecordingOff = new(L.T("Recording off"), L.T("Turn on RX logging in Settings to save future paths."));
+    internal static readonly ReceptionBadge NoEcho = new(L.T("No echo"), L.T("Your radio hasn’t recorded a matching repeat."));
+    internal static readonly ReceptionBadge NotRecorded = new(L.T("No recording"), L.T("No matching packet in your radio log."));
+    public string AccessibleName => L.F("{0}. {1} Open reception details.", Label, Hint);
 }
 
 public sealed partial class MessageItemViewModel : ObservableObject
@@ -45,6 +45,8 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public string Body => Parsed.Body;
     public string? QuoteName => Parsed.QuoteName;
     public string? QuoteText => Parsed.QuoteText;
+    public MessageItemViewModel? QuoteContent => HasQuote ? this : null;
+    public MessageItemViewModel? OutgoingContent => IsOutgoing ? this : null;
     public bool HasQuote => QuoteName is not null;
     public bool IsOutgoing { get; private set; }
     public string? SenderName { get; private set; }
@@ -74,7 +76,9 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [ObservableProperty] private string? _dayHeader;
     [ObservableProperty] private bool _showSender;
     /// <summary>Shows the "New messages" line above this message (the first one not yet seen).</summary>
-    [ObservableProperty] private bool _showNewDivider;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DividerContent))]
+    private bool _showNewDivider;
+    public MessageItemViewModel? DividerContent => ShowNewDivider ? this : null;
     [ObservableProperty] private string _statusIcon = "";
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowDelivery))] private bool _isFailed;
@@ -128,7 +132,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
     private bool? _expanded;
     public bool DetailsExpanded => _expanded ?? Conversation.AdvancedMode;
     public MessageItemViewModel? AdvancedContent => DetailsExpanded ? this : null;
-    public string DetailAction => DetailsExpanded ? "Hide signal and hops" : "Show signal and hops";
+    public string DetailAction => DetailsExpanded ? L.T("Hide signal and hops") : L.T("Show signal and hops");
     public void ToggleDetails()
     {
         _expanded = !DetailsExpanded;

@@ -221,12 +221,7 @@ public partial class MainWindow : Window
 
     private void OnGlobalKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_splash is { } splash)
-        {
-            splash.Skip();
-            e.Handled = true;
-            return;
-        }
+        _splash?.Skip();
         if (Vm is not { } vm || _overlayHosts.Count != 0) return;
         if (WorkspaceScale.Child is ShellView { CartoOpen: true } shell)
         {

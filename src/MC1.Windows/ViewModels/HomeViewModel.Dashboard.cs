@@ -126,10 +126,10 @@ public sealed partial class HomeViewModel
         var chats = Main.Chats.ItemsRadioId != _awayRadio ? [] : Main.Chats.AllItems
             .Where(c => !c.IsMuted && c.IsUnread && c.SortKey > _since && c.SortKey <= _until)
             .OrderByDescending(c => c.HasMentions).ThenByDescending(c => c.SortKey).ToArray();
-        AwayChats = chats.Length == 0 ? "" : $"{chats.Length:N0} unread {(chats.Length == 1 ? "chat" : "chats")} · " +
+        AwayChats = chats.Length == 0 ? "" : L.Plural(chats.Length, "{0:N0} unread chat", "{0:N0} unread chats") + " · " +
             string.Join(", ", chats.Take(3).Select(c => c.Title));
-        AwayNodes = _activity.NewNodes == 0 ? "" : $"{_activity.NewNodes:N0} new {(_activity.NewNodes == 1 ? "node" : "nodes")}";
-        AwayRepeaters = _activity.Returned.Count == 0 ? "" : $"{_activity.Returned.Count:N0} heard again · " +
+        AwayNodes = _activity.NewNodes == 0 ? "" : L.Plural(_activity.NewNodes, "{0:N0} new node", "{0:N0} new nodes");
+        AwayRepeaters = _activity.Returned.Count == 0 ? "" : L.F("{0:N0} heard again · ", _activity.Returned.Count) +
             string.Join(", ", _activity.Returned.Take(3).Select(r => r.Name));
         ShowAway = chats.Length + _activity.NewNodes + _activity.Returned.Count > 0;
     }
@@ -165,7 +165,7 @@ public sealed partial class HomeViewModel
         }
         Traffic = HomeDashboard.Traffic(sample.HourlyPackets);
         Reception = sample.Counts.MedianSnr is double median
-            ? $"Radio · {median:+0.#;-0.#;0} dB median SNR · 24 h" : "No radio signal readings yet";
+            ? L.F("Radio · {0:+0.#;-0.#;0} dB median SNR · 24 h", median) : L.T("No radio signal readings yet");
     }
 
     private void RefreshRegion()
@@ -191,7 +191,7 @@ public sealed partial class HomeViewModel
             _regionChange = count - _regionLastCount;
             _regionLastCount = count;
         }
-        RegionalActivity = $"{Regional.Region} · {_regionLastCount:N0} {(_regionLastCount == 1 ? "repeater" : "repeaters")} heard in 1 h" +
-            (_regionChange is int delta ? $" · {delta:+#,0;-#,0;±0} since last check" : "");
+        RegionalActivity = Regional.Region + " · " + L.Plural(_regionLastCount.GetValueOrDefault(), "{0:N0} repeater heard in 1 h", "{0:N0} repeaters heard in 1 h") +
+            (_regionChange is int delta ? L.F(" · {0:+#,0;-#,0;±0} since last check", delta) : "");
     }
 }

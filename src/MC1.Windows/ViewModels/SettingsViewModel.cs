@@ -90,6 +90,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         {
             RefreshWidget();
             RefreshChannelRules();
+            RefreshAlertState();
         }
     }
 
@@ -274,6 +275,57 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private bool _notifyNewContacts;
     [ObservableProperty] private bool _notifyLowBattery;
     [ObservableProperty] private bool _notificationSound;
+    [ObservableProperty] private bool _importantChatsOnly;
+    [ObservableProperty] private bool _hideAlertText;
+    [ObservableProperty] private bool _mentionCue;
+    [ObservableProperty] private bool _directCue;
+    [ObservableProperty] private bool _linkCue;
+
+    public string AlertAction => Core.Settings.Current.PauseAlertsUntil > DateTimeOffset.Now
+        ? L.T("Resume alerts") : L.T("Pause 1 hour");
+    public string AlertState
+    {
+        get
+        {
+            var settings = Core.Settings.Current;
+            if (!settings.NotificationsEnabled) return L.T("Alerts off. Unread counts stay on.");
+            var now = DateTimeOffset.Now;
+            if (settings.PauseAlertsUntil is { } until && until > now) return L.F("Alerts paused until {0:t}", until.LocalDateTime);
+            if (settings.IsQuiet(now.TimeOfDay)) return L.T("Quiet hours are active");
+            var direct = !settings.NotifyDirectMessages ? L.T("DMs off") :
+                settings.NotifyFavoritesOnly ? L.T("Favourite DMs") : L.T("Direct messages");
+            var channels = !settings.NotifyChannelMessages ? L.T("Channels off") :
+                settings.NotifyMentionsOnly || settings.ImportantChatsOnly ? L.T("Mentions only") : L.T("Channel rules");
+            return $"{direct} · {channels}";
+        }
+    }
+
+    internal void RefreshAlertState()
+    {
+        OnPropertyChanged(nameof(AlertState));
+        OnPropertyChanged(nameof(AlertAction));
+        foreach (var channel in ChannelRules) channel.RefreshRule();
+    }
+
+    [RelayCommand]
+    private void PauseAlerts()
+    {
+        var now = DateTimeOffset.Now;
+        Core.Settings.Update(s => s.PauseAlertsUntil = s.PauseAlertsUntil > now ? null : now.AddHours(1));
+        RefreshAlertState();
+    }
+
+    [RelayCommand]
+    private void SampleCue(string name)
+    {
+        if (!Core.Settings.Current.AllowsAlerts() || !NotificationSound)
+        {
+            _main.ShowToast(L.T("Sounds off"), NotificationSound ? AlertState : L.T("Enable notification sounds to listen."));
+            return;
+        }
+        if (Enum.TryParse<AlertCue>(name, out var cue)) FieldChime.Cue(cue, Core.Settings.Current, sample: true);
+    }
+
     [ObservableProperty] private bool _minimizeToTray;
     [ObservableProperty] private bool _useMetricUnits;
     [ObservableProperty] private bool _autoReconnect;
@@ -485,6 +537,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
         NotifyNewContacts = s.NotifyNewContacts;
         NotifyLowBattery = s.NotifyLowBattery;
         NotificationSound = s.NotificationSound;
+        ImportantChatsOnly = s.ImportantChatsOnly;
+        HideAlertText = s.HideAlertText;
+        MentionCue = s.MentionCue;
+        DirectCue = s.DirectCue;
+        LinkCue = s.LinkCue;
         MinimizeToTray = s.MinimizeToTray;
         UseMetricUnits = s.UseMetricUnits;
         AutoReconnect = s.AutoReconnect;
@@ -570,6 +627,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
             case nameof(NotifyNewContacts): s.NotifyNewContacts = NotifyNewContacts; break;
             case nameof(NotifyLowBattery): s.NotifyLowBattery = NotifyLowBattery; break;
             case nameof(NotificationSound): s.NotificationSound = NotificationSound; break;
+            case nameof(ImportantChatsOnly): s.ImportantChatsOnly = ImportantChatsOnly; break;
+            case nameof(HideAlertText): s.HideAlertText = HideAlertText; break;
+            case nameof(MentionCue): s.MentionCue = MentionCue; break;
+            case nameof(DirectCue): s.DirectCue = DirectCue; break;
+            case nameof(LinkCue): s.LinkCue = LinkCue; break;
             case nameof(MinimizeToTray): s.MinimizeToTray = MinimizeToTray; break;
             case nameof(UseMetricUnits): s.UseMetricUnits = UseMetricUnits; break;
             case nameof(AutoReconnect): s.AutoReconnect = AutoReconnect; break;
@@ -584,6 +646,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             default: return;
         }
         Core.Settings.Save();
+        if (IsNotifications) RefreshAlertState();
         if (e.PropertyName == nameof(DebugLogging)) Core.Log.DebugEnabled = DebugLogging;
         if (e.PropertyName is nameof(CompactChatList) or nameof(UseTwentyFourHourTime)) _main.Chats.Reload();
     }

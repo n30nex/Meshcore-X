@@ -126,7 +126,7 @@
 
     <!-- A narrow dialog uses one picker for the same tabs, including sensor-only controls. -->
     <ComboBox x:Name="SectionPicker" DockPanel.Dock="Top" HorizontalAlignment="Stretch" IsVisible="False"
-              SelectedIndex="{Binding #Sections.SelectedIndex, Mode=TwoWay}" AutomationProperties.Name="Management section">
+              SelectedIndex="{Binding #Sections.SelectedIndex, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Management section'}">
       <ComboBoxItem Content="{l:T 'Overview'}"/>
       <ComboBoxItem Content="{l:T 'History'}"/>
       <ComboBoxItem Content="{l:T 'Telemetry'}"/>
@@ -350,8 +350,8 @@
                   </ctl:SettingRow>
                   <ctl:SettingRow Title="{l:T 'Location (lat, lon)'}" IsVisible="{Binding KnowsLocation}">
                     <Grid ColumnDefinitions="*,*,Auto">
-                      <TextBox Grid.Column="0" AutomationProperties.Name="Latitude" Text="{Binding SetLat}" Margin="0,0,4,0" VerticalAlignment="Center" />
-                      <TextBox Grid.Column="1" AutomationProperties.Name="Longitude" Text="{Binding SetLon}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                      <TextBox Grid.Column="0" AutomationProperties.Name="{l:T 'Latitude'}" Text="{Binding SetLat}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                      <TextBox Grid.Column="1" AutomationProperties.Name="{l:T 'Longitude'}" Text="{Binding SetLon}" Margin="4,0,0,0" VerticalAlignment="Center" />
                       <Button Grid.Column="2" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyLocationCommand}" VerticalAlignment="Center" />
                     </Grid>
                   </ctl:SettingRow>
@@ -368,10 +368,10 @@
                 <StackPanel>
                   <ctl:SettingRow Title="{l:T 'Freq / BW / SF / CR'}" ToolTip.Tip="{x:Static vm:RadioHints.Preset}" ShowDivider="False" IsVisible="{Binding KnowsRadio}">
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
-                      <TextBox AutomationProperties.Name="Frequency (MHz)" ToolTip.Tip="{x:Static vm:RadioHints.Frequency}" Text="{Binding SetFrequency}" Watermark="MHz"/>
-                      <TextBox AutomationProperties.Name="Bandwidth (kHz)" ToolTip.Tip="{x:Static vm:RadioHints.Bandwidth}" Grid.Column="1" Text="{Binding SetBandwidth}" Watermark="kHz"/>
-                      <TextBox AutomationProperties.Name="Spreading factor" ToolTip.Tip="{x:Static vm:RadioHints.SpreadingFactor}" Grid.Row="1" Text="{Binding SetSf}" Watermark="SF"/>
-                      <TextBox AutomationProperties.Name="Coding rate" ToolTip.Tip="{x:Static vm:RadioHints.CodingRate}" Grid.Row="1" Grid.Column="1" Text="{Binding SetCr}" Watermark="CR"/>
+                      <TextBox AutomationProperties.Name="{l:T 'Frequency (MHz)'}" ToolTip.Tip="{x:Static vm:RadioHints.Frequency}" Text="{Binding SetFrequency}" Watermark="{l:T 'MHz'}"/>
+                      <TextBox AutomationProperties.Name="{l:T 'Bandwidth (kHz)'}" ToolTip.Tip="{x:Static vm:RadioHints.Bandwidth}" Grid.Column="1" Text="{Binding SetBandwidth}" Watermark="{l:T 'kHz'}"/>
+                      <TextBox AutomationProperties.Name="{l:T 'Spreading factor'}" ToolTip.Tip="{x:Static vm:RadioHints.SpreadingFactor}" Grid.Row="1" Text="{Binding SetSf}" Watermark="{l:T 'SF'}"/>
+                      <TextBox AutomationProperties.Name="{l:T 'Coding rate'}" ToolTip.Tip="{x:Static vm:RadioHints.CodingRate}" Grid.Row="1" Grid.Column="1" Text="{Binding SetCr}" Watermark="{l:T 'CR'}"/>
                     </Grid>
                   </ctl:SettingRow>
                   <WrapPanel HorizontalAlignment="Right" IsVisible="{Binding KnowsRadio}">
@@ -409,9 +409,9 @@
                   </ctl:SettingRow>
                   <TextBlock Classes="caption" Margin="14,0,14,6" TextWrapping="Wrap" IsVisible="{Binding HiddenFromDiscovery}"
                              Text="{l:T 'With both advert intervals set to 0, this repeater won\'t respond to the discovery ping.'}" />
-                  <ctl:SettingRow ToolTip.Tip="Maximum number of repeater hops allowed for a flood packet." Title="{l:T 'Max flood hops'}" IsVisible="{Binding KnowsFloodMax}">
+                  <ctl:SettingRow ToolTip.Tip="{l:T 'Maximum number of repeater hops allowed for a flood packet.'}" Title="{l:T 'Max flood hops'}" IsVisible="{Binding KnowsFloodMax}">
                     <Grid ColumnDefinitions="*,Auto">
-                      <TextBox ToolTip.Tip="Maximum number of repeater hops allowed for a flood packet." Grid.Column="0" Text="{Binding SetFloodMax}" VerticalAlignment="Center" />
+                      <TextBox ToolTip.Tip="{l:T 'Maximum number of repeater hops allowed for a flood packet.'}" Grid.Column="0" Text="{Binding SetFloodMax}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Content="{l:T 'Apply'}" Margin="8,0,0,0" Command="{Binding ApplyFloodMaxCommand}" VerticalAlignment="Center" />
                     </Grid>
                   </ctl:SettingRow>

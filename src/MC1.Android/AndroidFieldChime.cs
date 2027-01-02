@@ -5,10 +5,22 @@ namespace Xcan.Mobile;
 internal static class AndroidFieldChime
 {
     // Called on the field sound worker. Use the media stream and honour system volume.
-    internal static void Play(byte[] pcm, int rate)
+    internal static void Play(byte[] pcm, int rate) => Play(pcm, rate, AudioUsageKind.Media);
+
+    internal static void Alert(byte[] pcm, int rate)
+    {
+        var context = Android.App.Application.Context;
+        var audio = context.GetSystemService(Android.Content.Context.AudioService!) as AudioManager;
+        var notifications = context.GetSystemService(Android.Content.Context.NotificationService!) as Android.App.NotificationManager;
+        if (!AndroidAlerts.Enabled || audio?.RingerMode != RingerMode.Normal ||
+            notifications?.CurrentInterruptionFilter != Android.App.InterruptionFilter.All) return;
+        Play(pcm, rate, AudioUsageKind.Notification);
+    }
+
+    private static void Play(byte[] pcm, int rate, AudioUsageKind usage)
     {
         using var attributes = new AudioAttributes.Builder()
-            .SetUsage(AudioUsageKind.Media)!
+            .SetUsage(usage)!
             .SetContentType(AudioContentType.Sonification)!
             .Build();
         using var format = new AudioFormat.Builder()

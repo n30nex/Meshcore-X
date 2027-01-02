@@ -1,14 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:MC1.Windows.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.UpdateSettings"
              x:DataType="vm:SettingsViewModel">
   <StackPanel>
-    <ctl:SettingRow Title="Check automatically" Hint="Check GitHub daily for public releases">
+    <ctl:SettingRow Title="{l:T 'Check automatically'}" Hint="Check GitHub daily for public releases">
       <ToggleSwitch IsChecked="{Binding CheckForUpdates}" />
     </ctl:SettingRow>
-    <ctl:SettingRow Title="Download automatically" Hint="{Binding AutoDownloadHint}"
+    <ctl:SettingRow Title="{l:T 'Download automatically'}" Hint="{Binding AutoDownloadHint}"
                     IsVisible="{Binding SupportsDownloads}" IsEnabled="{Binding CheckForUpdates}">
       <ToggleSwitch IsChecked="{Binding DownloadUpdatesAutomatically}" />
     </ctl:SettingRow>
@@ -17,17 +18,17 @@
       <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding UpdateHint}" IsVisible="{Binding UpdateHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding DownloadingUpdate}">
         <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" VerticalAlignment="Center"
-                     AutomationProperties.Name="Download progress"/>
+                     AutomationProperties.Name="{l:T 'Download progress'}"/>
         <TextBlock Grid.Column="1" Text="{Binding UpdateProgress, StringFormat={}{0}%}"/>
       </Grid>
       <WrapPanel IsVisible="{Binding !UpdateBusy}">
-        <Button Command="{Binding UpdateAndRestartCommand}" Content="Update and restart" IsVisible="{Binding CanReplaceWindows}" Classes="accent" Margin="0,0,8,4"/>
+        <Button Command="{Binding UpdateAndRestartCommand}" Content="{l:T 'Update and restart'}" IsVisible="{Binding CanReplaceWindows}" Classes="accent" Margin="0,0,8,4"/>
         <Button Command="{Binding OpenUpdateCommand}" Content="{Binding OpenPackageLabel}" IsVisible="{Binding UpdateReady}" Classes="accent" Margin="0,0,8,4"/>
         <Button Command="{Binding DownloadUpdateCommand}" Content="{Binding DownloadLabel}" IsVisible="{Binding CanDownloadUpdate}" Classes="accent" Margin="0,0,8,4"/>
-        <Button Command="{Binding CheckReleaseCommand}" IsVisible="{Binding !CanReplaceWindows}" Content="Check now" Margin="0,0,8,4"/>
-        <Button Command="{Binding ReleaseNotesCommand}" Content="Release notes ↗" Classes="link" Margin="0,0,0,4"/>
+        <Button Command="{Binding CheckReleaseCommand}" IsVisible="{Binding !CanReplaceWindows}" Content="{l:T 'Check now'}" Margin="0,0,8,4"/>
+        <Button Command="{Binding ReleaseNotesCommand}" Content="{l:T 'Release notes ↗'}" Classes="link" Margin="0,0,0,4"/>
       </WrapPanel>
-      <Button Command="{Binding CancelUpdateCommand}" Content="Cancel" IsVisible="{Binding DownloadingUpdate}"/>
+      <Button Command="{Binding CancelUpdateCommand}" Content="{l:T 'Cancel'}" IsVisible="{Binding DownloadingUpdate}"/>
     </StackPanel>
   </StackPanel>
 </UserControl>

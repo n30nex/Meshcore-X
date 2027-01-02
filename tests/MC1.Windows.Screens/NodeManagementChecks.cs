@@ -402,8 +402,12 @@ internal static class NodeManagementChecks
             if (Top(scan) + scan.Bounds.Height > Top(connect) || Top(connect) + connect.Bounds.Height > Top(error))
                 throw new InvalidOperationException("Expanded recents or pairing help overlap the Bluetooth controls");
             window.Width = 320;
-            model.TabIndex = 2;
+            model.Host = "";
+            model.SelectTcp();
             pump(150);
+            if (model.TabIndex != 2 || model.Host != tcp.Address || model.Port != tcp.Port.ToString() || model.IsScanning)
+                throw new InvalidOperationException("TCP shortcut lost the saved target or kept scanning");
+            Console.WriteLine("PASS TCP shortcut restores saved host and port without scanning");
             var row = view.GetVisualDescendants().OfType<Button>().First(b => b.Command == model.ConnectRecentCommand);
             if (row.Bounds.Width < 140) throw new InvalidOperationException("Compact recent connection title was squeezed out");
             Console.WriteLine("PASS Expanded recents, pairing help and compact alternate links");

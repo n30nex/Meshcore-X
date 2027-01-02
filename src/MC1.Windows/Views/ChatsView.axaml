@@ -111,27 +111,27 @@
         <Grid ColumnDefinitions="*,Auto,Auto" DockPanel.Dock="Top" Margin="10,1,5,6">
         <ctl:SummaryTextBox x:Name="ChatSearch" Padding="10,6"
                  VerticalContentAlignment="Center" Background="{DynamicResource Glass.Field}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Hairline}"
-                 Watermark="Search chats" AutomationProperties.Name="Search chats" Text="{Binding Search}">
+                 Watermark="{l:T 'Search chats'}" AutomationProperties.Name="{l:T 'Search chats'}" Text="{Binding Search}">
           <TextBox.InnerLeftContent>
             <PathIcon Classes="small" Data="{StaticResource Icon.Magnify}" Margin="12,0,0,0" Foreground="{DynamicResource App.TextSecondary}" />
           </TextBox.InnerLeftContent>
           <TextBox.InnerRightContent>
             <ctl:SummaryButton Classes="icon" Width="40" Height="40" CornerRadius="20" Padding="0"
                     IsVisible="{Binding Search, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                    Click="ClearChatSearch" ToolTip.Tip="Clear search (Esc)" AutomationProperties.Name="Clear search">
+                    Click="ClearChatSearch" ToolTip.Tip="{l:T 'Clear search (Esc)'}" AutomationProperties.Name="{l:T 'Clear search'}">
               <PathIcon Width="14" Height="14" Data="{StaticResource Icon.Close}" Foreground="{DynamicResource App.TextSecondary}"/>
             </ctl:SummaryButton>
           </TextBox.InnerRightContent>
         </ctl:SummaryTextBox>
-        <ctl:SummaryButton Grid.Column="1" Classes="icon chatAction" Command="{Binding OpenSavedCommand}" ToolTip.Tip="Saved messages" AutomationProperties.Name="Saved messages">
+        <ctl:SummaryButton Grid.Column="1" Classes="icon chatAction" Command="{Binding OpenSavedCommand}" ToolTip.Tip="{l:T 'Saved messages'}" AutomationProperties.Name="{l:T 'Saved messages'}">
           <PathIcon Data="{StaticResource Icon.StarOutline}"/>
         </ctl:SummaryButton>
-        <ctl:SummaryButton Grid.Column="2" Classes="icon chatAction" Command="{Binding OpenMentionsCommand}" ToolTip.Tip="Mentions" AutomationProperties.Name="Mentions">
+        <ctl:SummaryButton Grid.Column="2" Classes="icon chatAction" Command="{Binding OpenMentionsCommand}" ToolTip.Tip="{l:T 'Mentions'}" AutomationProperties.Name="{l:T 'Mentions'}">
           <PathIcon Data="{StaticResource Icon.At}"/>
         </ctl:SummaryButton>
         </Grid>
         <Border DockPanel.Dock="Top" Classes="chatFilters" CornerRadius="21" Background="{DynamicResource Glass.Field}" Padding="3">
-          <ctl:SummaryListBox TextOnlyItems="True" x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Filter chats"
+          <ctl:SummaryListBox TextOnlyItems="True" x:Name="FilterStrip" Classes="phoneStrip" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:T 'Filter chats'}"
                    Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate>
@@ -169,7 +169,7 @@
                     <PathIcon Classes="small" IsVisible="{Binding !Expanded}" Data="{StaticResource Icon.ChevronRight}" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Margin="7,0" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Text="{Binding Count}" Classes="caption" VerticalAlignment="Center" />
-                    <Border Grid.Column="3" Classes="badge unread" IsVisible="{Binding HasUnread}" ToolTip.Tip="Unread in this group">
+                    <Border Grid.Column="3" Classes="badge unread" IsVisible="{Binding HasUnread}" ToolTip.Tip="{l:T 'Unread in this group'}">
                       <TextBlock Text="{Binding Unread}" />
                     </Border>
                   </Grid>
@@ -184,7 +184,7 @@
                       <TextBlock Text="{Binding Title}" Classes="chattitle personTitle" TextTrimming="CharacterEllipsis" Classes.unread="{Binding HasUnreadActive}" />
                     </DockPanel>
                     <DockPanel>
-                      <TextBlock DockPanel.Dock="Left" Text="Draft" Margin="0,0,5,0" IsVisible="{Binding HasDraft}" Classes="caption" FontWeight="SemiBold" Foreground="{DynamicResource App.Beacon}"/>
+                      <TextBlock DockPanel.Dock="Left" Text="{l:T 'Draft'}" Margin="0,0,5,0" IsVisible="{Binding HasDraft}" Classes="caption" FontWeight="SemiBold" Foreground="{DynamicResource App.Beacon}"/>
                       <TextBlock Text="{Binding Preview}" Classes="caption" TextTrimming="CharacterEllipsis" MaxLines="1" Classes.unreadpreview="{Binding HasUnreadActive}" />
                     </DockPanel>
                   </StackPanel>
@@ -226,17 +226,11 @@
 
     <!-- Active conversation -->
     <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
-                  Background="Transparent" AutomationProperties.Name="Resize chat list" ToolTip.Tip="Resize chat list" />
+                  Background="Transparent" AutomationProperties.Name="{l:T 'Resize chat list'}" ToolTip.Tip="{l:T 'Resize chat list'}" />
     <Panel x:Name="ThreadPane" Grid.Column="2">
       <!-- Rebind one thread view instead of reconstructing the composer and all
            of the visible message controls on every channel change. -->
-      <ContentControl Content="{Binding Active}">
-        <ContentControl.DataTemplates>
-          <DataTemplate DataType="vm:ConversationViewModel">
-            <views:ConversationView />
-          </DataTemplate>
-        </ContentControl.DataTemplates>
-      </ContentControl>
+      <ContentControl x:Name="ThreadContent" Content="{Binding Active}" />
       <Border IsVisible="{Binding Active, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" Margin="18"
               MaxWidth="380" Classes="glass" Padding="22">
         <StackPanel Spacing="14" HorizontalAlignment="Center">

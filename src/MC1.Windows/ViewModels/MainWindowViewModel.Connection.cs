@@ -8,7 +8,7 @@ namespace MC1.Windows.ViewModels;
 public sealed partial class MainWindowViewModel
 {
 #if XCAN_PATCH_PREVIEW
-    public string ProductCaption => "1.11.3 Preview 2";
+    public string ProductCaption => MC1.Core.Services.XcanBuild.Title["MeshCore-XCAN ".Length..];
 #elif XCAN_UPDATER_PREVIEW
     public string ProductCaption => "Updater Preview";
 #elif XCAN_UI_PREVIEW

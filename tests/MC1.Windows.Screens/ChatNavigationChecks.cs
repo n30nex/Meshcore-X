@@ -110,7 +110,9 @@ internal static class ChatNavigationChecks
         bool reused = true;
         var switches = new List<double>();
         var returns = new List<double>();
-        for (int i = 0; i < 4; i++)
+        // A full benchmark exercises each direction 30 times. Keep smoke runs short.
+        int passes = Environment.GetEnvironmentVariable("XCAN_CHAT_BENCHMARK") == "1" ? 60 : 4;
+        for (int i = 0; i < passes; i++)
         {
             var slot = i % 2 == 0 ? 2 : 0;
             var rows = Named<ItemsControl>("MessageList").GetRealizedContainers().OfType<Border>().ToArray();
@@ -138,7 +140,16 @@ internal static class ChatNavigationChecks
         static double Median(List<double> values)
         {
             values.Sort();
-            return (values[1] + values[2]) / 2;
+            return (values[(values.Count - 1) / 2] + values[values.Count / 2]) / 2;
+        }
+        if (passes > 4)
+        {
+            foreach (var slot in new[] { 0, 2 })
+            {
+                var times = switches.Where((_, i) => (i % 2 == 0 ? 2 : 0) == slot).ToList();
+                var median = Median(times);
+                Console.WriteLine($"Channel {slot}, {times.Count} switches, median {median:F1} ms, P95 {times[(int)Math.Ceiling(times.Count * .95) - 1]:F1} ms");
+            }
         }
         Console.WriteLine($"Median switch {Median(switches):F1} ms, median return {Median(returns):F1} ms");
         SummaryChecks.Run(window, Check);
@@ -394,8 +405,36 @@ internal static class ChatNavigationChecks
         main.Chats.CloseActive();
     }
 
+    private static void CheckReceptionRelays(Action<bool, string> check)
+    {
+        // Use an independent fixture to avoid changing the chat or its map while timing it.
+        var db = new MC1.Core.Data.AppDatabase(AppHost.Core.Db.Path + ".relay-test");
+        var radio = Guid.NewGuid().ToString("N");
+        static byte[] Key(byte prefix, byte suffix) => [prefix, suffix, .. new byte[30]];
+        const int repeater = (int)MeshCore.ContactType.Repeater;
+        void Discovered(byte first, byte second) => db.UpsertDiscoveredNode(radio,
+            new MC1.Core.Models.DiscoveredNodeRecord { Type = repeater, PublicKey = Key(first, second),
+                Name = "Discovered" }.ToMeshContact());
+        Discovered(0xAB, 1);
+        Discovered(0xAB, 2);
+        Discovered(0xCD, 3);
+        db.UpsertContact(new() { RadioId = radio, PublicKey = Key(0xAB, 1), Type = repeater,
+            Name = "Known", Nickname = "Alias", DraftText = "not needed" });
+        // A contact of a different type must still hide a blocked discovered repeater.
+        db.UpsertContact(new() { RadioId = radio, PublicKey = Key(0xCD, 3), IsBlocked = true });
+        db.UpsertContact(new() { RadioId = radio, PublicKey = Key(0xEF, 4), Type = repeater });
+        db.UpsertContact(new() { RadioId = "other", PublicKey = Key(0xAB, 5), Type = repeater });
+        var relays = db.GetReceptionRelays(radio, ["ab", "AB01", "CD"]);
+        check(relays.Length == 3 && relays.All(r => r.Contact?.DraftText == null) &&
+            MessageReceptionViewModel.ResolveLocal("AB", [], relays).Confidence == "ambiguous" &&
+            MessageReceptionViewModel.ResolveLocal("AB01", [], relays).Label.Contains("Alias") &&
+            MessageReceptionViewModel.ResolveLocal("CD", [], relays).Confidence == "none",
+            "Reception lookup merges matching aliases, respects blocks, collisions and radio boundaries");
+    }
+
     private static void CheckReplaySwitch(MainWindow window, MainWindowViewModel main, Action<int> pump, Action<bool, string> check)
     {
+        CheckReceptionRelays(check);
         void Select(int slot) => main.Chats.Selected = main.Chats.Conversations.Single(c => c.Key == $"ch:{slot}");
         void WaitForPacket()
         {
@@ -415,6 +454,8 @@ internal static class ChatNavigationChecks
         viewer.ScrollToEnd();
         Paint(window);
         var packet = chat.Reception!;
+        var firstCard = window.GetVisualDescendants().OfType<Button>()
+            .First(b => ReferenceEquals(b.DataContext, packet.RouteChoices[0]) && b.Classes.Contains("path"));
         var restores = 0;
         chat.ReadingRestored += () => restores++;
         ShellView.ShowReplayAsync(viewer, packet.CreateReplay()).GetAwaiter().GetResult();
@@ -438,15 +479,45 @@ internal static class ChatNavigationChecks
         try
         {
             Select(2);
+            check(main.Chats.Active?.Reception == null, "Restored packet layout waits for the chat frame");
             Paint(window);
             WaitForPacket();
             Paint(window);
             CheckRowIndices(list, main);
+            var restoredPath = main.Chats.Active!.Reception!.RouteChoices[0];
+            check(ReferenceEquals(firstCard.DataContext, restoredPath) &&
+                !ReferenceEquals(restoredPath, packet.RouteChoices[0]),
+                "A restored path card reuses its control with the new packet binding");
+            check(firstCard.IsEffectivelyVisible, "The restored path card is visible");
+            check(ReferenceEquals(firstCard.CommandParameter, restoredPath) &&
+                ReferenceEquals(firstCard.Command, main.Chats.Active.Reception.PickRouteCommand),
+                "The restored path command and parameter belong to the new report");
             check(list.GetRealizedContainers().Any(attached.Contains) && list.ContainerFromIndex(list.ItemCount - 1) != null,
                 "Restoring a saved packet keeps live tail rows attached and correctly indexed");
         }
         finally { foreach (var row in original) row.DetachedFromVisualTree -= Detached; }
-        // A second selection before idle cancels the deferred packet read.
+        var report = main.Chats.Active!.Reception!;
+        var route = report.RouteChoices[^1];
+        report.PickRouteCommand.Execute(route);
+        if (report.Selected == null) report.FocusArrivalCommand.Execute(route.Arrivals[^1]);
+        var chosen = report.Selected!;
+        Paint(window);
+        Select(0);
+        Paint(window);
+        check(main.Chats.Active is { Key: "ch:0", InspectionOpen: false },
+            "The #ykf route stays out of Public");
+        Select(2);
+        Paint(window);
+        WaitForPacket();
+        Paint(window);
+        var reopened = main.Chats.Active!.Reception!;
+        check(reopened.TimelineExpanded && reopened.FocusedPath?.Key == route.Key &&
+            reopened.Selected is { Highlighted: true } selected && selected.At == chosen.At &&
+            selected.ObserverId == chosen.ObserverId && !ReferenceEquals(selected, chosen) &&
+            reopened.DisplayRows.Contains(selected),
+            "A selected #ykf route and receiver reopen on the new report after switching channels");
+
+        // A second selection before idle prevents the deferred packet from appearing.
         Select(0);
         Select(2);
         var superseded = main.Chats.Active!;

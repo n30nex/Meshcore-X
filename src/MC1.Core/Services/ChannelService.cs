@@ -40,6 +40,7 @@ public sealed class ChannelService(MeshApp app)
         var existing = app.Db.GetChannels(radioId).ToDictionary(c => c.Idx);
         foreach (var info in received)
         {
+            if (app.Pictures.IsTemporary(info)) continue;
             if (!info.IsConfigured)
             {
                 // A restored channel waiting to be written to this empty slot stays until then.
@@ -171,6 +172,43 @@ public sealed class ChannelService(MeshApp app)
         ch.FloodScope = scope is null or "inherit" ? null : scope;
         app.Db.SetChannelFloodScope(ch.RadioId, ch.Idx, ch.FloodScope);
         app.Notify(DataKind.Channels);
+    }
+
+    // The scope lock also guards the ordinary chat/direct-message scope cache.
+    internal async Task SendPictureFrameAsync(MeshCoreSession session, ChannelInfo channel,
+        FloodScope.Region? region, byte[] frame, CancellationToken ct, bool nearby = false)
+    {
+        await _scopeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (session != app.Session || !app.IsReady) throw new OperationCanceledException();
+            if (nearby && region == null)
+                await session.SendNearbyDataAsync(channel, MC1.Core.Sstv.SstvWire.DataType, frame, ct).ConfigureAwait(false);
+            else if (!nearby && region != null)
+                await session.SendRegionalDataAsync(channel, region, MC1.Core.Sstv.SstvWire.DataType, frame, ct).ConfigureAwait(false);
+            else throw new InvalidOperationException("Choose one picture route.");
+        }
+        finally
+        {
+            _lastPushedScope = null;
+            _scopeLock.Release();
+        }
+    }
+
+    internal async Task SendPrivateFrameAsync(MeshCoreSession session, ChannelInfo channel,
+        FloodScope.Region region, string? text, byte[]? data, CancellationToken ct)
+    {
+        await _scopeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (session != app.Session || !app.IsReady || app.Messages.ScreenLocked) throw new OperationCanceledException();
+            if (text != null && data == null)
+                await session.SendRegionalTextAsync(channel, region, text, ct).ConfigureAwait(false);
+            else if (data != null && text == null)
+                await session.SendRegionalDataAsync(channel, region, 0xffff, data, ct).ConfigureAwait(false);
+            else throw new InvalidOperationException("Missing S5 packet.");
+        }
+        finally { _lastPushedScope = null; _scopeLock.Release(); }
     }
 
     // MARK: Flood scope for sends

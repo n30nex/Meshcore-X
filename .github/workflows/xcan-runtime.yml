@@ -1,0 +1,209 @@
+name: XCAN Android runtime source check
+
+on:
+  push:
+    branches: [codex/xcan-fdroid-1113, codex/xcan-112-preview1, codex/xcan-release-112]
+    paths: ['packaging/runtime-source/**', 'packaging/fdroid/**', '.github/workflows/xcan-runtime.yml', 'src/**', 'Directory.Build.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/xcan-fdroid-1113'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      APP: org.canadaverse.meshcore.xcan.fdroid
+      IMAGE: registry.gitlab.com/fdroid/fdroidserver@sha256:dee12d536b891127ee984a699ce6542486f652b740f9f8ed56a9fa5b9c8a2bf2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare single-builder source recipe
+        run: |
+          git fetch --depth=1 --no-tags origin refs/tags/1.11.3:refs/tags/1.11.3
+          test "$(git rev-parse '1.11.3^{commit}')" = ddf456d5fe51f836c4cdc64d86bd288f586033ef
+          echo "REV=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          python3 packaging/fdroid/metadata.py --tag 1.11.3 --source-runtime --output "$RUNNER_TEMP/recipe"
+          mkdir -p dist/fdroid
+          docker pull "$IMAGE"
+      - name: Rebuild all runtime packs and XCAN from the recipe in Debian
+        run: |
+          docker run --rm -i --env APP --env REV \
+            -v "$RUNNER_TEMP/recipe:/recipe:ro" -v "$PWD/dist/fdroid:/result" \
+            --entrypoint /bin/bash "$IMAGE" -s <<'DEBIAN'
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          export ANDROID_HOME=/opt/android-sdk
+          apt-get update -qq
+          apt-get install -qqy --no-install-recommends sudo python3-yaml python3-venv python3-dev ca-certificates apksigner > /tmp/base.log
+          # fdroid build --test skips sudo. Install the actual package list in this disposable VM.
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess, yaml
+          m = yaml.safe_load(pathlib.Path('/recipe', os.environ['APP']+'.yml').read_bytes())
+          b, = m['Builds']
+          assert b['commit'] == os.environ['REV'] and b['build'][-1] == 'bash packaging/fdroid/build.sh --source-runtime'
+          update, *lines = b['sudo']
+          assert update == "apt-get update"
+          packages = set()
+          for line in lines:
+              prefix = "apt-get install -y --no-install-recommends "
+              assert line.startswith(prefix)
+              packages.update(line[len(prefix):].split())
+          assert all(re.fullmatch(r"[a-z0-9][a-z0-9+.:-]+", p) for p in packages)
+          with open('/tmp/install.log','w') as f:
+              subprocess.run(['apt-get','install','-qqy','--no-install-recommends',*sorted(packages)],check=True,stdout=f)
+          PY
+          sdkmanager "platform-tools" "build-tools;31.0.0" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          sha256sum "$ANDROID_HOME/platform-tools/adb" "$ANDROID_HOME/build-tools/36.0.0/aapt" > /tmp/host-tools.sha256
+          cd /home/vagrant
+          sudo -u vagrant env -i HOME=/home/vagrant USER=vagrant LOGNAME=vagrant LANG=C.UTF-8 \
+            JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
+            ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" APP="$APP" REV="$REV" \
+            PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:/usr/local/bin:/usr/bin:/bin PYTHONUNBUFFERED=1 \
+            bash -euo pipefail <<'BUILD'
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -r "$ANDROID_HOME/platforms/android-36/android.jar"
+          grep -F '28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          python3 -m venv /home/vagrant/fd-runtime-check
+          /home/vagrant/fd-runtime-check/bin/pip install --quiet 'fdroidserver==2.4.6'
+          export PATH=/home/vagrant/fd-runtime-check/bin:$PATH
+          mkdir -p xcan-review/metadata xcan-review/build
+          cd xcan-review
+          cp "/recipe/$APP.yml" metadata/
+          printf 'sdk_path: "%s"\nndk_paths:\n  r28c: "%s"\n' "$ANDROID_HOME" "$ANDROID_NDK_HOME" >config.yml
+          python3 - <<'PY'
+          import os
+          from fdroidserver import common
+          common.get_config()
+          vcs = common.getvcs('git','https://github.com/n30nex/Meshcore-X.git','build/'+os.environ['APP'])
+          vcs.gotorevision(os.environ['REV'])
+          PY
+          df -h /tmp
+          fdroid build --test --stop --no-refresh --scan-binary "$APP"
+          test "$(git -C "build/$APP" rev-parse HEAD)" = "$REV"
+          cd "build/$APP/dist/fdroid"
+          cmp "/home/vagrant/xcan-review/tmp/${APP}_1110310.apk" "$APP.apk"
+          sha256sum --check SHA256SUMS
+          python3 - <<'PY'
+          import json,os
+          r=json.load(open("review.json"))
+          assert r["source"]==os.environ["REV"] and not r["preview"] and not r["appNuGetPackages"]
+          for abi,audit in r["runtimeAudit"]["architectures"].items():
+              assert len(audit["sourceRuntime"])==184 and not audit["prebuiltRuntime"]
+              print(abi, "184 runtime files from source")
+          print(r["runtimeAudit"]["sourceJavaRuntime"])
+          print("Unsigned catalog APK",r["sha256"])
+          PY
+          BUILD
+          sha256sum -c /tmp/host-tools.sha256
+          cd "xcan-review/build/$APP/dist/fdroid"
+          cp "$APP.apk" SHA256SUMS review.json badging.txt /result/
+          DEBIAN
+      - name: Check the single-builder APK on Android 15
+        run: bash packaging/fdroid/smoke.sh
+      - name: Collect unsigned catalog check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: XCAN-source-catalog-check
+          path: |
+            dist/fdroid/
+            ${{ runner.temp }}/recipe/
+            ${{ runner.temp }}/xcan-cold.png
+            ${{ runner.temp }}/xcan-restart.png
+          if-no-files-found: error
+          retention-days: 5
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [arm64, x64, android]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Linux builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends autoconf automake cmake clang curl git gcc g++ make build-essential ccache cli-common-dev devscripts \
+            libicu-dev libc6-dev libkrb5-dev libssl-dev liblttng-ust-dev libunwind-dev zlib1g-dev \
+            ninja-build gettext zip unzip libtool libtool-bin p7zip-full sqlite3 vim-common pkg-config libcurl4-openssl-dev openjdk-21-jdk-headless
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          grep 'Pkg.Revision.*28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
+          df -h /tmp
+      - name: Compile from pinned Microsoft sources
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          # Upstream PDBs, assert strings and native debug paths include the
+          # checkout, package cache, NDK and user home. Match the catalog worker.
+          mkdir -m 700 /tmp/meshcore-xcan-fdroid
+          mkdir /tmp/meshcore-xcan-fdroid/builds
+          test ! -e /home/vagrant
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /home/vagrant
+          export HOME=/home/vagrant
+          # The SDK installed on the worker is shared. Only mirror the requested
+          # platform and tool versions into a fresh directory on this runner.
+          test ! -e /opt/android-sdk
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /opt/android-sdk
+          for component in platforms/android-36 build-tools/36.0.0 ndk/28.2.13676358; do
+            mkdir -p "/opt/android-sdk/${component%/*}"
+            cp -R --reflink=auto "$ANDROID_HOME/$component" "/opt/android-sdk/$component"
+          done
+          if [[ -d "$ANDROID_HOME/licenses" ]]; then cp -R "$ANDROID_HOME/licenses" /opt/android-sdk/; fi
+          export ANDROID_HOME=/opt/android-sdk
+          bash packaging/runtime-source/build.sh ${{ matrix.target }} "/tmp/meshcore-xcan-fdroid/builds/${{ matrix.target }}"
+      - name: Collect runtime outputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: runtime-${{ matrix.target }}
+          path: /tmp/meshcore-xcan-fdroid/builds/${{ matrix.target }}/out/
+          if-no-files-found: error
+          retention-days: 5
+
+  test-apk:
+    env:
+      XcanPatchPreview: ${{ github.ref == 'refs/heads/codex/xcan-112-preview1' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: runtime-*
+          path: ${{ runner.temp }}/runtime-packs
+      - name: Build XCAN with the runtime packs compiled in this run
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends generate-ninja ninja-build python3-lz4 \
+            build-essential pkg-config openjdk-21-jdk-headless libicu74 libgssapi-krb5-2 tzdata
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          grep 'Pkg.Revision.*28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
+          bash packaging/fdroid/build.sh --check-ci-runtime
+      - name: Check Android 15 cold launch and restart
+        run: bash packaging/fdroid/smoke.sh
+      - name: Collect unsigned verification build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: XCAN-runtime-source-check
+          path: |
+            dist/fdroid/
+            ${{ runner.temp }}/xcan-cold.png
+            ${{ runner.temp }}/xcan-restart.png
+          if-no-files-found: error
+          retention-days: 5

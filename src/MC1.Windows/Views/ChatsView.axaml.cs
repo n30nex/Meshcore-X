@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -27,6 +28,8 @@ public partial class ChatsView : UserControl
     public ChatsView()
     {
         InitializeComponent();
+        ThreadContent.DataTemplates.Add(new FuncDataTemplate(item => item is ConversationViewModel,
+            (_, _) => TakeThread(), supportsRecycling: true));
         void UpdateWidth() => Dispatcher.UIThread.Post(ApplyLayout);
         AttachedToVisualTree += (_, _) =>
         {
@@ -44,6 +47,7 @@ public partial class ChatsView : UserControl
         DetachedFromVisualTree += (_, _) =>
         {
             AppHost.Core.Settings.Changed -= UpdateWidth;
+            PreparedThread = null;
             BindChats(null);
         };
         DataContextChanged += (_, _) =>
@@ -74,6 +78,52 @@ public partial class ChatsView : UserControl
         {
             if (DataContext is ChatsViewModel vm && (e.Source as Control)?.DataContext is ConversationListItem row) vm.ReopenActive(row.Key);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    // No saved chat: prepare an unbound shell. Never select a conversation,
+    // read its messages or retain an active timer while Home is visible.
+    internal ConversationView? PreparedThread { get; private set; }
+    private bool _openedThread;
+
+    private ConversationView TakeThread()
+    {
+        _openedThread = true;
+        var view = PreparedThread ?? new ConversationView();
+        PreparedThread = null;
+        return view;
+    }
+
+    internal void PrepareEmptyThread(ContentControl host, MainWindowViewModel main)
+    {
+        if (_openedThread || PreparedThread != null || _vm is not { Active: null, Conversations.Count: > 0 }) return;
+        var thread = PreparedThread = new ConversationView();
+        // A detached ApplyTemplate skips inherited styles and the virtual list's
+        // first layout. Use the hidden host once, then return the empty shell to
+        // the pool before anything can be drawn or receive input.
+        thread.DataContext = null;
+        try
+        {
+            ThreadPane.Children.Add(thread);
+            thread.PrepareLayout(ConversationViewModel.LayoutRow(main));
+            PrepareViewport(host);
+        }
+        finally
+        {
+            thread.PrepareLayout(null);
+            ThreadPane.Children.Remove(thread);
+            thread.ClearValue(DataContextProperty);
+        }
+        // Split the first viewport over idle turns. A click immediately takes
+        // ownership of whatever is ready and stops the remaining preparation.
+        int remaining = _phone ? 4 : 6;
+        void PrepareRow()
+        {
+            if (PreparedThread != thread || !IsLoaded || _vm is not { Active: null, Carto.Foreground: true } ||
+                TopLevel.GetTopLevel(this) is Window { WindowState: WindowState.Minimized }) return;
+            thread.PrepareEmptyRow();
+            if (--remaining > 0) Dispatcher.UIThread.Post(PrepareRow, DispatcherPriority.ApplicationIdle);
+        }
+        Dispatcher.UIThread.Post(PrepareRow, DispatcherPriority.ApplicationIdle);
     }
 
     // Build actions only on demand, for the original item even if the virtualized
@@ -166,6 +216,7 @@ public partial class ChatsView : UserControl
             host.SetCurrentValue(IsVisibleProperty, true);
             thread.PositionLatestPage();
             host.UpdateLayout();
+            if (thread.DataContext == null) return;
             // On a late restore the scroller can start without an extent.
             // Once measured, prime the actual target instead of leaving the
             // first real visit to replace a viewport of unrelated rows.

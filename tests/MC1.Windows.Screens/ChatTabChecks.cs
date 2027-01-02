@@ -38,6 +38,14 @@ internal static class ChatTabChecks
             throw new InvalidOperationException("The navigation glyph did not resume the app icon style");
         Console.WriteLine("PASS Navigation changes icon style without resizing its hit target");
 
+        var list = window.GetVisualDescendants().OfType<ChatsView>().Single();
+        if (list.PreparedThread is not { DataContext: null } ready || ready.IsAttachedToVisualTree() ||
+            ready.FindControl<ScrollViewer>("Scroller") is not { Viewport.Height: > 0 } ||
+            ready.FindControl<MessageRows>("MessageList") is not { ItemsSource: null, ItemCount: 0, PreparedRowCount: > 0 and <= 6 } ||
+            main.Chats.Active != null)
+            throw new InvalidOperationException("Home must leave prepared chat controls detached and unbound");
+        Console.WriteLine("PASS Home measures the chat viewport and releases its placeholder without selecting a chat");
+
         void ClickIcon(bool collapsed = false)
         {
             // The missed mouse click was just below and left of the glyph centre.

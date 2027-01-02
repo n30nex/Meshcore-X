@@ -19,7 +19,10 @@ public static class NotificationPolicy
     }
 
     public static bool AllowsAlerts(this AppSettings settings) =>
-        settings.NotificationsEnabled && !settings.IsQuiet(DateTime.Now.TimeOfDay);
+        settings.AllowsAlertsAt(DateTimeOffset.Now);
+
+    public static bool AllowsAlertsAt(this AppSettings settings, DateTimeOffset now) =>
+        settings.NotificationsEnabled && !(settings.PauseAlertsUntil > now) && !settings.IsQuiet(now.TimeOfDay);
 
     public static MessageAlertKind AlertKind(this AppSettings settings, bool mention = false, bool favourite = false) =>
         !settings.MarkPriorityAlerts ? MessageAlertKind.Normal :
@@ -30,7 +33,7 @@ public static class NotificationPolicy
         (!settings.NotifyFavoritesOnly || contact.IsFavorite);
 
     public static bool AllowsChannelAlert(this AppSettings settings, ChannelRecord channel, bool mentioned) =>
-        settings.AllowsAlerts() && settings.NotifyChannelMessages && (!settings.NotifyMentionsOnly || mentioned) &&
+        settings.AllowsAlerts() && settings.NotifyChannelMessages && (mentioned || (!settings.NotifyMentionsOnly && !settings.ImportantChatsOnly)) &&
         (channel.NotificationLevel == (int)NotificationLevel.All ||
          channel.NotificationLevel == (int)NotificationLevel.MentionsOnly && mentioned);
 }

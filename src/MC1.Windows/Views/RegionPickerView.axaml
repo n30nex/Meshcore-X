@@ -24,9 +24,9 @@
         <StackPanel VerticalAlignment="Center" Margin="26,0" Spacing="5">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Image Source="/Assets/Xcan.png" Width="24" Height="24"/>
-            <TextBlock VerticalAlignment="Center" Foreground="#71DFED" FontSize="12" LetterSpacing="2" FontWeight="SemiBold" Text="CANADAVERSE"/>
+            <TextBlock VerticalAlignment="Center" Foreground="#71DFED" FontSize="12" LetterSpacing="2" FontWeight="SemiBold" Text="{l:T 'CANADAVERSE'}"/>
           </StackPanel>
-          <TextBlock FontSize="33" FontWeight="Bold" Foreground="#F1FFF9" Text="MeshCore-XCAN"/>
+          <TextBlock FontSize="33" FontWeight="Bold" Foreground="#F1FFF9" Text="{l:T 'MeshCore-XCAN'}"/>
           <TextBlock Foreground="#C9E4E9" FontSize="13" Text="{l:T 'Canadian mesh radio companion'}"/>
         </StackPanel>
         <Border Height="2" VerticalAlignment="Bottom" Classes="spectrum"/>

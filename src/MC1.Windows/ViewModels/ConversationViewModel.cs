@@ -26,14 +26,16 @@ public sealed partial class ConversationViewModel : ViewModelBase
     internal void RememberPosition(ChatsViewModel.ReadingPosition? position)
     {
         if (_retired || !_open || _main?.Chats?.ReadingPositions is not { } positions) return;
-        positions.Remove(ReadingKey);
+        positions.Remove(ReadingKey, out var previous);
         if (position is null) return;
         if (positions.Count >= 64) positions.Remove(positions.Keys.First());
         // The marker is part of a bubble's height. Restoring just the row
         // would move the text by one full divider on a quick channel switch.
         positions[ReadingKey] = position.Value with
         {
-            DividerId = position.Value.Id != null && _keepDivider ? _dividerId : null
+            DividerId = position.Value.Id != null && _keepDivider ? _dividerId : null,
+            Focus = position.Value.SelectedId == null ? null : Reception != null ? Reception.CaptureFocus() :
+                (_inspectionPending != null && previous.SelectedId == position.Value.SelectedId ? previous.Focus : null)
         };
     }
     private readonly Debouncer _reload;
@@ -51,6 +53,14 @@ public sealed partial class ConversationViewModel : ViewModelBase
         _draftSave = new Debouncer(TimeSpan.FromMilliseconds(500), SaveDraft);
         ReadDisplaySettings();
     }
+
+    // Measure one anonymous bubble during idle layout. No channel, message
+    // record, history query, subscription or open/read state is involved.
+    internal static MessageItemViewModel LayoutRow(MainWindowViewModel main) => new()
+    {
+        Id = string.Empty,
+        Conversation = new ConversationViewModel(string.Empty, ConversationKind.Channel, main)
+    };
 
     public static ConversationViewModel? Create(string key, MainWindowViewModel main)
     {
@@ -198,7 +208,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
             match.IsHighlighted = true;
             RevealRequested?.Invoke(match);
         }
-        else _main.ShowToast(Title, "This message is no longer available.");
+        else _main.ShowToast(Title, L.T("This message is no longer available."));
     }
 
     internal void ClearSearchMatch()
@@ -309,6 +319,28 @@ public sealed partial class ConversationViewModel : ViewModelBase
     private bool _unreadHeld;
     private bool _retired;
     private bool _followingLatest = true;
+    private bool _readingQueue;
+    [ObservableProperty] private bool _showCatchUp;
+    [ObservableProperty] private string _catchUpLabel = "";
+
+    internal void RefreshCatchUp(bool start = false)
+    {
+        if (start) _readingQueue = true;
+        if (!_readingQueue) return;
+        ShowCatchUp = _followingLatest && !_unreadHeld && _radioId == Core.RadioId && !_retired;
+        if (!ShowCatchUp) return;
+        var queue = HomeViewModel.UnreadQueue(_main.Chats.AllItems).Where(row => row.Key != Key).ToArray();
+        CatchUpLabel = queue.Length > 0
+            ? L.F("Next unread ({0}) · {1}", queue.Length, queue[0].Title)
+            : L.T("Back to Home");
+    }
+
+    [RelayCommand]
+    private void NextUnread()
+    {
+        if (ShowCatchUp && _active && _open && _main.Chats.Active == this)
+            _main.Chats.BeginCatchUp(_radioId, exclude: Key);
+    }
     private int _loadedUnread;
 
     internal void ReadFromDivider()
@@ -323,6 +355,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (!_active || !_open || _followingLatest == following || _radioId != Core.RadioId) return;
         _followingLatest = following;
+        RefreshCatchUp();
         if (_unreadHeld) return;
         Core.Messages.SetConversationOpen(Key, true, following);
         if (!CanReadLatest) return;
@@ -345,6 +378,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (!_active) return;
         _unreadHeld = true;
+        RefreshCatchUp();
         IsMarkedUnread = true;
         Core.Messages.SetConversationOpen(Key, false);
     }
@@ -354,6 +388,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
     {
         if (!_unreadHeld) return;
         _unreadHeld = false;
+        RefreshCatchUp();
         IsMarkedUnread = false;
         SetOpen(_open);
     }
@@ -457,7 +492,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                 Emoji = null;
                 AvatarIcon = IconKey;
                 CanPost = Channel.Secret.Any(b => b != 0);
-                Banner = CanPost ? null : "History only. Connect your radio and sync channels to restore this channel’s key.";
+                Banner = CanPost ? null : L.T("History only. Connect your radio and sync channels to restore this channel’s key.");
                 break;
             case ConversationKind.Room:
                 Room = Core.Db.GetRemoteSession(Room!.Id) ?? Room;
@@ -565,8 +600,15 @@ public sealed partial class ConversationViewModel : ViewModelBase
             // The unread ones are the most recently *received* messages; messages the radio kept while the app was
             // closed are sorted by when they were sent, so they may sit above older ones. The line goes above the
             // first of them in the chat.
-            var newest = items.Where(i => !i.IsOutgoing).OrderByDescending(i => i.ReceivedAt).Take(unread).Select(i => i.Id).ToHashSet();
-            var id = items.FirstOrDefault(i => newest.Contains(i.Id))?.Id;
+            string? id;
+            if (unread == 1)
+                id = items.Where(i => !i.IsOutgoing).MaxBy(i => i.ReceivedAt)?.Id;
+            else
+            {
+                var newest = items.Where(i => !i.IsOutgoing).OrderByDescending(i => i.ReceivedAt)
+                    .Take(unread).Select(i => i.Id).ToHashSet();
+                id = items.FirstOrDefault(i => newest.Contains(i.Id))?.Id;
+            }
             if (id is not null && id != _dividerId)
             {
                 // A delayed packet can extend the unread range upwards. A
@@ -907,8 +949,8 @@ public sealed partial class ConversationViewModel : ViewModelBase
 
         var channel = Channel;
         var contact = Contact;
-        if (!await AppHost.Dialogs.Confirm($"Send {req.Emoji} to {Title}?",
-                $"This reaction to {req.Message.SenderDisplay} will go over the radio.", L.T("Send"))) return;
+        if (!await AppHost.Dialogs.Confirm(L.F("Send {0} to {1}?", req.Emoji, Title),
+                L.F("This reaction to {0} will go over the radio.", req.Message.SenderDisplay), L.T("Send"))) return;
         await Guard(async () =>
         {
             // A channel slot or the connected radio can change while the dialog is open.
@@ -923,7 +965,7 @@ public sealed partial class ConversationViewModel : ViewModelBase
                   Core.Db.GetContact(contact.Id) is { } peer && peer.RadioId == _radioId &&
                   peer.PublicKey.AsSpan().SequenceEqual(contact.PublicKey)))
             {
-                _main.ShowToast("Reaction not sent", "Open the message again and check your connection.");
+                _main.ShowToast(L.T("Reaction not sent"), L.T("Open the message again and check your connection."));
                 return;
             }
             await Core.Messages.SendReactionAsync(current, req.Emoji);

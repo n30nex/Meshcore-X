@@ -1,32 +1,33 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:MC1.Windows.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MC1.Windows.ViewModels"
              xmlns:ctl="using:MC1.Windows.Controls"
              x:Class="MC1.Windows.Views.SmartAlertSettings"
              x:DataType="vm:SettingsViewModel">
   <StackPanel IsEnabled="{Binding NotificationsEnabled}">
-    <TextBlock Classes="groupname" Text="Smart alerts" />
+    <TextBlock Classes="groupname" Text="{l:T 'Smart alerts'}" />
     <Border Classes="group">
       <StackPanel>
-        <ctl:SettingRow Title="Plain @mentions" Hint="Count @name as a mention in unmuted channels.">
-          <ToggleSwitch IsChecked="{Binding PlainMentions, Mode=TwoWay}" AutomationProperties.Name="Plain mentions" />
+        <ctl:SettingRow Title="{l:T 'Plain @mentions'}" Hint="Count @name as a mention in unmuted channels.">
+          <ToggleSwitch IsChecked="{Binding PlainMentions, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Plain mentions'}" />
         </ctl:SettingRow>
-        <ctl:SettingRow Title="Favourite stations" Hint="When a favourite advertises.">
-          <ToggleSwitch IsChecked="{Binding FavouriteAdverts, Mode=TwoWay}" AutomationProperties.Name="Favourite stations" />
+        <ctl:SettingRow Title="{l:T 'Favourite stations'}" Hint="When a favourite advertises.">
+          <ToggleSwitch IsChecked="{Binding FavouriteAdverts, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Favourite stations'}" />
         </ctl:SettingRow>
-        <ctl:SettingRow Title="Returning repeaters" Hint="Saved repeaters heard after 30 minutes of silence.">
-          <ToggleSwitch IsChecked="{Binding ReturningRepeaters, Mode=TwoWay}" AutomationProperties.Name="Returning repeaters" />
+        <ctl:SettingRow Title="{l:T 'Returning repeaters'}" Hint="Saved repeaters heard after 30 minutes of silence.">
+          <ToggleSwitch IsChecked="{Binding ReturningRepeaters, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Returning repeaters'}" />
         </ctl:SettingRow>
-        <ctl:SettingRow Title="Strong signal" Hint="When at least three of five packets reach the threshold.">
-          <ToggleSwitch IsChecked="{Binding StrongSignal, Mode=TwoWay}" AutomationProperties.Name="Strong signal" />
+        <ctl:SettingRow Title="{l:T 'Strong signal'}" Hint="When at least three of five packets reach the threshold.">
+          <ToggleSwitch IsChecked="{Binding StrongSignal, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Strong signal'}" />
         </ctl:SettingRow>
-        <ctl:SettingRow Title="Signal threshold" IsVisible="{Binding StrongSignal}" WrapWidth="360">
+        <ctl:SettingRow Title="{l:T 'Signal threshold'}" IsVisible="{Binding StrongSignal}" WrapWidth="360">
           <ComboBox ItemsSource="{Binding SignalThresholdChoices}" SelectedIndex="{Binding SignalThresholdIndex, Mode=TwoWay}"
-                    AutomationProperties.Name="Signal threshold" />
+                    AutomationProperties.Name="{l:T 'Signal threshold'}" />
         </ctl:SettingRow>
-        <ctl:SettingRow Title="Minimum interval" Hint="Applies separately to each station and signal alert type. Messages are unaffected." WrapWidth="400">
+        <ctl:SettingRow Title="{l:T 'Minimum interval'}" Hint="Applies separately to each station and signal alert type. Messages are unaffected." WrapWidth="400">
           <ComboBox ItemsSource="{Binding AlertIntervalChoices}" SelectedIndex="{Binding AlertIntervalIndex, Mode=TwoWay}"
-                    AutomationProperties.Name="Minimum alert interval" />
+                    AutomationProperties.Name="{l:T 'Minimum alert interval'}" />
         </ctl:SettingRow>
       </StackPanel>
     </Border>

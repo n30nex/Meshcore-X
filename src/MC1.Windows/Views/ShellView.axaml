@@ -130,8 +130,8 @@
       <Grid x:Name="Header" DockPanel.Dock="Top" Height="54" Margin="16,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto">
         <ctl:NetworkLeaf x:Name="BrandMark" IsHitTestVisible="False" Width="32" Height="32" Margin="0,0,10,0"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <TextBlock x:Name="FullName" Text="MeshCore-XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
-          <TextBlock x:Name="ShortName" IsVisible="False" Text="XCAN" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
+          <TextBlock x:Name="FullName" Text="{l:T 'MeshCore-XCAN'}" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
+          <TextBlock x:Name="ShortName" IsVisible="False" Text="{l:T 'XCAN'}" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource App.Text}"/>
           <Border x:Name="VersionTag" Background="{DynamicResource Glass.Field}" CornerRadius="12" Padding="9,3" VerticalAlignment="Center">
             <TextBlock Text="{Binding ProductCaption}" Classes="caption" FontSize="11" FontWeight="SemiBold"/>
           </Border>
@@ -149,15 +149,15 @@
         </StackPanel>
         <ctl:SummaryButton x:Name="SearchButton" Grid.Column="2" Command="{Binding Search.ShowCommand}" Classes="topControl" Margin="0,0,8,0"
                 VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Search'}"
-                ToolTip.Tip="Search messages, stations, channels and settings (Ctrl+K)">
+                ToolTip.Tip="{l:T 'Search messages, stations, channels and settings (Ctrl+K)'}">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <PathIcon Data="{StaticResource Icon.Magnify}" Width="17" Height="17" Foreground="{DynamicResource App.Text}"/>
-            <TextBlock x:Name="SearchHint" Text="Search   Ctrl+K" Classes="caption" VerticalAlignment="Center"/>
+            <TextBlock x:Name="SearchHint" Text="{l:T 'Search   Ctrl+K'}" Classes="caption" VerticalAlignment="Center"/>
           </StackPanel>
         </ctl:SummaryButton>
         <ctl:SummaryButton x:Name="ConnectionButton" Grid.Column="3" Classes="topControl"
                 Command="{Binding ToggleConnectionCommand}" AutomationProperties.Name="{Binding AccessibleConnection}"
-                ToolTip.Tip="Connection, battery, clock and Beacon region" VerticalAlignment="Center">
+                ToolTip.Tip="{l:T 'Connection, battery, clock and Beacon region'}" VerticalAlignment="Center">
           <StackPanel x:Name="ConnectionDetails" Orientation="Horizontal" Spacing="8">
             <Panel Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False">
               <ctl:IconHalo Background="{DynamicResource App.Local}" CornerRadius="10" Opacity="0"
@@ -183,20 +183,20 @@
         <Grid x:Name="TabColumns" ColumnDefinitions="*,0,Auto">
         <ctl:SummaryListBox x:Name="TabBar" Classes="tabs" ItemTemplate="{StaticResource WorkspaceTab}"
                  ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
-                 AutomationProperties.Name="Navigation" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                 AutomationProperties.Name="{l:T 'Navigation'}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
         </ctl:SummaryListBox>
         <ctl:SummaryButton x:Name="NavigationSize" Grid.Column="2" Classes="icon" Width="36" Height="40"
-                ToolTip.Tip="Toggle navigation labels (Ctrl+B)" AutomationProperties.Name="Toggle navigation labels"
+                ToolTip.Tip="{l:T 'Toggle navigation labels (Ctrl+B)'}" AutomationProperties.Name="{l:T 'Toggle navigation labels'}"
                 Background="Transparent" Command="{Binding ToggleNavCommand}">
           <PathIcon Width="16" Height="16" Data="{StaticResource Icon.Menu}" Foreground="{DynamicResource App.TextSecondary}"/>
         </ctl:SummaryButton>
         <Button x:Name="More" IsVisible="False" Grid.Column="1" Command="{Binding ToggleConnectionCommand}"
                 CornerRadius="28" Padding="0" Background="Transparent" BorderThickness="0"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center"
-                VerticalContentAlignment="Center" AutomationProperties.Name="More">
+                VerticalContentAlignment="Center" AutomationProperties.Name="{l:T 'More'}">
           <StackPanel Spacing="1">
             <Panel Height="26">
               <ctl:IconHalo Classes="navHalo"/>
@@ -242,9 +242,9 @@
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel x:Name="MenuContent" Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock x:Name="MenuTitle" Classes="h2" Text="Radio and Beacon" VerticalAlignment="Center"/>
+            <TextBlock x:Name="MenuTitle" Classes="h2" Text="{l:T 'Radio and Beacon'}" VerticalAlignment="Center"/>
             <Button x:Name="ClosePanel" Classes="icon" Command="{Binding CloseConnectionCommand}" Grid.Column="1"
-                    ToolTip.Tip="Close (Esc)" AutomationProperties.Name="Close connection panel">
+                    ToolTip.Tip="{l:T 'Close (Esc)'}" AutomationProperties.Name="{l:T 'Close connection panel'}">
               <PathIcon Data="{StaticResource Icon.Close}" Classes="small"/>
             </Button>
           </Grid>
@@ -300,25 +300,26 @@
             </ProgressBar.IsIndeterminate>
           </ProgressBar>
           <WrapPanel>
-            <Button Content="Reconnect" Classes="accent" IsVisible="{Binding CanReconnect}" Command="{Binding ReconnectCommand}" Margin="0,0,8,0"
+            <Button Content="{l:T 'Reconnect'}" Classes="accent" IsVisible="{Binding CanReconnect}" Command="{Binding ReconnectCommand}" Margin="0,0,8,0"
                     ToolTip.Tip="{Binding ReconnectHint}" Click="ConnectionAction"/>
-            <Button Content="Radio profiles" Command="{Binding ShowConnectDialogCommand}" IsVisible="{Binding RadioReady}" Click="ConnectionAction" Margin="0,0,8,0"/>
-            <Button Content="Retry now" Command="{Binding RetryConnectionCommand}" IsVisible="{Binding CanRetryConnection}" Margin="0,0,8,0"/>
+            <Button Content="{l:T 'Radio profiles'}" Command="{Binding ShowConnectDialogCommand}" IsVisible="{Binding RadioReady}" Click="ConnectionAction" Margin="0,0,8,0"/>
+            <Button Content="{l:T 'Retry now'}" Command="{Binding RetryConnectionCommand}" IsVisible="{Binding CanRetryConnection}" Margin="0,0,8,0"/>
+            <Button Content="{l:T 'TCP / Wi-Fi'}" Command="{Binding OpenTcpCommand}" Click="ConnectionAction" IsEnabled="{Binding !IsBusy}" Margin="0,0,8,0"/>
             <Button Content="{Binding ConnectButtonText}" Command="{Binding ConnectOrDisconnectCommand}" Click="ConnectionAction"/>
           </WrapPanel>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding RadioReady}">
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <PathIcon Classes="small" Data="{StaticResource Icon.XcanClock}" Foreground="{DynamicResource App.Local}"/>
-                <TextBlock Text="Radio clock" FontWeight="SemiBold"/>
+                <TextBlock Text="{l:T 'Radio clock'}" FontWeight="SemiBold"/>
               </StackPanel>
               <TextBlock Classes="caption" Text="{Binding ClockSummary}" TextWrapping="Wrap"/>
             </StackPanel>
-            <Button Classes="link" Grid.Column="1" Content="Sync clock" Command="{Binding SyncPanelClockCommand}" VerticalAlignment="Center"/>
+            <Button Classes="link" Grid.Column="1" Content="{l:T 'Sync clock'}" Command="{Binding SyncPanelClockCommand}" VerticalAlignment="Center"/>
           </Grid>
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding BuzzerAvailable}">
             <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
-                        ToolTip.Tip="Controls the T1000-E hardware tone. Connected alerts depend on its firmware.">
+                        ToolTip.Tip="{l:T 'Controls the T1000-E hardware tone. Connected alerts depend on its firmware.'}">
               <PathIcon Classes="small" Data="{StaticResource Icon.XcanBuzzer}" Foreground="{DynamicResource App.Local}"/>
               <TextBlock Text="{Binding BuzzerLabel}"/>
             </StackPanel>
@@ -327,8 +328,8 @@
           <Button x:Name="RadioLink" Classes="link" HorizontalAlignment="Left" Command="{Binding OpenRadioPageCommand}" Click="ConnectionAction">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <PathIcon Classes="small" Data="{StaticResource Icon.XcanRadio}" Foreground="{DynamicResource App.Local}"/>
-              <TextBlock Text="Radio settings"/>
-              <TextBlock Text="Contacts full" Foreground="{DynamicResource App.StatusAlert}" IsVisible="{Binding ContactsFull}"/>
+              <TextBlock Text="{l:T 'Radio settings'}"/>
+              <TextBlock Text="{l:T 'Contacts full'}" Foreground="{DynamicResource App.StatusAlert}" IsVisible="{Binding ContactsFull}"/>
             </StackPanel>
           </Button>
           <Border Height="1" Background="{DynamicResource App.Border}"/>
@@ -336,13 +337,13 @@
             <StackPanel Spacing="3">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <PathIcon Classes="small" Data="{StaticResource Icon.XcanBeacon}" Foreground="{DynamicResource App.Beacon}"/>
-                <TextBlock Text="Beacon" Foreground="{DynamicResource App.Beacon}" FontWeight="SemiBold"/>
+                <TextBlock Text="{l:T 'Beacon'}" Foreground="{DynamicResource App.Beacon}" FontWeight="SemiBold"/>
               </StackPanel>
               <TextBlock Text="{Binding BeaconHealth}" Classes="caption" ToolTip.Tip="{Binding BeaconHint}" TextWrapping="Wrap"/>
             </StackPanel>
-            <Button Grid.Column="1" Content="Choose region" Command="{Binding ChangeRegionCommand}" VerticalAlignment="Center" Click="ConnectionAction"/>
+            <Button Grid.Column="1" Content="{l:T 'Choose region'}" Command="{Binding ChangeRegionCommand}" VerticalAlignment="Center" Click="ConnectionAction"/>
           </Grid>
-          <Button Classes="link" HorizontalAlignment="Left" Content="Browse regional repeaters" Command="{Binding BrowseRegionCommand}" Click="ConnectionAction"/>
+          <Button Classes="link" HorizontalAlignment="Left" Content="{l:T 'Browse regional repeaters'}" Command="{Binding BrowseRegionCommand}" Click="ConnectionAction"/>
         </StackPanel>
       </ScrollViewer>
     </Border>
@@ -354,9 +355,9 @@
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
           <TextBox x:Name="Query" Text="{Binding Search.Query, Mode=TwoWay}" MaxLength="180"
-                   Watermark="Search messages, stations, channels and settings" KeyDown="SearchKeyDown"
-                   AutomationProperties.Name="Search this workspace" />
-          <Button x:Name="CloseSearch" Grid.Column="1" Content="Esc" Command="{Binding Search.CloseCommand}" VerticalAlignment="Center" />
+                   Watermark="{l:T 'Search messages, stations, channels and settings'}" KeyDown="SearchKeyDown"
+                   AutomationProperties.Name="{l:T 'Search this workspace'}" />
+          <Button x:Name="CloseSearch" Grid.Column="1" Content="{l:T 'Esc'}" Command="{Binding Search.CloseCommand}" VerticalAlignment="Center" />
         </Grid>
         <ListBox Grid.Row="1" x:Name="Matches" MaxHeight="410" Classes="plain" ItemsSource="{Binding Search.Results}"
                  SelectedItem="{Binding Search.Selected, Mode=TwoWay}" AutoScrollToSelectedItem="True">
@@ -374,7 +375,7 @@
         </ListBox>
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
           <TextBlock Classes="caption" Text="{Binding Search.Hint}" TextWrapping="Wrap"/>
-          <TextBlock x:Name="SearchKeys" Grid.Column="1" Classes="caption" Text="↑ ↓  Select    Enter  Open" Margin="8,0,0,0"/>
+          <TextBlock x:Name="SearchKeys" Grid.Column="1" Classes="caption" Text="{l:T '↑ ↓  Select    Enter  Open'}" Margin="8,0,0,0"/>
         </Grid>
       </Grid>
     </Border>

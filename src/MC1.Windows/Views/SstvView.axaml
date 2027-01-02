@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MC1.Windows.Localization"
+             xmlns:vm="using:MC1.Windows.ViewModels"
+             x:Class="MC1.Windows.Views.SstvView" x:DataType="vm:SstvViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="14,10,14,0" MaxWidth="1040">
+    <StackPanel Spacing="8" Margin="0,0,0,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="3" VerticalAlignment="Center">
+          <TextBlock Text="SSTV" Classes="pagetitle"/>
+          <TextBlock Text="{Binding RadioLine}" Classes="secondary" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Button Grid.Column="1" Classes="accent" MinHeight="42" Content="{l:T 'Join #sstv'}"
+                IsVisible="{Binding CanJoin}" IsEnabled="{Binding !Busy}" Command="{Binding JoinCommand}"/>
+      </Grid>
+      <Border Classes="card" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+          <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="{l:T 'Stop'}" Command="{Binding StopCommand}" IsVisible="{Binding Transmitting}"/>
+          <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Height="5" Margin="0,7,0,0" Minimum="0" Maximum="100"
+                       Value="{Binding TxProgress}" IsVisible="{Binding Transmitting}"/>
+        </Grid>
+      </Border>
+    </StackPanel>
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <Grid x:Name="Workbench" RowDefinitions="Auto,Auto" ColumnDefinitions="*" Margin="0,0,0,18">
+        <Border x:Name="Inbox" Classes="card" Padding="14" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h1" FontSize="18" Text="{l:T 'Received'}" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" MinHeight="38" Content="{l:T 'Clear'}" Command="{Binding ClearCommand}" />
+            </Grid>
+            <StackPanel Spacing="6" IsVisible="{Binding Reception, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock Text="{Binding Reception}" TextWrapping="Wrap"/>
+              <ProgressBar Height="5" Value="{Binding RxProgress}" Minimum="0" Maximum="100"/>
+            </StackPanel>
+            <Border CornerRadius="10" Background="{DynamicResource App.Chip}" ClipToBounds="True">
+              <Grid>
+                <Image Source="{Binding Received}" IsVisible="{Binding HasReceived}" Stretch="Uniform"
+                       Height="226" AutomationProperties.Name="{l:T 'Received picture'}"/>
+                <StackPanel Margin="14,24" HorizontalAlignment="Center" Spacing="8" IsVisible="{Binding !HasReceived}">
+                  <PathIcon Data="{StaticResource Icon.ImageOutline}" Width="30" Height="30" Foreground="{DynamicResource App.Accent}"/>
+                  <TextBlock Text="{l:T 'No pictures yet'}" TextAlignment="Center" FontWeight="SemiBold"/>
+                  <TextBlock Classes="hint" Text="{l:T 'Pictures arrive here while connected.'}" TextWrapping="Wrap" TextAlignment="Center"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <TextBlock Text="{Binding Caption}" TextWrapping="Wrap" IsVisible="{Binding Caption, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <WrapPanel>
+              <Button Classes="accent" Content="{l:T 'Save picture'}" MinHeight="42" Command="{Binding SaveCommand}" IsVisible="{Binding HasReceived}" Margin="0,0,6,4"/>
+              <Button MinHeight="42" Content="{l:T 'Newer'}" IsVisible="{Binding HasSeveral}" Command="{Binding NewerCommand}" Margin="0,0,6,4"/>
+              <Button MinHeight="42" Content="{l:T 'Older'}" IsVisible="{Binding HasSeveral}" Command="{Binding OlderCommand}" Margin="0,0,0,4"/>
+            </WrapPanel>
+            <CheckBox IsChecked="{Binding KeepHistory}" Content="{l:T 'Keep last 12 pictures on this device'}"/>
+            <CheckBox IsChecked="{Binding Alerts}" Content="{l:T 'Alert on new public pictures'}"/>
+            <TextBlock Classes="hint" Text="{l:T 'Partial pictures can resume for 20 minutes on this radio.'}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <Border x:Name="Composer" Grid.Row="1" Classes="card" Padding="14" Margin="0,12,0,0" VerticalAlignment="Top">
+          <StackPanel Spacing="9" IsEnabled="{Binding !Busy}">
+            <TextBlock Classes="h1" FontSize="18" Text="{l:T 'Send picture'}"/>
+            <ComboBox ItemsSource="{Binding Routes}" SelectedIndex="{Binding Route,Mode=TwoWay}" MinHeight="42"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Send via'}"/>
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+              <TextBlock Text="{l:T 'Local region'}" Classes="secondary" IsVisible="{Binding Regional}"/>
+              <TextBlock Text="{l:T 'No repeaters'}" Classes="secondary" IsVisible="{Binding !Regional}"/>
+              <TextBlock Grid.Column="1" IsVisible="{Binding !PrivateMode}" Text="{l:T 'Format'}" Classes="secondary"/>
+              <TextBlock Grid.Row="1" Text="{l:T 'Direct'}" VerticalAlignment="Center" IsVisible="{Binding !Regional}"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="Binary S5" VerticalAlignment="Center" IsVisible="{Binding PrivateMode}"/>
+              <TextBox Grid.Row="1" Margin="0,4,8,0" MinHeight="42" MaxLength="16" Watermark="#ykf" IsVisible="{Binding Regional}"
+                       Text="{Binding Region, Mode=TwoWay}" AutomationProperties.Name="{l:T 'Local region'}"/>
+              <ComboBox Grid.Row="1" Grid.Column="1" IsVisible="{Binding !PrivateMode}" ItemsSource="{Binding Formats}" SelectedIndex="{Binding Format,Mode=TwoWay}"
+                        MinHeight="42" Margin="0,4,0,0" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Format'}"/>
+            </Grid>
+            <TextBlock Text="{l:T 'Image size'}" Classes="secondary"/>
+            <ComboBox ItemsSource="{Binding Sizes}" SelectedIndex="{Binding Size, Mode=TwoWay}" MinHeight="42"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Image size'}"/>
+            <Grid ColumnDefinitions="*,Auto">
+              <Button HorizontalContentAlignment="Center" Content="{l:T 'Choose picture'}" Command="{Binding ChooseCommand}" HorizontalAlignment="Stretch" MinHeight="44"/>
+              <Button Grid.Column="1" Margin="6,0,0,0" Content="{l:T 'Camera'}" IsVisible="{Binding CameraAvailable}" Command="{Binding CameraCommand}" MinHeight="44"/>
+            </Grid>
+            <ProgressBar IsVisible="{Binding Preparing}" Height="4" IsIndeterminate="{Binding Preparing}"/>
+            <Image Source="{Binding Preview}" Stretch="Uniform" Height="175" IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   AutomationProperties.Name="{l:T 'Picture preview'}"/>
+            <StackPanel Spacing="6" IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Grid ColumnDefinitions="*,Auto">
+                <ComboBox MinHeight="40" ItemsSource="{Binding Crops}" SelectedIndex="{Binding Crop,Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Crop'}"/>
+                <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding DiscardCommand}" Content="{l:T 'Discard'}" MinHeight="40"/>
+              </Grid>
+              <Slider Minimum="0" Maximum="100" Value="{Binding Position,Mode=TwoWay}" IsVisible="{Binding CanReposition}" AutomationProperties.Name="{l:T 'Crop position'}"/>
+              <TextBox Text="{Binding Markup,Mode=TwoWay}" Watermark="{l:T 'Caption on image (optional)'}" MaxLength="32" MinHeight="40"/>
+              <Button IsVisible="{Binding Dirty}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ApplyCommand}" Content="{l:T 'Apply edits'}" MinHeight="42"/>
+            </StackPanel>
+            <TextBlock Text="{Binding Estimate}" TextWrapping="Wrap" IsVisible="{Binding Estimate, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Classes="hint" IsVisible="{Binding !PrivateMode}" Text="{l:T 'Public on #sstv. Anyone listening can save your picture.'}" TextWrapping="Wrap"/>
+            <Button Classes="accent" Content="{l:T 'Send on #sstv'}" IsVisible="{Binding !PrivateMode}" Command="{Binding SendCommand}" IsEnabled="{Binding CanSend}"
+                    HorizontalAlignment="Stretch" MinHeight="44"/>
+            <Button HorizontalContentAlignment="Center" Content="{l:T 'Send extra repair frames'}" Command="{Binding RepairCommand}" IsVisible="{Binding CanRepair}"
+                    HorizontalAlignment="Stretch" MinHeight="42"/>
+            <StackPanel IsVisible="{Binding PrivateMode}" Spacing="8">
+                <TextBlock Classes="hint" Text="{l:T 'Use Local mesh on both radios. Compare the pairing code before sharing. Private pictures stay in memory.'}" TextWrapping="Wrap"/>
+                <WrapPanel IsEnabled="{Binding CanListenPrivately}">
+                  <Button Content="{l:T 'Listen privately'}" Margin="0,0,6,6" MinHeight="42" Command="{Binding ReceivePrivateCommand}"/>
+                  <Button Content="{l:T 'Offer privately'}" Margin="0,0,0,6" MinHeight="42" Command="{Binding SendPrivateCommand}" IsEnabled="{Binding CanSend}"/>
+                </WrapPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

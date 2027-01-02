@@ -8,9 +8,9 @@ namespace MC1.Core.Data;
 public sealed partial class AppDatabase
 {
     public BeaconChatLocal? GetBeaconChatLocal(MessageRecord message, Dictionary<string, BeaconQueuedMessage>? queued = null,
-        string? expectedChannelId = null) =>
+        string? expectedChannelId = null, CancellationToken ct = default) =>
         message.ChannelIndex is { } idx && message.ContactId is null
-            ? GetBeaconChatIndex(message.RadioId, idx, [message], queued: queued, expectedChannelId: expectedChannelId).GetValueOrDefault(message.Id)
+            ? GetBeaconChatIndex(message.RadioId, idx, [message], ct, queued: queued, expectedChannelId: expectedChannelId).GetValueOrDefault(message.Id)
             : null;
 
     /// <summary>Return uniquely identified Public and standard hashtag packets from the RX log.</summary>

@@ -71,7 +71,7 @@
     </ScrollViewer>
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
     <TabControl SelectedIndex="{Binding TabIndex, Mode=TwoWay}" IsEnabled="{Binding !IsConnecting}">
-      <TabItem Header="Bluetooth">
+      <TabItem Header="{l:T 'Bluetooth'}">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="5" Margin="0,2,0,0">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Text="{Binding BleStatus}" Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -84,13 +84,13 @@
                       BoxShadow="0 0 22 0 #302787FF">
                 <PathIcon Data="{StaticResource Icon.Bluetooth}" Width="24" Height="24" Foreground="{DynamicResource Xcan.Cyan}"/>
               </Border>
-              <TextBlock Text="Find your companion" Classes="h3" TextAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock x:Name="EmptyHint" Text="Turn on your radio and disconnect other apps before scanning." Classes="caption" MaxWidth="272"
+              <TextBlock Text="{l:T 'Find your companion'}" Classes="h3" TextAlignment="Center" TextWrapping="Wrap"/>
+              <TextBlock x:Name="EmptyHint" Text="{l:T 'Turn on your radio and disconnect other apps before scanning.'}" Classes="caption" MaxWidth="272"
                          TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
               <ProgressBar IsIndeterminate="{Binding IsScanning}" IsVisible="{Binding IsScanning}" Width="128" MinWidth="0"/>
             </StackPanel>
             <ListBox Classes="radios" MinHeight="58" MaxHeight="352" Background="Transparent" ItemsSource="{Binding BleDevices}" IsVisible="{Binding HasBluetoothDevices}"
-                     AutomationProperties.Name="Bluetooth radios"
+                     AutomationProperties.Name="{l:T 'Bluetooth radios'}"
                      SelectedItem="{Binding SelectedBle, Mode=TwoWay}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:BleDeviceRow">
@@ -114,24 +114,26 @@
       </TabItem>
       <!-- Keep the shared connection view-model indices stable. -->
       <TabItem IsVisible="False"/>
-      <TabItem Header="WiFi">
+      <TabItem Header="{l:T 'TCP / Wi-Fi'}">
         <ScrollViewer>
           <StackPanel Margin="0,8" Spacing="6">
-            <TextBlock Classes="h3" Text="On your local network"/>
+            <TextBlock Classes="h3" Text="{l:T 'On your local network'}"/>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Use a TCP companion on a trusted network. Enter a host or paste an address with its port.'}"/>
             <Grid ColumnDefinitions="*,74" ColumnSpacing="6">
-              <TextBox Watermark="{l:T 'IP address or host name'}" Text="{Binding Host}" MinWidth="0" MinHeight="48"
+              <TextBox x:Name="TcpHost" Watermark="radio.local:5000" Text="{Binding Host}" MinWidth="0" MinHeight="48"
                        ime:TextInputOptions.ContentType="Url" AutomationProperties.Name="{l:T 'IP address or host name'}"/>
-              <TextBox Grid.Column="1" Watermark="5000" Text="{Binding Port}" MinWidth="0" MinHeight="48" AutomationProperties.Name="Port"
+              <TextBox Grid.Column="1" Watermark="5000" Text="{Binding Port}" MinWidth="0" MinHeight="48" AutomationProperties.Name="{l:T 'Port'}"
                        ime:TextInputOptions.ContentType="Digits"/>
             </Grid>
-            <Button Classes="accent" Content="{l:T 'Connect'}" Command="{Binding ConnectTcpCommand}" HorizontalAlignment="Stretch"/>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Port 5000 by default. Use brackets for IPv6 with a port. TCP is unencrypted.'}"/>
+            <Button x:Name="TcpAction" Classes="accent" MinHeight="48" Content="{l:T 'Connect via TCP'}" Command="{Binding ConnectTcpCommand}" HorizontalAlignment="Stretch"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
       <TabItem Header="{l:T 'Demo'}">
         <ScrollViewer>
           <StackPanel Margin="0,8" Spacing="8">
-            <TextBlock Text="Explore chats, contacts and maps with a simulated radio." TextWrapping="Wrap"/>
+            <TextBlock Text="{l:T 'Explore chats, contacts and maps with a simulated radio.'}" TextWrapping="Wrap"/>
             <Button Classes="accent" Content="{l:T 'Start demo radio'}" Command="{Binding ConnectDemoCommand}" HorizontalAlignment="Stretch"/>
           </StackPanel>
         </ScrollViewer>
@@ -147,7 +149,7 @@
                     IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap"/>
       </ScrollViewer>
-      <Button x:Name="Browse" Content="Browse regional repeaters" HorizontalAlignment="Center" Classes="link"
+      <Button x:Name="Browse" Content="{l:T 'Browse regional repeaters'}" HorizontalAlignment="Center" Classes="link"
               Command="{Binding BrowseBeaconCommand}" IsEnabled="{Binding !IsConnecting}"/>
     </StackPanel>
   </Grid>

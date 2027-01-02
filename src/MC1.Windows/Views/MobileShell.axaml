@@ -85,7 +85,7 @@
       <Grid Classes="phoneTools" RowDefinitions="Auto,*">
         <ComboBox Margin="8,3" MinHeight="48" HorizontalAlignment="Stretch"
                   ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}"
-                  AutomationProperties.Name="Tool">
+                  AutomationProperties.Name="{l:T 'Tool'}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="vm:ToolItem">
               <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>

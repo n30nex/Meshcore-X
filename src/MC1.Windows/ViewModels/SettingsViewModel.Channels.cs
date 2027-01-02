@@ -14,7 +14,7 @@ public sealed partial class SettingsViewModel
         var channels = Core.Channels.GetAll().Where(c => c.IsConfigured).ToList();
         if (channels.Count == ChannelRules.Count && channels.Select((c, i) => ChannelRules[i].Matches(c)).All(same => same))
             return;
-        ChannelRules = channels.Select(c => new ChannelRuleRow(c, SetChannelRule)).ToList();
+        ChannelRules = channels.Select(c => new ChannelRuleRow(c, SetChannelRule, Core.Settings.Current)).ToList();
     }
 
     private void SetChannelRule(ChannelRecord channel, NotificationLevel level)
@@ -31,10 +31,25 @@ public sealed partial class SettingsViewModel
 }
 
 /// <summary>The same radio-local level as the channel's mute command. No separate list of channel keys is saved.</summary>
-public sealed class ChannelRuleRow(ChannelRecord channel, Action<ChannelRecord, NotificationLevel> save) : ObservableObject
+public sealed class ChannelRuleRow(ChannelRecord channel, Action<ChannelRecord, NotificationLevel> save, AppSettings settings) : ObservableObject
 {
     public string Name => channel.DisplayName;
-    public string Slot => L.F("Slot {0}", channel.Idx);
+    public string Slot
+    {
+        get
+        {
+            string reason = !settings.NotificationsEnabled ? L.T("Alerts off")
+                : Level == (int)NotificationLevel.Muted ? L.T("Muted")
+                : settings.PauseAlertsUntil > DateTimeOffset.Now ? L.T("Paused")
+                : settings.IsQuiet(DateTime.Now.TimeOfDay) ? L.T("Quiet hours")
+                : !settings.NotifyChannelMessages ? L.T("Channels off")
+                : settings.ImportantChatsOnly || settings.NotifyMentionsOnly || Level == (int)NotificationLevel.MentionsOnly
+                    ? L.T("Mentions only") : L.T("All messages");
+            return L.F("Slot {0}", channel.Idx) + " · " + reason;
+        }
+    }
+
+    internal void RefreshRule() => OnPropertyChanged(nameof(Slot));
     public IReadOnlyList<string> Levels { get; } = [L.T("All messages"), L.T("Mentions only"), L.T("Muted")];
     private int _level = channel.NotificationLevel;
     public int Level
@@ -44,6 +59,7 @@ public sealed class ChannelRuleRow(ChannelRecord channel, Action<ChannelRecord, 
         {
             if (value is < 0 or > 2 || !SetProperty(ref _level, value)) return;
             save(channel, (NotificationLevel)value);
+            RefreshRule();
         }
     }
 
