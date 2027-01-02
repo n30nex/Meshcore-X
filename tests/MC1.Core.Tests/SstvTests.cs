@@ -101,6 +101,136 @@ public sealed class SstvTests
         Assert.Equal(new byte[] { 54, 0 }, emitted[2]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PendingPiecesSurviveRestartButExpireAndRejectFutureDates(bool recovery)
+    {
+        var frames = new SstvPicture(Image, "Maple", recovery).ReserveBatch();
+        var first = new SstvReceiver();
+        first.Push(frames[0], Now);
+        first.Push(frames[1], Now);
+        var checkpoint = first.Export(Now);
+        Assert.Single(checkpoint);
+        var second = new SstvReceiver();
+        Assert.NotNull(second.Restore(checkpoint, Now.AddMinutes(19)));
+        Assert.Null(second.Push(frames[1], Now.AddMinutes(19)));
+        Assert.Equal(Image.Bytes, frames.Skip(2).Select(f => second.Push(f, Now.AddMinutes(19)))
+            .Single(x => x?.Image != null)!.Image!.Bytes);
+        Assert.Null(new SstvReceiver().Restore(checkpoint, Now.AddMinutes(20)));
+        Assert.Null(new SstvReceiver().Restore(checkpoint, Now.AddSeconds(-1)));
+        Assert.Empty(first.Export(Now.AddMinutes(20)));
+    }
+
+    [Fact]
+    public async Task PublicHistoryAndPartialAreScopedAndClearable()
+    {
+        await using var fixture = new AppFixture();
+        await fixture.ConnectAsync();
+        var app = fixture.App;
+        var session = app.Session!;
+        await app.Pictures.JoinAsync(session, default);
+        var slot = app.Pictures.CurrentChannel()!.Index;
+        Assert.False(app.Settings.Current.NotifySstv);
+        var frames = new SstvPicture(Image, "Maple", true).ReserveBatch();
+        void Deliver(byte[] data) => app.Pictures.Receive(session, new(slot, 255, 0xfffc, data, 2));
+        Deliver(frames[0]);
+        Deliver(frames[1]);
+        app.Pictures.EndSession();
+        app.Pictures.LoadChannel();
+        Assert.Equal(2, app.Pictures.Snapshot().Progress?.Received);
+        foreach (var frame in frames.Skip(2)) Deliver(frame);
+        app.Pictures.EndSession();
+        app.Pictures.LoadChannel();
+        Assert.Equal(Image.Bytes, Assert.Single(app.Pictures.Snapshot().Recent).Result.Image?.Bytes);
+        foreach (var frame in frames) Deliver(frame);
+        Assert.Single(app.Pictures.Snapshot().Recent);
+        app.Pictures.Clear();
+        app.Pictures.EndSession();
+        app.Pictures.LoadChannel();
+        Assert.Empty(app.Pictures.Snapshot().Recent);
+        app.Pictures.SetHistory(false);
+        foreach (var frame in frames) Deliver(frame);
+        Assert.Single(app.Pictures.Snapshot().Recent);
+        app.Pictures.EndSession();
+        app.Pictures.LoadChannel();
+        Assert.Empty(app.Pictures.Snapshot().Recent);
+        app.Pictures.HeardTraffic();
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => app.Pictures.WaitForQuietAsync(app.Pictures.Interval, cancel.Token));
+    }
+
+    [Fact]
+    public async Task AlertsRequireOptInAndIgnoreFragmentsAndReplays()
+    {
+        await using var fixture = new AppFixture();
+        await fixture.ConnectAsync();
+        var app = fixture.App;
+        var session = app.Session!;
+        await app.Pictures.JoinAsync(session, default);
+        var slot = app.Pictures.CurrentChannel()!.Index;
+        void Deliver(byte[] data) => app.Pictures.Receive(session, new(slot, 255, 0xfffc, data, 2));
+        foreach (var f in new SstvPicture(Image, "Maple", false).ReserveBatch()) Deliver(f);
+        Assert.DoesNotContain(fixture.Notifier.Infos, i => i.Title == "SSTV");
+        app.Settings.Update(s => { s.NotifySstv = true; s.NotificationsEnabled = true; s.QuietHoursEnabled = false; });
+        var frames = new SstvPicture(Image, "Maple", true).ReserveBatch();
+        Deliver(frames[0]);
+        Assert.DoesNotContain(fixture.Notifier.Infos, i => i.Title == "SSTV");
+        foreach (var f in frames.Concat(frames)) Deliver(f);
+        Assert.Single(fixture.Notifier.Infos.Where(i => i.Title == "SSTV"));
+        app.Settings.Update(s => s.PauseAlertsUntil = DateTimeOffset.UtcNow.AddHours(1));
+        foreach (var f in new SstvPicture(Image, "Maple", true).ReserveBatch()) Deliver(f);
+        Assert.Single(fixture.Notifier.Infos.Where(i => i.Title == "SSTV"));
+    }
+
+    [Fact]
+    public async Task ResumeRequiresSameSlotAndRadioAndNoUnsolicitedReply()
+    {
+        await using var fixture = new AppFixture();
+        await fixture.ConnectAsync();
+        var app = fixture.App;
+        var session = app.Session!;
+        await app.Pictures.JoinAsync(session, default);
+        var slot = app.Pictures.CurrentChannel()!.Index;
+        var frames = new SstvPicture(Image, "Maple", true).ReserveBatch();
+        app.Pictures.Receive(session, new(slot, 255, 0xfffc, frames[0], 2));
+        var channel = app.Channels.GetAll().Single(x => x.Idx == slot);
+        await app.Channels.RemoveAsync(channel);
+        app.Pictures.LoadChannel();
+        Assert.Null(app.Pictures.Snapshot().Progress);
+        await app.Channels.SetAsync(slot + 1, SstvWire.Channel, new FloodScope.ChannelName(SstvWire.Channel).ScopeKey());
+        app.Pictures.LoadChannel();
+        Assert.Null(app.Pictures.Snapshot().Progress);
+        var packets = new List<byte>();
+        session.FrameTraced += (sent, bytes) => { if (sent && bytes[0] is 3 or 62 or 54) packets.Add(bytes[0]); };
+        app.Pictures.Receive(session, new((byte)(slot + 1), 255, 0xfffc, frames[1], 2));
+        Assert.Equal(1, app.Pictures.Snapshot().Progress?.Received);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            app.Pictures.ExchangePrivateAsync(session, null, "ykf", (_, _) => Task.FromResult(false),
+                new Progress<string>(), cancellation.Token));
+        Assert.Empty(packets);
+    }
+
+    [Fact]
+    public void UnknownPublicPreviewFramesDoNotConsumeThePictureId()
+    {
+        var pic = new SstvPicture(Image, "Maple", false);
+        var frames = pic.ReserveBatch();
+        var receiver = new SstvReceiver();
+        foreach (byte kind in new byte[] {6,7})
+        {
+            var unknown = frames[0].ToArray();
+            unknown[12] = kind;
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(unknown.AsSpan(unknown.Length - 4),
+                SstvWire.Crc(unknown.AsSpan(0, unknown.Length-4)));
+            Assert.Null(receiver.Push(unknown, Now));
+        }
+        Assert.Equal(Image.Bytes, frames.Select(p => receiver.Push(p, Now)).Single(p => p?.Image != null)!.Image!.Bytes);
+    }
+
     [Fact]
     public async Task SimulatedRadioJoinsSstvOnceAndOnlyItsBinaryFramesEnterGallery()
     {

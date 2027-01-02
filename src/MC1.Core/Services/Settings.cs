@@ -133,6 +133,8 @@ public sealed class AppSettings
     public TimeSpan QuietHoursEnd { get; set; } = TimeSpan.FromHours(7);
     public bool NotifyRoomMessages { get; set; } = true;
     public bool NotifyNewContacts { get; set; } = true;
+    public bool NotifySstv { get; set; }
+    public bool KeepSstvHistory { get; set; } = true;
     public bool NotifyLowBattery { get; set; } = true;
     public bool NotificationSound { get; set; } = true;
     public bool ImportantChatsOnly { get; set; }

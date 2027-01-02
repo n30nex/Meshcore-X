@@ -30,7 +30,8 @@ namespace Xcan.Mobile;
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
                            ConfigChanges.SmallestScreenSize | ConfigChanges.KeyboardHidden | ConfigChanges.UiMode |
                            ConfigChanges.Density)]
-public sealed class MainActivity : AvaloniaMainActivity<App>
+[IntentFilter(new[] { Intent.ActionSend }, Categories = new[] { Intent.CategoryDefault }, DataMimeType = "image/*")]
+public sealed partial class MainActivity : AvaloniaMainActivity<App>
 {
     private const int RadioRequest = 702;
     private const int AlertsRequest = 703;
@@ -43,6 +44,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     protected override void OnCreate(Bundle? state)
     {
         _current = this;
+        MC1.Windows.ViewModels.AppHost.TakeSstvPhoto = TakePhoto;
         SurveyLocation.Phone = _surveyGps = new SurveyGps(this);
         FieldChime.PlayMobilePcm = AndroidFieldChime.Play;
         FieldChime.PlayMobileAlert = AndroidFieldChime.Alert;
@@ -64,6 +66,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
                 core.Settings.Current.AndroidHorizonMotion || Android.Animation.ValueAnimator.AreAnimatorsEnabled();
         };
         base.OnCreate(state);
+        if (state == null) HandleSharedImage(Intent);
 
         // Android 15 enforces edge-to-edge. Keep the Avalonia surface inside the
         // cutout, navigation area and keyboard, including after a rotation.
@@ -164,6 +167,7 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
+        if (intent?.Action == Intent.ActionSend) { HandleSharedImage(intent); return; }
         if (MC1.Windows.ViewModels.AppHost.Core?.Notifier is AndroidAlerts alerts)
             alerts.Open(intent?.Action);
     }
@@ -183,6 +187,8 @@ public sealed class MainActivity : AvaloniaMainActivity<App>
         if (SurveyLocation.Phone == _surveyGps) SurveyLocation.Phone = null;
         _permission?.TrySetResult(false);
         _permission = null;
+        _camera?.TrySetResult(null);
+        _camera = null;
         if (_current == this)
         {
             _current = null;

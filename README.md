@@ -12,9 +12,9 @@ A Canadian community edition of MeshCore-X. Choose your local IATA region, brows
 | macOS 14+ | [Intel 1.11.3](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-osx-x64.zip) · [Apple silicon 1.11.3](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-osx-arm64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
 | Android via F-Droid | [Canadaverse repository](https://canadaverse.org/fdroid/repo/) | [Choose your Android edition](src/MC1.Android/README.md#choose-your-edition) |
 
-## 1.12 Preview 5
+## 1.12 Preview 6
 
-Preview 5 adds **Tools → SSTV** for local, region-scoped pictures on #sstv. Send and receive Classic and Recovery v3.2 pictures with Canadaverse SSTV and Mesh SSTV 95. It keeps the TCP / Wi-Fi radio connection, quieter alerts and route diagrams from Preview 4. [Try the preview](XCAN-1.12-PREVIEW.md) in a separate profile. The stable downloads above still point to 1.11.3.
+The local [Preview 6 guide](XCAN-1.12-PREVIEW.md) covers **Tools → SSTV**, Android photo sharing, crop and caption controls, resumable public reception, optional alerts and one-to-one Binary S5 pictures. Regional sending is the default. Choose Nearby for an explicit zero-hop public send. Stable downloads remain on 1.11.3.
 
 ## What's new in 1.11.3
 

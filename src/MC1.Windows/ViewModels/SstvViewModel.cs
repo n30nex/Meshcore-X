@@ -20,6 +20,23 @@ public sealed partial class SstvViewModel : ToolPage
     private SstvImage? _image;
     private SstvImage[]? _sizes;
 
+    private byte[]? _original;
+    [ObservableProperty] private int _route;
+    [ObservableProperty] private bool _regional = true;
+    [ObservableProperty] private bool _privateMode;
+    [ObservableProperty] private bool _alerts;
+    [ObservableProperty] private bool _keepHistory;
+    [ObservableProperty] private int _crop;
+    [ObservableProperty] private double _position = 50;
+    [ObservableProperty] private string _markup = "";
+    [ObservableProperty] private bool _dirty;
+    [ObservableProperty] private bool _canReposition;
+    public bool CameraAvailable => AppHost.TakeSstvPhoto != null;
+    public string[] Routes { get; } = SstvService.SupportsPrivate
+        ? [L.T("Local mesh · regional"), L.T("Nearby · zero hops"), L.T("One-to-one · Binary S5")]
+        : [L.T("Local mesh · regional"), L.T("Nearby · zero hops")];
+    public string[] Crops { get; } = [L.T("Original"), L.T("Square"), L.T("Wide · 16:9"), L.T("Portrait · 4:5")];
+
     [ObservableProperty] private string _radioLine = "";
     [ObservableProperty] private bool _canJoin;
     [ObservableProperty] private bool _busy;
@@ -46,6 +63,8 @@ public sealed partial class SstvViewModel : ToolPage
 
     public SstvViewModel()
     {
+        _alerts = Core.Settings.Current.NotifySstv;
+        _keepHistory = Core.Settings.Current.KeepSstvHistory;
         Core.Pictures.Changed += ReceivedFrame;
         OnStatus(() => Ui(() =>
         {
@@ -59,6 +78,7 @@ public sealed partial class SstvViewModel : ToolPage
             _disposed = true;
             _cancel?.Cancel();
             Core.Pictures.Changed -= ReceivedFrame;
+            _original = null;
             Preview?.Dispose();
             Received?.Dispose();
         });
@@ -74,6 +94,7 @@ public sealed partial class SstvViewModel : ToolPage
     internal void OnHidden()
     {
         _shown = false;
+        Route = 0;
         _cancel?.Cancel();
     }
 
@@ -83,10 +104,17 @@ public sealed partial class SstvViewModel : ToolPage
     {
         if (_owner != Core.RadioId)
         {
-            _owner = Core.RadioId;
+            Route = 0;
             _repairs = null;
-            _sizes = null;
-            SetPreview(null);
+            if (_owner != null)
+            {
+                _original = null;
+                _sizes = null;
+                Markup = "";
+                Dirty = false;
+                SetPreview(null);
+            }
+            _owner = Core.RadioId;
             Notice = "";
         }
         var supported = Core.IsReady && Core.Capabilities is { FirmwareVersion: >= 11 };
@@ -108,7 +136,9 @@ public sealed partial class SstvViewModel : ToolPage
         Reception = state switch
         {
             { Invalid: true } => L.T("Picture verification failed. Waiting for the next picture."),
-            { Image: null } => L.F("Receiving · {0} of {1}", state.Received, state.Required),
+            { NeedsDescription: true } => L.F("{0} of {1} pieces · waiting for picture details", state.Received, state.Required),
+            { Image: null } => L.F("{0} · {1}/{2} useful · {3} needed · {4} repaired", state.Station ?? "SSTV",
+                state.Received, state.Required, state.Required - state.Received, state.Repaired),
             _ => ""
         };
         RxProgress = state is { Invalid: false, Image: null } ? 100d * state.Received / state.Required : 0;
@@ -134,7 +164,7 @@ public sealed partial class SstvViewModel : ToolPage
         if (item == null || image == null) { Caption = ""; return; }
         if (!HasReceived) { Caption = L.T("Could not decode this picture."); return; }
         string route = item.Path == 255 ? L.T("Direct") : L.F("{0} hops", item.Path & 63);
-        Caption = L.F("{0} · {1:t} · {2} of {3}", item.Result.Station, item.At.ToLocalTime(),
+        Caption = (item.Private ? L.T("Private") + " · " : "") + L.F("{0} · {1:t} · {2} of {3}", item.Result.Station, item.At.ToLocalTime(),
             Array.IndexOf(_pictures, item) + 1, _pictures.Length) + "\n" +
             L.F("{0} × {1} · {2} · {3} repaired", image.Width, image.Height, route, item.Result.Repaired);
     }
@@ -150,7 +180,7 @@ public sealed partial class SstvViewModel : ToolPage
     [RelayCommand]
     private async Task Clear()
     {
-        if (await AppHost.Dialogs.Confirm(L.T("Clear pictures?"), L.T("Clear received pictures from this session? Saved files stay on your device."), L.T("Clear")))
+        if (await AppHost.Dialogs.Confirm(L.T("Clear pictures?"), L.T("Clear local pictures and partial transfers for this channel? Exported files stay on your device."), L.T("Clear")))
             Core.Pictures.Clear();
     }
 
@@ -180,11 +210,32 @@ public sealed partial class SstvViewModel : ToolPage
         finally { Busy = false; Refresh(); }
     }
 
+    partial void OnAlertsChanged(bool value) => Core.Settings.Update(s => s.NotifySstv = value);
+    partial void OnKeepHistoryChanged(bool value) => Core.Pictures.SetHistory(value);
+    partial void OnRouteChanged(int value)
+    {
+        Regional = value is 0 or 2;
+        PrivateMode = value == 2;
+        _repairs = null;
+        EstimateSend();
+    }
+
+    partial void OnCropChanged(int value) { CanReposition = value > 0; Edited(); }
+    partial void OnPositionChanged(double value) => Edited();
+    partial void OnMarkupChanged(string value) => Edited();
+    private void Edited()
+    {
+        if (_original == null) return;
+        Dirty = true;
+        _repairs = null;
+        EstimateSend();
+    }
     partial void OnFormatChanged(int value) { _repairs = null; EstimateSend(); }
     partial void OnRegionChanged(string value) { _repairs = null; EstimateSend(); }
     partial void OnSizeChanged(int value)
     {
         if (_sizes == null || value is < 0 or > 3) return;
+        if (Dirty) return;
         SetPreview(_sizes[value]);
         Notice = "";
     }
@@ -207,51 +258,142 @@ public sealed partial class SstvViewModel : ToolPage
     }
 
     [RelayCommand]
-    private async Task Choose()
+    private Task Choose() => Import(async () =>
+    {
+        var dialogs = AppHost.Dialogs;
+        var path = await dialogs.PickOpenFile(L.T("Choose picture"), ["jpg", "jpeg", "png", "webp"], L.T("Pictures"));
+        if (path == null) return null;
+        try { return await Task.Run(() => SstvImages.Read(File.OpenRead(path))); }
+        finally { dialogs.ReleaseImport(path); }
+    });
+
+    [RelayCommand]
+    private Task Camera() => AppHost.TakeSstvPhoto is { } capture ? Import(capture) : Task.CompletedTask;
+
+    public async Task ImportSharedAsync(Func<Stream> read)
+    {
+        if (Busy || Core.Messages.ScreenLocked) return;
+        if (_original != null && !await AppHost.Dialogs.Confirm("SSTV", L.T("Replace this draft with the shared picture?"), L.T("Open"))) return;
+        await Import(async () => await Task.Run(() => SstvImages.Read(read())));
+    }
+
+    [RelayCommand]
+    private Task Apply() => Import(() => Task.FromResult(_original), true);
+
+    [RelayCommand]
+    private void Discard()
     {
         if (Busy) return;
-        var radio = Core.RadioId;
-        var dialogs = AppHost.Dialogs;
+        _original = null;
+        _sizes = null;
+        Markup = Notice = "";
+        Dirty = false;
+        SetPreview(null);
+    }
+
+    private async Task Import(Func<Task<byte[]?>> read, bool edit = false)
+    {
+        if (Busy || _disposed || Core.Messages.ScreenLocked) return;
+        var owner = Core.RadioId;
         Busy = true;
         try
         {
-            var path = await dialogs.PickOpenFile(L.T("Choose picture"), ["jpg", "jpeg", "png", "webp"], L.T("Pictures"));
-            if (path == null) return;
-            try
-            {
-                Preparing = true;
-                var result = await Task.Run(() => SstvImages.Prepare(path));
-                if (radio == Core.RadioId && !_disposed)
-                {
-                    _sizes = result;
-                    SetPreview(result[Math.Clamp(Size, 0, 3)]);
-                    Notice = "";
-                }
-            }
-            finally { Preparing = false; dialogs.ReleaseImport(path); }
+            var original = await read();
+            if (original == null) return;
+            Preparing = true;
+            var crop = edit ? Crop : 0;
+            var position = edit ? Position : 50;
+            var label = edit ? Markup : "";
+            var sizes = await Task.Run(() => SstvImages.Prepare(original, crop, position, label));
+            if (_disposed || Core.Messages.ScreenLocked || (owner != null && owner != Core.RadioId)) return;
+            _original = original;
+            Crop = crop;
+            Position = position;
+            Markup = label;
+            Dirty = false;
+            _sizes = sizes;
+            SetPreview(sizes[Math.Clamp(Size, 0, 3)]);
+            Notice = "";
         }
-        catch (Exception e) { Notice = e.Message; }
-        finally { Busy = false; }
+        catch (Exception e) { Notice = e is InvalidDataException or InvalidOperationException ? e.Message : L.T("Could not open the shared picture."); }
+        finally { Busy = Preparing = false; }
     }
 
     private void EstimateSend()
     {
-        CanSend = CanRepair = false;
+        CanSend = CanRepair = CanListenPrivately = false;
+        if (PrivateMode && !Busy && PrivateAvailable && Core.IsReady && Core.Capabilities is { FirmwareVersion: >= 11 } && Core.Pictures.CurrentChannel() != null)
+        {
+            try { SstvWire.Region(Region); CanListenPrivately = true; }
+            catch (ArgumentException) { }
+        }
         Estimate = "";
         if (_image == null) return;
         string region;
-        try { region = SstvWire.Region(Region); }
+        if (Dirty) { Estimate = L.T("Apply edits to update the transmitted preview."); return; }
+        if (Route is not (0 or 1 or 2) || PrivateMode && !PrivateAvailable) return;
+        try { region = Regional ? SstvWire.Region(Region) : Routes[1]; }
         catch (ArgumentException) { Estimate = L.T("Choose a local mesh region."); return; }
-        int count = SstvWire.FrameCount(_image.Bytes.Length, Format == 1);
+        int count = PrivateMode ? (_image.Bytes.Length + 127) / 128 : SstvWire.FrameCount(_image.Bytes.Length, Format == 1);
         Estimate = L.F("{0} × {1} · {2} B · {3}", _image.Width, _image.Height, _image.Bytes.Length, region) +
-            "\n" + Duration(count, Core.Pictures.Interval);
+            "\n" + Duration(count, Core.Pictures.Interval) + (PrivateMode ? "\n" + L.T("Data only. Pairing and replies take extra time.") : "");
         CanSend = !Busy && Core.IsReady && Core.Capabilities is { FirmwareVersion: >= 11 } &&
             Core.Pictures.CurrentChannel() != null && Format is 0 or 1;
         CanRepair = CanSend && _repairs is { NextCount: > 0 } && _sendingOn == Core.Session;
     }
 
-    private static string Duration(int count, TimeSpan delay) =>
-        L.F("{0} frames · about {1} s", count, Math.Ceiling(count * delay.TotalSeconds));
+    private string Duration(int count, TimeSpan delay) =>
+        L.F("{0} packets · at least {1} s · ~{2:0.0} s airtime", count,
+            Math.Ceiling((count - 1) * delay.TotalSeconds), count * Core.Pictures.Airtime.TotalSeconds);
+
+    public bool PrivateAvailable => SstvService.SupportsPrivate;
+    [ObservableProperty] private bool _canListenPrivately;
+
+    [RelayCommand] private Task SendPrivate() => OneToOne(false);
+    [RelayCommand] private Task ReceivePrivate() => OneToOne(true);
+
+    private async Task OneToOne(bool receive)
+    {
+        if (!PrivateMode || !PrivateAvailable || !CanListenPrivately || !receive && !CanSend || Busy || !Regional ||
+            Core.Session is not { } session || Core.Messages.ScreenLocked) return;
+        var region = SstvWire.Region(Region);
+        var image = receive ? null : _image;
+        if (!receive && image == null) return;
+        Busy = true;
+        using var stop = new CancellationTokenSource();
+        _cancel = stop;
+        _sendingOn = session;
+        _repairs = null;
+        bool Active() => _shown && !_disposed && !stop.IsCancellationRequested && session == Core.Session &&
+            !Core.Messages.ScreenLocked && PrivateMode && SstvWire.Region(Region) == region;
+        Task<bool> Ask(string title, string body)
+        {
+            var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Ui(async () =>
+            {
+                try { reply.TrySetResult(Active() && await AppHost.Dialogs.Confirm(title, body, L.T("Continue")) && Active()); }
+                catch { reply.TrySetResult(false); }
+            });
+            return reply.Task.WaitAsync(stop.Token);
+        }
+        try
+        {
+            var explanation = receive ? L.T("Listen for one invitation. You choose whether to reply.") :
+                L.T("Send a discovery request on #sstv. You will confirm the station before offering the picture.");
+            if (!await Ask("Binary S5 · " + region, explanation + "\n" +
+                L.T("Pairing is public. Use a free radio slot for this transfer and remove it when finished."))) return;
+            Notice = L.T("Checking the radio channel…");
+            Transmitting = true;
+            TxProgress = 0;
+            await Core.Pictures.ExchangePrivateAsync(session, image, region, Ask,
+                new Progress<string>(message => { if (_cancel == stop && Transmitting) Notice = message; }), stop.Token);
+            Notice = receive ? L.T("Private picture verified. Save it before disconnecting.") : L.T("The other station verified your picture.");
+        }
+        catch (OperationCanceledException) { Notice = L.T("Private session ended."); }
+        catch (ScopeRestoreException) { Notice = L.T("Scope not confirmed. Restart the companion before reconnecting."); }
+        catch (Exception e) { Notice = e.Message; }
+        finally { Transmitting = false; _cancel = null; Busy = false; }
+    }
 
     [RelayCommand] private Task Send() => Transmit(false);
     [RelayCommand] private Task Repair() => Transmit(true);
@@ -259,14 +401,15 @@ public sealed partial class SstvViewModel : ToolPage
 
     private async Task Transmit(bool repair)
     {
-        if (Busy || !CanSend || _image == null || Core.Session is not { } session || (repair && !CanRepair)) return;
+        if (PrivateMode || Busy || !CanSend || _image == null || Core.Session is not { } session || (repair && !CanRepair)) return;
         Busy = true;
         using var stop = new CancellationTokenSource();
         _cancel = stop;
         _sendingOn = session;
         try
         {
-            string region = SstvWire.Region(Region), station = Core.SelfName;
+            var route = Route == 1 ? PictureRoute.Nearby : PictureRoute.Regional;
+            string region = route == PictureRoute.Regional ? SstvWire.Region(Region) : Routes[1], station = Core.SelfName;
             var picture = repair ? _repairs! : new SstvPicture(_image, station, Format == 1);
             int count = picture.NextCount;
             var delay = Core.Pictures.Interval;
@@ -274,7 +417,8 @@ public sealed partial class SstvViewModel : ToolPage
                 L.F("{0} via {1} · {2}", station, region, Duration(count, delay)) + "\n" +
                 L.T("Anyone listening can save the picture and see your station name."), L.T("Send"))) return;
             stop.Token.ThrowIfCancellationRequested();
-            if (_disposed || !_shown || session != Core.Session || station != Core.SelfName || Core.Messages.ScreenLocked) return;
+            if (_disposed || !_shown || session != Core.Session || station != Core.SelfName || Core.Messages.ScreenLocked ||
+                (int)route != Route || (Regional && region != SstvWire.Region(Region)) || Dirty) return;
             _repairs = picture.Recovery ? picture : null;
             Transmitting = true;
             TxProgress = 0;
@@ -284,7 +428,10 @@ public sealed partial class SstvViewModel : ToolPage
                 if (_cancel != stop || !Transmitting) return;
                 TxProgress = 100d * sent / count;
                 Notice = L.F("Sending · {0} of {1}", sent, count);
-            }), stop.Token);
+            }), stop.Token, route, new Progress<bool>(waiting =>
+            {
+                if (_cancel == stop && Transmitting && waiting) Notice = L.T("Waiting for a quiet channel…");
+            }));
             TxProgress = 100;
             Notice = L.T("Sent to radio. Listeners do not reply.");
         }

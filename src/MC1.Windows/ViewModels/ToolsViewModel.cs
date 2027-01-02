@@ -74,6 +74,13 @@ public sealed partial class ToolsViewModel : ViewModelBase
     }
 
     private void Show(string id) => Selected = Items.First(i => i.Id == id);
+    public void OpenSstv()
+    {
+        var tool = Items.Single(t => t.Id == "sstv");
+        if (_main.SelectedNav.Page == Page.Tools) Selected = tool;
+        else { SelectOnOpen(tool); _main.Navigate(Page.Tools); }
+    }
+
     public void OpenNetwork(string section, string? keyOrName = null)
     {
         var tool = Items.Single(t => t.Id == "network");

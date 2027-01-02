@@ -9,7 +9,9 @@ namespace MC1.Core.Sstv;
 // little-endian. MCB fields inside that envelope use network byte order.
 public sealed record SstvImage(byte[] Bytes, int Width, int Height);
 public sealed record SstvUpdate(string Id, string? Station, int Received, int Required,
-    int Repaired, bool Recovery, SstvImage? Image = null, bool Invalid = false);
+    int Repaired, bool Recovery, SstvImage? Image = null, bool Invalid = false, bool NeedsDescription = false);
+
+public enum PictureRoute { Regional, Nearby }
 
 public static class SstvWire
 {
@@ -32,13 +34,17 @@ public static class SstvWire
         return "#" + value;
     }
 
-    public static TimeSpan Interval(int sf, double bandwidthKhz, int cr)
+    public static TimeSpan Interval(int sf, double bandwidthKhz, int cr) =>
+        TimeSpan.FromMilliseconds(Math.Max(3000, Math.Ceiling(Airtime(sf, bandwidthKhz, cr).TotalMilliseconds / 10) * 100));
+
+    // Same conservative 235-byte LoRa budget as Mesh SSTV 95. No duty cycle shortcut for direct packets.
+    public static TimeSpan Airtime(int sf, double bandwidthKhz, int cr)
     {
         if (sf is < 5 or > 12 || !double.IsFinite(bandwidthKhz) || bandwidthKhz is < 7 or > 1000 || cr is < 5 or > 8)
-            return TimeSpan.FromSeconds(30);
+            return TimeSpan.FromSeconds(3);
         double symbol = (1 << sf) / bandwidthKhz;
         var symbols = 8 + Math.Ceiling((8 * 235 - 4 * sf + 44) / (4d * (sf - (symbol >= 16 ? 2 : 0)))) * cr;
-        return TimeSpan.FromMilliseconds(Math.Max(3000, Math.Ceiling((symbols + 12.25) * symbol / 10) * 100));
+        return TimeSpan.FromMilliseconds((symbols + 12.25) * symbol);
     }
 
     internal static string Label(string? name)
@@ -79,9 +85,11 @@ public static class SstvWire
         return ~value;
     }
 
-    public static bool ValidImage(ReadOnlySpan<byte> data, int width, int height)
+    public static bool ValidImage(ReadOnlySpan<byte> data, int width, int height) => ValidImage(data, width, height, Limit);
+
+    internal static bool ValidImage(ReadOnlySpan<byte> data, int width, int height, int maxSize)
     {
-        if (width is < 1 or > 1024 || height is < 1 or > 1024 || data.Length is < 26 or > Limit ||
+        if (width is < 1 or > 1024 || height is < 1 or > 1024 || data.Length < 26 || data.Length > maxSize ||
             !data.StartsWith("RIFF"u8) || !data[8..].StartsWith("WEBP"u8) ||
             BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) != data.Length - 8) return false;
         var chunks = data[12..];

@@ -132,6 +132,7 @@ public sealed partial class MeshApp : IAsyncDisposable
     private void SetStatus(LinkStatus s, string? detail = null)
     {
         Status = s;
+        if (s == LinkStatus.Ready) Pictures.LoadChannel();
         if (s is LinkStatus.Disconnected or LinkStatus.Failed or LinkStatus.Reconnecting) Pictures.EndSession();
         StatusDetail = detail;
         try { StatusChanged?.Invoke(); } catch (Exception ex) { Log.Error("App", "StatusChanged handler failed: " + ex.Message); }
@@ -658,6 +659,7 @@ public sealed partial class MeshApp : IAsyncDisposable
     public void ForgetRadio(string radioId)
     {
         var links = RadioLinksFor(radioId);
+        Pictures.Forget(radioId);
         Db.DeleteRadioData(radioId);
         Settings.Update(s =>
         {

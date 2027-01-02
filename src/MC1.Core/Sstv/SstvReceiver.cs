@@ -5,6 +5,8 @@ using static MC1.Core.Sstv.SstvWire;
 
 namespace MC1.Core.Sstv;
 
+internal sealed record SstvPartial(DateTimeOffset Seen, byte[][] Frames);
+
 /// <summary>Silent and bounded. Keep four interleaved pictures per radio session.</summary>
 public sealed class SstvReceiver
 {
@@ -18,10 +20,38 @@ public sealed class SstvReceiver
         public byte[]? Description;
         public string? Station;
         public int Fixed;
+        public readonly List<byte[]> Frames = [];
+        public SstvUpdate? State;
     }
 
     private readonly Dictionary<string, Pending> _pending = [];
     private readonly Queue<string> _finished = new();
+
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(20);
+    internal void Remember(string id)
+    {
+        _finished.Enqueue(id);
+        if (_finished.Count > 32) _finished.Dequeue();
+    }
+
+    internal SstvPartial[] Export(DateTimeOffset now) => _pending.Values
+        .Where(p => p.Seen <= now && now - p.Seen < Lifetime)
+        .OrderBy(p => p.Seen).Select(p => new SstvPartial(p.Seen, p.Frames.ToArray())).ToArray();
+
+    internal SstvUpdate? Restore(SstvPartial[]? partial, DateTimeOffset now)
+    {
+        SstvUpdate? last = null;
+        foreach (var item in (partial ?? []).Take(4))
+        {
+            if (item is not { Frames.Length: > 0 and <= 44 } || item.Seen > now || now - item.Seen >= Lifetime) continue;
+            foreach (var frame in item.Frames)
+                if (Push(frame, item.Seen) is { Invalid: false, Image: null } state) last = state;
+        }
+        return last;
+    }
+
+    internal SstvUpdate? Latest(DateTimeOffset now) => _pending.Values
+        .Where(p => now >= p.Seen && now - p.Seen < Lifetime).MaxBy(p => p.Seen)?.State;
 
     public SstvUpdate? Push(ReadOnlySpan<byte> frame, DateTimeOffset now)
     {
@@ -56,7 +86,7 @@ public sealed class SstvReceiver
 
         string id = Convert.ToHexStringLower(frame[4..12]);
         if (_finished.Contains(id)) return null;
-        foreach (var stale in _pending.Where(p => now - p.Value.Seen >= TimeSpan.FromMinutes(20)).ToArray())
+        foreach (var stale in _pending.Where(p => now - p.Value.Seen >= Lifetime).ToArray())
             _pending.Remove(stale.Key);
         if (!_pending.TryGetValue(id, out var x))
         {
@@ -72,19 +102,19 @@ public sealed class SstvReceiver
         }
         else if (!(type == 3 ? x.Parity : x.Parts).TryAdd(index, data.ToArray())) return null;
         x.Seen = now;
+        x.Frames.Add(frame.ToArray());
 
         if (!x.Coded)
         {
-            if (x.Description == null) return null; // orphan shards can still use the footer
+            if (x.Description == null) return x.State = new(id, null, x.Parts.Count, x.Count, 0, false, NeedsDescription: true);
             foreach (var window in x.Parity.Keys) Repair(x, window);
         }
         else if (index == 0) x.Station = ParseDescription(data[..Header], true);
         if (x.Parts.Count < x.Count)
-            return new(id, x.Station, x.Parts.Count, x.Count, x.Fixed, x.Coded);
+            return x.State = new(id, x.Station, x.Parts.Count, x.Count, x.Fixed, x.Coded);
 
         _pending.Remove(id);
-        _finished.Enqueue(id);
-        if (_finished.Count > 32) _finished.Dequeue();
+        Remember(id);
         SstvUpdate Failed() => new(id, null, x.Count, x.Count, 0, x.Coded, Invalid: true);
         byte[] bytes;
         if (x.Coded)

@@ -28,6 +28,22 @@ public sealed partial class MeshCoreSession
             return true;
         }, ct);
 
+    // Never touch the session scope for a direct (0-hop) binary packet.
+    public Task SendNearbyDataAsync(ChannelInfo channel, ushort type, byte[] payload, CancellationToken ct = default)
+    {
+        if (DeviceCapabilities is not { FirmwareVersion: >= 11 })
+            throw new InvalidOperationException("Nearby pictures need companion protocol 11 or later.");
+        var command = PacketBuilder.SendChannelData(channel.Index, type, payload, 0);
+        return WithSerialization(async () =>
+        {
+            var actual = await ReadSlotLocked(channel.Index, ct).ConfigureAwait(false);
+            if (actual.Name != channel.Name || !actual.Secret.SequenceEqual(channel.Secret))
+                throw new InvalidOperationException("The channel changed. Refresh channels before sending.");
+            return await SendAndMatchHoldingSerialization(command, OkOrDeviceError, null, CancellationToken.None,
+                beforeSend: ct.ThrowIfCancellationRequested).ConfigureAwait(false);
+        }, ct);
+    }
+
     /// <summary>Re-read the slot, apply a temporary region, send one binary flood and restore
     /// the companion default as one operation. A cancelled caller waits for any outstanding
     /// reply and the restore. No caller may consume one of this transaction's OKs.</summary>
@@ -37,6 +53,33 @@ public sealed partial class MeshCoreSession
         if (DeviceCapabilities is not { FirmwareVersion: >= 11 } || string.IsNullOrWhiteSpace(region.Name.TrimStart('#')))
             throw new InvalidOperationException("A regional binary send requires a region and companion protocol 11 or later.");
         var command = PacketBuilder.SendChannelData(channel.Index, type, payload, PacketBuilder.FloodPathSentinel);
+        return SendRegionalFrameAsync(channel, region, command, ct);
+    }
+
+    public Task SendRegionalTextAsync(ChannelInfo channel, FloodScope.Region region, string text, CancellationToken ct = default)
+    {
+        if (DeviceCapabilities is not { FirmwareVersion: >= 11 } || string.IsNullOrWhiteSpace(region.Name.TrimStart('#')) ||
+            text.Length is 0 or > 100 || text.Any(c => c is < '!' or > '~')) throw new InvalidOperationException("Invalid S5 control.");
+        return SendRegionalFrameAsync(channel, region,
+            PacketBuilder.SendChannelMessage(channel.Index, text, DateTimeOffset.UtcNow), ct);
+    }
+
+    public Task ClearTemporaryPictureSlotAsync(ChannelInfo channel, CancellationToken ct = default) =>
+        WithSerialization(async () =>
+        {
+            var actual = await ReadSlotLocked(channel.Index, ct).ConfigureAwait(false);
+            if (!actual.IsConfigured) return true;
+            if (channel.Name != "SSTV temporary" || actual.Name != channel.Name || !actual.Secret.SequenceEqual(channel.Secret))
+                throw new InvalidOperationException("Temporary slot changed. The radio was left alone.");
+            await SendAndMatchHoldingSerialization(PacketBuilder.SetChannel(channel.Index, "", new byte[16]),
+                OkOrDeviceError, null, CancellationToken.None, beforeSend: ct.ThrowIfCancellationRequested).ConfigureAwait(false);
+            if ((await ReadSlotLocked(channel.Index, CancellationToken.None).ConfigureAwait(false)).IsConfigured)
+                throw new InvalidOperationException("Could not clear the temporary channel.");
+            return true;
+        }, ct);
+
+    private Task SendRegionalFrameAsync(ChannelInfo channel, FloodScope.Region region, byte[] command, CancellationToken ct)
+    {
         var scope = PacketBuilder.SetFloodScope(region.ScopeKey());
         return WithSerialization(async () =>
         {

@@ -3,10 +3,10 @@ using MeshCore;
 
 namespace MC1.Core.Services;
 
-public sealed record ReceivedPicture(SstvUpdate Result, DateTimeOffset At, byte Path, double Snr);
+public sealed record ReceivedPicture(SstvUpdate Result, DateTimeOffset At, byte Path, double Snr, bool Private = false);
 
 /// <summary>Shares the ordinary XCAN inbox. No second reader, broadcaster or relay.</summary>
-public sealed class SstvService(MeshApp app)
+public sealed partial class SstvService(MeshApp app)
 {
     private readonly object _lock = new();
     private MeshCoreSession? _source;
@@ -15,6 +15,41 @@ public sealed class SstvService(MeshApp app)
     private readonly List<ReceivedPicture> _recent = [];
     private SstvUpdate? _progress;
     private int _busy;
+    private long _activity, _lastSubmission;
+    private async Task WaitForGapAsync(TimeSpan interval, CancellationToken ct)
+    {
+        long previous = Volatile.Read(ref _lastSubmission);
+        if (previous == 0) return;
+        double left = interval.TotalMilliseconds - (Environment.TickCount64 - previous);
+        if (left > 0) await Task.Delay(TimeSpan.FromMilliseconds(left), ct).ConfigureAwait(false);
+    }
+
+    internal void HeardTraffic() => Interlocked.Exchange(ref _activity, Environment.TickCount64);
+    public TimeSpan Airtime => app.SelfInfo is { } info
+        ? SstvWire.Airtime(info.RadioSpreadingFactor, info.RadioBandwidth, info.RadioCodingRate)
+        : TimeSpan.FromSeconds(3);
+
+    // A busy receiver may stretch the minimum transmission gap but can never shorten it.
+    internal async Task WaitForQuietAsync(TimeSpan gap, CancellationToken ct, IProgress<bool>? waiting = null)
+    {
+        long start = Environment.TickCount64;
+        bool notified = false;
+        try
+        {
+            while (Volatile.Read(ref _activity) is var last && last != 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                var now = Environment.TickCount64;
+                var remaining = Math.Min(gap.TotalMilliseconds, 2 * Airtime.TotalMilliseconds) - (now - last);
+                if (remaining <= 0) break;
+                if (now - start > Math.Max(30000, gap.TotalMilliseconds * 3))
+                    throw new InvalidOperationException(L.T("The channel is busy. Try again later."));
+                if (!notified) { waiting?.Report(true); notified = true; }
+                await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(5, remaining)), ct).ConfigureAwait(false);
+            }
+        }
+        finally { if (notified) waiting?.Report(false); }
+    }
 
     public event Action? Changed;
     public (ReceivedPicture[] Recent, SstvUpdate? Progress) Snapshot()
@@ -22,18 +57,19 @@ public sealed class SstvService(MeshApp app)
         lock (_lock)
         {
             if (_owner != app.RadioId) return ([], null);
-            return ([.. _recent], app.Session == _source ? _progress : null);
+            var state = _receiver.Latest(DateTimeOffset.UtcNow) ?? (_progress is { Invalid: true } ? _progress : null);
+            return ([.. _recent], app.Session == _source ? state : null);
         }
     }
 
     internal void EndSession()
     {
-        lock (_lock) { _source = null; _receiver = new(); _progress = null; }
+        lock (_lock) { ResetLocked(); }
     }
 
     public void Clear()
     {
-        lock (_lock) { _receiver = new(); _recent.Clear(); _progress = null; }
+        lock (_lock) { _receiver = new(); _recent.Clear(); _progress = null; SaveLocked(); }
         Changed?.Invoke();
     }
 
@@ -50,25 +86,26 @@ public sealed class SstvService(MeshApp app)
             session != app.Session || app.RadioId is not { } owner ||
             CurrentChannel()?.Index != packet.ChannelIndex) return;
         var now = DateTimeOffset.UtcNow;
+        bool complete = false;
         lock (_lock)
         {
-            if (_owner != owner) _recent.Clear();
-            if (session != _source || owner != _owner)
-            {
-                _receiver = new();
-                _source = session;
-                _owner = owner;
-            }
+            if (session != app.Session || app.RadioId != owner) return;
+            OpenLocked(owner, packet.ChannelIndex);
             var progress = _receiver.Push(packet.Data, now);
             if (progress == null) return;
             _progress = progress;
             if (progress.Image != null)
             {
+                complete = true;
                 _recent.Insert(0, new(progress, now, packet.PathLength, packet.Snr));
-                if (_recent.Count > 12) _recent.RemoveAt(12);
+                if (_recent.Count > HistoryLimit) _recent.RemoveAt(HistoryLimit);
             }
+            SaveLocked();
         }
         Changed?.Invoke();
+        if (complete && app.Settings.Current.NotifySstv && app.Settings.Current.AllowsAlerts() && session == app.Session &&
+            !app.Messages.ScreenLocked)
+            app.Notifier.ShowInfo("SSTV", L.T("A picture arrived on #sstv."));
     }
 
     public TimeSpan Interval => app.SelfInfo is { } info
@@ -111,12 +148,18 @@ public sealed class SstvService(MeshApp app)
         Check(session, ct);
         await app.Channels.SyncAsync(ct).ConfigureAwait(false);
         if (CurrentChannel() == null) throw new InvalidOperationException(L.T("Could not verify radio channels."));
+        LoadChannel();
     }
 
     public async Task SendAsync(MeshCoreSession session, SstvPicture picture, string region, TimeSpan interval,
-        IProgress<int> progress, CancellationToken ct)
+        IProgress<int> progress, CancellationToken ct, PictureRoute route = PictureRoute.Regional, IProgress<bool>? waiting = null)
     {
-        var scope = new FloodScope.Region(SstvWire.Region(region));
+        FloodScope.Region? scope = route switch
+        {
+            PictureRoute.Regional => new FloodScope.Region(SstvWire.Region(region)),
+            PictureRoute.Nearby => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(route))
+        };
         if (Interlocked.Exchange(ref _busy, 1) != 0) throw new InvalidOperationException(L.T("A picture is already sending."));
         try
         {
@@ -127,11 +170,14 @@ public sealed class SstvService(MeshApp app)
             int count = 0;
             foreach (var frame in picture.ReserveBatch())
             {
-                if (count != 0) await Task.Delay(interval, ct).ConfigureAwait(false);
+                await WaitForGapAsync(interval, ct).ConfigureAwait(false);
+                await WaitForQuietAsync(interval, ct, waiting).ConfigureAwait(false);
                 Check(session, ct);
+                if (app.Messages.ScreenLocked) throw new OperationCanceledException();
                 if (interval != Interval || CurrentChannel()?.Index != slot.Index)
                     throw new InvalidOperationException(L.T("Radio settings changed. Review the picture again."));
-                await app.Channels.SendPictureFrameAsync(session, slot, scope, frame, ct).ConfigureAwait(false);
+                await app.Channels.SendPictureFrameAsync(session, slot, scope, frame, ct, route == PictureRoute.Nearby).ConfigureAwait(false);
+                Volatile.Write(ref _lastSubmission, Environment.TickCount64);
                 progress.Report(++count);
             }
         }

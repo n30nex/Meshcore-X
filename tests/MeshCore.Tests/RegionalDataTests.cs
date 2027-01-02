@@ -16,6 +16,20 @@ public partial class ProtocolPortTests
         return frame;
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NearbyUsesZeroHopsWithoutScopeOrRetry(bool fail)
+    {
+        var (s, t) = await Started(cmd => cmd[0] == 31 ? [PictureInfo()] :
+            [fail ? ErrFrame(1) : OkFrame], firmware: 11);
+        var sending = s.SendNearbyDataAsync(PictureSlot, 0xfffc, [77, 67, 66, 1]);
+        if (fail) await Assert.ThrowsAsync<MeshCoreException>(() => sending);
+        else await sending;
+        Assert.Equal(new byte[] {62, 3, 0, 252, 255, 77, 67, 66, 1}, Assert.Single(Sent(t).Where(x => x[0] == 62)));
+        Assert.DoesNotContain(Sent(t), x => x[0] == 54);
+    }
+
     [Fact]
     public async Task PictureScopeCannotLeakOrBeSplitByAnotherCommand()
     {

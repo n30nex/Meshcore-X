@@ -164,6 +164,7 @@ public static class AppHost
     /// <summary>The lock-screen status setting changed (Windows).</summary>
     public static Action<bool>? LockScreenStatusChanged { get; set; }
     /// <summary>Opens this app's notification settings in Android.</summary>
+    public static Func<Task<byte[]?>>? TakeSstvPhoto { get; set; }
     public static Action? OpenNotificationSettings { get; set; }
     /// <summary>Tests the system notification even while the app is in the foreground.</summary>
     public static Action? TestSystemNotification { get; set; }
