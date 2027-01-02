@@ -2,7 +2,12 @@
 # Only for the disposable Actions runner. Never install on an attached device.
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == Linux ]]
+published=false
 case "${1:-fdroid}" in
+    published)
+        published=true
+        app=org.canadaverse.meshcore.xcan
+        ;;
     fdroid)
         app=org.canadaverse.meshcore.xcan.fdroid
     if [[ "${XcanPatchPreview:-false}" == true ]]; then
@@ -32,7 +37,7 @@ verify_input() {
     [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
     [[ "$(sha256sum "$apk" | cut -d' ' -f1)" == "$expected" ]]
 }
-verify_input
+if ! "$published"; then verify_input; fi
 tools="$ANDROID_HOME/build-tools/36.0.0"
 image='system-images;android-35;default;x86_64'
 export ANDROID_SERIAL=emulator-5554
@@ -47,12 +52,22 @@ fi
 export ANDROID_USER_HOME="$scratch/.android" ANDROID_EMULATOR_HOME="$scratch/.android"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 mkdir -p "$ANDROID_AVD_HOME"
+if "$published"; then
+    sdkmanager --list > system-images.txt
+    case "$2" in
+        newest) image=$(awk '$1 ~ /^system-images;android-[0-9]+;google_apis;x86_64$/ { print $1 }' system-images.txt | sort -Vu | tail -1) ;;
+        android-35|android-36) image="system-images;$2;google_apis;x86_64" ;;
+        *) exit 2 ;;
+    esac
+    [[ -n "$image" ]] && grep -Fq "$image" system-images.txt || exit 3
+    echo "System image $image"
+fi
 sdkmanager 'emulator' 'build-tools;36.0.0' "$image" > sdk.log || { tail -20 sdk.log; exit 1; }
 avd="$ANDROID_AVD_HOME/xcan.avd"
 avdmanager create avd -n xcan -k "$image" --device pixel_6 -p "$avd" <<<no
 test -s "$avd/config.ini"
 if [[ ! -s "$ANDROID_AVD_HOME/xcan.ini" ]]; then
-    printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd" > "$ANDROID_AVD_HOME/xcan.ini"
+    printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$avd" "$(cut -d';' -f2 <<<"$image")" > "$ANDROID_AVD_HOME/xcan.ini"
 fi
 emulator="$ANDROID_HOME/emulator/emulator"
 "$emulator" -list-avds | tee avds.txt
@@ -76,9 +91,11 @@ cleanup() {
 }
 trap cleanup EXIT
 # Temporary emulator-only signature. The original candidate stays unsigned.
+if ! "$published"; then
 keytool -genkeypair -keystore check.p12 -alias check -keyalg RSA -keysize 2048 -validity 2 \
     -storepass android -keypass android -dname "CN=Disposable XCAN emulator"
 "$tools/apksigner" sign --ks check.p12 --ks-pass pass:android --out check.apk "$apk"
+fi
 for i in $(seq 1 90); do
     kill -0 "$pid"
     if timeout 3 adb wait-for-device; then break; fi
@@ -94,7 +111,11 @@ done
 adb shell input keyevent 82
 adb shell wm size
 adb shell wm density
-adb install -t check.apk
+if "$published"; then
+    source "$GITHUB_WORKSPACE/packaging/android/check-download.sh"
+    exit 0
+fi
+adb install check.apk
 component="$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER \
     -a android.intent.action.MAIN "$app" | tr -d '\r' | tail -1)"
 [[ "$component" == "$app/"* ]]
