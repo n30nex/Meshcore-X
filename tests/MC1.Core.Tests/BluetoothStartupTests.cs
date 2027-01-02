@@ -9,6 +9,71 @@ public sealed class BluetoothStartupTests
 {
     private static readonly ConnectionTarget Ble = new(ConnectionKind.Bluetooth, "AABBCCDDEEFF", "Demo BLE");
 
+    [Fact]
+    public async Task RejectedFirstWriteNeverReplaysPairingOrAppStart()
+    {
+        await using var f = new AppFixture();
+        f.App.RetryBluetoothStartup = true;
+        var radio = new MockTransport { OnSend = _ => throw new BluetoothPairingException("Pair in system settings.") };
+        int attempts = 0;
+        f.App.BluetoothTransportFactory = _ => { attempts++; return radio; };
+        var error = await Assert.ThrowsAsync<MeshCoreException>(() => f.App.ConnectAsync(Ble));
+        Assert.IsType<BluetoothPairingException>(error.InnerException);
+        Assert.Equal(1, attempts);
+        Assert.Single(radio.Sent);
+        Assert.False(radio.IsConnected);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RejectedPairingAfterDropStopsRecoveryAndKeepsReason(bool firstWrite)
+    {
+        await using var f = new AppFixture();
+        f.App.Settings.Update(s => s.AutoReconnect = true);
+        const string reason = "Pair in system settings.";
+        var rejected = new MockTransport { OnSend = _ => throw new BluetoothPairingException(reason) };
+        int attempts = 0;
+        f.App.BluetoothTransportFactory = _ => ++attempts switch
+        {
+            1 => f.Radio,
+            2 when firstWrite => rejected,
+            _ => throw new BluetoothPairingException(reason)
+        };
+        await f.App.ConnectAsync(Ble);
+        f.Radio.SimulateDisconnect();
+        Assert.True(await AppFixture.Eventually(() => f.App.CanRetryNow));
+        f.App.RetryConnectionNow();
+        Assert.True(await AppFixture.Eventually(() => f.App.Status == LinkStatus.Failed));
+        f.App.ResumeBluetooth();
+        Assert.False(await AppFixture.Eventually(() => f.App.CanRetryNow || f.App.Status != LinkStatus.Failed, 250));
+        Assert.Equal(reason, f.App.StatusDetail);
+        Assert.Equal(2, attempts);
+        Assert.Equal(firstWrite ? 1 : 0, rejected.Sent.Count);
+        Assert.False(rejected.IsConnected);
+        Assert.Null(f.App.Session);
+        Assert.True(f.App.Settings.Current.AutoReconnect);
+    }
+
+    [Fact]
+    public async Task TransientFailureAfterDropStillRetriesTheSameRadio()
+    {
+        await using var f = new AppFixture();
+        f.App.Settings.Update(s => s.AutoReconnect = true);
+        int attempts = 0;
+        f.App.BluetoothTransportFactory = _ => ++attempts == 2 ? throw new TransportException("Out of range.") : f.Radio;
+        await f.App.ConnectAsync(Ble);
+        var original = f.App.RadioId;
+        f.Radio.SimulateDisconnect();
+        Assert.True(await AppFixture.Eventually(() => f.App.CanRetryNow));
+        f.App.RetryConnectionNow();
+        Assert.True(await AppFixture.Eventually(() => attempts == 2 && f.App.CanRetryNow));
+        f.App.RetryConnectionNow();
+        Assert.True(await AppFixture.Eventually(() => f.App.IsReady));
+        Assert.Equal(3, attempts);
+        Assert.Equal(original, f.App.RadioId);
+    }
+
     [Theory]
     [InlineData(ConnectionKind.Bluetooth, 1, true, true, 1)]
     [InlineData(ConnectionKind.Bluetooth, 1, false, true, 2)]

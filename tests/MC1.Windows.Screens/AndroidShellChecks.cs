@@ -55,7 +55,8 @@ internal static class AndroidShellChecks
             shell.IsForeground = true;
             Check(AppHost.Core.Messages.AppIsForeground && vm.Home.Regional.IsRunning && vm.HealthClockRunning,
                 "Resuming restarts Home and the connection clock");
-            var connect = new ConnectViewModel { TabIndex = 0 };
+            // Select the tab before simulating BLE support so the fixture never starts a scan.
+            var connect = new ConnectViewModel { TabIndex = 0, BluetoothSupported = true };
             var prompt = dialogs.ShowDialog(connect, "Connect to a radio");
             pump(200);
             Check(window.GetVisualDescendants().OfType<MC1.Windows.Views.Mobile.Connect>().Any(),
@@ -64,7 +65,8 @@ internal static class AndroidShellChecks
             connect.BleDevices.Add(new BleDeviceRow { Address = "001122334455", Name = "Maple Base", Signal = "-54 dBm" });
             connect.SelectedBle = connect.BleDevices[0];
             Capture("scan");
-            Check(Named("ScanAction").Bounds.Height >= 48, "Bluetooth scan has a phone-sized tap target");
+            Check(Named("ScanAction") is Button { IsEffectivelyVisible: true } scan && scan.Bounds.Height >= 48,
+                "Bluetooth scan has a phone-sized tap target");
             connect.SelectTcp();
             pump(150);
             Check(Named("TcpHost") is TextBox { IsEffectivelyVisible: true } &&
@@ -72,6 +74,13 @@ internal static class AndroidShellChecks
                   tcp.Command == connect.ConnectTcpCommand && !connect.IsScanning,
                   "Phone TCP action opens without a Bluetooth scan and accepts a pasted host");
             Capture("tcp");
+            connect.BluetoothSupported = false;
+            pump(100);
+            var tabs = window.GetVisualDescendants().OfType<MC1.Windows.Views.Mobile.Connect>().Single()
+                .GetVisualDescendants().OfType<TabControl>().Single();
+            Check(tabs.Items[0] is TabItem { IsVisible: false } && tabs.SelectedIndex == 2 &&
+                  Named("TcpAction").IsEffectivelyVisible && !connect.IsScanning,
+                "Without BLE hardware, the phone hides Bluetooth and keeps TCP available");
             dialogs.DismissTop();
             Until(() => prompt.IsCompleted, "Close the connection sheet");
             Tap(Named("More"));

@@ -5,6 +5,57 @@ namespace MC1.Windows.Services;
 
 internal static class SstvImages
 {
+    // Build the public lead-in from the exact cropped and annotated WebP.
+    // A tiny image can travel as-is. Larger images get a one/two-frame
+    // miniature, so loss of the preview never prevents full reception.
+    internal static SstvImage? Thumbnail(SstvImage image)
+    {
+        if (image.Bytes.Length <= 216 && image.Width <= 256 && image.Height <= 256) return image;
+        using var source = SKBitmap.Decode(image.Bytes);
+        if (source == null) return null;
+        int longest = Math.Max(source.Width, source.Height);
+        foreach (int edge in new[] { 52, 36, 24, 16, 10 })
+        {
+            int w = Math.Max(1, source.Width * Math.Min(edge, longest) / longest);
+            int h = Math.Max(1, source.Height * Math.Min(edge, longest) / longest);
+            using var scaled = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque);
+            using (var canvas = new SKCanvas(scaled))
+            using (var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium })
+            {
+                canvas.Clear(SKColors.White);
+                canvas.DrawBitmap(source, new SKRect(0, 0, w, h), paint);
+            }
+            using var bitmap = SKImage.FromBitmap(scaled);
+            foreach (int quality in new[] {38, 18})
+            {
+                using var encoded = bitmap.Encode(SKEncodedImageFormat.Webp, quality);
+                if (encoded == null || encoded.Size > 216) continue;
+                var bytes = encoded.ToArray();
+                if (SstvWire.ValidImage(bytes, w, h)) return new(bytes, w, h);
+            }
+        }
+        return null;
+    }
+
+    internal static byte[] FileBytes(SstvImage image)
+    {
+        if (!image.IsPalette) return image.Bytes;
+        if (image is not { Width: 16, Height: 10, Bytes.Length: 48 }) throw new InvalidDataException();
+        // Mesh SSTV 95 test card: four RGB565 entries + 160 packed indices.
+        var colours = new SKColor[4];
+        for (int i = 0; i < colours.Length; i++)
+        {
+            int v = (image.Bytes[2 * i] << 8) | image.Bytes[2 * i + 1];
+            colours[i] = new SKColor((byte)(((v >> 11) * 255 + 15) / 31),
+                (byte)((((v >> 5) & 63) * 255 + 31) / 63), (byte)(((v & 31) * 255 + 15) / 31));
+        }
+        using var bitmap = new SKBitmap(16, 10);
+        for (int i = 0; i < 160; i++)
+            bitmap.SetPixel(i % 16, i / 16, colours[(image.Bytes[8 + i / 4] >> (6 - 2 * (i % 4))) & 3]);
+        using var encoded = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return encoded.ToArray();
+    }
+
     // Use an in-memory original only while editing. Re-encoding drops location metadata.
     public const int ImportLimit = 24 * 1024 * 1024;
     public static SstvImage[] Prepare(string path) => Prepare(Read(File.OpenRead(path)));

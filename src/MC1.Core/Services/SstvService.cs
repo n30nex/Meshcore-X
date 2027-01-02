@@ -52,6 +52,14 @@ public sealed partial class SstvService(MeshApp app)
     }
 
     public event Action? Changed;
+    // The monitor never transmits. Only a current, opted-in sender can
+    // turn a validated request into a bounded repair batch.
+    public event Action<MeshCoreSession, byte, SstvRepairRequest>? RepairRequested;
+    public SstvUpdate[] Incomplete()
+    {
+        lock (_lock)
+            return app.Session == _source && _owner == app.RadioId ? _receiver.Incomplete(DateTimeOffset.UtcNow) : [];
+    }
     public (ReceivedPicture[] Recent, SstvUpdate? Progress) Snapshot()
     {
         lock (_lock)
@@ -67,9 +75,13 @@ public sealed partial class SstvService(MeshApp app)
         lock (_lock) { ResetLocked(); }
     }
 
-    public void Clear()
+    public void Clear(bool? privateOnly = null)
     {
-        lock (_lock) { _receiver = new(); _recent.Clear(); _progress = null; SaveLocked(); }
+        lock (_lock)
+        {
+            _recent.RemoveAll(item => privateOnly == null || item.Private == privateOnly);
+            if (privateOnly != true) { ResetRepairsLocked(); _receiver = new(); _progress = null; SaveLocked(); }
+        }
         Changed?.Invoke();
     }
 
@@ -85,13 +97,22 @@ public sealed partial class SstvService(MeshApp app)
         if (packet.DataType != SstvWire.DataType || !packet.Data.AsSpan().StartsWith("MCB\x01"u8) ||
             session != app.Session || app.RadioId is not { } owner ||
             CurrentChannel()?.Index != packet.ChannelIndex) return;
+        if (packet.Data.Length > 12 && packet.Data[12] == 8)
+        {
+            if (SstvRepairRequest.Parse(packet.Data) is { } request && (packet.PathLength == 255) == (request.Scope == 0))
+            {
+                HandleRequest(session, packet.ChannelIndex, request);
+                RepairRequested?.Invoke(session, packet.ChannelIndex, request);
+            }
+            return;
+        }
         var now = DateTimeOffset.UtcNow;
         bool complete = false;
         lock (_lock)
         {
             if (session != app.Session || app.RadioId != owner) return;
             OpenLocked(owner, packet.ChannelIndex);
-            var progress = _receiver.Push(packet.Data, now);
+            var progress = _receiver.Push(packet.Data, now, packet.PathLength);
             if (progress == null) return;
             _progress = progress;
             if (progress.Image != null)
@@ -112,48 +133,96 @@ public sealed partial class SstvService(MeshApp app)
         ? SstvWire.Interval(info.RadioSpreadingFactor, info.RadioBandwidth, info.RadioCodingRate)
         : TimeSpan.FromSeconds(30);
 
-    private void Check(MeshCoreSession session, CancellationToken ct)
+    private void Check(MeshCoreSession session, CancellationToken ct, PrivatePacketMode mode = PrivatePacketMode.Binary)
     {
         ct.ThrowIfCancellationRequested();
-        if (!app.IsReady || session != app.Session || session.DeviceCapabilities is not { FirmwareVersion: >= 11 })
-            throw new InvalidOperationException(L.T("Connect a binary-capable companion (protocol 11 or later)."));
+        if (!app.IsReady || session != app.Session) throw new InvalidOperationException(L.T("Companion disconnected. Reconnect and try again."));
+        if (session.DeviceCapabilities is not { } caps || caps.FirmwareVersion < mode.MinimumProtocol())
+            throw new InvalidOperationException(mode == PrivatePacketMode.Short
+                ? L.T("Short requires a companion with regional scope support (protocol 8 or later).")
+                : L.T("Connect a binary-capable companion (protocol 11 or later)."));
     }
 
-    private async Task<(ChannelInfo? Channel, ChannelInfo? Free)> InspectAsync(MeshCoreSession session, CancellationToken ct)
+    private async Task<(ChannelInfo? Channel, ChannelInfo? Free)> InspectAsync(MeshCoreSession session, CancellationToken ct,
+        PrivatePacketMode mode = PrivatePacketMode.Binary)
     {
-        Check(session, ct);
+        Check(session, ct, mode);
         int count = session.DeviceCapabilities!.MaxChannels;
         if (count is < 1 or > 256) throw new InvalidOperationException(L.T("Could not verify radio channels."));
         var (slots, missing) = await session.GetChannelsAsync(Enumerable.Range(0, count).Select(n => (byte)n).ToArray(), ct)
             .ConfigureAwait(false);
-        Check(session, ct);
+        Check(session, ct, mode);
         if (missing.Count != 0 || slots.Select(c => c.Index).Distinct().Count() != count)
             throw new InvalidOperationException(L.T("Could not verify radio channels."));
         var matches = slots.Where(s => SstvWire.IsCandidate(s.Name, s.Secret)).ToArray();
         if (matches.Length > 1 || matches.Any(s => !SstvWire.IsChannel(s.Name, s.Secret)))
             throw new InvalidOperationException(L.T("Check for a duplicate, renamed or mismatched #sstv channel."));
         var reserved = app.Channels.GetAll().Select(ch => ch.Idx).ToHashSet();
-        return (matches.SingleOrDefault(), slots.OrderBy(c => c.Index).FirstOrDefault(c => !c.IsConfigured && !reserved.Contains(c.Index)));
+        return (matches.SingleOrDefault(), slots.OrderBy(c => c.Index).FirstOrDefault(c => c.Index != 0 && !c.IsConfigured && !reserved.Contains(c.Index)));
     }
 
-    public async Task JoinAsync(MeshCoreSession session, CancellationToken ct)
+    public async Task JoinAsync(MeshCoreSession session, CancellationToken ct, PrivatePacketMode mode = PrivatePacketMode.Binary)
     {
-        var (existing, vacant) = await InspectAsync(session, ct).ConfigureAwait(false);
+        var (existing, vacant) = await InspectAsync(session, ct, mode).ConfigureAwait(false);
         if (existing == null)
         {
             if (vacant == null) throw new InvalidOperationException(L.T("No empty channel slot. Free a slot first."));
             var key = new FloodScope.ChannelName(SstvWire.Channel).ScopeKey();
             await session.AddChannelIfEmptyAsync(new(vacant.Index, SstvWire.Channel, key), ct).ConfigureAwait(false);
         }
-        Check(session, ct);
+        Check(session, ct, mode);
         await app.Channels.SyncAsync(ct).ConfigureAwait(false);
         if (CurrentChannel() == null) throw new InvalidOperationException(L.T("Could not verify radio channels."));
         LoadChannel();
     }
 
-    public async Task SendAsync(MeshCoreSession session, SstvPicture picture, string region, TimeSpan interval,
-        IProgress<int> progress, CancellationToken ct, PictureRoute route = PictureRoute.Regional, IProgress<bool>? waiting = null)
+    public Task SendAsync(MeshCoreSession session, SstvPicture picture, string region, TimeSpan interval,
+        IProgress<int> progress, CancellationToken ct, PictureRoute route = PictureRoute.Regional, IProgress<bool>? waiting = null,
+        bool autoRepair = false, SstvRadioSettings? approved = null)
     {
+        bool first = !picture.Transmitted;
+        return SendBatchAsync(session, null, () =>
+        {
+            if (first) { lock (_lock) ResetRepairsLocked(); }
+            return picture.ReserveBatch();
+        }, region, interval, progress, ct, route, waiting, enable: first && autoRepair ? picture : null, approved: approved);
+    }
+
+    public TimeSpan RequestWait(SstvUpdate state, DateTimeOffset now)
+    {
+        lock (_lock) return _receiver.RequestWait(state, now, Interval);
+    }
+
+    public Task<int> RequestMissingAsync(MeshCoreSession session, string id, byte channel, PictureRoute route, string region, CancellationToken ct)
+    {
+        SstvUpdate? reserved = null;
+        IReadOnlyList<byte[]> Request()
+        {
+            // Recompute after discovery and pacing. A picture can finish or
+            // expire while the user is asking for its missing packets.
+            lock (_lock)
+            {
+                var frame = _receiver.ReserveRequest(id, route, region, Interval, DateTimeOffset.UtcNow);
+                if (frame == null) return [];
+                reserved = _receiver.Incomplete(DateTimeOffset.UtcNow).SingleOrDefault(x => x.Id == id);
+                SaveLocked();
+                return [frame];
+            }
+        }
+        bool StillPending()
+        {
+            lock (_lock)
+                return reserved != null && _receiver.Incomplete(DateTimeOffset.UtcNow).Any(x => ReferenceEquals(x, reserved));
+        }
+        return SendBatchAsync(session, channel, Request, region, Interval, null, ct, route, null, authorize: StillPending);
+    }
+
+    private async Task<int> SendBatchAsync(MeshCoreSession session, byte? requiredSlot, Func<IReadOnlyList<byte[]>> reserve,
+        string region, TimeSpan interval, IProgress<int>? progress, CancellationToken ct, PictureRoute route,
+        IProgress<bool>? waiting, DateTimeOffset? deadline = null, SstvPicture? enable = null,
+        SstvRadioSettings? approved = null, Func<bool>? authorize = null)
+    {
+        var original = approved ?? RadioSettings ?? throw new InvalidOperationException(L.T("Companion disconnected. Reconnect and try again."));
         FloodScope.Region? scope = route switch
         {
             PictureRoute.Regional => new FloodScope.Region(SstvWire.Region(region)),
@@ -164,21 +233,45 @@ public sealed partial class SstvService(MeshApp app)
         try
         {
             var (slot, _) = await InspectAsync(session, ct).ConfigureAwait(false);
-            if (slot == null || slot.Index != CurrentChannel()?.Index)
+            if (slot == null || slot.Index != CurrentChannel()?.Index || requiredSlot is { } required && slot.Index != required)
                 throw new InvalidOperationException(L.T("Could not verify radio channels."));
-            if (interval != Interval) throw new InvalidOperationException(L.T("Radio settings changed. Review the picture again."));
+            if (original != RadioSettings || interval != Interval) throw new InvalidOperationException(L.T("Radio settings changed. Review the picture again."));
+            bool Allowed() => !ct.IsCancellationRequested && app.Session == session && app.IsReady &&
+                original == RadioSettings && !app.Messages.ScreenLocked && CurrentChannel()?.Index == slot.Index &&
+                (!deadline.HasValue || DateTimeOffset.UtcNow < deadline.Value) && (authorize?.Invoke() ?? true);
             int count = 0;
-            foreach (var frame in picture.ReserveBatch())
+            IReadOnlyList<byte[]>? frames = null;
+            while (true)
             {
                 await WaitForGapAsync(interval, ct).ConfigureAwait(false);
                 await WaitForQuietAsync(interval, ct, waiting).ConfigureAwait(false);
                 Check(session, ct);
                 if (app.Messages.ScreenLocked) throw new OperationCanceledException();
-                if (interval != Interval || CurrentChannel()?.Index != slot.Index)
+                if (original != RadioSettings || interval != Interval || CurrentChannel()?.Index != slot.Index)
                     throw new InvalidOperationException(L.T("Radio settings changed. Review the picture again."));
-                await app.Channels.SendPictureFrameAsync(session, slot, scope, frame, ct, route == PictureRoute.Nearby).ConfigureAwait(false);
+                if (deadline is { } end && DateTimeOffset.UtcNow >= end) return count;
+                frames ??= reserve();
+                if (count >= frames.Count) return count;
+                await app.Channels.SendPictureFrameAsync(session, slot, scope, frames[count], ct, route == PictureRoute.Nearby, authorize: Allowed).ConfigureAwait(false);
                 Volatile.Write(ref _lastSubmission, Environment.TickCount64);
-                progress.Report(++count);
+                count++;
+                progress?.Report(count);
+                if (count != frames.Count) continue;
+                if (enable != null)
+                {
+                    lock (_lock)
+                    {
+                        if (Allowed() && app.RadioId is { } owner)
+                        {
+                            ResetRepairsLocked();
+                            _listener = new(session, slot.Index, owner, route, region, interval, original,
+                                new SstvRepairOffer(enable, route, region, DateTimeOffset.UtcNow));
+                            _listener.Expiry = new Timer(Expire, _listener, SstvReceiver.Lifetime, Timeout.InfiniteTimeSpan);
+                        }
+                    }
+                    Changed?.Invoke();
+                }
+                return count;
             }
         }
         finally { Volatile.Write(ref _busy, 0); }

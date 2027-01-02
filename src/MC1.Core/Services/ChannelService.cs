@@ -37,10 +37,13 @@ public sealed class ChannelService(MeshApp app)
                 catch (MeshCoreException ex) { app.Log.Warn("Channels", $"Slot {idx} unreadable: {ex.Message}"); }
             }
         }
+        var cleared = await app.Pictures.RecoverBorrowedSlotAsync(session, radioId, received, ct).ConfigureAwait(false);
         var existing = app.Db.GetChannels(radioId).ToDictionary(c => c.Idx);
-        foreach (var info in received)
+        foreach (var item in received)
         {
-            if (app.Pictures.IsTemporary(info)) continue;
+            // The scan preceded the verified erase. Never cache its stale secret.
+            var info = item.Index == cleared ? new ChannelInfo(item.Index, "", new byte[16]) : item;
+            if (app.Pictures.ObserveBorrowedSlot(radioId, info)) continue;
             if (!info.IsConfigured)
             {
                 // A restored channel waiting to be written to this empty slot stays until then.
@@ -73,7 +76,8 @@ public sealed class ChannelService(MeshApp app)
     {
         var used = GetAll().Select(c => c.Idx).ToHashSet();
         var max = app.Capabilities?.MaxChannels is > 0 and var m ? m : 8;
-        for (var i = 0; i < max; i++) if (!used.Contains(i)) return i;
+        for (var i = 0; i < max; i++)
+            if (!used.Contains(i) && (app.RadioId is not { } owner || !app.Pictures.PictureSlotOccupied(owner, (byte)i))) return i;
         return null;
     }
 
@@ -176,16 +180,19 @@ public sealed class ChannelService(MeshApp app)
 
     // The scope lock also guards the ordinary chat/direct-message scope cache.
     internal async Task SendPictureFrameAsync(MeshCoreSession session, ChannelInfo channel,
-        FloodScope.Region? region, byte[] frame, CancellationToken ct, bool nearby = false)
+        FloodScope.Region? region, byte[] frame, CancellationToken ct, bool nearby = false,
+        Func<bool>? authorize = null)
     {
         await _scopeLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (session != app.Session || !app.IsReady) throw new OperationCanceledException();
+            bool Ready() => session == app.Session && app.IsReady && !app.Messages.ScreenLocked;
+            bool CanWrite() => Ready() && (authorize?.Invoke() ?? true);
+            if (!Ready()) throw new OperationCanceledException();
             if (nearby && region == null)
-                await session.SendNearbyDataAsync(channel, MC1.Core.Sstv.SstvWire.DataType, frame, ct).ConfigureAwait(false);
+                await session.SendNearbyDataAsync(channel, MC1.Core.Sstv.SstvWire.DataType, frame, ct, CanWrite).ConfigureAwait(false);
             else if (!nearby && region != null)
-                await session.SendRegionalDataAsync(channel, region, MC1.Core.Sstv.SstvWire.DataType, frame, ct).ConfigureAwait(false);
+                await session.SendRegionalDataAsync(channel, region, MC1.Core.Sstv.SstvWire.DataType, frame, ct, CanWrite).ConfigureAwait(false);
             else throw new InvalidOperationException("Choose one picture route.");
         }
         finally
@@ -196,17 +203,20 @@ public sealed class ChannelService(MeshApp app)
     }
 
     internal async Task SendPrivateFrameAsync(MeshCoreSession session, ChannelInfo channel,
-        FloodScope.Region region, string? text, byte[]? data, CancellationToken ct)
+        FloodScope.Region region, string? text, byte[]? data, CancellationToken ct, bool shortPacket = false,
+        Func<bool>? authorize = null)
     {
         await _scopeLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (session != app.Session || !app.IsReady || app.Messages.ScreenLocked) throw new OperationCanceledException();
+            bool CanWrite() => session == app.Session && app.IsReady && !app.Messages.ScreenLocked &&
+                (authorize?.Invoke() ?? true);
+            if (!CanWrite()) throw new OperationCanceledException();
             if (text != null && data == null)
-                await session.SendRegionalTextAsync(channel, region, text, ct).ConfigureAwait(false);
-            else if (data != null && text == null)
-                await session.SendRegionalDataAsync(channel, region, 0xffff, data, ct).ConfigureAwait(false);
-            else throw new InvalidOperationException("Missing S5 packet.");
+                await session.SendRegionalTextAsync(channel, region, text, ct, shortPacket, CanWrite).ConfigureAwait(false);
+            else if (!shortPacket && data != null && text == null)
+                await session.SendRegionalDataAsync(channel, region, 0xffff, data, ct, CanWrite).ConfigureAwait(false);
+            else throw new InvalidOperationException("Missing one-to-one picture packet.");
         }
         finally { _lastPushedScope = null; _scopeLock.Release(); }
     }

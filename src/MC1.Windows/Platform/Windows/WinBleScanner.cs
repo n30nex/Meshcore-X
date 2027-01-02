@@ -9,6 +9,12 @@ namespace MC1.Windows.Platform.Windows;
 /// <summary>Finds MeshCore radios: already-paired LE devices plus live advertisements carrying the Nordic UART service.</summary>
 public sealed class WinBleScanner : IBluetoothScanner, IBluetoothPairingRepair
 {
+    // NUS radios can use a random static address. The first connection needs
+    // the type from this scan, while saved pairings always use the Windows ID.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, BluetoothAddressType> _seen = new();
+    internal BluetoothAddressType? LastAddressType(ulong address) =>
+        _seen.TryGetValue(address, out var type) ? type : null;
+
     Task IBluetoothPairingRepair.RemoveConfirmedPairingAsync(MC1.Core.Services.ConnectionTarget target, CancellationToken ct) =>
         WinBleEndpoint.RemoveConfirmedPairingAsync(target, ct);
 
@@ -32,22 +38,20 @@ public sealed class WinBleScanner : IBluetoothScanner, IBluetoothPairingRepair
 
     public async Task ScanAsync(Action<BleDeviceInfo> onFound, CancellationToken ct)
     {
+        _seen.Clear();
         // Paired devices (they may not advertise while bonded to us).
         try
         {
             var paired = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
-                Array.Empty<string>(), DeviceInformationKind.AssociationEndpoint).AsTask(ct);
+                new[] { WinBleEndpoint.AddressProperty }, DeviceInformationKind.AssociationEndpoint).AsTask(ct).WaitAsync(ct);
             foreach (var di in paired)
             {
                 if (ct.IsCancellationRequested) break;
                 if (!LooksLikeMeshCore(di.Name)) continue;
-                try
-                {
-                    using var dev = await BluetoothLEDevice.FromIdAsync(di.Id);
-                    if (dev is not null && !ct.IsCancellationRequested)
-                        onFound(new BleDeviceInfo(dev.BluetoothAddress.ToString("X12"), di.Name, null, true));
-                }
-                catch { /* stale pairing */ }
+                if (di.Properties.TryGetValue(WinBleEndpoint.AddressProperty, out var raw) && raw is string address &&
+                    ulong.TryParse(address.Replace(":", "").Replace("-", ""), System.Globalization.NumberStyles.HexNumber,
+                        System.Globalization.CultureInfo.InvariantCulture, out var value))
+                    onFound(new BleDeviceInfo(value.ToString("X12"), di.Name, null, true));
             }
         }
         catch { /* enumeration unavailable */ }
@@ -60,8 +64,12 @@ public sealed class WinBleScanner : IBluetoothScanner, IBluetoothPairingRepair
             if (ct.IsCancellationRequested) return;
             var name = a.Advertisement.LocalName;
             var hasService = a.Advertisement.ServiceUuids.Contains(WinBleTransport.ServiceUuid);
-            if (hasService || LooksLikeMeshCore(name))
+            if (hasService || LooksLikeMeshCore(name) || _seen.ContainsKey(a.BluetoothAddress))
+            {
+                if (a.BluetoothAddressType is BluetoothAddressType.Public or BluetoothAddressType.Random)
+                    _seen[a.BluetoothAddress] = a.BluetoothAddressType;
                 onFound(new BleDeviceInfo(a.BluetoothAddress.ToString("X12"), name ?? "", a.RawSignalStrengthInDBm, false));
+            }
         }
         void Stopped(BluetoothLEAdvertisementWatcher _, BluetoothLEAdvertisementWatcherStoppedEventArgs e)
         {
@@ -73,23 +81,21 @@ public sealed class WinBleScanner : IBluetoothScanner, IBluetoothPairingRepair
         try
         {
             watcher.Start();
-            // Connect cancels the scan and immediately opens the radio. Request Stop
-            // during cancellation instead of waiting for a later UI continuation.
-            using var cancel = ct.Register(() =>
-            {
-                try
-                {
-                    if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
-                    stopped.TrySetResult();
-                }
-                catch (Exception ex) { stopped.TrySetException(ex); }
-            });
-            await stopped.Task;
+            await stopped.Task.WaitAsync(ct);
         }
         finally
         {
             watcher.Received -= Received;
-            watcher.Stopped -= Stopped;
+            try
+            {
+                if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
+                // Stop only requests shutdown. Do not hand the adapter to GATT
+                // until Stopped arrives, or the driver misses its deadline.
+                if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Stopping)
+                    await stopped.Task.WaitAsync(TimeSpan.FromMilliseconds(1000));
+            }
+            catch (TimeoutException) { /* Driver omitted Stopped. */ }
+            finally { watcher.Stopped -= Stopped; }
         }
     }
 }

@@ -2,7 +2,7 @@ name: XCAN Android runtime source check
 
 on:
   push:
-    branches: [codex/xcan-fdroid-1113, codex/xcan-112-preview1, codex/xcan-release-112]
+    branches: [codex/xcan-fdroid-1113, codex/xcan-112-preview1, codex/xcan-stability-1121, codex/xcan-release-112, codex/xcan-release-1121]
     paths: ['packaging/runtime-source/**', 'packaging/fdroid/**', '.github/workflows/xcan-runtime.yml', 'src/**', 'Directory.Build.*']
   workflow_dispatch:
 
@@ -137,8 +137,7 @@ jobs:
             ninja-build gettext zip unzip libtool libtool-bin p7zip-full sqlite3 vim-common pkg-config libcurl4-openssl-dev openjdk-21-jdk-headless
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
-          grep 'Pkg.Revision.*28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
+          bash packaging/runtime-source/prepare-sdk.sh
           df -h /tmp
       - name: Compile from pinned Microsoft sources
         run: |
@@ -172,7 +171,7 @@ jobs:
 
   test-apk:
     env:
-      XcanPatchPreview: ${{ github.ref == 'refs/heads/codex/xcan-112-preview1' }}
+      XcanPatchPreview: ${{ (github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-stability-1121') }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 100
@@ -192,11 +191,19 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
-          grep 'Pkg.Revision.*28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
+          bash packaging/runtime-source/prepare-sdk.sh
           bash packaging/fdroid/build.sh --check-ci-runtime
       - name: Check Android 15 cold launch and restart
         run: bash packaging/fdroid/smoke.sh
+      - name: Save the installable isolated preview tested on this runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/xcan-stability-1121'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-fdroid-installable
+          path: ${{ runner.temp }}/approved-preview/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Collect unsigned verification build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -207,3 +214,33 @@ jobs:
             ${{ runner.temp }}/xcan-restart.png
           if-no-files-found: error
           retention-days: 5
+
+# Install the exact preview package from the source-built runtime job.
+
+  signed-fdroid:
+    needs: test-apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/xcan-stability-1121'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [android-30, pages16k]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: MeshCore-XCAN-fdroid-installable
+          path: ${{ runner.temp }}/signed
+      - name: Install and restart the final preview APK alongside the stable APK
+        run: bash packaging/fdroid/smoke.sh signed-fdroid "${{ matrix.image }}"
+      - name: Collect emulator launch screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-FD-preview-${{ matrix.image }}
+          path: ${{ runner.temp }}/xcan-*.png
+          if-no-files-found: warn
+          retention-days: 7

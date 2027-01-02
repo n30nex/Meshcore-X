@@ -2,7 +2,7 @@ name: MeshCore-XCAN Android
 
 on:
   push:
-    branches: [codex/xcan-112-preview1, codex/xcan-android-15, 'codex/xcan-release-*', codex/xcan-cross-platform-fdroid]
+    branches: [codex/xcan-112-preview1, codex/xcan-stability-1121, codex/xcan-android-15, 'codex/xcan-release-*', codex/xcan-cross-platform-fdroid]
   pull_request:
     branches: [main]
     paths: ['src/MC1.Android/**', '.github/workflows/xcan-android.yml']
@@ -13,11 +13,11 @@ permissions:
 jobs:
   android:
     # Build the actual branch commit once, never the PR merge ref for release.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || (github.head_ref != 'codex/xcan-android-15' && github.head_ref != 'codex/xcan-112-preview1')
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || (github.head_ref != 'codex/xcan-android-15' && (github.head_ref != 'codex/xcan-112-preview1' && github.head_ref != 'codex/xcan-stability-1121'))
     runs-on: windows-2025
     timeout-minutes: 35
     env:
-      XcanPatchPreview: ${{ github.ref == 'refs/heads/codex/xcan-112-preview1' }}
+      XcanPatchPreview: ${{ (github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-stability-1121') }}
       PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' }}
       DOTNET_NOLOGO: '1'
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -85,7 +85,7 @@ jobs:
 
   emulator:
     needs: android
-    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' || startsWith(github.ref, 'refs/heads/codex/xcan-release-')) }}
+    if: ${{ github.event_name == 'push' && ((github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-stability-1121') || github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' || startsWith(github.ref, 'refs/heads/codex/xcan-release-')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -98,13 +98,22 @@ jobs:
           path: ${{ runner.temp }}/phone
       - name: Verify the GitHub APK launches and restarts on Android 15
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/codex/xcan-112-preview1 ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/codex/xcan-112-preview1 || "$GITHUB_REF" == refs/heads/codex/xcan-stability-1121 ]]; then
             bash packaging/fdroid/smoke.sh feature
           elif [[ "$GITHUB_REF" == refs/heads/codex/xcan-cross-platform-fdroid ]]; then
             bash packaging/fdroid/smoke.sh preview
           else
             bash packaging/fdroid/smoke.sh release
           fi
+      - name: Save the installable isolated preview tested on this runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/xcan-stability-1121'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-android-installable
+          path: ${{ runner.temp }}/approved-preview/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Upload available emulator screens
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -112,3 +121,31 @@ jobs:
           name: MeshCore-XCAN-android-startup
           path: ${{ runner.temp }}/xcan-*.png
           if-no-files-found: error
+
+  signed-preview:
+    needs: emulator
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/xcan-stability-1121'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [android-30, android-36, pages16k]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: MeshCore-XCAN-android-installable
+          path: ${{ runner.temp }}/signed
+      - name: Install and restart the final preview APK alongside the stable APK
+        run: bash packaging/fdroid/smoke.sh signed-preview "${{ matrix.image }}"
+      - name: Collect emulator launch screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MeshCore-XCAN-preview-${{ matrix.image }}
+          path: ${{ runner.temp }}/xcan-*.png
+          if-no-files-found: warn
+          retention-days: 7

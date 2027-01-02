@@ -317,12 +317,12 @@
             </StackPanel>
             <Button Classes="link" Grid.Column="1" Content="{l:T 'Sync clock'}" Command="{Binding SyncPanelClockCommand}" VerticalAlignment="Center"/>
           </Grid>
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding BuzzerAvailable}">
-            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
-                        ToolTip.Tip="{l:T 'Controls the T1000-E hardware tone. Connected alerts depend on its firmware.'}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding BuzzerAvailable}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" VerticalAlignment="Center"
+                  ToolTip.Tip="{l:T 'Check whether the radio supports a buzzer before changing it.'}">
               <PathIcon Classes="small" Data="{StaticResource Icon.XcanBuzzer}" Foreground="{DynamicResource App.Local}"/>
-              <TextBlock Text="{Binding BuzzerLabel}"/>
-            </StackPanel>
+              <TextBlock Grid.Column="1" Text="{Binding BuzzerLabel}" TextWrapping="Wrap"/>
+            </Grid>
             <Button Classes="link" Grid.Column="1" Content="{Binding BuzzerAction}" IsEnabled="{Binding !BuzzerBusy}" Command="{Binding ChangeBuzzerCommand}"/>
           </Grid>
           <Button x:Name="RadioLink" Classes="link" HorizontalAlignment="Left" Command="{Binding OpenRadioPageCommand}" Click="ConnectionAction">

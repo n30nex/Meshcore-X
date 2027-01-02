@@ -187,6 +187,11 @@ public sealed partial class MeshApp : IAsyncDisposable
         finally { _connectLock.Release(); }
     }
 
+    // Pairing may fail during discovery or be wrapped by the first session write.
+    // A rejected prompt requires a new user action, even after a healthy link drops.
+    private static bool PairingRejected(Exception error) =>
+        error is BluetoothPairingException or { InnerException: BluetoothPairingException };
+
     private async Task ConnectCoreAsync(ConnectionTarget target, int? reconnectAttempt, CancellationToken ct,
         string? expectedRadio = null)
     {
@@ -195,7 +200,8 @@ public sealed partial class MeshApp : IAsyncDisposable
         // before draining messages or starting the ready tasks. Never replay a command.
         bool CanRetry(Exception ex) => RetryBluetoothStartup && target.Kind == ConnectionKind.Bluetooth &&
             reconnectAttempt is null && !_userDisconnect && !ct.IsCancellationRequested &&
-            ex is MeshCoreException { Kind: MeshCoreErrorKind.ConnectionLost or MeshCoreErrorKind.NotConnected };
+            ex is MeshCoreException { Kind: MeshCoreErrorKind.ConnectionLost or MeshCoreErrorKind.NotConnected } &&
+            !PairingRejected(ex);
 
         async Task RetryStartupAsync(string? id)
         {
@@ -244,11 +250,9 @@ public sealed partial class MeshApp : IAsyncDisposable
             else if (outgoing && frame.Length > 0 && (CommandCode)frame[0] is CommandCode.Reboot or CommandCode.FactoryReset)
                 Interlocked.Exchange(ref rebootGraceUntil, Environment.TickCount64 + 30_000);
             if (!Log.DebugEnabled) return;
-            // Phone diagnostic logs can be shared with another app. A raw protocol
-            // frame can contain channel credentials, message text or an exported key.
-            var detail = OperatingSystem.IsAndroid()
-                ? (frame.Length == 0 ? "empty" : $"0x{frame[0]:X2}, {frame.Length} bytes")
-                : frame.ToHex();
+            // Even routine setup can include channel keys, PINs and message
+            // bodies. Keep frame diagnostics useful without persisting payloads.
+            var detail = frame.Length == 0 ? "empty" : $"0x{frame[0]:X2}, {frame.Length} bytes";
             Log.Debug("Frame", $"{(outgoing ? "→" : "←")} {detail}");
         };
         try
@@ -540,6 +544,7 @@ public sealed partial class MeshApp : IAsyncDisposable
         CancelRecovery();
         var cts = new CancellationTokenSource();
         _reconnectCts = cts;
+        if (unexpected) Pictures.ArmBorrowedSlotRecovery(verifyRadio, cts.Token);
         _ = Task.Run(async () =>
         {
             try { await ReconnectAsync().ConfigureAwait(false); }
@@ -582,6 +587,7 @@ public sealed partial class MeshApp : IAsyncDisposable
                 }
                 catch (OperationCanceledException) when (cts.IsCancellationRequested) { return; }
                 catch (RadioChangedException) { return; }
+                catch (Exception ex) when (PairingRejected(ex)) { return; } // Keep the failure and its reason visible.
                 catch (Exception ex) { Log.Warn("Connection", $"Reconnect attempt {attempt} failed: {ex.Message}"); }
                 finally { _connectLock.Release(); }
             }

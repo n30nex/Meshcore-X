@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MC1.Core.Services;
@@ -49,7 +50,19 @@ public sealed partial class ConnectViewModel : ViewModelBase
     [RelayCommand] private Task BrowseBeacon() => BeaconViewModel.BrowseAsync();
 
     private CancellationTokenSource? _scanCts;
+    private Task _scannerIdle = Task.CompletedTask;
     private CancellationTokenSource? _connectCts;
+
+    // The OS can keep a permission prompt open after Stop or after the picker closes.
+    // Share only the outstanding check for this adapter, never a previous answer.
+    private static readonly ConditionalWeakTable<IBluetoothScanner, Lazy<Task<string?>>> s_availability = new();
+
+    private static async Task<string?> CheckAvailabilityAsync(IBluetoothScanner scanner)
+    {
+        try { return await scanner.CheckAvailabilityAsync().ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return L.F("Scan failed: {0}", ex.Message); }
+        finally { s_availability.Remove(scanner); }
+    }
 
     public ConnectViewModel()
     {
@@ -99,12 +112,20 @@ public sealed partial class ConnectViewModel : ViewModelBase
     [ObservableProperty] private SerialPortRow? _selectedPort;
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConnectBluetoothCommand))]
     private BleDeviceRow? _selectedBle;
+    partial void OnSelectedBleChanged(BleDeviceRow? value)
+    {
+        UseFixedPin = false;
+        if (UsesSavedPin) BluetoothPin = Core.Settings.Current.BluetoothPin;
+    }
     [ObservableProperty] private string _host = "";
     [ObservableProperty] private string _port = "5000";
-    [ObservableProperty] private string _bluetoothPin = "123456";
+    [ObservableProperty] private string _bluetoothPin = "";
+    [ObservableProperty] private bool _useFixedPin;
     [ObservableProperty] private bool _bluetoothSupported;
     [ObservableProperty] private bool _isScanning;
-    [ObservableProperty] private string? _bleStatus;
+    private static string? BluetoothHint => OperatingSystem.IsAndroid() ? null :
+        L.T("Use companion BLE firmware. Disconnect other apps and phones before scanning.");
+    [ObservableProperty] private string? _bleStatus = BluetoothHint;
     [ObservableProperty] private bool _isConnecting;
     [ObservableProperty] private string? _status;
     [ObservableProperty] private string? _error;
@@ -148,7 +169,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
     {
         var count = BleDevices.Count(d => d.Seen);
         if (count > 0) return L.Plural(count, "Found {0} radio.", "Found {0} radios.");
-        return finished ? L.T("No radios found. Check Bluetooth and disconnect other phones or apps using this companion, then scan again.") : null;
+        return finished ? L.T("No radios found. Check Bluetooth and disconnect other phones or apps using this companion, then scan again.") : BluetoothHint;
     }
 
     partial void OnTabIndexChanged(int value)
@@ -182,6 +203,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
     [RelayCommand]
     private async Task Scan()
     {
+        if (IsConnecting) return;
         if (AppHost.Bluetooth is not { } bt) { BleStatus = L.T("Bluetooth isn't supported in this build."); return; }
         StopScan();
         using var scan = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -190,11 +212,17 @@ public sealed partial class ConnectViewModel : ViewModelBase
         var scanning = OperatingSystem.IsAndroid() ? L.T("Scanning for MeshCore radios…")
             : L.T("Scanning for MeshCore radios… make sure the radio is on and not connected to another app.");
         BleStatus = scanning;
+        TaskCompletionSource? finished = null;
         try
         {
-            var reason = await bt.CheckAvailabilityAsync();
+            await WaitForScannerAsync(scan.Token);
+            var check = s_availability.GetValue(bt, static adapter => new(() => CheckAvailabilityAsync(adapter)));
+            var reason = await check.Value.WaitAsync(scan.Token);
             scan.Token.ThrowIfCancellationRequested();
+            if (_scanCts != scan || !ReferenceEquals(AppHost.Bluetooth, bt)) return;
             if (reason is not null) { BleStatus = reason; return; }
+            finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _scannerIdle = finished.Task;
             await bt.ScanAsync(d => Ui(() =>
             {
                 if (scan.IsCancellationRequested || _scanCts != scan) return;
@@ -207,7 +235,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
                 }
                 if (!row.Seen) row.Signal = "";
                 row.Seen = true;
-                if (!string.IsNullOrWhiteSpace(d.Name) && (row.SavedProfile == null || d.Name != "MeshCore")) row.Name = d.Name;
+                if (!string.IsNullOrWhiteSpace(d.Name) && d.Name != "MeshCore") row.Name = d.Name;
                 if (d.Rssi is { } rssi) row.Signal = $"{rssi} dBm";
                 row.IsPaired |= d.IsPaired;
             }), scan.Token);
@@ -216,6 +244,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
         catch (Exception ex) { if (_scanCts == scan) BleStatus = L.F("Scan failed: {0}", ex.Message); }
         finally
         {
+            finished?.TrySetResult();
             // The OS may finish cancelling after a new scan has started.
             if (_scanCts == scan)
             {
@@ -225,6 +254,18 @@ public sealed partial class ConnectViewModel : ViewModelBase
                     BleStatus = ScanSummary(true);
             }
         }
+    }
+
+    // StopScan requests cancellation. The adapter is free only after the platform
+    // watcher or helper has finished its own shutdown.
+    internal async Task WaitForScannerAsync(CancellationToken ct)
+    {
+        try { await _scannerIdle.WaitAsync(TimeSpan.FromSeconds(4), ct); }
+        catch (TimeoutException)
+        {
+            throw new InvalidOperationException(L.T("The Bluetooth scan is still stopping. Wait a moment and try again."));
+        }
+        ct.ThrowIfCancellationRequested();
     }
 
     [RelayCommand]
@@ -250,8 +291,9 @@ public sealed partial class ConnectViewModel : ViewModelBase
             Error = L.T("This connection is no longer saved for the selected radio.");
             return Task.CompletedTask;
         }
-        if (UsesSavedPin && BluetoothPin.Trim() != Core.Settings.Current.BluetoothPin) Core.Settings.Update(s => s.BluetoothPin = BluetoothPin.Trim());
-        return Connect(target, d.SavedProfile);
+        var fixedPin = UsesSavedPin && UseFixedPin ? BluetoothPin.Trim() : null;
+        UseFixedPin = false;
+        return Connect(target, d.SavedProfile, fixedPin);
     }
 
     [RelayCommand]
@@ -316,7 +358,8 @@ public sealed partial class ConnectViewModel : ViewModelBase
         ShowPairingHelp = s_pairingFailures[target.Address] >= PairingFailuresBeforeHelp;
     }
 
-    private static bool IsPairingError(Exception ex) => ex.Data.Contains(BluetoothErrors.PairingKey);
+    private static bool IsPairingError(Exception ex) =>
+        ex is BluetoothPairingException or { InnerException: BluetoothPairingException } || ex.Data.Contains(BluetoothErrors.PairingKey);
 
     [RelayCommand] private void OpenBluetoothSettings() => AppHost.Dialogs.OpenUrl("ms-settings:bluetooth");
 
@@ -328,7 +371,7 @@ public sealed partial class ConnectViewModel : ViewModelBase
         Core.Settings.Update(s => s.RecentConnections.RemoveAll(r => r == row.Target));
     }
 
-    private async Task Connect(ConnectionTarget target, string? expectedRadio = null)
+    private async Task Connect(ConnectionTarget target, string? expectedRadio = null, string? fixedPin = null)
     {
         if (IsConnecting || EditingProfile) return;
         if (Core.IsReady && RadioLinkRules.SameEndpoint(Core.CurrentTarget, target) &&
@@ -357,7 +400,8 @@ public sealed partial class ConnectViewModel : ViewModelBase
         Core.StatusChanged += OnStatus;
         try
         {
-            if (!await BluetoothRepair.ConnectAsync(target, _connectCts.Token, expectedRadio))
+            if (target.Kind == ConnectionKind.Bluetooth) await WaitForScannerAsync(_connectCts.Token);
+            if (!await BluetoothRepair.ConnectAsync(target, _connectCts.Token, expectedRadio, fixedPin))
             {
                 Error = L.T("Your Windows pairing was kept. Check the radio and try again.");
                 return;
@@ -399,10 +443,18 @@ public sealed partial class ConnectViewModel : ViewModelBase
                 L.F("{0} is in use by another program (another MeshCore app, a serial monitor or Arduino IDE). Close it and try again.", t.Address),
             ConnectionKind.Serial when ex is MeshCoreException { Kind: MeshCoreErrorKind.Timeout } =>
                 L.T("The radio didn't answer. Make sure it runs MeshCore *companion USB* firmware (not repeater firmware)."),
-            ConnectionKind.Tcp when ex.GetBaseException() is System.Net.Sockets.SocketException =>
-                L.F("Couldn't reach {0}:{1}. Check the radio is on the same network and runs companion WiFi firmware.", CompanionAddress.FormatHost(t.Address), t.Port),
+            ConnectionKind.Tcp when ex.GetBaseException() is System.Net.Sockets.SocketException
+                { SocketErrorCode: System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.NoData } =>
+                L.F("Could not find {0}. Check the hostname or use the local IP address.", t.Address),
+            ConnectionKind.Tcp when ex.GetBaseException() is System.Net.Sockets.SocketException
+                { SocketErrorCode: System.Net.Sockets.SocketError.ConnectionRefused } =>
+                L.F("{0}:{1} refused the connection. Check the companion TCP port and close any other client.", CompanionAddress.FormatHost(t.Address), t.Port),
+            ConnectionKind.Tcp when ex is MeshCoreException { Kind: MeshCoreErrorKind.Timeout } =>
+                L.T("TCP connected but MeshCore did not reply. Check the companion firmware or bridge and close any other client."),
+            ConnectionKind.Tcp when ex.GetBaseException() is System.Net.Sockets.SocketException or TimeoutException =>
+                L.F("Could not reach {0}:{1}. Check the local network and the companion or TCP bridge address.", CompanionAddress.FormatHost(t.Address), t.Port),
             ConnectionKind.Bluetooth when OperatingSystem.IsWindows() && IsPairingError(ex) =>
-                L.F("{0} Check the PIN shown on the radio's screen (default 123456).", msg),
+                L.F("{0} Use the current PIN on the radio. If Windows does not prompt, pair in Bluetooth settings first.", msg),
             ConnectionKind.Bluetooth when ex is not InvalidOperationException =>
                 L.F("{0} Another phone or app may be connected. Disconnect it, keep the radio nearby and try again.", msg),
             _ => msg,

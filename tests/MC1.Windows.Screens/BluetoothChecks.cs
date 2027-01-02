@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using MC1.Core.Services;
 using MC1.Windows.Services;
+using MC1.Windows.ViewModels;
 using MeshCore;
 
 internal static class BluetoothChecks
@@ -7,6 +9,7 @@ internal static class BluetoothChecks
     public static void Run(Action<bool, string> check)
     {
         CheckDiscoveryAsync(check).GetAwaiter().GetResult();
+        CheckSetupAsync(check).GetAwaiter().GetResult();
         CheckLinkTiming(check);
 
         var connected = Simulate([]);
@@ -17,12 +20,76 @@ internal static class BluetoothChecks
         check(recovered.Error is null && recovered.Trace == "open cleanup retry delay open cleanup retry delay open" &&
             recovered.Delays.Count == 2 && recovered.Delays[0] > TimeSpan.Zero && recovered.Delays[1] > recovered.Delays[0],
             "Bluetooth discards unreachable and stale handles before each retry and retains the working link");
+        var stale = Simulate([new COMException("", unchecked((int)0x80650001))]);
+        check(stale.Error == null && stale.Trace == "open cleanup retry delay open",
+            "Windows invalid ATT handle HRESULTs force fresh discovery before any command is sent");
+        var denied = Simulate([new COMException("", unchecked((int)0x80650005))]);
+        check(denied.Error?.Data.Contains(BluetoothErrors.PairingKey) == true && denied.Trace == "open cleanup",
+            "An ATT authentication HRESULT requests PIN help without repeating a rejected handshake");
 
         CheckFailures(check);
         CheckSubscriptionLifetime(check);
         CheckActiveStatusAsync(check).GetAwaiter().GetResult();
+        CheckWriteLifetimeAsync(check).GetAwaiter().GetResult();
         CheckBlankErrors(check);
         CheckRepair(check);
+    }
+
+    private static async Task CheckSetupAsync(Action<bool, string> check)
+    {
+        var radio = new ConnectionTarget(ConnectionKind.Bluetooth, "CC3344556677", "Test radio");
+        var other = radio with { };
+        check(BluetoothRepair.FixedPinFor(radio) == null, "A display radio uses the Windows PIN prompt by default");
+        await BluetoothRepair.WithFixedPinAsync(radio, "012345", () =>
+        {
+            check(BluetoothRepair.FixedPinFor(radio) == "012345" && BluetoothRepair.FixedPinFor(other) == null,
+                "An explicit fixed PIN applies to this attempt only, even across equal connection records");
+            return Task.CompletedTask;
+        }).ConfigureAwait(false);
+        check(BluetoothRepair.FixedPinFor(radio) == null, "A later reconnect never inherits a fixed PIN");
+        try { await BluetoothRepair.WithFixedPinAsync(radio, "112233", () => throw new TransportException("test")).ConfigureAwait(false); }
+        catch (TransportException) { }
+        check(BluetoothRepair.FixedPinFor(radio) == null, "A failed attempt releases the fixed PIN");
+        var ran = false;
+        try { await BluetoothRepair.WithFixedPinAsync(radio, "12x456", () => { ran = true; return Task.CompletedTask; }).ConfigureAwait(false); }
+        catch (InvalidOperationException) { }
+        check(!ran, "Invalid PIN input never prompts the radio");
+        check(BluetoothFrame.Mode(true, true, true, 8, 23) == BluetoothFrameWrite.Acknowledged &&
+            BluetoothFrame.Mode(true, true, false, 20, 23) == BluetoothFrameWrite.Unacknowledged &&
+            BluetoothFrame.Mode(true, true, false, 21, 23) == BluetoothFrameWrite.Acknowledged &&
+            BluetoothFrame.Mode(false, true, true, 21, 23) == BluetoothFrameWrite.Unsupported &&
+            BluetoothFrame.Mode(false, true, true, 244, 247) == BluetoothFrameWrite.Unacknowledged,
+            "An authenticated first command is acknowledged when possible and raw writes never exceed the negotiated payload");
+        check(BluetoothFailure.StaleAttribute(1) && BluetoothFailure.StaleAttribute(0x0a) && BluetoothFailure.StaleAttribute(0x12)
+            && !BluetoothFailure.StaleAttribute(null) && !BluetoothFailure.StaleAttribute(5)
+            && new byte[] { 5, 8, 12, 15 }.All(code => BluetoothFailure.RequiresAuthentication(code)),
+            "Invalid handles require rediscovery, while authentication failures need the user");
+
+        var lookup = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var released = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancel = new CancellationTokenSource();
+        var connecting = BluetoothSetup.WaitAsync(_ => lookup.Task, cancel.Token, value => released.TrySetResult(value));
+        cancel.Cancel();
+        try { await connecting.ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        check(connecting.IsCanceled && !released.Task.IsCompleted, "Cancel returns before a blocked driver finishes lookup");
+        lookup.SetResult(42);
+        check(await released.Task.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false) == 42,
+            "A late driver result is released instead of reopening a canceled GATT session");
+
+        var subscription = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timed = BluetoothSetup.WaitAsync(_ => subscription.Task, default, timeout: TimeSpan.FromMilliseconds(1));
+        try { await timed.ConfigureAwait(false); }
+        catch (TransportException) { }
+        subscription.SetResult(true);
+        check(timed.IsFaulted && timed.Exception?.InnerException is TransportException { InnerException: OperationCanceledException },
+            "A missing subscription callback has a deadline and cannot revive the session");
+
+        var tcp = new ConnectionTarget(ConnectionKind.Tcp, "127.0.0.1", Port: 5000);
+        var refusal = new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused);
+        var message = ConnectViewModel.Friendly(tcp, new TransportException("test", refusal));
+        check(message.Contains("127.0.0.1:5000", StringComparison.Ordinal) && message != "test",
+            "A TCP refusal points to the configured endpoint");
     }
 
     private static async Task CheckDiscoveryAsync(Action<bool, string> check)
@@ -221,16 +288,68 @@ internal static class BluetoothChecks
             "Only known dead handles close the receive stream on a failed write");
     }
 
+    private static BluetoothNotificationLink Open()
+    {
+        var link = new BluetoothNotificationLink();
+        link.BeginSubscription();
+        if (!link.TryActivate(deviceConnected: true, sessionClosed: false)) throw new InvalidOperationException();
+        return link;
+    }
+
+    private static async Task CheckWriteLifetimeAsync(Action<bool, string> check)
+    {
+        var limit = TimeSpan.FromSeconds(2);
+        var stalled = Open();
+        var old = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int writes = 0;
+        CancellationToken driver = default;
+        var waiting = BluetoothWrite.WaitAsync(stalled, token =>
+        {
+            driver = token;
+            writes++;
+            return old.Task; // The driver ignores cancellation.
+        }, default, TimeSpan.FromMilliseconds(20));
+        try { await waiting.WaitAsync(limit).ConfigureAwait(false); }
+        catch (TransportException) { }
+        check(waiting.IsFaulted && driver.IsCancellationRequested && writes == 1 &&
+            stalled.Frames.Reader.Completion.IsCompleted && !stalled.IsActive,
+            "A stalled write has a deadline and retires its link without replaying the frame");
+
+        var current = Open();
+        var ack = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var next = BluetoothWrite.WaitAsync(current, _ => ack.Task, default);
+        old.SetResult(1);
+        check(!next.IsCompleted && current.IsActive, "A late driver completion cannot confirm a new write");
+        ack.SetResult(2);
+        check(await next.WaitAsync(limit).ConfigureAwait(false) == 2 && current.IsActive,
+            "A healthy write keeps the current subscription");
+
+        using var cancel = new CancellationTokenSource();
+        var delayed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sending = BluetoothWrite.WaitAsync(current, _ => delayed.Task, cancel.Token);
+        cancel.Cancel();
+        try { await sending.WaitAsync(limit).ConfigureAwait(false); }
+        catch (OperationCanceledException ex) when (ex.CancellationToken == cancel.Token) { }
+        check(sending.IsCanceled && !current.IsActive, "Cancellation after dispatch retires an uncertain write");
+        delayed.SetException(new IOException("Late driver fault"));
+
+        var active = Open();
+        var skipped = BluetoothWrite.WaitAsync(active, _ => Task.FromResult(++writes), cancel.Token);
+        try { await skipped.ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        check(skipped.IsCanceled && active.IsActive && writes == 1,
+            "Cancellation before dispatch leaves the working link alone");
+        var blocked = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var onDrop = BluetoothWrite.WaitAsync(active, _ => blocked.Task, default);
+        active.Drop();
+        try { await onDrop.WaitAsync(limit).ConfigureAwait(false); }
+        catch (TransportException) { }
+        check(onDrop.IsFaulted && !blocked.Task.IsCompleted, "A dropped link interrupts a blocked write immediately");
+        blocked.SetResult(0);
+    }
+
     private static async Task CheckActiveStatusAsync(Action<bool, string> check)
     {
-        static BluetoothNotificationLink Open()
-        {
-            var link = new BluetoothNotificationLink();
-            link.BeginSubscription();
-            if (!link.TryActivate(deviceConnected: true, sessionClosed: false)) throw new InvalidOperationException();
-            return link;
-        }
-
         var current = Open();
         static Task Tick(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
         int samples = 0, reads = 0;

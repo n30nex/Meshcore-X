@@ -18,7 +18,9 @@ public sealed partial class SstvService
     internal void PrivateData(MeshCoreSession sender, ChannelDatagram msg) => _private?.Input(sender, msg);
 
     public async Task ExchangePrivateAsync(MeshCoreSession session, SstvImage? send, string region,
-        Func<string, string, Task<bool>> confirm, IProgress<string> status, CancellationToken ct)
+        Func<string, string, Task<bool>> confirm, IProgress<string> status, CancellationToken ct,
+        PrivatePacketMode mode = PrivatePacketMode.Binary, IProgress<double>? progress = null, IProgress<TimeSpan>? waiting = null,
+        Action<int, int>? packetProgress = null)
     {
         var scope = new FloodScope.Region(SstvWire.Region(region));
         if (send != null && !SstvWire.ValidImage(send.Bytes, send.Width, send.Height))
@@ -26,33 +28,39 @@ public sealed partial class SstvService
         if (Interlocked.Exchange(ref _busy, 1) != 0) throw new InvalidOperationException(L.T("A picture is already sending."));
         try
         {
-            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            lifetime.CancelAfter(TimeSpan.FromMinutes(30));
-            var (channel, free) = await InspectAsync(session, lifetime.Token).ConfigureAwait(false);
+            // Time out unanswered phases, not long transfers that are making progress.
+            var (channel, free) = await InspectAsync(session, ct, mode).ConfigureAwait(false);
             if (channel == null || channel.Index != CurrentChannel()?.Index || free == null || free.Index == 0)
                 throw new InvalidOperationException(L.T("Join #sstv and leave one extra slot empty."));
-            var station = new S5Radio(this, app, session, scope, channel, free.Index);
+            var station = new S5Radio(this, app, session, scope, channel, free.Index, mode);
             _private = station;
+            bool scopeUncertain = false;
             try
             {
-                var exchange = new S5Exchange(station, confirm, status);
-                var result = await exchange.RunAsync(send, lifetime.Token).ConfigureAwait(false);
-                if (result.Image is { } image && session == app.Session && app.RadioId == _owner)
+                void Received(SstvImage image, string peer, int repairs)
                 {
-                    int n = (image.Bytes.Length + 127) / 128;
-                    var entry = new SstvUpdate(Guid.NewGuid().ToString("N")[..16], result.Peer, n, n, result.Repairs, false, image);
+                    int n = (image.Bytes.Length + mode.ChunkSize() - 1) / mode.ChunkSize();
+                    var entry = new SstvUpdate(Guid.NewGuid().ToString("N")[..16], peer, n, n, repairs, false, image);
                     lock (_lock)
                     {
-                        if (session != app.Session || _owner != app.RadioId) return;
+                        if (session != app.Session || app.RadioId == null || _owner != app.RadioId || app.Messages.ScreenLocked)
+                            throw new OperationCanceledException();
                         _recent.Insert(0, new(entry, DateTimeOffset.UtcNow, station.LastPath, station.Snr, true));
                         if (_recent.Count > HistoryLimit) _recent.RemoveAt(HistoryLimit);
                     }
                     Changed?.Invoke();
                 }
+                var exchange = new S5Exchange(station, confirm, status, mode, progress, Received, waiting, packetProgress);
+                await exchange.RunAsync(send, ct).ConfigureAwait(false);
             }
+            catch (ScopeRestoreException) { scopeUncertain = true; throw; }
             finally
             {
                 try { await station.ReleaseAsync().ConfigureAwait(false); }
+                catch (InvalidOperationException) when (scopeUncertain)
+                {
+                    throw new InvalidOperationException(L.T("Scope and cleanup unconfirmed. Restart the radio and check the SSTV temporary slot."));
+                }
                 finally { _private = null; }
             }
         }
@@ -60,12 +68,15 @@ public sealed partial class SstvService
     }
 
     private sealed class S5Radio(SstvService service, MeshApp owner, MeshCoreSession session, FloodScope.Region scope,
-        ChannelInfo discovery, byte free) : IS5Station
+        ChannelInfo discovery, byte free, PrivatePacketMode mode) : IS5Station
     {
         private readonly Channel<S5Packet> _queue = Channel.CreateBounded<S5Packet>(64);
+        private readonly string? _radioId = owner.RadioId;
+        private BorrowedSlot? _lease;
         private ChannelInfo? _slot;
         public byte LastPath { get; private set; }
         public double Snr { get; private set; }
+        private readonly SstvRadioSettings? _approvedSettings = service.RadioSettings;
         public TimeSpan Gap { get; } = service.Interval;
 
         public bool Owns(ChannelInfo info) => _slot is { } slot && slot.Index == info.Index &&
@@ -73,28 +84,43 @@ public sealed partial class SstvService
 
         public async Task InstallAsync(byte[] key, CancellationToken ct)
         {
-            service.Check(session, ct);
+            service.Check(session, ct, mode);
             if (key.Length != 16 || key.All(b => b == 0) || key.SequenceEqual(discovery.Secret) ||
                 key.SequenceEqual(Convert.FromBase64String("izOH6cXN6mrJ5e26oRXNcg==")) ||
                 owner.Channels.GetAll().Any(c => c.Secret.SequenceEqual(key)))
                 throw new InvalidOperationException(L.T("Choose a different session."));
-            var target = new ChannelInfo(free, "SSTV temporary", key.ToArray());
-            await session.AddChannelIfEmptyAsync(target, ct).ConfigureAwait(false);
-            _slot = target;
+            var target = new ChannelInfo(free, TemporarySlotName, key.ToArray());
+            try
+            {
+                await session.AddChannelIfEmptyAsync(target, ct, beforeWrite: () =>
+                {
+                    _lease = service.Borrow(session, _radioId, target);
+                    _slot = target;
+                }).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (_slot == null) CryptographicOperations.ZeroMemory(target.Secret);
+            }
         }
 
         public async Task ReleaseAsync()
         {
             _queue.Writer.TryComplete();
-            if (_slot is not { } slot) return;
+            if (_slot is not { } slot || _lease is not { } lease) return;
             try
             {
-                if (!session.IsRunning) throw new IOException();
+                if (!service.SameCompanion(session, _radioId)) throw new IOException();
                 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(12));
                 await session.ClearTemporaryPictureSlotAsync(slot, stop.Token).ConfigureAwait(false);
+                service.EndBorrow(lease, confirmed: true);
             }
             catch (Exception)
             {
+                // A refusal on a live session is not a lost link. It must
+                // never authorize an erase at some later, unrelated drop.
+                if (session.IsRunning && session.Transport.IsConnected)
+                    service.EndBorrow(lease, confirmed: false);
                 throw new InvalidOperationException(L.T("Check the SSTV temporary slot on your radio. Cleanup was not confirmed."));
             }
             finally { CryptographicOperations.ZeroMemory(slot.Secret); }
@@ -108,21 +134,28 @@ public sealed partial class SstvService
             string payload = m.Text[(split+2)..].TrimEnd('\0');
             if (m.ChannelIndex == discovery.Index)
             {
-                if (_slot != null || !((payload.StartsWith("S5?", StringComparison.Ordinal) && payload.Length == 43) ||
-                    (payload.StartsWith("S5!", StringComparison.Ordinal) && payload.Length == 50)) ||
+                string prefix = mode == PrivatePacketMode.Short ? "S4" : "S5";
+                if (!((payload.StartsWith(prefix + "?", StringComparison.Ordinal) && payload.Length == 43) ||
+                    (payload.StartsWith(prefix + "!", StringComparison.Ordinal) && payload.Length == 50)) ||
                     (DateTimeOffset.UtcNow-m.SenderTimestamp).Duration() > TimeSpan.FromSeconds(90)) return false;
                 _queue.Writer.TryWrite(new(payload, null, m.Text[..split], true));
             }
-            else if (payload.Length is >= 26 and <= 100) _queue.Writer.TryWrite(new(payload, null));
+            else if (payload.Length >= 26 && payload.Length <= (mode == PrivatePacketMode.Short ? 80 : 100))
+                _queue.Writer.TryWrite(new(payload, null, Path: m.PathLength, Snr: m.Snr ?? 0));
             return true;
         }
 
         public void Input(MeshCoreSession sender, ChannelDatagram m)
         {
-            if (sender != session || m.ChannelIndex != _slot?.Index || m.DataType != 0xffff || m.Data.Length is < 22 or > 149) return;
-            LastPath = m.PathLength;
-            Snr = m.Snr;
-            _queue.Writer.TryWrite(new(null, m.Data));
+            if (mode != PrivatePacketMode.Binary || sender != session || m.ChannelIndex != _slot?.Index ||
+                m.DataType != 0xffff || m.Data.Length is < 22 or > 149) return;
+            _queue.Writer.TryWrite(new(null, m.Data, Path: m.PathLength, Snr: m.Snr));
+        }
+
+        public void Accepted(S5Packet message)
+        {
+            LastPath = message.Path;
+            Snr = message.Snr;
         }
 
         public async Task<S5Packet> ReadAsync(CancellationToken ct) => await _queue.Reader.ReadAsync(ct).ConfigureAwait(false);
@@ -131,11 +164,16 @@ public sealed partial class SstvService
         {
             await service.WaitForGapAsync(Gap, ct).ConfigureAwait(false);
             await service.WaitForQuietAsync(Gap, ct).ConfigureAwait(false);
-            service.Check(session, ct);
-            if (service.Interval != Gap || service.CurrentChannel()?.Index != discovery.Index || owner.Messages.ScreenLocked)
-                throw new OperationCanceledException();
+            service.Check(session, ct, mode);
+            if (owner.Messages.ScreenLocked) throw new OperationCanceledException();
+            bool StillApproved() => service._private == this && service.Interval == Gap &&
+                _approvedSettings != null && service.RadioSettings == _approvedSettings &&
+                service.CurrentChannel()?.Index == discovery.Index;
+            if (!StillApproved())
+                throw new InvalidOperationException(L.T("Radio settings changed. Review the picture again."));
             var address = message.Discovery ? discovery : _slot ?? throw new InvalidOperationException();
-            await owner.Channels.SendPrivateFrameAsync(session, address, scope, message.Text, message.Data, ct).ConfigureAwait(false);
+            await owner.Channels.SendPrivateFrameAsync(session, address, scope, message.Text, message.Data,
+                ct, mode == PrivatePacketMode.Short, StillApproved).ConfigureAwait(false);
             Volatile.Write(ref service._lastSubmission, Environment.TickCount64);
         }
     }

@@ -12,8 +12,14 @@ public static class WindowsPlatform
 {
     public static void Initialize(MeshApp core)
     {
-        core.BluetoothTransportFactory = t => new WinBleTransport(WinBleTransport.ParseAddress(t.Address), t.DisplayName, () => core.Settings.Current.BluetoothPin, core.Log);
-        AppHost.Bluetooth = new WinBleScanner();
+        var scanner = new WinBleScanner();
+        core.BluetoothTransportFactory = t =>
+        {
+            var address = WinBleTransport.ParseAddress(t.Address);
+            return new WinBleTransport(address, t.DisplayName, () => BluetoothRepair.FixedPinFor(t), core.Log,
+                scanner.LastAddressType(address));
+        };
+        AppHost.Bluetooth = scanner;
         AppHost.GetPcLocation = GetLocationAsync;
         // Only an explicit user action registers XCAN for sign-in.
         AppHost.GetAutoStart = AutoStart.IsEnabled;

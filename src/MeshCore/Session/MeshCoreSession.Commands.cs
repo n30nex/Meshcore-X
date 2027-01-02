@@ -370,7 +370,8 @@ public sealed partial class MeshCoreSession
         WithSerialization<MessageResult>(async () =>
         {
             using var sub = Dispatcher.Subscribe(e => e is MeshEvent.ContactMessageReceived or MeshEvent.ChannelMessageReceived
-                or MeshEvent.ChannelDataReceived or MeshEvent.NoMoreMessages or MeshEvent.Error or MeshEvent.ConnectionStateChanged);
+                or MeshEvent.ChannelDataReceived or MeshEvent.NoMoreMessages or MeshEvent.Error or MeshEvent.ConnectionStateChanged
+                or MeshEvent.ParseFailure { Reason: PacketParser.MalformedChannelDatagram });
             await SendRawAsync(PacketBuilder.GetMessage(), ct).ConfigureAwait(false);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(timeout ?? Configuration.DefaultTimeout);
@@ -383,6 +384,12 @@ public sealed partial class MeshCoreSession
                         case MeshEvent.ContactMessageReceived m: return new MessageResult.Contact(m.Message);
                         case MeshEvent.ChannelMessageReceived m: return new MessageResult.Channel(m.Message);
                         case MeshEvent.ChannelDataReceived d: return new MessageResult.Datagram(d.Datagram);
+                        case MeshEvent.ParseFailure { Reason: PacketParser.MalformedChannelDatagram }:
+                            // RESP27 has already consumed one queued item. Skip it under the
+                            // same command lock and original deadline, preserving the next item.
+                            cts.Token.ThrowIfCancellationRequested();
+                            await SendRawAsync(PacketBuilder.GetMessage(), cts.Token).ConfigureAwait(false);
+                            break;
                         case MeshEvent.NoMoreMessages: return new MessageResult.NoMoreMessages();
                         case MeshEvent.Error err: throw MeshCoreException.Device(err.Code);
                         case MeshEvent.ConnectionStateChanged: throw new MeshCoreException(MeshCoreErrorKind.ConnectionLost);

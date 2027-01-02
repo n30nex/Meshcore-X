@@ -71,13 +71,15 @@ internal sealed class UnixBluetooth : IBluetoothScanner
     }
 
     internal sealed record Message(
-        string @event, string? address, string? name, int? rssi, string? data, string? message);
+        string @event, string? address, string? name, int? rssi, string? data, string? message, string? reason = null);
 
     internal static async Task<Message> ReadAsync(Process process, CancellationToken ct = default)
     {
         var line = await process.StandardOutput.ReadLineAsync(ct).ConfigureAwait(false);
         if (line == null) throw new TransportException("Bluetooth disconnected. Make sure the radio is nearby.");
         var item = JsonSerializer.Deserialize<Message>(line) ?? throw new TransportException("Invalid Bluetooth response.");
+        if (item is { @event: "error", reason: "pairing" })
+            throw new BluetoothPairingException(L.T("Check Bluetooth permissions and pairing in system settings, then reconnect."));
         if (item.@event == "error") throw new TransportException(item.message ?? "Bluetooth unavailable.");
         return item;
     }
@@ -125,7 +127,17 @@ internal sealed class UnixBleTransport(string description, Func<Process> start) 
         var link = new Link(start());
         _current = link;
         link.Reader = ReceiveAsync(link);
-        try { await link.Ready.Task.WaitAsync(TimeSpan.FromSeconds(60), ct).ConfigureAwait(false); }
+        try
+        {
+            await link.Ready.Task.WaitAsync(TimeSpan.FromSeconds(60), ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (link != _current || link.Reader.IsCompleted) throw new TransportException("Bluetooth is disconnected.");
+        }
+        catch (TimeoutException ex)
+        {
+            await CloseAsync(link).ConfigureAwait(false);
+            throw new TransportException(L.T("Bluetooth timed out. Check for a pairing prompt in system settings."), ex);
+        }
         catch
         {
             await CloseAsync(link).ConfigureAwait(false);
@@ -164,8 +176,15 @@ internal sealed class UnixBleTransport(string description, Func<Process> start) 
             var ack = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Volatile.Write(ref link.Write, ack);
             if (link != _current || !IsConnected) throw new TransportException("Bluetooth is disconnected.");
-            await link.Process.StandardInput.WriteLineAsync(Convert.ToBase64String(payload)).ConfigureAwait(false);
-            await ack.Task.WaitAsync(TimeSpan.FromSeconds(12), ct).ConfigureAwait(false);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(12));
+            await link.Process.StandardInput.WriteLineAsync(Convert.ToBase64String(payload).AsMemory(), timeout.Token).ConfigureAwait(false);
+            await ack.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            await CloseAsync(link).ConfigureAwait(false);
+            throw new TransportException(L.T("Bluetooth did not confirm the write. Reconnect before retrying."), ex);
         }
         catch
         {

@@ -26,6 +26,9 @@ public interface IMeshTransport : IAsyncDisposable
 
 public class TransportException(string message, Exception? inner = null) : Exception(message, inner);
 
+/// <summary>A rejected BLE handshake needs user action, even if the first write triggered it.</summary>
+public sealed class BluetoothPairingException(string message, Exception? inner = null) : TransportException(message, inner);
+
 /// <summary>Framing used by the USB-serial and TCP companion firmware:
 /// app→radio: '&lt;' + u16 LE length + payload; radio→app: '&gt;' + u16 LE length + payload.</summary>
 public static class FrameCodec
@@ -86,14 +89,35 @@ public sealed class FrameDecoder(byte delimiter = FrameCodec.InboundDelimiter, i
 /// <summary>Base class for stream transports (serial, TCP) that use <see cref="FrameCodec"/>.</summary>
 public abstract class StreamTransportBase : IMeshTransport
 {
-    private readonly SemaphoreSlim _writeLock = new(1, 1);
-    private Channel<byte[]> _channel = Channel.CreateUnbounded<byte[]>();
-    private CancellationTokenSource? _readCts;
-    private Task? _readTask;
+    private sealed class Link
+    {
+        private int _closed;
+        internal readonly Stream Source;
+        internal readonly Channel<byte[]> Frames;
+        internal readonly CancellationTokenSource Stop = new();
+        internal readonly CancellationToken Token;
+        internal readonly SemaphoreSlim WriteLock = new(1, 1);
+        internal readonly TaskCompletionSource Finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal Task Reader = Task.CompletedTask;
+
+        internal Link(Stream stream, Channel<byte[]> frames)
+        {
+            Source = stream;
+            Frames = frames;
+            Token = Stop.Token;
+        }
+
+        internal bool Open => Volatile.Read(ref _closed) == 0;
+        internal bool BeginClose() => Interlocked.Exchange(ref _closed, 1) == 0;
+    }
+
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private volatile Channel<byte[]> _channel = Channel.CreateUnbounded<byte[]>();
+    private volatile Link? _current;
     protected Stream? Stream;
 
     public abstract string Description { get; }
-    public bool IsConnected { get; private set; }
+    public bool IsConnected => _current is { Open: true };
     public virtual bool SupportsPipelinedReads => true;
     public ChannelReader<byte[]> Received => _channel.Reader;
 
@@ -109,102 +133,120 @@ public abstract class StreamTransportBase : IMeshTransport
 
     public async Task ConnectAsync(CancellationToken ct = default)
     {
-        if (IsConnected) return;
-        _channel = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
-        Stream = await OpenAsync(ct).ConfigureAwait(false);
-        Interlocked.Exchange(ref _lossReported, 0);
-        IsConnected = true;
-        _readCts = new CancellationTokenSource();
-        var channel = _channel;
-        var token = _readCts.Token;
-        _readTask = Task.Run(() => ReadLoop(channel, token));
+        await _lifecycle.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_current is { } previous)
+            {
+                if (previous.Open) return;
+                await previous.Finished.Task.WaitAsync(ct).ConfigureAwait(false);
+            }
+            _channel.Writer.TryComplete();
+            _channel = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+            try
+            {
+                Stream = await OpenAsync(ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                var link = _current = new Link(Stream, _channel);
+                link.Reader = Task.Run(() => ReadLoop(link));
+            }
+            catch
+            {
+                _channel.Writer.TryComplete();
+                Stream = null;
+                try { Close(); } catch { /* Preserve the setup error. */ }
+                throw;
+            }
+        }
+        finally { _lifecycle.Release(); }
     }
 
-    private async Task ReadLoop(Channel<byte[]> channel, CancellationToken ct)
+    private async Task ReadLoop(Link link)
     {
         var decoder = new FrameDecoder();
         var buffer = new byte[4096];
         Exception? error = null;
         try
         {
-            while (!ct.IsCancellationRequested)
+            while (link.Open)
             {
-                var stream = Stream;
-                if (stream is null) break;
-                var n = await stream.ReadAsync(buffer, ct).ConfigureAwait(false);
+                var n = await link.Source.ReadAsync(buffer, link.Token).ConfigureAwait(false);
                 if (n <= 0) break;
                 foreach (var frame in decoder.Decode(buffer.AsSpan(0, n)))
-                    channel.Writer.TryWrite(frame);
+                    link.Frames.Writer.TryWrite(frame);
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { error = ex; }
-        finally
-        {
-            if (!ct.IsCancellationRequested) HandleConnectionLost(channel, error);
-            else
-            {
-                IsConnected = false;
-                channel.Writer.TryComplete();
-            }
-        }
+        finally { EndLink(link, unexpected: true, error); }
     }
 
-    private int _lossReported;
-
-    /// <summary>One teardown and one notification per connection, whether the reader or a failed write sees the loss
-    /// first (port of the Swift WiFi transport's <c>handleReceiveTermination</c>).</summary>
-    private void HandleConnectionLost(Channel<byte[]> channel, Exception? error)
+    // A late read or write belongs to its original stream. Exactly one owner
+    // closes it, and the next open waits for that close before reusing the port.
+    private void EndLink(Link link, bool unexpected, Exception? error)
     {
-        var wasConnected = IsConnected;
-        IsConnected = false;
-        channel.Writer.TryComplete();
-        if (!wasConnected || Interlocked.Exchange(ref _lossReported, 1) != 0) return;
-        DisconnectedAt = DateTimeOffset.UtcNow;
-        Disconnected?.Invoke(error);
+        if (!link.BeginClose()) return;
+        try
+        {
+            if (unexpected) DisconnectedAt = DateTimeOffset.UtcNow;
+            link.Frames.Writer.TryComplete();
+            link.Stop.Cancel();
+            Stream = null;
+            try { Close(); } catch { /* The stream may already be closed. */ }
+        }
+        finally
+        {
+            link.Stop.Dispose();
+            link.Finished.TrySetResult();
+        }
+        if (unexpected) Disconnected?.Invoke(error);
     }
 
     public async Task DisconnectAsync()
     {
-        IsConnected = false;
-        _readCts?.Cancel();
-        try { Close(); } catch { /* ignore */ }
-        Stream = null;
-        _channel.Writer.TryComplete();
-        if (_readTask is not null)
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
+        try
         {
-            try { await _readTask.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); } catch { /* ignore */ }
+            if (_current is { } link)
+            {
+                EndLink(link, unexpected: false, null);
+                await link.Finished.Task.ConfigureAwait(false);
+                try { await link.Reader.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); } catch { /* ignore */ }
+                _current = null;
+            }
+            _channel.Writer.TryComplete();
         }
-        _readTask = null;
+        finally { _lifecycle.Release(); }
     }
 
     public async Task SendAsync(byte[] payload, CancellationToken ct = default)
     {
-        var stream = Stream;
-        if (stream is null || !IsConnected) throw new TransportException("Not connected");
+        if (_current is not { Open: true } link) throw new TransportException("Not connected");
         var frame = FrameCodec.Encode(payload);
-        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        await link.WriteLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (!link.Open) throw new TransportException("Not connected");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct, link.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
-            await stream.WriteAsync(frame, timeout.Token).ConfigureAwait(false);
-            await stream.FlushAsync(timeout.Token).ConfigureAwait(false);
+            await link.Source.WriteAsync(frame, timeout.Token).AsTask().WaitAsync(timeout.Token).ConfigureAwait(false);
+            await link.Source.FlushAsync(timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+            link.Token.ThrowIfCancellationRequested();
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        catch (OperationCanceledException ex)
         {
-            throw new TransportException("Write timed out");
+            // A partial frame cannot safely be followed by another command.
+            var disconnected = !link.Open;
+            EndLink(link, unexpected: true, ex);
+            ct.ThrowIfCancellationRequested();
+            throw new TransportException(disconnected ? "Not connected" : "Write timed out", ex);
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or System.Net.Sockets.SocketException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
         {
-            // The link is dead: finish the received stream now so the session sees the loss even if the read is stuck.
-            // Report first (while IsConnected is still true), then stop the reader.
-            HandleConnectionLost(_channel, ex);
-            _readCts?.Cancel();
-            try { Close(); } catch { /* ignore */ }
+            EndLink(link, unexpected: true, ex);
             throw new TransportException("Write failed: " + ex.Message, ex);
         }
-        finally { _writeLock.Release(); }
+        finally { link.WriteLock.Release(); }
     }
 
     public async ValueTask DisposeAsync()
@@ -223,7 +265,7 @@ public sealed class TcpTransport(string host, int port) : StreamTransportBase
     private TcpClient? _client;
     public string Host { get; } = host;
     public int Port { get; } = port;
-    public override string Description => $"{Host}:{Port}";
+    public override string Description => Host.Contains(':') ? $"[{Host}]:{Port}" : $"{Host}:{Port}";
 
     protected override async Task<Stream> OpenAsync(CancellationToken ct)
     {
@@ -237,7 +279,7 @@ public sealed class TcpTransport(string host, int port) : StreamTransportBase
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             client.Dispose();
-            throw new TransportException($"Timed out connecting to {Description}");
+            throw new TransportException($"Timed out connecting to {Description}", new TimeoutException("TCP connect timed out"));
         }
         catch (SocketException ex)
         {

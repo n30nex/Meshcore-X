@@ -1,0 +1,1 @@
+Recover incomplete #sstv pictures with a thumbnail, packet details and Request missing. Let your radio answer repair requests for 20 minutes after sending. Use encrypted Short or Binary picture transfers with visible retries and final verification. Bluetooth handles temporary setup failures and pairing refusals. TCP works without a Bluetooth adapter.

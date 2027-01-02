@@ -6,27 +6,57 @@ using System.Text;
 
 namespace MC1.Core.Sstv;
 
-// Mesh SSTV 95 / Binary 5. One ephemeral key pair per invitation. No private
-// material is serialized. All cryptographic operations use platform providers.
+// The operator picks a specific wire version. Neither side negotiates a
+// different carrier or falls back to a public, unscoped or directed route.
+public enum PrivatePacketMode { Binary, Short }
+
+public static class PrivatePacketModes
+{
+    public static int ChunkSize(this PrivatePacketMode mode) => mode switch
+    {
+        PrivatePacketMode.Binary => 128,
+        PrivatePacketMode.Short => 24,
+        _ => throw new ArgumentOutOfRangeException(nameof(mode))
+    };
+
+    public static int MinimumProtocol(this PrivatePacketMode mode) => mode switch
+    {
+        PrivatePacketMode.Binary => 11,
+        PrivatePacketMode.Short => 8,
+        _ => throw new ArgumentOutOfRangeException(nameof(mode))
+    };
+}
+
+// Mesh SSTV 95 / Binary 5 and Short 4. One ephemeral key pair per invitation.
+// No private material is serialized.
 internal sealed class S5Link : IDisposable
 {
     private const string Alphabet = "!\"#$%&'()*+,-./0123456789;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_" + "`" + "abcdefghijklmnopqrstuvwxyz{|}~";
     private readonly ECDiffieHellman _local = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
     private readonly byte[] _point;
     private readonly string _id;
-    private AesGcm? _out, _in;
+    private readonly bool _usePortable;
+    private readonly bool _binary;
+    private string Prefix => _binary ? "S5" : "S4";
+    private PictureAead? _out, _in;
     private uint _next, _high;
     private readonly HashSet<uint> _seen = [];
     public byte[] ChannelKey { get; private set; } = [];
     public string Code { get; private set; } = "";
     public ushort FirstId { get; private set; }
-    public string Ping => "S5?" + Pack(_point, null);
+    public string Ping => Prefix + "?" + Pack(_point, null);
     public string? Reply { get; private set; }
-    public static bool Supported => AesGcm.IsSupported && AesGcm.TagByteSizes.MinSize <= 12 && AesGcm.TagByteSizes.MaxSize >= 12;
+    public static bool Supported => !OperatingSystem.IsBrowser();
 
-    public S5Link()
+    public S5Link(PrivatePacketMode mode = PrivatePacketMode.Binary, bool usePortable = false)
     {
-        if (!Supported) throw new PlatformNotSupportedException("S5 requires 96-bit GCM tags.");
+        _usePortable = usePortable;
+        _binary = mode switch
+        {
+            PrivatePacketMode.Binary => true,
+            PrivatePacketMode.Short => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
         var q = _local.ExportParameters(false).Q;
         _point = [(byte)(2 | (q.Y![^1] & 1)), ..q.X!];
         _id = Full(q);
@@ -67,7 +97,7 @@ internal sealed class S5Link : IDisposable
     public bool Pair(string text, bool receiver)
     {
         if (_in != null || text.Length != (receiver ? 43 : 50) ||
-            !text.StartsWith(receiver ? "S5?" : "S5!", StringComparison.Ordinal)) return false;
+            !text.StartsWith(Prefix + (receiver ? "?" : "!"), StringComparison.Ordinal)) return false;
         BigInteger value = 0;
         foreach (char c in text.AsSpan(3))
         {
@@ -90,13 +120,14 @@ internal sealed class S5Link : IDisposable
             Span<byte> keys = stackalloc byte[52];
             try
             {
-                HKDF.DeriveKey(HashAlgorithmName.SHA256, shared, keys, salt, "Canadaverse SSTV/5"u8);
-                _out = new AesGcm(keys.Slice(first ? 16 : 32, 16), 12);
-                _in = new AesGcm(keys.Slice(first ? 32 : 16, 16), 12);
+                HKDF.DeriveKey(HashAlgorithmName.SHA256, shared, keys, salt,
+                    _binary ? "Canadaverse SSTV/5"u8 : "Canadaverse SSTV/4"u8);
+                _out = new PictureAead(keys.Slice(first ? 16 : 32, 16), _usePortable);
+                _in = new PictureAead(keys.Slice(first ? 32 : 16, 16), _usePortable);
                 ChannelKey = keys[..16].ToArray();
                 Code = Convert.ToHexString(keys[48..]).Insert(4, " ");
                 FirstId = first ? (ushort)1 : (ushort)2;
-                if (receiver) Reply = "S5!" + Pack(_point, other[2..10]);
+                if (receiver) Reply = Prefix + "!" + Pack(_point, other[2..10]);
                 return true;
             }
             finally { CryptographicOperations.ZeroMemory(shared); CryptographicOperations.ZeroMemory(keys); }
@@ -104,32 +135,34 @@ internal sealed class S5Link : IDisposable
         catch (CryptographicException) { return false; }
     }
 
-    private static bool IsData(byte t) => t is (byte)'D' or (byte)'F' or (byte)'P';
+    public bool UsesBinary(byte t) => _binary && t is ((byte)'D' or (byte)'F' or (byte)'P');
+    public bool Latest { get; private set; }
     public byte[] Seal(byte[] plain)
     {
-        if (_out == null || plain.Length < 3 || plain.Length > (IsData(plain[0]) ? 133 : 59))
+        if (_out == null || plain.Length < 3 || plain.Length > (UsesBinary(plain[0]) ? 133 : _binary ? 59 : 44))
             throw new InvalidOperationException();
         var result = new byte[plain.Length + 16];
         BinaryPrimitives.WriteUInt32BigEndian(result, checked(++_next));
         Span<byte> nonce = stackalloc byte[12];
         nonce.Clear();
         result.AsSpan(0,4).CopyTo(nonce[8..]);
-        _out.Encrypt(nonce, plain, result.AsSpan(4, plain.Length), result.AsSpan(4+plain.Length,12));
+        _out.Seal(nonce, plain, result.AsSpan(4));
         return result;
     }
 
     public byte[]? Open(ReadOnlySpan<byte> wire, bool binary)
     {
-        if (_in == null || wire.Length is < 19 or > 149 || (binary ? wire.Length < 22 : wire.Length > 75)) return null;
+        if (_in == null || wire.Length is < 19 or > 149 || (binary ? !_binary || wire.Length < 22 : wire.Length > (_binary ? 75 : 60))) return null;
         uint n = BinaryPrimitives.ReadUInt32BigEndian(wire);
         if (n == 0 || _seen.Contains(n) || (long)n <= (long)_high - 256) return null;
         var plain = new byte[wire.Length - 16];
         Span<byte> nonce = stackalloc byte[12];
         nonce.Clear();
         wire[..4].CopyTo(nonce[8..]);
-        try { _in.Decrypt(nonce, wire[4..^12], wire[^12..], plain); }
+        try { _in.Open(nonce, wire[4..], plain); }
         catch (CryptographicException) { return null; }
-        if (IsData(plain[0]) != binary) return null;
+        if (UsesBinary(plain[0]) != binary) return null;
+        Latest = n > _high;
         _high = Math.Max(_high, n);
         _seen.Add(n);
         _seen.RemoveWhere(s => (long)s <= (long)_high - 256);

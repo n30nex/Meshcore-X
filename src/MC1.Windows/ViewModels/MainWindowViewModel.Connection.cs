@@ -78,22 +78,24 @@ public sealed partial class MainWindowViewModel
         };
         NeedsAttention = BeaconError || Core.Status == LinkStatus.Failed || clock?.WithinTolerance == false ||
             (RadioReady && (ContactsFull || Core.SyncFailedAt.HasValue));
-        // Only ask a known, ready companion about the buzzer while this panel is open.
-        var next = ConnectionOpen && RadioReady && Core.Capabilities is
-            { Model: "Seeed Tracker T1000-E", SupportsRadioCli: true } ? Core.Session : null;
+        // CLI support alone does not promise a buzzer. Never probe a companion
+        // on panel open. The user can explicitly check before a change is offered.
+        var next = ConnectionOpen && RadioReady && Core.Capabilities is { SupportsRadioCli: true }
+            ? Core.Session : null;
         if (next == _buzzerSession) return;
         _request++;
         _buzzerSession = next;
         _confirmedBuzzer = null;
         BuzzerAvailable = next != null;
         BuzzerBusy = false;
-        if (next != null) _ = CheckBuzzerAsync(next, null);
+        BuzzerLabel = L.T("Radio buzzer");
+        BuzzerAction = L.T("Check");
     }
 
     [RelayCommand]
     private Task ChangeBuzzer()
     {
-        if (BuzzerBusy || _buzzerSession is not { } s || !Core.IsReady || Core.Session != s)
+        if (!BuzzerAvailable || BuzzerBusy || _buzzerSession is not { } s || !Core.IsReady || Core.Session != s)
             return Task.CompletedTask;
         // A failed read is always retried as a read. Never guess the next state.
         return CheckBuzzerAsync(s, _confirmedBuzzer);
@@ -110,7 +112,13 @@ public sealed partial class MainWindowViewModel
         {
             string? value = await s.GetRadioCliValueAsync("buzzer");
             if (!Current()) return;
-            if (value is not ("on" or "off")) { BuzzerAvailable = false; return; }
+            if (value is not ("on" or "off"))
+            {
+                _confirmedBuzzer = null;
+                BuzzerAvailable = false;
+                ShowToast(L.T("Radio buzzer"), L.T("This radio did not report a buzzer setting."));
+                return;
+            }
             // A physical button press or another client may have changed it since the menu opened.
             if (expected != null && value == expected)
             {

@@ -415,8 +415,25 @@ internal static class WorkspaceChecks
         Until(() => checkAhead.IsCompletedSuccessfully && !string.IsNullOrEmpty(main.Radio.ClockNotice),
             "Radio explains forward-only sync when the companion is ahead");
         Check(!main.Radio.CanReviewClock, "No contact repair on an unverified firmware");
-        main.ToggleConnectionCommand.Execute(null);
-        Check(!main.BuzzerAvailable, "Unsupported radios do not show buzzer controls");
+        void OpenWithoutBuzzerProbe()
+        {
+            var active = core.Session!;
+            int commands = 0;
+            void CountCommands(bool outgoing, byte[] frame)
+            {
+                if (outgoing && frame.Length > 0 && frame[0] == (byte)CommandCode.RunCliCommand)
+                    Interlocked.Increment(ref commands);
+            }
+            active.FrameTraced += CountCommands;
+            try { main.ToggleConnectionCommand.Execute(null); }
+            finally { active.FrameTraced -= CountCommands; }
+            Check(commands == 0 && main.BuzzerAvailable && !main.BuzzerBusy && main.BuzzerAction == L.T("Check"),
+                "Opening connection settings offers a manual capability check without sending commands");
+        }
+        OpenWithoutBuzzerProbe();
+        var unsupported = main.ChangeBuzzerCommand.ExecuteAsync(null);
+        Until(() => unsupported.IsCompletedSuccessfully && !main.BuzzerAvailable,
+            "A companion without a buzzer setting offers no change controls");
         main.CloseConnection();
         var stillAhead = session.GetTimeAsync();
         Until(() => stillAhead.IsCompletedSuccessfully && stillAhead.Result > DateTimeOffset.UtcNow.AddMinutes(1),
@@ -450,9 +467,11 @@ internal static class WorkspaceChecks
         Check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Command == main.Radio.ReviewClockCommand &&
             b.IsEffectivelyVisible && b.IsEnabled), "Clock review is visible on the Radio page");
         Check(clockRadio.LastContactUpdateLength == 0, "Opening clock review page sends no contact writes");
-        main.ToggleConnectionCommand.Execute(null);
-        Until(() => main.BuzzerAvailable && !main.BuzzerBusy && main.BuzzerAction == L.T("Mute"), "Read T1000-E buzzer state");
-        Check(clockRadio.BuzzerWrites == 0, "Opening connection settings is read-only");
+        OpenWithoutBuzzerProbe();
+        var readBuzzer = main.ChangeBuzzerCommand.ExecuteAsync(null);
+        Until(() => readBuzzer.IsCompletedSuccessfully && main.BuzzerAvailable && !main.BuzzerBusy &&
+            main.BuzzerAction == L.T("Mute"), "Read the reported buzzer state on request");
+        Check(clockRadio.BuzzerWrites == 0, "The explicit buzzer check is read-only");
         capture("connection");
         clockRadio.BuzzerMuted = true;
         var refresh = main.ChangeBuzzerCommand.ExecuteAsync(null);

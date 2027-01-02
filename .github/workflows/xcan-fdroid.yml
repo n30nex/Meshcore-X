@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   review:
-    if: github.head_ref != 'codex/xcan-112-preview1' || github.event.pull_request.head.repo.full_name != github.repository
+    if: (github.head_ref != 'codex/xcan-112-preview1' && github.head_ref != 'codex/xcan-stability-1121') || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
