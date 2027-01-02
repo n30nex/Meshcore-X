@@ -96,6 +96,8 @@ public sealed class PrivatePictureTests
         var statuses = new Recorder<string>();
         var outbound = new Recorder<double>();
         var inbound = new Recorder<double>();
+        var txCounts = new List<(int, int)>();
+        var rxCounts = new List<(int, int)>();
         var counters = new HashSet<uint>();
         tx.Forward = p =>
         {
@@ -130,8 +132,9 @@ public sealed class PrivatePictureTests
         };
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var receiving = new S5Exchange(rx, (_, _) => { prompts++; return Task.FromResult(true); },
-            new Recorder<string>(), mode, inbound).RunAsync(null, stop.Token);
-        await new S5Exchange(tx, Approve, statuses, mode, outbound).RunAsync(picture, stop.Token);
+            new Recorder<string>(), mode, inbound, packetProgress: (n, max) => rxCounts.Add((n, max))).RunAsync(null, stop.Token);
+        await new S5Exchange(tx, Approve, statuses, mode, outbound,
+            packetProgress: (n, max) => txCounts.Add((n, max))).RunAsync(picture, stop.Token);
         rx.Inject(null); // End receipt grace.
         var result = await receiving;
         Assert.Equal(picture.Bytes, result.Image!.Bytes);
@@ -141,6 +144,10 @@ public sealed class PrivatePictureTests
         Assert.Equal(mode == PrivatePacketMode.Short ? 3 : 6, grants); // W, A, C plus repeated A on S5
         Assert.Equal(mode == PrivatePacketMode.Short ? 0 : 1, resumeGrants);
         Assert.Contains(statuses.Items, text => text.Contains("40") && text.Contains("177") && text.Contains("1/3"));
+        Assert.Contains((40, 177), txCounts);
+        Assert.Contains((40, 177), rxCounts);
+        Assert.Equal((177, 177), txCounts.Last());
+        Assert.Equal((177, 177), rxCounts.Last());
         Assert.Equal(100, inbound.Items.Last());
         Assert.Equal(100, outbound.Items.Last());
         Assert.All(outbound.Items.SkipLast(1), percent => Assert.True(percent < 100));

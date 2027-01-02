@@ -114,7 +114,9 @@ public sealed partial class SstvViewModel : ToolPage
         _pictureClock.Stop();
         PaintBuffer(null);
         _cancel?.Cancel();
-        Route = 0;
+        // Nearby is a one-visit choice. Never turn a private draft into a
+        // public draft just because Android opened the picker or a user left.
+        if (Route == 1) Route = 0;
     }
 
     private void ReceivedFrame() => Ui(() => { if (!_disposed && _shown) UpdateGallery(); });
@@ -123,7 +125,7 @@ public sealed partial class SstvViewModel : ToolPage
     {
         if (_owner != Core.RadioId)
         {
-            Route = 0;
+            if (Route == 1) Route = 0;
             _repairs = null;
             if (_owner != null)
             {
@@ -419,6 +421,14 @@ public sealed partial class SstvViewModel : ToolPage
             Core.Session is not { } session || Core.Messages.ScreenLocked) return;
         var region = SstvWire.Region(Region);
         var carrier = Carrier;
+        var settings = Core.Pictures.RadioSettings;
+        int completed = 0, total = 0;
+        bool LostLink() => !Core.IsReady || session != Core.Session || !session.IsRunning;
+        string Interrupted(string detail)
+        {
+            if (total == 0) return detail;
+            return L.F("Stopped at packet {0} of {1}.", completed, total) + " " + detail;
+        }
         var packetLabel = PacketModes[PacketMode];
         var image = receive ? null : _image;
         if (!receive && image == null) return;
@@ -428,7 +438,8 @@ public sealed partial class SstvViewModel : ToolPage
         _sendingOn = session;
         _repairs = null;
         bool Active() => _shown && !_disposed && !stop.IsCancellationRequested && session == Core.Session &&
-            !Core.Messages.ScreenLocked && PrivateMode && carrier == Carrier && SstvWire.Region(Region) == region;
+            !Core.Messages.ScreenLocked && PrivateMode && carrier == Carrier && SstvWire.Region(Region) == region &&
+            settings != null && Core.Pictures.RadioSettings == settings;
         Task<bool> Ask(string title, string body)
         {
             var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -454,7 +465,12 @@ public sealed partial class SstvViewModel : ToolPage
             var explanation = receive ? L.T("Listen for one invitation. You choose whether to reply.") :
                 L.T("Send a discovery request on #sstv. You will confirm the station before offering the picture.");
             if (!await Ask(packetLabel + " · " + region, explanation + "\n" +
-                L.T("Discovery is public. The picture is encrypted. XCAN borrows an empty channel slot until you finish."))) return;
+                L.T("Discovery is public. The picture is encrypted. XCAN borrows an empty channel slot until you finish.")))
+            {
+                if (LostLink()) Notice = L.T("Companion disconnected. Reconnect and try again.");
+                else if (settings != Core.Pictures.RadioSettings) Notice = L.T("Radio settings changed. Review the picture again.");
+                return;
+            }
             started = Stopwatch.GetTimestamp();
             UpdateElapsed();
             timer.Start();
@@ -469,17 +485,22 @@ public sealed partial class SstvViewModel : ToolPage
                     if (_cancel != stop || !Transmitting) return;
                     deadline = Environment.TickCount64 + (long)wait.TotalMilliseconds;
                     UpdateElapsed();
-                }));
+                }), (n, max) => { completed = n; total = max; });
             Notice = receive ? L.T("Private picture verified. Save it before disconnecting.") : L.T("The other station verified your picture.");
         }
         catch (OperationCanceledException)
         {
-            Notice = !Core.IsReady || session != Core.Session ? L.T("Companion disconnected. Reconnect and try again.") :
-                L.T("Private session ended.");
+            Notice = Interrupted(LostLink() ? L.T("Reconnect, then start Receive privately again.") : L.T("Private session ended."));
         }
         catch (PlatformNotSupportedException) { Notice = L.T("One-to-one encryption is unavailable on this device."); }
-        catch (ScopeRestoreException) { Notice = L.T("Scope not confirmed. Restart the companion before reconnecting."); }
-        catch (Exception e) { Notice = e.Message; }
+        catch (ScopeRestoreException) { Notice = Interrupted(L.T("Scope not confirmed. Restart the companion before reconnecting.")); }
+        catch (TimeoutException e) { Notice = e.Message; }
+        catch (Exception e)
+        {
+            string reason = e.Message;
+            if (LostLink()) reason += " " + L.T("Reconnect, then start Receive privately again.");
+            Notice = Interrupted(reason);
+        }
         finally { timer.Stop(); Elapsed = ""; Transmitting = false; _cancel = null; Busy = false; }
     }
 

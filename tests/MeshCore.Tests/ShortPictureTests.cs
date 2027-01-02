@@ -44,6 +44,20 @@ public partial class ProtocolPortTests
     }
 
     [Theory]
+    [InlineData(8)]
+    [InlineData(11)]
+    public async Task PrivatePictureRechecksAuthorizationAfterTheScopedCommand(int protocol)
+    {
+        var (session, tx) = await Started(cmd => cmd[0] == 31 ? [PictureInfo()] : [OkFrame], firmware: (byte)protocol);
+        bool Allowed() => !Sent(tx).Any(frame => frame is [54, 0, _, ..]);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.SendRegionalTextAsync(
+            PictureSlot, new("ykf"), "S4?", shortPacket: true, authorize: Allowed));
+        Assert.DoesNotContain(Sent(tx), cmd => cmd[0] is 3 or 62);
+        Assert.Equal(new byte[] { 54, 0 }, Sent(tx).Last());
+        Assert.True(session.IsRunning);
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]

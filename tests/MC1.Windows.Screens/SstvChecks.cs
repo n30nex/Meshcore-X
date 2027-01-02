@@ -101,6 +101,13 @@ internal static class SstvChecks
             Capture("private-compact");
             window.Width = 920;
             Capture("private");
+            window.Content = null;
+            pump(80);
+            window.Content = view;
+            pump(120);
+            Require(vm.PrivateMode && vm.CanSend && vm.Preview != null, "Returning to a private draft must keep it private.");
+            Require(!view.GetVisualDescendants().OfType<Button>().Any(b => b.IsEffectivelyVisible &&
+                b.Command == vm.SendCommand), "Private draft exposed a public Send button after returning.");
             vm.UsePublicCommand.Execute(null);
             foreach (var frame in missing) Receive(frame);
             Until(() => vm.HasReceived && vm.Buffer == null && !vm.CanRequestMissing, "Verified picture did not replace partial.");

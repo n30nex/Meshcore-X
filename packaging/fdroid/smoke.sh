@@ -3,6 +3,8 @@
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == Linux ]]
 published=false
+installable=false
+recheck=false
 case "${1:-fdroid}" in
     published)
         published=true
@@ -15,6 +17,13 @@ case "${1:-fdroid}" in
     fi
         apk="$GITHUB_WORKSPACE/dist/fdroid/$app.apk"
         expected="$(awk '{print $1}' "$GITHUB_WORKSPACE/dist/fdroid/SHA256SUMS")"
+        ;;
+    signed-preview)
+        [[ "$GITHUB_REF" == refs/heads/codex/xcan-stability-1121 && "$GITHUB_EVENT_NAME" == push ]]
+        recheck=true
+        app="$(python3 -IB packaging/fdroid/feature.py XcanMobileId)"
+        apk="$RUNNER_TEMP/signed/Android.apk"
+        expected="$(awk '{print $1}' "$apk.sha256")"
         ;;
     feature)
     app="$(python3 -IB packaging/fdroid/feature.py XcanMobileId)"
@@ -33,6 +42,10 @@ case "${1:-fdroid}" in
         ;;
     *) exit 2 ;;
 esac
+if [[ "$GITHUB_REF" == refs/heads/codex/xcan-stability-1121 && "$GITHUB_EVENT_NAME" == push &&
+    ( "${1:-fdroid}" == feature || "${1:-fdroid}" == fdroid ) ]]; then
+    installable=true
+fi
 verify_input() {
     [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
     [[ "$(sha256sum "$apk" | cut -d' ' -f1)" == "$expected" ]]
@@ -52,7 +65,7 @@ fi
 export ANDROID_USER_HOME="$scratch/.android" ANDROID_EMULATOR_HOME="$scratch/.android"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-if "$published"; then
+if "$published" || "$recheck"; then
     sdkmanager --list > system-images.txt
     case "$2" in
         pages16k) image=$(awk '$1 ~ /^system-images;android-[0-9]+;google_apis_ps16k;x86_64$/ { print $1 }' system-images.txt | sort -Vu | tail -1) ;;
@@ -90,8 +103,15 @@ cleanup() {
     rm -f check.p12 check.apk check.apk.idsig
 }
 trap cleanup EXIT
-# Temporary emulator-only signature. The original candidate stays unsigned.
-if ! "$published"; then
+# Keep the catalog and release candidates unsigned. Only the isolated
+# preview signs a distinct installable copy for testing and download.
+if "$installable"; then
+    bash "$GITHUB_WORKSPACE/packaging/android/prepare-preview.sh" "${1:-fdroid}" "$apk"
+elif "$recheck"; then
+    cp "$apk" check.apk
+    "$tools/apksigner" verify --verbose --print-certs check.apk
+    "$tools/zipalign" -c -P 16 4 check.apk
+elif ! "$published"; then
 keytool -genkeypair -keystore check.p12 -alias check -keyalg RSA -keysize 2048 -validity 2 \
     -storepass android -keypass android -dname "CN=Disposable XCAN emulator"
 "$tools/apksigner" sign --ks check.p12 --ks-pass pass:android --out check.apk "$apk"
@@ -116,13 +136,27 @@ if "$published"; then
     source "$GITHUB_WORKSPACE/packaging/android/check-download.sh"
     exit 0
 fi
+if "$recheck"; then
+    if [[ "$2" == pages16k ]]; then [[ $(adb shell getconf PAGE_SIZE | tr -d '\r') == 16384 ]]; fi
+    # Verify side-by-side installation, using the unmodified stable APK.
+    curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 200 \
+        https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-Android.apk -o stable.apk
+    echo 'e5eb1400b44464ac82d44d703ebc86752c68120a5edc01f3a7bde66a2ede5a21  stable.apk' | sha256sum -c -
+    "$tools/apksigner" verify stable.apk
+    timeout 150 adb install --no-streaming stable.apk
+fi
 # A TCP or offline companion can be used without any Bluetooth hardware.
 "$tools/aapt" dump badging check.apk > actual-badging.txt
 if grep -E "^uses-(implied-)?feature:.*'android.hardware.bluetooth(_le)?'" actual-badging.txt; then
     echo 'Bluetooth must be optional for both Android editions.'
     exit 1
 fi
-adb install check.apk
+timeout 150 adb install --no-streaming check.apk
+if "$recheck"; then
+    adb shell pm path org.canadaverse.meshcore.xcan | grep -F 'package:'
+    adb shell pm path "$app" | grep -F 'package:'
+    timeout 150 adb install --no-streaming -r check.apk
+fi
 component="$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER \
     -a android.intent.action.MAIN "$app" | tr -d '\r' | tail -1)"
 [[ "$component" == "$app/"* ]]
@@ -155,3 +189,13 @@ for launch in cold restart; do
     fi
 done
 verify_input
+if "$installable"; then
+    kind=Android
+    if [[ "${1:-fdroid}" == fdroid ]]; then kind=F-Droid; fi
+    out="$RUNNER_TEMP/approved-preview"
+    mkdir "$out"
+    cp check.apk "$out/$kind.apk"
+    (cd "$out" && sha256sum "$kind.apk" | tee "$kind.apk.sha256")
+    printf '%s\n' "$GITHUB_SHA" > "$out/commit.txt"
+    printf '%s\n' "$expected" > "$out/unsigned.sha256"
+fi

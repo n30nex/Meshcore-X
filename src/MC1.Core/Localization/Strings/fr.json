@@ -1,4 +1,9 @@
 {
+ "Stopped at packet {0} of {1}.": "Arrêt au paquet {0} sur {1}.",
+ "Reconnect, then start Receive privately again.": "Reconnectez-vous, puis relancez « Recevoir en privé ».",
+ "Picture expired at {0} of {1}. Ask for a fresh broadcast.": "Image expirée à {0} paquets sur {1}. Demandez une nouvelle diffusion.",
+ "Repair requests · {0} of {1}": "Demandes de réparation · {0} sur {1}",
+ "No repair heard yet. Check that the sender enabled auto-repair before requesting again.": "Aucune réparation reçue. Avant de réessayer, vérifiez que l’expéditeur a activé la réparation automatique.",
  "Repair limit reached. Ask for a new broadcast.": "Limite de réparation atteinte. Demandez une nouvelle diffusion.",
  "Route unclear. Listening for more packets.": "Trajet incertain. En attente d’autres paquets.",
  " · {0} s": " · {0} s",

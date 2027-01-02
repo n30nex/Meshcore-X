@@ -71,7 +71,7 @@
     </ScrollViewer>
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
     <TabControl SelectedIndex="{Binding TabIndex, Mode=TwoWay}" IsEnabled="{Binding !IsConnecting}">
-      <TabItem Header="{l:T 'Bluetooth'}">
+      <TabItem Header="{l:T 'Bluetooth'}" IsVisible="{Binding BluetoothSupported}">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="5" Margin="0,2,0,0">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Text="{Binding BleStatus}" Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center"/>

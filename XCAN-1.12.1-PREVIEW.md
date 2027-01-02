@@ -1,12 +1,12 @@
-# MeshCore-XCAN 1.12.1 Preview 1
+# MeshCore-XCAN 1.12.1 Preview 2
 
-A separate test build for Windows, macOS, Linux, Android and the F-Droid edition. It uses a new profile. Your regular install, history and update channel stay in place. Only one app should connect to the same companion at a time.
+A separate test build for Windows, macOS, Linux, Android and the F-Droid edition. It uses a new profile. Your regular install, history and update channel stay in place. Preview 2 also keeps its test data separate from Preview 1. Only one app should connect to the same companion at a time.
 
 ## Connect
 
-* **Bluetooth** — Select the advertising companion and follow the system pairing prompt. Let setup finish before trying again. If another app owns the connection, disconnect there first. A temporary failure during setup can retry. A rejected pairing or an uncertain send does not automatically repeat.
+* **Bluetooth** — Select the advertising companion and follow the system pairing prompt. Let setup finish before trying again. If another app owns the connection, disconnect there first. A temporary failure during setup can retry. Declining pairing stops the reconnect loop. An uncertain send does not automatically repeat.
 * **Wi-Fi** — Choose **TCP / Wi-Fi** and use the address and port (default 5000) of a companion or bridge that offers the MeshCore TCP service. TCP is unencrypted. Use it on a trusted network. Connecting a computer or phone to Wi-Fi alone does not create this service. The Android preview can use TCP without a Bluetooth adapter.
-* **Android** — Use a complete, signed preview APK. Do not remove an existing installation to test this version. If Android refuses the package, note the installer message, Android version and file size. Keep your security settings enabled. The source-built F-Droid preview has its own app ID. It is separate from the published repository and from the regular preview.
+* **Android** — Use a complete, signed preview APK. Do not remove an existing installation to test this version. If Android refuses the package, note the installer message, Android version and file size. Keep your security settings enabled. Choose the signed APK from the **android-installable** or **fdroid-installable** preview artifact. The builds use disposable test certificates, so keep the same download when sharing test results. Unsigned build artifacts are for inspection only. The source-built F-Droid preview has its own app ID. It is separate from the published repository and from the regular preview.
 
 ## Exchange pictures
 
@@ -27,7 +27,9 @@ Sending all packets does not prove anyone received a public broadcast. The recei
 1. Both operators select **One-to-one**, the same region and **Short · S4** (the default) or **Binary · S5**. Short needs companion protocol 8 or newer. Binary and public pictures require protocol 11 or newer.
 2. Leave one additional empty channel slot on each companion. The receiver taps **Receive privately** first. The sender chooses a picture and taps **Offer privately**.
 3. Discovery on #sstv is public. Compare the displayed code with the intended station over a trusted channel before accepting. The picture travels in an encrypted one-to-one exchange using regional flooding.
-4. Leave the transfer open while waiting for replies. A lost response can cause a short pause and a bounded retry. Check the progress and wait timer. If retries run out, start a new exchange. Save received private pictures before disconnecting.
+4. Leave the transfer open while waiting for replies. A lost response can cause a short pause and a bounded retry. Check the progress and wait timer. If retries run out, start a new exchange. If the link drops, the last packet count helps identify the interruption. A fresh session needs both operators’ approval. A private draft stays private when you switch screens. Save received private pictures before disconnecting.
+
+If the link drops while XCAN is using a temporary channel, let it reconnect. For up to 20 minutes, that automatic reconnect can remove only the unchanged temporary slot XCAN created on that same companion. XCAN checks the channel list and reads the slot again before clearing it. If the app restarted, the slot changed, or the check failed, review the slot yourself. A reconnect never restarts a private exchange. Diagnostic frame logs record the direction, command number and size without the frame contents.
 
 ## Compatibility checks
 

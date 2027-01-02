@@ -146,7 +146,7 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
                 ? gatt.WriteDescriptor(descriptor, value) == 0
                 : descriptor.SetValue(value) && gatt.WriteDescriptor(descriptor);
             if (!started) throw new TransportException("Could not enable Bluetooth notifications.");
-            Check(await _subscribed.Task.WaitAsync(ct).ConfigureAwait(false));
+            Check(await _subscribed.Task.WaitAsync(ct).ConfigureAwait(false), gatt);
             ct.ThrowIfCancellationRequested();
             _ready = true;
         }
@@ -167,22 +167,27 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
                 started = rx.SetValue(payload) && gatt.WriteCharacteristic(rx);
             }
             if (!started) throw new TransportException("Could not send the Bluetooth frame.");
-            Check(await ack.Task.WaitAsync(ct).ConfigureAwait(false));
+            Check(await ack.Task.WaitAsync(ct).ConfigureAwait(false), gatt);
             HasWritten = true;
         }
 
-        private static void Check(GattStatus status)
+        private static void Check(GattStatus status, BluetoothGatt? attributeLink = null)
         {
             if (status == GattStatus.Success) return;
-            if (status is GattStatus.InsufficientAuthentication or GattStatus.InsufficientAuthorization or GattStatus.InsufficientEncryption)
-                throw new TransportException("Pair the radio in Android Bluetooth settings, then reconnect.");
+            // Only an ATT response to the subscription or write can reject that operation.
+            // The same numeric values in connection callbacks can mean a link timeout.
+            if (attributeLink != null && status is GattStatus.InsufficientAuthentication or
+                GattStatus.InsufficientAuthorization or GattStatus.InsufficientEncryption)
+            {
+                if (attributeLink.Device?.BondState == Bond.Bonding)
+                    throw new TransportException("Finish the Android pairing prompt, then reconnect.");
+                throw new BluetoothPairingException("Pair the radio in Android Bluetooth settings, then reconnect.");
+            }
             throw new TransportException($"The radio refused Bluetooth access ({status}). Try reconnecting.");
         }
 
         public override void OnConnectionStateChange(BluetoothGatt? gatt, GattStatus status, ProfileState newState)
         {
-            if (status is GattStatus.InsufficientAuthentication or GattStatus.InsufficientAuthorization or GattStatus.InsufficientEncryption)
-                CloseReason = "Pair the radio in Android Bluetooth settings, then reconnect.";
             if (status != GattStatus.Success || newState == ProfileState.Disconnected) Close();
             else if (newState == ProfileState.Connected) _connected.TrySetResult(status);
         }

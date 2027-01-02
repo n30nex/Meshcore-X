@@ -20,7 +20,8 @@ internal interface IS5Station
 // different route, carrier, transfer or recipient if a response is lost.
 internal sealed class S5Exchange(IS5Station radio, Func<string, string, Task<bool>> confirm, IProgress<string> status,
     PrivatePacketMode mode = PrivatePacketMode.Binary, IProgress<double>? progress = null,
-    Action<SstvImage, string, int>? received = null, IProgress<TimeSpan>? waiting = null)
+    Action<SstvImage, string, int>? received = null, IProgress<TimeSpan>? waiting = null,
+    Action<int, int>? packetProgress = null)
 {
     private const int Window = 8, Retries = 4;
     private static readonly int[] BackoffSeconds = [15, 45, 120];
@@ -254,7 +255,11 @@ internal sealed class S5Exchange(IS5Station radio, Func<string, string, Task<boo
                             status.Report(L.F("Sending · {0} of {1}", i + 1, count));
                             var part = pic.Bytes.AsMemory(i * Chunk, Math.Min(Chunk, pic.Bytes.Length - i * Chunk));
                             await Write(link, Data(last ? 'F' : 'D', id, i, part.Span), ct).ConfigureAwait(false);
-                            if (round == 0) progress?.Report(Math.Min(99, 100d * (i + 1) / count));
+                            if (round == 0)
+                            {
+                                packetProgress?.Invoke(i + 1, count);
+                                progress?.Report(Math.Min(99, 100d * (i + 1) / count));
+                            }
                         }
                         status.Report(L.F("Waiting for delivery · {0} of {1}", end, count));
                     }
@@ -367,6 +372,7 @@ internal sealed class S5Exchange(IS5Station radio, Func<string, string, Task<boo
                 {
                     parts[index] = frame[5..];
                     done++;
+                    packetProgress?.Invoke(done, count);
                     progress?.Report(Math.Min(99, 100d * done / count));
                     status.Report(L.F("Receiving · {0} of {1}", done, count));
                 }
@@ -383,6 +389,7 @@ internal sealed class S5Exchange(IS5Station radio, Func<string, string, Task<boo
                 int target = gaps[0];
                 parts[target] = parity[..Math.Min(Chunk, size - target * Chunk)];
                 repaired++; done++; gaps = [];
+                packetProgress?.Invoke(done, count);
                 status.Report(L.F("Receiving · {0} of {1} · {2} repaired", done, count, repaired));
                 progress?.Report(Math.Min(99, 100d * done / count));
                 if (done == count) break;

@@ -14,14 +14,18 @@ public sealed partial class MeshCoreSession
         }, null, ct);
 
     // This operation only creates a previously empty channel. It cannot rename or replace one.
-    public Task AddChannelIfEmptyAsync(ChannelInfo channel, CancellationToken ct = default) =>
+    public Task AddChannelIfEmptyAsync(ChannelInfo channel, CancellationToken ct = default, Action? beforeWrite = null) =>
         WithSerialization(async () =>
         {
             if (channel.Secret.Length != 16 || string.IsNullOrWhiteSpace(channel.Name) ||
                 (await ReadSlotLocked(channel.Index, ct).ConfigureAwait(false)).IsConfigured)
                 throw new InvalidOperationException("Channel unavailable. Refresh channels.");
             await SendAndMatchHoldingSerialization(PacketBuilder.SetChannel(channel.Index, channel.Name, channel.Secret),
-                OkOrDeviceError, null, CancellationToken.None, beforeSend: ct.ThrowIfCancellationRequested).ConfigureAwait(false);
+                OkOrDeviceError, null, CancellationToken.None, beforeSend: () =>
+                {
+                    ct.ThrowIfCancellationRequested();
+                    beforeWrite?.Invoke();
+                }).ConfigureAwait(false);
             var actual = await ReadSlotLocked(channel.Index, CancellationToken.None).ConfigureAwait(false);
             if (actual.Name != channel.Name || !actual.Secret.SequenceEqual(channel.Secret))
                 throw new InvalidOperationException("The new channel could not be verified.");
@@ -65,7 +69,7 @@ public sealed partial class MeshCoreSession
     }
 
     public Task SendRegionalTextAsync(ChannelInfo channel, FloodScope.Region region, string text,
-        CancellationToken ct = default, bool shortPacket = false)
+        CancellationToken ct = default, bool shortPacket = false, Func<bool>? authorize = null)
     {
         // Protocol 8 introduced temporary flood scopes. Only explicitly
         // selected S4 text frames work below the binary protocol threshold.
@@ -74,7 +78,7 @@ public sealed partial class MeshCoreSession
             text.Length > (shortPacket ? 80 : 100) || text.Any(c => c is < '!' or > '~'))
             throw new InvalidOperationException("Invalid scoped picture packet.");
         return SendRegionalFrameAsync(channel, region,
-            PacketBuilder.SendChannelMessage(channel.Index, text, DateTimeOffset.UtcNow), ct);
+            PacketBuilder.SendChannelMessage(channel.Index, text, DateTimeOffset.UtcNow), ct, authorize);
     }
 
     public Task ClearTemporaryPictureSlotAsync(ChannelInfo channel, CancellationToken ct = default) =>

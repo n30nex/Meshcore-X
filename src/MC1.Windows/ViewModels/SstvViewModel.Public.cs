@@ -62,6 +62,9 @@ public sealed partial class SstvViewModel
         };
         var all = PrivateMode ? [] : Core.Pictures.Incomplete();
         var state = all.FirstOrDefault(x => x.Id == _partialId) ?? all.FirstOrDefault();
+        if (!PrivateMode && state == null && _partial is { } old && now >= old.LastPacket.AddMinutes(20) &&
+            Core.IsReady && !Busy && string.IsNullOrEmpty(Notice) && _owner == Core.RadioId && !_pictures.Any(p => p.Result.Id == old.Id))
+            Notice = L.F("Picture expired at {0} of {1}. Ask for a fresh broadcast.", old.Received, old.Required);
         if (_shown && !_disposed && (state != null || grant != null))
         {
             if (!_pictureClock.IsEnabled) _pictureClock.Start();
@@ -98,6 +101,8 @@ public sealed partial class SstvViewModel
         int minutes = Math.Max(1, (int)Math.Ceiling((state.LastPacket.AddMinutes(20) - now).TotalMinutes));
         PacketDetails = L.F("{0} · {1} · {2} min left", state.Id[..6], route, minutes) + "\n" + parts +
             "\n" + L.F("Last packet {0}", state.LastPacket.ToLocalTime().ToString("T"));
+        if (state.Requests > 0)
+            PacketDetails += "\n" + L.F("Repair requests · {0} of {1}", state.Requests, SstvWire.Repairs);
         _requestRegion = "";
         if (state.ReplyRoute is not { } target || state.Requests >= SstvWire.Repairs)
         {
@@ -121,6 +126,8 @@ public sealed partial class SstvViewModel
         RequestCaption = destination == "" ? L.T("Set a region to request repairs") : L.F("Request missing · {0}", destination);
         if (asking) BufferInfo = L.T("Requested · waiting for the sender");
         else if (delay > TimeSpan.Zero) BufferInfo = Buffer == null ? L.T("Receiving · no preview yet") : L.T("Receiving · preview only");
+        else if (state.RequestedAt is { } last && last >= state.LastPacket)
+            BufferInfo = L.T("No repair heard yet. Check that the sender enabled auto-repair before requesting again.");
         else BufferInfo = L.T("Incomplete · send one public request on #sstv. The sender must have auto-repair on.");
         if (delay > TimeSpan.Zero && destination != "")
             RequestCaption += L.F(" · {0} s", Math.Ceiling(delay.TotalSeconds));
