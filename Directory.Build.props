@@ -29,15 +29,15 @@
   </PropertyGroup>
   <PropertyGroup Label="XcanPatchPreview" Condition="'$(XcanPatchPreview)' == 'true'">
     <DefineConstants>$(DefineConstants);XCAN_PATCH_PREVIEW</DefineConstants>
-    <Version>1.12.1-xcan.preview.2</Version>
-    <Product>MeshCore-XCAN 1.12.1 Preview 2</Product>
-    <XcanProfile>MeshCore-XCAN-1121Preview2</XcanProfile>
-    <XcanMobileName>1.12.1-preview.2</XcanMobileName>
-    <XcanLauncher>XCAN 1.12.1 P2</XcanLauncher>
-    <XcanFdroidLauncher>XCAN FD 1.12.1 P2</XcanFdroidLauncher>
-    <XcanMobileCode>1120102</XcanMobileCode>
-    <XcanMobileId>org.canadaverse.meshcore.xcan.p1121p2</XcanMobileId>
-    <XcanFdroidId>org.canadaverse.meshcore.xcan.fdroid.p1121p2</XcanFdroidId>
+    <Version>1.12.1-xcan.preview.3</Version>
+    <Product>MeshCore-XCAN 1.12.1 Preview 3</Product>
+    <XcanProfile>MeshCore-XCAN-1121Preview3</XcanProfile>
+    <XcanMobileName>1.12.1-preview.3</XcanMobileName>
+    <XcanLauncher>XCAN 1.12.1 P3</XcanLauncher>
+    <XcanFdroidLauncher>XCAN FD 1.12.1 P3</XcanFdroidLauncher>
+    <XcanMobileCode>1120103</XcanMobileCode>
+    <XcanMobileId>org.canadaverse.meshcore.xcan.p1121p3</XcanMobileId>
+    <XcanFdroidId>org.canadaverse.meshcore.xcan.fdroid.p1121p3</XcanFdroidId>
   </PropertyGroup>
   <Target Name="XcanPreviewMetadata" BeforeTargets="CoreCompile"
           Condition="'$(XcanPatchPreview)' == 'true' And '$(MSBuildProjectName)' == 'MC1.Core'">

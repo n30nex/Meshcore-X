@@ -30,6 +30,7 @@ internal static class BluetoothChecks
         CheckFailures(check);
         CheckSubscriptionLifetime(check);
         CheckActiveStatusAsync(check).GetAwaiter().GetResult();
+        CheckWriteLifetimeAsync(check).GetAwaiter().GetResult();
         CheckBlankErrors(check);
         CheckRepair(check);
     }
@@ -287,16 +288,68 @@ internal static class BluetoothChecks
             "Only known dead handles close the receive stream on a failed write");
     }
 
+    private static BluetoothNotificationLink Open()
+    {
+        var link = new BluetoothNotificationLink();
+        link.BeginSubscription();
+        if (!link.TryActivate(deviceConnected: true, sessionClosed: false)) throw new InvalidOperationException();
+        return link;
+    }
+
+    private static async Task CheckWriteLifetimeAsync(Action<bool, string> check)
+    {
+        var limit = TimeSpan.FromSeconds(2);
+        var stalled = Open();
+        var old = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int writes = 0;
+        CancellationToken driver = default;
+        var waiting = BluetoothWrite.WaitAsync(stalled, token =>
+        {
+            driver = token;
+            writes++;
+            return old.Task; // The driver ignores cancellation.
+        }, default, TimeSpan.FromMilliseconds(20));
+        try { await waiting.WaitAsync(limit).ConfigureAwait(false); }
+        catch (TransportException) { }
+        check(waiting.IsFaulted && driver.IsCancellationRequested && writes == 1 &&
+            stalled.Frames.Reader.Completion.IsCompleted && !stalled.IsActive,
+            "A stalled write has a deadline and retires its link without replaying the frame");
+
+        var current = Open();
+        var ack = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var next = BluetoothWrite.WaitAsync(current, _ => ack.Task, default);
+        old.SetResult(1);
+        check(!next.IsCompleted && current.IsActive, "A late driver completion cannot confirm a new write");
+        ack.SetResult(2);
+        check(await next.WaitAsync(limit).ConfigureAwait(false) == 2 && current.IsActive,
+            "A healthy write keeps the current subscription");
+
+        using var cancel = new CancellationTokenSource();
+        var delayed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sending = BluetoothWrite.WaitAsync(current, _ => delayed.Task, cancel.Token);
+        cancel.Cancel();
+        try { await sending.WaitAsync(limit).ConfigureAwait(false); }
+        catch (OperationCanceledException ex) when (ex.CancellationToken == cancel.Token) { }
+        check(sending.IsCanceled && !current.IsActive, "Cancellation after dispatch retires an uncertain write");
+        delayed.SetException(new IOException("Late driver fault"));
+
+        var active = Open();
+        var skipped = BluetoothWrite.WaitAsync(active, _ => Task.FromResult(++writes), cancel.Token);
+        try { await skipped.ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        check(skipped.IsCanceled && active.IsActive && writes == 1,
+            "Cancellation before dispatch leaves the working link alone");
+        var blocked = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var onDrop = BluetoothWrite.WaitAsync(active, _ => blocked.Task, default);
+        active.Drop();
+        try { await onDrop.WaitAsync(limit).ConfigureAwait(false); }
+        catch (TransportException) { }
+        check(onDrop.IsFaulted && !blocked.Task.IsCompleted, "A dropped link interrupts a blocked write immediately");
+        blocked.SetResult(0);
+    }
+
     private static async Task CheckActiveStatusAsync(Action<bool, string> check)
     {
-        static BluetoothNotificationLink Open()
-        {
-            var link = new BluetoothNotificationLink();
-            link.BeginSubscription();
-            if (!link.TryActivate(deviceConnected: true, sessionClosed: false)) throw new InvalidOperationException();
-            return link;
-        }
-
         var current = Open();
         static Task Tick(TimeSpan _, CancellationToken ct) => Task.CompletedTask;
         int samples = 0, reads = 0;

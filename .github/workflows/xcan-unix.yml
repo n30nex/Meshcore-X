@@ -23,7 +23,7 @@ jobs:
           - {rid: osx-x64, runner: macos-15-intel}
           - {rid: osx-arm64, runner: macos-latest}
     # Use the alternate standard Apple silicon pool for this preview only.
-    runs-on: ${{ matrix.rid == 'osx-arm64' && github.ref == 'refs/heads/codex/xcan-stability-1121' && 'macos-15' || matrix.runner }}
+    runs-on: ${{ matrix.rid == 'osx-arm64' && github.ref == 'refs/heads/codex/xcan-stability-1121' && 'macos-26' || matrix.runner }}
     timeout-minutes: 35
     env:
       XcanPatchPreview: ${{ (github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-stability-1121') }}
@@ -46,6 +46,11 @@ jobs:
       - name: Test the Bluetooth helper without a radio
         if: runner.os == 'Linux'
         run: python3 -IB tests/unix/test_ble.py
+      - name: Check CoreBluetooth response types without an adapter
+        if: runner.os == 'macOS'
+        run: |
+          xcrun swiftc -D XCAN_BLE_TEST packaging/unix/ble.swift -o "$RUNNER_TEMP/xcan-ble-errors"
+          "$RUNNER_TEMP/xcan-ble-errors"
       - name: Publish portable desktop and build native package
         run: python3 packaging/unix/package.py "$RID"
       - name: Exercise the installed payload with an isolated home

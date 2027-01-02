@@ -18,11 +18,17 @@ case "${1:-fdroid}" in
         apk="$GITHUB_WORKSPACE/dist/fdroid/$app.apk"
         expected="$(awk '{print $1}' "$GITHUB_WORKSPACE/dist/fdroid/SHA256SUMS")"
         ;;
-    signed-preview)
+    signed-preview|signed-fdroid)
         [[ "$GITHUB_REF" == refs/heads/codex/xcan-stability-1121 && "$GITHUB_EVENT_NAME" == push ]]
         recheck=true
-        app="$(python3 -IB packaging/fdroid/feature.py XcanMobileId)"
-        apk="$RUNNER_TEMP/signed/Android.apk"
+        [[ "$(cat "$RUNNER_TEMP/signed/commit.txt")" == "$GITHUB_SHA" ]]
+        if [[ "$1" == signed-fdroid ]]; then
+            app="$(python3 -IB packaging/fdroid/feature.py XcanFdroidId)"
+            apk="$RUNNER_TEMP/signed/F-Droid.apk"
+        else
+            app="$(python3 -IB packaging/fdroid/feature.py XcanMobileId)"
+            apk="$RUNNER_TEMP/signed/Android.apk"
+        fi
         expected="$(awk '{print $1}' "$apk.sha256")"
         ;;
     feature)
@@ -69,7 +75,7 @@ if "$published" || "$recheck"; then
     sdkmanager --list > system-images.txt
     case "$2" in
         pages16k) image=$(awk '$1 ~ /^system-images;android-[0-9]+;google_apis_ps16k;x86_64$/ { print $1 }' system-images.txt | sort -Vu | tail -1) ;;
-        android-35|android-36) image="system-images;$2;google_apis;x86_64" ;;
+        android-30|android-35|android-36) image="system-images;$2;google_apis;x86_64" ;;
         *) exit 2 ;;
     esac
     [[ -n "$image" ]] && grep -Fq "$image" system-images.txt || exit 3
@@ -109,6 +115,8 @@ if "$installable"; then
     bash "$GITHUB_WORKSPACE/packaging/android/prepare-preview.sh" "${1:-fdroid}" "$apk"
 elif "$recheck"; then
     cp "$apk" check.apk
+    "$tools/aapt" dump badging check.apk > signed.txt
+    grep -F "package: name='$app' " signed.txt
     "$tools/apksigner" verify --verbose --print-certs check.apk
     "$tools/zipalign" -c -P 16 4 check.apk
 elif ! "$published"; then

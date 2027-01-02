@@ -14,6 +14,30 @@ def emit(event, **values):
     print(json.dumps(dict(event=event, **values)), flush=True)
 
 
+def pairing_denied(error):
+    # Only typed access failures stop reconnect. In particular, BlueZ's
+    # AuthenticationTimeout and a generic Failed are still retryable.
+    if getattr(error, "dbus_error", None) in (
+            "org.bluez.Error.AuthenticationCanceled", "org.bluez.Error.AuthenticationRejected",
+            "org.bluez.Error.AuthenticationFailed", "org.bluez.Error.NotAuthorized"):
+        return True
+    try:
+        from bleak.exc import BleakGATTProtocolError
+    except ImportError:  # Distro versions before Bleak 3
+        return False
+    if not isinstance(error, BleakGATTProtocolError):
+        return False
+    # ATT authentication, authorization, key length and encryption.
+    return getattr(error.code, "value", error.code) in (0x05, 0x08, 0x0C, 0x0F)
+
+
+def report_failure(error):
+    if pairing_denied(error):
+        emit("error", reason="pairing", message="Check Bluetooth permissions and pairing in system settings.")
+    else:
+        emit("error", message="Check Bluetooth is on and the radio is free. Pair in system Bluetooth settings if prompted, then retry.")
+
+
 def found(device, advertisement):
     name = advertisement.local_name or device.name or ""
     if "meshcore" in name.lower() or SERVICE in advertisement.service_uuids:
@@ -79,6 +103,6 @@ if __name__ == "__main__":
     except ImportError:
         emit("error", message="Install python3-bleak and BlueZ to use Bluetooth on Linux.")
         sys.exit(1)
-    except Exception:
-        emit("error", message="Check Bluetooth is on and the radio is free. Pair in system Bluetooth settings if prompted, then retry.")
+    except Exception as error:
+        report_failure(error)
         sys.exit(1)

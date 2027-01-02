@@ -495,7 +495,8 @@ public sealed class WinBleTransport(ulong address, string? name, Func<string?> p
             if (mode == BluetoothFrameWrite.Unsupported)
                 throw new TransportException(L.T("The Bluetooth link cannot fit this packet. Reconnect to negotiate a larger packet size."));
             var option = mode == BluetoothFrameWrite.Unacknowledged ? GattWriteOption.WriteWithoutResponse : GattWriteOption.WriteWithResponse;
-            var result = await ch.WriteValueWithResultAsync(payload.AsBuffer(), option).AsTask(ct).ConfigureAwait(false);
+            var result = await BluetoothWrite.WaitAsync(link,
+                token => ch.WriteValueWithResultAsync(payload.AsBuffer(), option).AsTask(token), ct).ConfigureAwait(false);
             if (result.Status == GattCommunicationStatus.Unreachable) DropLink(link, "write unreachable");
             if (result.Status == GattCommunicationStatus.ProtocolError && BluetoothFailure.RequiresAuthentication(result.ProtocolError))
                 throw PairingError(L.T("The radio refused Bluetooth authentication. Check its saved connection in Windows Bluetooth settings."));

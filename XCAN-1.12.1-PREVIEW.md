@@ -1,10 +1,10 @@
-# MeshCore-XCAN 1.12.1 Preview 2
+# MeshCore-XCAN 1.12.1 Preview 3
 
-A separate test build for Windows, macOS, Linux, Android and the F-Droid edition. It uses a new profile. Your regular install, history and update channel stay in place. Preview 2 also keeps its test data separate from Preview 1. Only one app should connect to the same companion at a time.
+A separate test build for Windows, macOS, Linux, Android and the F-Droid edition. It uses a new profile. Your regular install, history and update channel stay in place. Preview 3 also keeps its test data separate from earlier previews. Only one app should connect to the same companion at a time.
 
 ## Connect
 
-* **Bluetooth** — Select the advertising companion and follow the system pairing prompt. Let setup finish before trying again. If another app owns the connection, disconnect there first. A temporary failure during setup can retry. Declining pairing stops the reconnect loop. An uncertain send does not automatically repeat.
+* **Bluetooth** — Select the advertising companion and follow the system pairing prompt. Let setup finish before trying again. If another app owns the connection, disconnect there first. A temporary failure during setup can retry. A reported pairing refusal stops the reconnect loop. Check Bluetooth permissions and pairing in system settings before trying again. On Windows, an unconfirmed write times out after 12 seconds and the affected connection closes. Check the message status before sending again.
 * **Wi-Fi** — Choose **TCP / Wi-Fi** and use the address and port (default 5000) of a companion or bridge that offers the MeshCore TCP service. TCP is unencrypted. Use it on a trusted network. Connecting a computer or phone to Wi-Fi alone does not create this service. The Android preview can use TCP without a Bluetooth adapter.
 * **Android** — Use a complete, signed preview APK. Do not remove an existing installation to test this version. If Android refuses the package, note the installer message, Android version and file size. Keep your security settings enabled. Choose the signed APK from the **android-installable** or **fdroid-installable** preview artifact. The builds use disposable test certificates, so keep the same download when sharing test results. Unsigned build artifacts are for inspection only. The source-built F-Droid preview has its own app ID. It is separate from the published repository and from the regular preview.
 

@@ -10,8 +10,25 @@ private func emit(_ event: [String: Any]) {
     FileHandle.standardOutput.write(bytes)
 }
 
-private func fail(_ message: String) -> Never {
-    emit(["event": "error", "message": message])
+private func pairingDenied(_ error: Error?) -> Bool {
+    if let att = error as? CBATTError {
+        switch att.code {
+        case .insufficientAuthentication, .insufficientAuthorization,
+             .insufficientEncryption, .insufficientEncryptionKeySize:
+            return true
+        default:
+            break
+        }
+    }
+    if #available(macOS 10.15, *), let link = error as? CBError,
+       link.code == .peerRemovedPairingInformation { return true }
+    return false
+}
+
+private func fail(_ message: String, cause: Error? = nil, denied: Bool = false) -> Never {
+    var event = ["event": "error", "message": message]
+    if denied || pairingDenied(cause) { event["reason"] = "pairing" }
+    emit(event)
     exit(EXIT_FAILURE)
 }
 
@@ -53,7 +70,7 @@ private final class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDele
         switch central.state {
         case .unknown: return
         case .poweredOff: fail("Turn on Bluetooth in System Settings and try again.")
-        case .unauthorized: fail("Allow MeshCore-XCAN in System Settings → Privacy & Security → Bluetooth.")
+        case .unauthorized: fail("Allow MeshCore-XCAN in System Settings → Privacy & Security → Bluetooth.", denied: true)
         case .unsupported: fail("This Mac does not support Bluetooth LE.")
         case .resetting: fail("Bluetooth is restarting. Try again in a moment.")
         case .poweredOn: break
@@ -89,11 +106,11 @@ private final class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        fail("Could not connect. Check that the radio is nearby and disconnected from other apps.")
+        fail("Could not connect. Check that the radio is nearby and disconnected from other apps.", cause: error)
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        fail("The Bluetooth radio disconnected.")
+        fail("The Bluetooth radio disconnected.", cause: error)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
@@ -102,7 +119,7 @@ private final class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDele
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard error == nil, let service = peripheral.services?.first(where: { $0.uuid == uart })
-        else { fail("Could not find the MeshCore companion service on this radio.") }
+        else { fail("Could not find the MeshCore companion service on this radio.", cause: error) }
         peripheral.discoverCharacteristics([tx, rx], for: service)
     }
 
@@ -112,14 +129,14 @@ private final class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDele
               let input = characteristics.first(where: { $0.uuid == rx }),
               output.properties.contains(.write) || output.properties.contains(.writeWithoutResponse),
               input.properties.contains(.notify) || input.properties.contains(.indicate)
-        else { fail("This radio does not provide the expected MeshCore Bluetooth channels.") }
+        else { fail("This radio does not provide the expected MeshCore Bluetooth channels.", cause: error) }
         writer = output
         peripheral.setNotifyValue(true, for: input)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == rx, error == nil, characteristic.isNotifying
-        else { fail("Could not enable radio notifications. Check Bluetooth pairing in System Settings.") }
+        else { fail("Could not enable radio notifications. Check Bluetooth pairing in System Settings.", cause: error) }
         if !subscribed {
             subscribed = true
             emit(["event": "ready"])
@@ -128,7 +145,7 @@ private final class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDele
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == rx else { return }
-        guard error == nil, let packet = characteristic.value else { fail("Could not read the radio packet.") }
+        guard error == nil, let packet = characteristic.value else { fail("Could not read the radio packet.", cause: error) }
         emit(["event": "rx", "data": packet.base64EncodedString()])
     }
 
@@ -161,7 +178,7 @@ private final class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDele
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         guard error == nil, characteristic.uuid == tx, awaitingResponse
-        else { fail("Could not write to the radio. Check Bluetooth pairing in System Settings.") }
+        else { fail("Could not write to the radio. Check Bluetooth pairing in System Settings.", cause: error) }
         awaitingResponse = false
         emit(["event": "sent"])
         flushWrites()
@@ -174,6 +191,21 @@ private final class Bridge: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     }
 }
 
+#if XCAN_BLE_TEST
+// Test actual bridged errors without constructing a Bluetooth manager.
+for code in [CBATTError.Code.insufficientAuthentication, .insufficientAuthorization,
+             .insufficientEncryption, .insufficientEncryptionKeySize] {
+    precondition(pairingDenied(NSError(domain: CBATTErrorDomain, code: code.rawValue)))
+}
+precondition(!pairingDenied(nil))
+precondition(!pairingDenied(NSError(domain: CBATTErrorDomain, code: CBATTError.Code.invalidHandle.rawValue)))
+precondition(!pairingDenied(NSError(domain: CBErrorDomain, code: CBError.Code.connectionTimeout.rawValue)))
+precondition(!pairingDenied(NSError(domain: "unrelated", code: 5)))
+if #available(macOS 10.15, *) {
+    precondition(pairingDenied(NSError(domain: CBErrorDomain, code: CBError.Code.peerRemovedPairingInformation.rawValue)))
+}
+print("CoreBluetooth error checks passed.")
+#else
 let args = CommandLine.arguments
 if args.count == 2, args[1] == "scan" {
     Bridge(target: nil).run()
@@ -182,3 +214,4 @@ if args.count == 2, args[1] == "scan" {
 } else {
     fail("Select a nearby MeshCore radio and try again.")
 }
+#endif

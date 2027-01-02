@@ -71,13 +71,15 @@ internal sealed class UnixBluetooth : IBluetoothScanner
     }
 
     internal sealed record Message(
-        string @event, string? address, string? name, int? rssi, string? data, string? message);
+        string @event, string? address, string? name, int? rssi, string? data, string? message, string? reason = null);
 
     internal static async Task<Message> ReadAsync(Process process, CancellationToken ct = default)
     {
         var line = await process.StandardOutput.ReadLineAsync(ct).ConfigureAwait(false);
         if (line == null) throw new TransportException("Bluetooth disconnected. Make sure the radio is nearby.");
         var item = JsonSerializer.Deserialize<Message>(line) ?? throw new TransportException("Invalid Bluetooth response.");
+        if (item is { @event: "error", reason: "pairing" })
+            throw new BluetoothPairingException(L.T("Check Bluetooth permissions and pairing in system settings, then reconnect."));
         if (item.@event == "error") throw new TransportException(item.message ?? "Bluetooth unavailable.");
         return item;
     }

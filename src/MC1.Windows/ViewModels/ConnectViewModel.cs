@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MC1.Core.Services;
@@ -51,6 +52,17 @@ public sealed partial class ConnectViewModel : ViewModelBase
     private CancellationTokenSource? _scanCts;
     private Task _scannerIdle = Task.CompletedTask;
     private CancellationTokenSource? _connectCts;
+
+    // The OS can keep a permission prompt open after Stop or after the picker closes.
+    // Share only the outstanding check for this adapter, never a previous answer.
+    private static readonly ConditionalWeakTable<IBluetoothScanner, Lazy<Task<string?>>> s_availability = new();
+
+    private static async Task<string?> CheckAvailabilityAsync(IBluetoothScanner scanner)
+    {
+        try { return await scanner.CheckAvailabilityAsync().ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return L.F("Scan failed: {0}", ex.Message); }
+        finally { s_availability.Remove(scanner); }
+    }
 
     public ConnectViewModel()
     {
@@ -204,8 +216,10 @@ public sealed partial class ConnectViewModel : ViewModelBase
         try
         {
             await WaitForScannerAsync(scan.Token);
-            var reason = await bt.CheckAvailabilityAsync();
+            var check = s_availability.GetValue(bt, static adapter => new(() => CheckAvailabilityAsync(adapter)));
+            var reason = await check.Value.WaitAsync(scan.Token);
             scan.Token.ThrowIfCancellationRequested();
+            if (_scanCts != scan || !ReferenceEquals(AppHost.Bluetooth, bt)) return;
             if (reason is not null) { BleStatus = reason; return; }
             finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _scannerIdle = finished.Task;

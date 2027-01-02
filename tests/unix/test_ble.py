@@ -29,6 +29,31 @@ class FakeCompanion(unittest.IsolatedAsyncioTestCase):
             await ble.run(["connect", "AA:BB:CC:DD:EE:FF"], reader)
         return client, [call.args[0] for call in events.call_args_list]
 
+    def test_explicit_pairing_refusals_stop_but_unrelated_failures_can_retry(self):
+        class DBusFailure(Exception):
+            def __init__(self, name):
+                self.dbus_error = "org.bluez.Error." + name
+
+        class ProtocolFailure(Exception):
+            def __init__(self, code):
+                self.code = SimpleNamespace(value=code)
+
+        with patch.dict("sys.modules", {"bleak.exc": SimpleNamespace(BleakGATTProtocolError=ProtocolFailure)}):
+            for code in (5, 8, 12, 15):
+                self.assertTrue(ble.pairing_denied(ProtocolFailure(code)))
+            for code in (1, 3, 13, 14, 17):
+                self.assertFalse(ble.pairing_denied(ProtocolFailure(code)))
+        with patch.dict("sys.modules", {"bleak.exc": None}):
+            for name in ("AuthenticationCanceled", "AuthenticationRejected", "AuthenticationFailed", "NotAuthorized"):
+                with patch.object(ble, "emit") as events:
+                    ble.report_failure(DBusFailure(name))
+                    self.assertEqual(events.call_args.kwargs.get("reason"), "pairing")
+            for exc in (DBusFailure("AuthenticationTimeout"), DBusFailure("Failed"),
+                        TimeoutError("AuthenticationFailed"), ProtocolFailure(5)):
+                with patch.object(ble, "emit") as events:
+                    ble.report_failure(exc)
+                    self.assertNotIn("reason", events.call_args.kwargs)
+
     async def test_indications_and_acknowledged_writes_share_one_service(self):
         tx = SimpleNamespace(properties=["write"])
         rx = SimpleNamespace(properties=["indicate"])

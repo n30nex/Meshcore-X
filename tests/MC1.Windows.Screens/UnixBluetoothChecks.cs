@@ -49,6 +49,22 @@ internal static class UnixBluetoothChecks
 
         script = """echo '{"event":"error","message":"Bluetooth disabled"}'""";
         await Expect<TransportException>(radio.ConnectAsync(ct));
+        // The reason is a machine-readable event. Text containing "pairing"
+        // on an unrelated failure must not disable automatic recovery.
+        script = """echo '{"event":"error","message":"Pairing timed out"}'""";
+        try { await radio.ConnectAsync(ct); throw new InvalidOperationException("Expected timeout."); }
+        catch (TransportException ex) when (ex is not BluetoothPairingException) { }
+        script = """echo '{"event":"error","reason":"pairing"}'""";
+        await Expect<BluetoothPairingException>(radio.ConnectAsync(ct));
+        script = """
+            echo '{"event":"ready"}'
+            read -r frame
+            echo '{"event":"error","reason":"pairing"}'
+            """;
+        await radio.ConnectAsync(ct);
+        await Expect<BluetoothPairingException>(radio.SendAsync(packet, ct));
+        if (radio.IsConnected) throw new InvalidOperationException("Connection survived a refused write.");
+
         script = "read -r ignored";
         using (var cancel = new CancellationTokenSource())
         {
