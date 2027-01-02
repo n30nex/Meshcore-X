@@ -31,22 +31,40 @@ check_install() {
     entry="$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER \
         -a android.intent.action.MAIN "$app" | tr -d '\r' | tail -1)"
     [[ "$entry" == "$app/"* ]]
+    adb logcat -c
     adb shell am start -W -n "$entry" | tee launch.txt
-    # Native-bridge translation can exceed ActivityManager's launch timer.
-    # Still require a real displayed application window and a live, resumed
-    # process after startup. A timeout on its own cannot prove a launch.
+    # ActivityManager's short launch timer may expire on a 16 KiB system
+    # image or when translating ARM on an x86 host. Require a real displayed
+    # activity from THIS launch as well as the process/resume checks below.
     if ! grep -q 'Status: ok' launch.txt; then
-        [[ "$run" == translated-arm64 ]] && grep -q 'Status: timeout' launch.txt || return 1
-        echo 'Measuring delayed ARM translation separately'
-        for i in $(seq 1 24); do
+        grep -q 'Status: timeout' launch.txt || return 1
+        echo "Measuring launch after timeout for $run"
+        local tries=16
+        if [[ "$run" == translated-arm64 ]]; then tries=80; fi
+        for ((i=0; i<tries; i++)); do
             sleep 3
-            adb shell dumpsys window windows > windows.txt
-            if grep -F 'mCurrentFocus=' windows.txt | grep -Fq "$entry"; then break; fi
+            adb logcat -d ActivityTaskManager:I '*:S' > display.txt
+            if grep -Fq "Displayed $entry" display.txt; then break; fi
+            if (( i % 10 == 0 )); then
+                adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+                adb shell ps -A -o PID,NAME,TIME,STAT | grep -F "$app" || true
+            fi
         done
         adb exec-out screencap -p > "$RUNNER_TEMP/xcan-$run-delay.png"
         adb logcat -d -b crash | tail -40
         adb logcat -d | grep -iE 'Displayed |Start proc .*xcan| ANR in |Fatal signal|Failed to open|nativebridge|ndk_translation' | tail -35 || true
-        grep -F 'mCurrentFocus=' windows.txt | grep -F "$entry"
+        if ! grep -F "Displayed $entry" display.txt; then
+            if [[ "$run" == translated-arm64 ]]; then
+                echo "Comparing original 1.11.3 under the same forced translation"
+                adb uninstall "$app"
+                timeout 150 adb install --no-streaming --abi arm64-v8a xcan-1.11.3.apk
+                adb shell am start -W -n "$entry" || true
+                sleep 90
+                adb exec-out screencap -p > "$RUNNER_TEMP/xcan-translated-1113.png"
+                adb logcat -d | grep -E 'Displayed .*xcan|Start proc .*xcan' | tail -15 || true
+            fi
+            return 1
+        fi
     fi
     sleep 15
     adb shell pidof "$app"
