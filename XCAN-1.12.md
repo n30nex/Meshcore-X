@@ -1,5 +1,7 @@
 # MeshCore-XCAN 1.12
 
+For Short (S4), private transfers and automatic repairs, see [XCAN 1.12.1](XCAN-1.12.1.md).
+
 [Downloads](https://github.com/n30nex/Meshcore-X/releases/tag/1.12) · [Install and update](XCAN.md#updating-xcan)
 
 ## Sharing pictures

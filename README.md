@@ -2,17 +2,23 @@
 
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
-[**Try the 1.12.1 preview**](XCAN-1.12.1-PREVIEW.md) · Connection checks, public picture repairs and encrypted one-to-one transfers. The downloads below are the stable release.
-
-[**See 1.12 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.12) · [Setup and privacy](XCAN.md)
+[**See 1.12.1 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.12.1) · [Setup and privacy](XCAN.md)
 
 | Platform | Download | Setup |
 | --- | --- | --- |
-| Windows x64 | [1.12 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
-| Linux x64 and ARM64 | [1.12 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.12) | [Linux instructions](packaging/unix/README.md#linux) |
-| Android 8+ | [1.12 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
-| macOS 14+ | [Intel 1.12](https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-osx-x64.zip) · [Apple silicon 1.12](https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-osx-arm64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
+| Windows x64 | [1.12.1 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.12.1/MeshCore-XCAN-1.12.1-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
+| Linux x64 and ARM64 | [1.12.1 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.12.1) | [Linux instructions](packaging/unix/README.md#linux) |
+| Android 8+ | [1.12.1 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.12.1/MeshCore-XCAN-1.12.1-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
+| macOS 14+ | [Intel 1.12.1](https://github.com/n30nex/Meshcore-X/releases/download/1.12.1/MeshCore-XCAN-1.12.1-osx-x64.zip) · [Apple silicon 1.12.1](https://github.com/n30nex/Meshcore-X/releases/download/1.12.1/MeshCore-XCAN-1.12.1-osx-arm64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
 | Android via F-Droid | [Canadaverse repository](https://canadaverse.org/fdroid/repo/) | [Choose your Android edition](src/MC1.Android/README.md#choose-your-edition) |
+
+## What's new in 1.12.1
+
+- **Recover a picture.** On #sstv, see a thumbnail when available and how many packets you still need. Tap **Request missing** when the channel goes quiet. Senders can enable **Auto-repair for 20 minutes** for that picture. Both stations need compatible versions.
+- **Send privately.** Open **Tools → SSTV → One-to-one** and choose Short (S4) or Binary (S5). Verify your partner’s code before sharing. The invitation is public. The picture is encrypted. Both stations show progress, retry lost replies and check the completed picture.
+- **Reconnect with less guesswork.** Bluetooth setup retries temporary failures and explains permission or pairing problems. TCP can recover from an interrupted frame. Android can connect to a Wi-Fi companion without Bluetooth.
+
+[Picture setup, recovery and connection help](XCAN-1.12.1.md)
 
 ## What's new in 1.12
 

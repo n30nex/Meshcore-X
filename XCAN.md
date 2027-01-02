@@ -1,8 +1,16 @@
-# MeshCore-XCAN 1.12
+# MeshCore-XCAN 1.12.1
 
-**Windows x64 · Apple silicon and Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.12)
+**Windows x64 · Apple silicon and Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.12.1)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.12.1
+
+- **Recover a picture.** On #sstv, see a thumbnail when available and how many packets you still need. Tap **Request missing** when the channel goes quiet. Senders can enable **Auto-repair for 20 minutes** for that picture. Both stations need compatible versions.
+- **Send privately.** Open **Tools → SSTV → One-to-one** and choose Short (S4) or Binary (S5). Verify your partner’s code before sharing. The invitation is public. The picture is encrypted. Both stations show progress, retry lost replies and check the completed picture.
+- **Reconnect with less guesswork.** Bluetooth setup retries temporary failures and explains permission or pairing problems. TCP can recover from an interrupted frame. Android can connect to a Wi-Fi companion without Bluetooth.
+
+[Picture setup, recovery and connection help](XCAN-1.12.1.md)
 
 ## What's new in 1.12
 
@@ -29,7 +37,7 @@ Both repeater consoles share favourites. Selecting a favourite only fills the in
 
 Already using 1.11.1 or later? Use the in-app updater. On a Mac, follow the [Mac installation instructions](packaging/unix/README.md#mac).
 
-**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.12 manually once. The new updater handles future downloads.
+**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.12.1 manually once. The new updater handles future downloads.
 
 Open **Settings → About → Updates**. On Windows, choose **Update and restart** once. XCAN checks the latest [public release](https://github.com/n30nex/Meshcore-X/releases/latest), downloads and verifies a newer version, disconnects the radio and restarts. If you already have the current version, XCAN stays open. You can cancel a download.
 
