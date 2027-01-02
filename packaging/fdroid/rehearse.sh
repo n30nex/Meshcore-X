@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == Linux ]]
 if [[ -n "${RELEASE_TAG:-}" ]]; then
-    [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]
+    [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
     source_sha="$(git rev-parse HEAD)"
     [[ "$source_sha" == "$GITHUB_SHA" ]]
     preview=false

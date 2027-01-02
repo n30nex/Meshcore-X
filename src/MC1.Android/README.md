@@ -1,4 +1,4 @@
-# MeshCore-XCAN 1.11.3 for Android
+# MeshCore-XCAN 1.12 for Android
 
 XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or newer. Its app ID is `org.canadaverse.meshcore.xcan`. The older development app, XCAN Preview, keeps its own data. Disconnect it before connecting the public app.
 
@@ -12,9 +12,13 @@ XCAN runs on 64-bit ARM phones and x86-64 emulators with Android 8 (API 26) or n
 
 Install the public APK over your existing public copy to keep your chats, contacts and RX logs. Uninstalling first removes that history.
 
-1. Download the **MeshCore-XCAN-1.11.3-Android.apk** file from the [latest release](https://github.com/n30nex/Meshcore-X/releases/latest). The release includes a SHA-256 checksum for verification.
+1. Download the **MeshCore-XCAN-1.12-Android.apk** file from the [latest release](https://github.com/n30nex/Meshcore-X/releases/latest). The release includes a SHA-256 checksum for verification.
 2. Open the APK from Downloads. If Android prompts you, allow this browser or file manager to install unknown apps. Tap **Install**. You can turn the permission back off afterward.
 3. Open **MeshCore-XCAN**. For future updates, install the new official APK over this copy to keep local data.
+
+## New in 1.12
+
+Share a photo from another app or take a small camera snapshot. Crop and caption the picture under **More → Tools → SSTV**. Review the encoded picture and route before sending. [Read the picture and TCP guide](../../XCAN-1.12.md) for public channels, private offers, timing and Wi-Fi setup.
 
 ## New in 1.11.3
 

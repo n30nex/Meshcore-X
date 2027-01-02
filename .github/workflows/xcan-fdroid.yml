@@ -34,7 +34,7 @@ jobs:
           review="$RUNNER_TEMP/review"
           mkdir -p "$review/config"
           if [[ -n "$RELEASE_TAG" ]]; then
-            [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 1
             git fetch --no-tags --depth=1 origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
             python3 packaging/fdroid/metadata.py --tag "$RELEASE_TAG" --output "$review/metadata"
             source_sha="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"

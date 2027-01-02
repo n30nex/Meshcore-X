@@ -35,7 +35,9 @@ def render(preview, tag=None, source_runtime=False):
     name, code = version(preview)
     commit = git("rev-parse", "HEAD")
     if not preview:
-        if tag not in (name, "v" + name):
+        # XCAN omits a zero patch in its public tag (1.12 for Android 1.12.0).
+        labels = {name, name.removesuffix(".0")}
+        if not tag or tag not in labels | {"v" + label for label in labels}:
             raise ValueError("Select the matching stable Android tag")
         # Package the tagged app with reviewed F-Droid tooling fixes. Refuse
         # differences in app files, project definitions or dependency sources.
@@ -113,7 +115,7 @@ Builds:
     ndk: r28c
 
 AutoUpdateMode: None
-UpdateCheckMode: Tags ^v?[0-9]+\.[0-9]+\.[0-9]+$
+UpdateCheckMode: Tags ^v?[0-9]+\.[0-9]+(\.[0-9]+)?$
 UpdateCheckData:{' '}
   {PROJECT}|<ApplicationVersion>(\d+)</ApplicationVersion>|.|<ApplicationDisplayVersion>([\d.]+)</ApplicationDisplayVersion>
 CurrentVersion: {name}

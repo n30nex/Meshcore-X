@@ -2,19 +2,26 @@
 
 A Canadian community edition of MeshCore-X. Choose your local IATA region, browse repeaters and see where a message travelled using your radio and [MeshCore Canada Beacon](https://live.meshcore.ca/). The region picker supports English and French. IP suggestions are optional.
 
-[**See 1.11.3 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.3) · [Setup and privacy](XCAN.md)
+[**See 1.12 in action**](https://canadaverse.org/meshcore-xcan/) · [Release notes and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.12) · [Setup and privacy](XCAN.md)
 
 | Platform | Download | Setup |
 | --- | --- | --- |
-| Windows x64 | [1.11.3 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
-| Linux x64 and ARM64 | [1.11.3 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.3) | [Linux instructions](packaging/unix/README.md#linux) |
-| Android 8+ | [1.11.3 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
-| macOS 14+ | [Intel 1.11.3](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-osx-x64.zip) · [Apple silicon 1.11.3](https://github.com/n30nex/Meshcore-X/releases/download/1.11.3/MeshCore-XCAN-1.11.3-osx-arm64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
+| Windows x64 | [1.12 ZIP](https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-x64.zip) | [Install or upgrade](XCAN.md#upgrade-from-an-earlier-xcan-version) |
+| Linux x64 and ARM64 | [1.12 Debian and portable builds](https://github.com/n30nex/Meshcore-X/releases/tag/1.12) | [Linux instructions](packaging/unix/README.md#linux) |
+| Android 8+ | [1.12 APK](https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-Android.apk) | [Installation and background listening](src/MC1.Android/README.md) |
+| macOS 14+ | [Intel 1.12](https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-osx-x64.zip) · [Apple silicon 1.12](https://github.com/n30nex/Meshcore-X/releases/download/1.12/MeshCore-XCAN-1.12-osx-arm64.zip) | [Mac instructions](packaging/unix/README.md#mac) |
 | Android via F-Droid | [Canadaverse repository](https://canadaverse.org/fdroid/repo/) | [Choose your Android edition](src/MC1.Android/README.md#choose-your-edition) |
 
-## 1.12 Preview 6
+## What's new in 1.12
 
-The local [Preview 6 guide](XCAN-1.12-PREVIEW.md) covers **Tools → SSTV**, Android photo sharing, crop and caption controls, resumable public reception, optional alerts and one-to-one Binary S5 pictures. Regional sending is the default. Choose Nearby for an explicit zero-hop public send. Stable downloads remain on 1.11.3.
+- **Share pictures over the mesh.** Choose **Tools → SSTV** to receive public #sstv pictures, crop and caption a photo or offer a one-to-one picture. Public sends use your region by default. Nearby is an explicit zero-hop option.
+- **Connect over Wi-Fi.** Enter a TCP companion’s host and port on a trusted network. Bluetooth and USB remain available on supported devices.
+- **Catch up faster.** Start with mentions and direct messages, jump to the next unread chat and return to a selected packet without losing your place.
+- **See what your radio heard.** Home separates the local link from Beacon activity. Reception shows when a report was checked and a hop diagram for routes without coordinates.
+- **Choose quieter alerts.** Pause for an hour, hide message text or limit chat notifications to mentions and direct messages. In-app sounds are optional.
+- **Keep local data under control.** Review what a backup includes before export. Restore handles older saved quick replies, and forgetting a radio clears its saved preferences.
+
+[Picture sharing, privacy and TCP setup](XCAN-1.12.md) · [How to update](XCAN.md#updating-xcan)
 
 ## What's new in 1.11.3
 

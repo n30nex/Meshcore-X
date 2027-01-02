@@ -1,8 +1,19 @@
-# MeshCore-XCAN 1.11.3
+# MeshCore-XCAN 1.12
 
-**Windows x64 · Apple silicon and Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.11.3)
+**Windows x64 · Apple silicon and Intel Mac · Linux x64 and ARM64 · Android** · [Downloads and checksums](https://github.com/n30nex/Meshcore-X/releases/tag/1.12)
 
 MeshCore-XCAN is a Canadian community edition of [MeshCore-X](https://github.com/Yandi9/Meshcore-X). Browse local repeaters with [MeshCore Canada Beacon](https://live.meshcore.ca/), then connect a companion radio to compare your receptions with public observations. The app is an independent fork by [Canadaverse](https://canadaverse.org/).
+
+## What's new in 1.12
+
+- **Share pictures over the mesh.** Choose **Tools → SSTV** to receive public #sstv pictures, crop and caption a photo or offer a one-to-one picture. Public sends use your region by default. Nearby is an explicit zero-hop option.
+- **Connect over Wi-Fi.** Enter a TCP companion’s host and port on a trusted network. Bluetooth and USB remain available on supported devices.
+- **Catch up faster.** Start with mentions and direct messages, jump to the next unread chat and return to a selected packet without losing your place.
+- **See what your radio heard.** Home separates the local link from Beacon activity. Reception shows when a report was checked and a hop diagram for routes without coordinates.
+- **Choose quieter alerts.** Pause for an hour, hide message text or limit chat notifications to mentions and direct messages. In-app sounds are optional.
+- **Keep local data under control.** Review what a backup includes before export. Restore handles older saved quick replies, and forgetting a radio clears its saved preferences.
+
+[Picture sharing, privacy and TCP setup](XCAN-1.12.md)
 
 ## What's new in 1.11.3
 
@@ -16,9 +27,9 @@ Both repeater consoles share favourites. Selecting a favourite only fills the in
 
 ## Updating XCAN
 
-Already on 1.11.1 or 1.11.2? Use the in-app updater. On a Mac, follow the [Mac installation instructions](packaging/unix/README.md#mac).
+Already using 1.11.1 or later? Use the in-app updater. On a Mac, follow the [Mac installation instructions](packaging/unix/README.md#mac).
 
-**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.11.3 manually once. The new updater handles future downloads.
+**Upgrading Windows, Linux or Android from public 1.11 or earlier?** Install 1.12 manually once. The new updater handles future downloads.
 
 Open **Settings → About → Updates**. On Windows, choose **Update and restart** once. XCAN checks the latest [public release](https://github.com/n30nex/Meshcore-X/releases/latest), downloads and verifies a newer version, disconnects the radio and restarts. If you already have the current version, XCAN stays open. You can cancel a download.
 

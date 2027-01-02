@@ -1,6 +1,6 @@
 # MeshCore-XCAN 1.12 Preview 6
 
-This branch packages a test version for Windows x64, Linux x64 and ARM64, both Mac architectures and both Android editions. Stable downloads and update channels stay on 1.11.3. Clean builds contain no user history.
+This branch packages a test version for Windows x64, Linux x64 and ARM64, both Mac architectures and both Android editions. This guide describes the isolated test build. For the public version see [XCAN 1.12](XCAN-1.12.md). Clean builds contain no user history.
 
 ## Sharing pictures in Preview 6
 
