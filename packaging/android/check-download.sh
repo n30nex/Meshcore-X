@@ -32,7 +32,22 @@ check_install() {
         -a android.intent.action.MAIN "$app" | tr -d '\r' | tail -1)"
     [[ "$entry" == "$app/"* ]]
     adb shell am start -W -n "$entry" | tee launch.txt
-    grep -q 'Status: ok' launch.txt
+    # Native-bridge translation can exceed ActivityManager's launch timer.
+    # Still require a real displayed application window and a live, resumed
+    # process after startup. A timeout on its own cannot prove a launch.
+    if ! grep -q 'Status: ok' launch.txt; then
+        [[ "$run" == translated-arm64 ]] && grep -q 'Status: timeout' launch.txt || return 1
+        echo 'Measuring delayed ARM translation separately'
+        for i in $(seq 1 24); do
+            sleep 3
+            adb shell dumpsys window windows > windows.txt
+            if grep -F 'mCurrentFocus=' windows.txt | grep -Fq "$entry"; then break; fi
+        done
+        adb exec-out screencap -p > "$RUNNER_TEMP/xcan-$run-delay.png"
+        adb logcat -d -b crash | tail -40
+        adb logcat -d | grep -iE 'Displayed |Start proc .*xcan| ANR in |Fatal signal|Failed to open|nativebridge|ndk_translation' | tail -35 || true
+        grep -F 'mCurrentFocus=' windows.txt | grep -F "$entry"
+    fi
     sleep 15
     adb shell pidof "$app"
     adb shell dumpsys activity activities > resumed.txt
@@ -45,10 +60,11 @@ check_install() {
 [[ -z "$(adb shell pm list packages "$app" | tr -d '\r')" ]]
 check_install clean
 adb uninstall "$app"
+timeout 150 adb install --no-streaming xcan-1.11.3.apk
+check_install upgrade -r
+adb uninstall "$app"
 if [[ ",$abi," == *,arm64-v8a,* ]]; then
     check_install translated-arm64 --abi arm64-v8a
     grep -F 'primaryCpuAbi=arm64-v8a' pkg.txt
     adb uninstall "$app"
 fi
-timeout 150 adb install --no-streaming xcan-1.11.3.apk
-check_install upgrade -r

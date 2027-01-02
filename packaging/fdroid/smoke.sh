@@ -55,6 +55,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 if "$published"; then
     sdkmanager --list > system-images.txt
     case "$2" in
+        pages16k) image=$(awk '$1 ~ /^system-images;android-[0-9]+;google_apis_ps16k;x86_64$/ { print $1 }' system-images.txt | sort -Vu | tail -1) ;;
         newest) image=$(awk '$1 ~ /^system-images;android-[0-9]+;google_apis;x86_64$/ { print $1 }' system-images.txt | sort -Vu | tail -1) ;;
         android-35|android-36) image="system-images;$2;google_apis;x86_64" ;;
         *) exit 2 ;;
@@ -112,6 +113,7 @@ adb shell input keyevent 82
 adb shell wm size
 adb shell wm density
 if "$published"; then
+    if [[ "$2" == pages16k ]]; then [[ $(adb shell getconf PAGE_SIZE | tr -d '\r') == 16384 ]]; fi
     source "$GITHUB_WORKSPACE/packaging/android/check-download.sh"
     exit 0
 fi
