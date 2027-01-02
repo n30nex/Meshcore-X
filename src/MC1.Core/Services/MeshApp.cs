@@ -195,7 +195,8 @@ public sealed partial class MeshApp : IAsyncDisposable
         // before draining messages or starting the ready tasks. Never replay a command.
         bool CanRetry(Exception ex) => RetryBluetoothStartup && target.Kind == ConnectionKind.Bluetooth &&
             reconnectAttempt is null && !_userDisconnect && !ct.IsCancellationRequested &&
-            ex is MeshCoreException { Kind: MeshCoreErrorKind.ConnectionLost or MeshCoreErrorKind.NotConnected };
+            ex is MeshCoreException { Kind: MeshCoreErrorKind.ConnectionLost or MeshCoreErrorKind.NotConnected,
+                InnerException: not BluetoothPairingException };
 
         async Task RetryStartupAsync(string? id)
         {

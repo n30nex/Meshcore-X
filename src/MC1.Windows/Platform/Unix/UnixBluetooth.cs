@@ -125,7 +125,17 @@ internal sealed class UnixBleTransport(string description, Func<Process> start) 
         var link = new Link(start());
         _current = link;
         link.Reader = ReceiveAsync(link);
-        try { await link.Ready.Task.WaitAsync(TimeSpan.FromSeconds(60), ct).ConfigureAwait(false); }
+        try
+        {
+            await link.Ready.Task.WaitAsync(TimeSpan.FromSeconds(60), ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (link != _current || link.Reader.IsCompleted) throw new TransportException("Bluetooth is disconnected.");
+        }
+        catch (TimeoutException ex)
+        {
+            await CloseAsync(link).ConfigureAwait(false);
+            throw new TransportException(L.T("Bluetooth timed out. Check for a pairing prompt in system settings."), ex);
+        }
         catch
         {
             await CloseAsync(link).ConfigureAwait(false);
@@ -164,8 +174,15 @@ internal sealed class UnixBleTransport(string description, Func<Process> start) 
             var ack = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Volatile.Write(ref link.Write, ack);
             if (link != _current || !IsConnected) throw new TransportException("Bluetooth is disconnected.");
-            await link.Process.StandardInput.WriteLineAsync(Convert.ToBase64String(payload)).ConfigureAwait(false);
-            await ack.Task.WaitAsync(TimeSpan.FromSeconds(12), ct).ConfigureAwait(false);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(12));
+            await link.Process.StandardInput.WriteLineAsync(Convert.ToBase64String(payload).AsMemory(), timeout.Token).ConfigureAwait(false);
+            await ack.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            await CloseAsync(link).ConfigureAwait(false);
+            throw new TransportException(L.T("Bluetooth did not confirm the write. Reconnect before retrying."), ex);
         }
         catch
         {

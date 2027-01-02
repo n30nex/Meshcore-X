@@ -42,6 +42,10 @@ internal static class PacketSize
 /// <summary>Parses frames received from the radio into <see cref="MeshEvent"/>s.</summary>
 public static class PacketParser
 {
+    // Only this failure consumes an inbox reply. Other parse errors may be
+    // unrelated pushes while the session is still waiting for its message.
+    internal const string MalformedChannelDatagram = "Malformed channel datagram response";
+
     public static MeshEvent Parse(byte[] data)
     {
         if (data.Length == 0) return new MeshEvent.ParseFailure(data, "Empty packet");
@@ -312,13 +316,22 @@ public static class Parsers
     public static MeshEvent ParseChannelDatagram(byte[] d)
     {
         if (d.Length < PacketSize.ChannelDatagramMinimum)
-            return PacketParser.Fail(d, $"ChannelDatagram response too short: {d.Length} < {PacketSize.ChannelDatagramMinimum}");
+            return PacketParser.Fail(d, PacketParser.MalformedChannelDatagram);
         var o = 0;
         var snr = Bytes.SnrFromByte(d[o]); o += 3;
         var idx = d[o++];
         var pathLen = d[o++];
         var dataType = d.ReadUInt16LE(o); o += 2;
         int declared = d[o++];
+        // Public SSTV (MCB/1) uses a strict envelope. A valid-looking prefix
+        // must never turn a truncated or padded repair request into a send.
+        if (dataType == 0xfffc)
+        {
+            int hops = pathLen & 63, width = (pathLen >> 6) + 1;
+            if (declared is < 1 or > 160 || declared != d.Length - o ||
+                (pathLen != 0xff && (width > 3 || hops * width > 64)))
+                return PacketParser.Fail(d, PacketParser.MalformedChannelDatagram);
+        }
         var len = Math.Min(declared, d.Length - o);
         return new MeshEvent.ChannelDataReceived(new ChannelDatagram(idx, pathLen, dataType, d.Slice(o, len), snr));
     }

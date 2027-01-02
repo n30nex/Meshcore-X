@@ -56,7 +56,6 @@ if "$published"; then
     sdkmanager --list > system-images.txt
     case "$2" in
         pages16k) image=$(awk '$1 ~ /^system-images;android-[0-9]+;google_apis_ps16k;x86_64$/ { print $1 }' system-images.txt | sort -Vu | tail -1) ;;
-        newest) image=$(awk '$1 ~ /^system-images;android-[0-9]+;google_apis;x86_64$/ { print $1 }' system-images.txt | sort -Vu | tail -1) ;;
         android-35|android-36) image="system-images;$2;google_apis;x86_64" ;;
         *) exit 2 ;;
     esac
@@ -117,14 +116,29 @@ if "$published"; then
     source "$GITHUB_WORKSPACE/packaging/android/check-download.sh"
     exit 0
 fi
+# A TCP or offline companion can be used without any Bluetooth hardware.
+"$tools/aapt" dump badging check.apk > actual-badging.txt
+if grep -E "^uses-(implied-)?feature:.*'android.hardware.bluetooth(_le)?'" actual-badging.txt; then
+    echo 'Bluetooth must be optional for both Android editions.'
+    exit 1
+fi
 adb install check.apk
 component="$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER \
     -a android.intent.action.MAIN "$app" | tr -d '\r' | tail -1)"
 [[ "$component" == "$app/"* ]]
 for launch in cold restart; do
     echo "Checking $app on $launch"
+    adb logcat -c
     adb shell am start -W -n "$component" | tee start.log
-    grep -q 'Status: ok' start.log
+    if ! grep -q 'Status: ok' start.log; then
+        grep -q 'Status: timeout' start.log
+        for i in $(seq 1 30); do
+            sleep 1
+            adb logcat -d ActivityTaskManager:I '*:S' > displayed.log
+            if grep -Fq "Displayed $component" displayed.log; then break; fi
+        done
+        grep -F "Displayed $component" displayed.log
+    fi
     sleep 12
     kill -0 "$pid"
     adb shell pidof "$app"

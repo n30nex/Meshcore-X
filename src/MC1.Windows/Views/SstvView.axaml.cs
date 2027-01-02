@@ -7,6 +7,16 @@ namespace MC1.Windows.Views;
 public partial class SstvView : UserControl
 {
     private bool _wide;
+    private void ModeSelected(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Page.ScrollToHome();
+
+    private void ReviewPrivatePicture(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        // Opening the editor never sends an invitation or starts a transfer.
+        Composer.BringIntoView(new Rect(0, 0, Composer.Bounds.Width, Math.Min(Page.Viewport.Height, Composer.Bounds.Height)));
+        if (DataContext is SstvViewModel { Busy: false, PrivateMode: true, Preview: null } model)
+            model.ChooseCommand.Execute(null);
+    }
+
     public SstvView()
     {
         InitializeComponent();

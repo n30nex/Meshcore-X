@@ -7,9 +7,29 @@ namespace MC1.Core.Sstv;
 
 // Canadaverse SSTV / Mesh SSTV 95 public picture protocol. The MeshCore envelope is
 // little-endian. MCB fields inside that envelope use network byte order.
-public sealed record SstvImage(byte[] Bytes, int Width, int Height);
+public sealed record SstvImage(byte[] Bytes, int Width, int Height)
+{
+    // Mesh SSTV 95's compact 16 × 10 one-to-one test picture.
+    public bool IsPalette { get; init; }
+}
 public sealed record SstvUpdate(string Id, string? Station, int Received, int Required,
-    int Repaired, bool Recovery, SstvImage? Image = null, bool Invalid = false, bool NeedsDescription = false);
+    int Repaired, bool Recovery, SstvImage? Image = null, bool Invalid = false, bool NeedsDescription = false)
+{
+    // Present only for an incomplete public broadcast. A thumbnail is never a
+    // verified gallery picture and must not be saved or acknowledged as one.
+    public SstvImage? Preview { get; init; }
+    public uint Missing { get; init; }
+    public int PictureBytes { get; init; }
+    public DateTimeOffset LastPacket { get; init; }
+    public byte? Path { get; init; }
+    public int RepairSymbols { get; init; }
+    public bool EndSeen { get; init; }
+    public bool MixedRoutes { get; init; }
+    public int Requests { get; init; }
+    public DateTimeOffset? RequestedAt { get; init; }
+    public PictureRoute? ReplyRoute => MixedRoutes || Path == null ? null :
+        Path == 255 ? PictureRoute.Nearby : PictureRoute.Regional;
+}
 
 public enum PictureRoute { Regional, Nearby }
 
@@ -132,6 +152,20 @@ public static class SstvWire
         return (k, k <= 2 ? 6 : k <= 4 ? 2 * k + 2 : (3 * k + 1) / 2, Math.Clamp(k, 4, 12));
     }
 
+    internal static byte[] MakeFrame(ReadOnlySpan<byte> id, int size, byte kind, int index, ReadOnlySpan<byte> part)
+    {
+        if (id.Length != 8) throw new ArgumentException("Invalid picture ID.");
+        var frame = new byte[20 + part.Length];
+        "MCB\x01"u8.CopyTo(frame);
+        id.CopyTo(frame.AsSpan(4));
+        frame[12] = kind;
+        frame[13] = checked((byte)index);
+        Put(frame.AsSpan(14), size);
+        part.CopyTo(frame.AsSpan(16));
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(frame.Length - 4), Crc(frame.AsSpan(0, frame.Length - 4)));
+        return frame;
+    }
+
     public static int FrameCount(int size, bool recovery)
     {
         int parts = (size + Chunk - 1) / Chunk;
@@ -143,18 +177,22 @@ public sealed class SstvPicture
 {
     private readonly byte[] _id = RandomNumberGenerator.GetBytes(8);
     private readonly byte[] _source, _description;
+    private readonly byte[][] _preview;
     private int _round;
+    internal int Length => _source.Length;
+    internal bool Transmitted => _round > 0;
     public string Id => Convert.ToHexStringLower(_id);
     public bool Recovery { get; }
     public int Remaining => Recovery ? SstvWire.Repairs + 1 - _round : 1 - _round;
-    public int NextCount => Remaining <= 0 ? 0 : _round == 0 ? SstvWire.FrameCount(_source.Length, Recovery) : SstvWire.Plan(_source.Length).Extra;
+    public int NextCount => Remaining <= 0 ? 0 : _round == 0 ? SstvWire.FrameCount(_source.Length, Recovery) + _preview.Length : SstvWire.Plan(_source.Length).Extra;
 
-    public SstvPicture(SstvImage image, string station, bool recovery)
+    public SstvPicture(SstvImage image, string station, bool recovery, SstvImage? preview = null)
     {
         if (!SstvWire.ValidImage(image.Bytes, image.Width, image.Height))
             throw new ArgumentException("Expected a static WebP picture up to 4096 bytes.");
         _source = image.Bytes.ToArray();
         Recovery = recovery;
+        _preview = preview == null ? [] : MakePreview(preview);
         var label = SstvWire.Utf8.GetBytes(SstvWire.Label(station));
         _description = new byte[recovery ? SstvWire.Header : 36 + label.Length];
         SstvWire.Put(_description, image.Width);
@@ -164,17 +202,38 @@ public sealed class SstvPicture
         label.CopyTo(_description, recovery ? 37 : 36);
     }
 
-    private byte[] Frame(byte kind, int index, ReadOnlySpan<byte> part)
+    private byte[] Frame(byte kind, int index, ReadOnlySpan<byte> part) =>
+        SstvWire.MakeFrame(_id, _source.Length, kind, index, part);
+
+    private byte[][] MakePreview(SstvImage mini)
     {
-        var frame = new byte[20 + part.Length];
-        "MCB\x01"u8.CopyTo(frame);
-        _id.CopyTo(frame, 4);
-        frame[12] = kind;
-        frame[13] = checked((byte)index);
-        SstvWire.Put(frame.AsSpan(14), _source.Length);
-        part.CopyTo(frame.AsSpan(16));
-        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(frame.Length - 4), SstvWire.Crc(frame.AsSpan(0, frame.Length - 4)));
-        return frame;
+        if (mini.Width > 256 || mini.Height > 256 || !SstvWire.ValidImage(mini.Bytes, mini.Width, mini.Height, 216))
+            throw new ArgumentException("Invalid preview.");
+        var body = new byte[36 + mini.Bytes.Length];
+        SstvWire.Put(body, mini.Width);
+        SstvWire.Put(body.AsSpan(2), mini.Height);
+        SHA256.HashData(mini.Bytes, body.AsSpan(4, 32));
+        mini.Bytes.CopyTo(body, 36);
+        return body.Length <= 128 ? [Frame(7, 0, body)] :
+            [Frame(7, 0, body.AsSpan(0, 128)), Frame(7, 1, body.AsSpan(128))];
+    }
+
+    internal IReadOnlyList<byte[]> Requested(SstvRepairRequest request)
+    {
+        if (Recovery)
+        {
+            // Reserve the whole batch. Unused indices are retired, not reused.
+            return ReserveBatch().Take(request.Needed).ToArray();
+        }
+        var frames = new List<byte[]>(SstvRepairRequest.MaxFrames);
+        if (request.NeedsDescription) frames.Add(Frame(1, 0, _description));
+        for (int i = 0; i < 32 && frames.Count < SstvRepairRequest.MaxFrames; i++)
+        {
+            if ((request.Missing & (1u << i)) == 0) continue;
+            int at = i * SstvWire.Chunk;
+            frames.Add(Frame(2, i, _source.AsSpan(at, Math.Min(SstvWire.Chunk, _source.Length - at))));
+        }
+        return frames;
     }
 
     // Reserve even a cancelled round. Never re-use a possibly transmitted recovery index.
@@ -183,6 +242,7 @@ public sealed class SstvPicture
         if (Remaining <= 0) throw new InvalidOperationException("No more repair rounds.");
         int round = _round++;
         var frames = new List<byte[]>();
+        if (round == 0) frames.AddRange(_preview);
         if (!Recovery)
         {
             frames.Add(Frame(1, 0, _description));

@@ -20,6 +20,15 @@ public sealed class AndroidBluetooth(Context context, Func<Task<bool>> requestPe
 
     public static void Initialize(MeshApp core, Context context, Func<Task<bool>> requestPermissions)
     {
+        // The feature flag is independent of power and runtime permissions.
+        // Without BLE, the shared connection screen starts on TCP.
+        if (context.PackageManager?.HasSystemFeature(Android.Content.PM.PackageManager.FeatureBluetoothLe) == false)
+        {
+            AppHost.Bluetooth = null;
+            core.BluetoothTransportFactory = null;
+            return;
+        }
+
         var scanner = new AndroidBluetooth(context.ApplicationContext ?? context, requestPermissions);
         AppHost.Bluetooth = scanner;
         core.BluetoothTransportFactory = target => new AndroidBleTransport(scanner, target);
@@ -103,7 +112,7 @@ public sealed class AndroidBluetooth(Context context, Func<Task<bool>> requestPe
     {
         // One cache per scan. Only throttle radios already identified, since
         // a later scan response can contain a missing name or service UUID.
-        private readonly Dictionary<string, long> _lastReported = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (long At, string Name)> _lastReported = new(StringComparer.Ordinal);
         public readonly TaskCompletionSource Finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public void Stop() => Finished.TrySetResult();
 
@@ -117,14 +126,17 @@ public sealed class AndroidBluetooth(Context context, Func<Task<bool>> requestPe
             {
                 if (device.Address is not { } address) return;
                 var now = Environment.TickCount64;
-                if (_lastReported.TryGetValue(address, out var previous) && now - previous < 1000) return;
                 var record = result.ScanRecord;
                 var name = record?.DeviceName;
-                if (string.IsNullOrWhiteSpace(name)) name = device.Name;
-                if ((name is null || !IsRadio(name)) && record?.ServiceUuids?.Any(id => Service.Equals(id.Uuid)) != true) return;
-                _lastReported[address] = now;
-                onFound(new BleDeviceInfo(address, string.IsNullOrWhiteSpace(name) ? "MeshCore" : name,
-                    result.Rssi, device.BondState == Bond.Bonded));
+                var known = _lastReported.TryGetValue(address, out var previous);
+                if (string.IsNullOrWhiteSpace(name)) name = known ? previous.Name : device.Name;
+                if (!known && (name is null || !IsRadio(name)) && record?.ServiceUuids?.Any(id => Service.Equals(id.Uuid)) != true) return;
+                // The service UUID can arrive before the named scan response.
+                // Throttle only repeated readings, never the first usable name.
+                var label = string.IsNullOrWhiteSpace(name) ? "MeshCore" : name;
+                if (known && previous.Name == label && now - previous.At < 1000) return;
+                _lastReported[address] = (now, label);
+                onFound(new BleDeviceInfo(address, label, result.Rssi, device.BondState == Bond.Bonded));
             }
             catch (Java.Lang.SecurityException) { Finished.TrySetException(new TransportException(PermissionError)); }
             catch (Java.Lang.IllegalStateException) { Finished.TrySetException(new TransportException("Check that Bluetooth is on and scan again.")); }

@@ -1,0 +1,52 @@
+{
+  "format": "MCB/1",
+  "channel": "#sstv",
+  "dataType": 65532,
+  "requestType": 8,
+  "requests": [
+    {
+      "id": "cca63da8fbfdd42d",
+      "bytes": 330,
+      "coded": false,
+      "description": false,
+      "needed": 2,
+      "mask": 3,
+      "nonce": "00010203",
+      "route": "ykf",
+      "frame": "4d434201cca63da8fbfdd42d0800014a01010002000000030001020369c161c350455ff2"
+    },
+    {
+      "id": "cca63da8fbfdd42d",
+      "bytes": 330,
+      "coded": false,
+      "description": true,
+      "needed": 0,
+      "mask": 0,
+      "nonce": "01020304",
+      "route": "direct",
+      "frame": "4d434201cca63da8fbfdd42d0800014a01010100000000000102030400000000b86dafae"
+    },
+    {
+      "id": "127e16b25f7de626",
+      "bytes": 330,
+      "coded": true,
+      "description": false,
+      "needed": 3,
+      "mask": 0,
+      "nonce": "deadbeef",
+      "route": "ykf",
+      "frame": "4d434201127e16b25f7de6260800014a0105000300000000deadbeef69c161c365c45ceb"
+    },
+    {
+      "id": "0123456789abcdef",
+      "bytes": 4096,
+      "coded": false,
+      "description": true,
+      "needed": 6,
+      "mask": 2147549199,
+      "nonce": "789abcde",
+      "route": "direct",
+      "frame": "4d4342010123456789abcdef08001000010101068001000f789abcde0000000051bfc416"
+    }
+  ]
+}

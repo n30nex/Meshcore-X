@@ -85,7 +85,7 @@
                 <PathIcon Data="{StaticResource Icon.Bluetooth}" Width="24" Height="24" Foreground="{DynamicResource Xcan.Cyan}"/>
               </Border>
               <TextBlock Text="{l:T 'Find your companion'}" Classes="h3" TextAlignment="Center" TextWrapping="Wrap"/>
-              <TextBlock x:Name="EmptyHint" Text="{l:T 'Turn on your radio and disconnect other apps before scanning.'}" Classes="caption" MaxWidth="272"
+              <TextBlock x:Name="EmptyHint" Text="{l:T 'Use companion BLE firmware. Disconnect other apps and phones before scanning.'}" Classes="caption" MaxWidth="272"
                          TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
               <ProgressBar IsIndeterminate="{Binding IsScanning}" IsVisible="{Binding IsScanning}" Width="128" MinWidth="0"/>
             </StackPanel>
@@ -118,7 +118,7 @@
         <ScrollViewer>
           <StackPanel Margin="0,8" Spacing="6">
             <TextBlock Classes="h3" Text="{l:T 'On your local network'}"/>
-            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Use a TCP companion on a trusted network. Enter a host or paste an address with its port.'}"/>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:T 'Use a Wi-Fi companion or TCP bridge on a trusted network.'}"/>
             <Grid ColumnDefinitions="*,74" ColumnSpacing="6">
               <TextBox x:Name="TcpHost" Watermark="radio.local:5000" Text="{Binding Host}" MinWidth="0" MinHeight="48"
                        ime:TextInputOptions.ContentType="Url" AutomationProperties.Name="{l:T 'IP address or host name'}"/>

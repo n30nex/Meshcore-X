@@ -40,7 +40,7 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new TransportException(link.Closed.IsCancellationRequested ? Disconnected :
+            throw new TransportException(link.Closed.IsCancellationRequested ? link.CloseReason :
                 "Bluetooth timed out. Check for a pairing prompt and disconnect other radio apps.");
         }
         catch (Java.Lang.SecurityException) { throw new TransportException(AndroidBluetooth.PermissionError); }
@@ -69,7 +69,7 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
             try { await link.WriteAsync(payload, timeout.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                throw new TransportException(link.Closed.IsCancellationRequested ? Disconnected :
+                throw new TransportException(link.Closed.IsCancellationRequested ? link.CloseReason :
                     "The radio did not confirm the Bluetooth write. Reconnect before retrying.");
             }
             catch (Java.Lang.SecurityException) { throw new TransportException(AndroidBluetooth.PermissionError); }
@@ -113,6 +113,7 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
         public readonly Channel<byte[]> Frames = Channel.CreateBounded<byte[]>(
             new BoundedChannelOptions(1024) { SingleReader = true });
         public CancellationToken Closed => _closed.Token;
+        public string CloseReason { get; private set; } = Disconnected;
         public bool Ready => _ready && !Closed.IsCancellationRequested;
         public bool HasWritten { get; private set; }
         public int MaxWriteSize => _writeType == GattWriteType.NoResponse ? _attPayload : int.MaxValue;
@@ -180,6 +181,8 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
 
         public override void OnConnectionStateChange(BluetoothGatt? gatt, GattStatus status, ProfileState newState)
         {
+            if (status is GattStatus.InsufficientAuthentication or GattStatus.InsufficientAuthorization or GattStatus.InsufficientEncryption)
+                CloseReason = "Pair the radio in Android Bluetooth settings, then reconnect.";
             if (status != GattStatus.Success || newState == ProfileState.Disconnected) Close();
             else if (newState == ProfileState.Connected) _connected.TrySetResult(status);
         }
@@ -189,9 +192,11 @@ internal sealed class AndroidBleTransport(AndroidBluetooth bluetooth, Connection
 
         public override void OnServiceChanged(BluetoothGatt? gatt)
         {
-            // A live session now holds stale characteristic handles. Let the
-            // normal reconnect path rediscover UART and subscribe on a fresh link.
-            if (Ready) Close();
+            // The handles can also go stale between discovery and subscription,
+            // while the link is waiting for the Android pairing prompt.
+            if (!_services.Task.IsCompletedSuccessfully) return;
+            CloseReason = "The Bluetooth services changed. Reconnect to discover the radio again.";
+            Close();
         }
 
         public override void OnMtuChanged(BluetoothGatt? gatt, int mtu, GattStatus status)

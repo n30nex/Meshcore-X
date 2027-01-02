@@ -82,7 +82,16 @@ timeout 150 adb install --no-streaming xcan-1.11.3.apk
 check_install upgrade -r
 adb uninstall "$app"
 if [[ ",$abi," == *,arm64-v8a,* ]]; then
-    check_install translated-arm64 --abi arm64-v8a
+    # Installation uses the real package manager. A forced ARM process
+    # here runs through an x86 emulator's translator, not ARM hardware.
+    # Keep that timing test independent from the installation result.
+    if [[ "${XCAN_TRANSLATE_ARM:-false}" == true ]]; then
+        check_install translated-arm64 --abi arm64-v8a
+    else
+        timeout 150 adb install --no-streaming --abi arm64-v8a xcan-1.12.apk
+        adb shell dumpsys package "$app" > pkg.txt
+        echo 'ARM64 installation only. Native ARM launch not tested on this x86 runner.' >> "$GITHUB_STEP_SUMMARY"
+    fi
     grep -F 'primaryCpuAbi=arm64-v8a' pkg.txt
     adb uninstall "$app"
 fi

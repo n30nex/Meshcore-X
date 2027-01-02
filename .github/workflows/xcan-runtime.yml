@@ -2,7 +2,7 @@ name: XCAN Android runtime source check
 
 on:
   push:
-    branches: [codex/xcan-fdroid-1113, codex/xcan-112-preview1, codex/xcan-release-112]
+    branches: [codex/xcan-fdroid-1113, codex/xcan-112-preview1, codex/xcan-stability-1121, codex/xcan-release-112]
     paths: ['packaging/runtime-source/**', 'packaging/fdroid/**', '.github/workflows/xcan-runtime.yml', 'src/**', 'Directory.Build.*']
   workflow_dispatch:
 
@@ -172,7 +172,7 @@ jobs:
 
   test-apk:
     env:
-      XcanPatchPreview: ${{ github.ref == 'refs/heads/codex/xcan-112-preview1' }}
+      XcanPatchPreview: ${{ (github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-stability-1121') }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 100

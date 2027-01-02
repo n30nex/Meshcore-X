@@ -9,6 +9,21 @@ public sealed class BluetoothStartupTests
 {
     private static readonly ConnectionTarget Ble = new(ConnectionKind.Bluetooth, "AABBCCDDEEFF", "Demo BLE");
 
+    [Fact]
+    public async Task RejectedFirstWriteNeverReplaysPairingOrAppStart()
+    {
+        await using var f = new AppFixture();
+        f.App.RetryBluetoothStartup = true;
+        var radio = new MockTransport { OnSend = _ => throw new BluetoothPairingException("Pair in system settings.") };
+        int attempts = 0;
+        f.App.BluetoothTransportFactory = _ => { attempts++; return radio; };
+        var error = await Assert.ThrowsAsync<MeshCoreException>(() => f.App.ConnectAsync(Ble));
+        Assert.IsType<BluetoothPairingException>(error.InnerException);
+        Assert.Equal(1, attempts);
+        Assert.Single(radio.Sent);
+        Assert.False(radio.IsConnected);
+    }
+
     [Theory]
     [InlineData(ConnectionKind.Bluetooth, 1, true, true, 1)]
     [InlineData(ConnectionKind.Bluetooth, 1, false, true, 2)]

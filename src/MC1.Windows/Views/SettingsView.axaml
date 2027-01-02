@@ -338,8 +338,8 @@
               <ContentControl Content="{Binding Links}" IsVisible="{Binding Links.HasRows}" />
               <ctl:SettingRow x:Name="Setting_AutoReconnect" Title="{l:T 'Reconnect automatically'}" Hint="{l:T 'If the link drops'}"><ToggleSwitch IsChecked="{Binding AutoReconnect}" /></ctl:SettingRow>
               <ctl:SettingRow x:Name="Setting_MinimizeToTray" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Keep running in the tray when closed'}" Hint="{l:T 'Messages keep arriving'}"><ToggleSwitch IsChecked="{Binding MinimizeToTray}" /></ctl:SettingRow>
-              <ctl:SettingRow x:Name="Setting_BluetoothPin" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Bluetooth PIN'}" Hint="{l:T 'Default 123456, or the PIN on the radio\'s screen'}">
-                <TextBox Text="{Binding BluetoothPin}" MaxLength="6" Width="120" />
+              <ctl:SettingRow x:Name="Setting_BluetoothPin" IsVisible="{Binding HasWindowsIntegration}" Title="{l:T 'Bluetooth PIN'}" Hint="{l:T 'Used only when you select Use fixed PIN in Connect. For a changing PIN, use the Windows prompt.'}">
+                <TextBox Text="{Binding BluetoothPin}" PasswordChar="●" MaxLength="6" Width="120" />
               </ctl:SettingRow>
             </StackPanel>
           </Border>

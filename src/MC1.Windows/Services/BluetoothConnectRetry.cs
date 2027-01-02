@@ -10,6 +10,15 @@ internal sealed class BluetoothUnavailableException(string message, bool pairedL
 
 internal static class BluetoothFailure
 {
+    // Stale ATT handles or a changed server database can be rediscovered before sending any commands.
+    internal static bool StaleAttribute(byte? error) => error is 0x01 or 0x0A or 0x12;
+    internal static bool RequiresAuthentication(byte? error) => error is 0x05 or 0x08 or 0x0C or 0x0F;
+
+    // Windows also reports ATT failures as E_BLUETOOTH_ATT_* HRESULTs
+    // instead of returning GattCommunicationStatus.ProtocolError.
+    internal static byte? AttError(Exception error) =>
+        ((uint)error.HResult & 0xFFFFFF00) == 0x80650000 ? (byte)error.HResult : null;
+
     // Windows can supply a blank message, or include device identifiers in the message.
     internal static string Diagnostic(Exception error) => $"{error.GetType().Name}, HRESULT 0x{error.HResult:X8}";
 
@@ -42,6 +51,54 @@ internal static class BluetoothFailure
 }
 
 internal enum BluetoothStatusCheck { Ignored, Confirmed, Lost, TimedOut }
+
+internal enum BluetoothFrameWrite { Acknowledged, Unacknowledged, Unsupported }
+
+internal static class BluetoothFrame
+{
+    // Ask the radio to acknowledge the first command when possible. A write
+    // command alone cannot signal a protected UART refusing an unencrypted link.
+    internal static BluetoothFrameWrite Mode(bool canAcknowledge, bool canSendCommand, bool first, int bytes, int pdu)
+    {
+        if (canSendCommand && (!first || !canAcknowledge) && bytes <= pdu - 3)
+            return BluetoothFrameWrite.Unacknowledged;
+        return canAcknowledge ? BluetoothFrameWrite.Acknowledged : BluetoothFrameWrite.Unsupported;
+    }
+}
+
+/// <summary>Some Windows Bluetooth operations keep running after cancellation. Bound the
+/// caller's wait and dispose late handles without letting them replace a newer connection.</summary>
+internal static class BluetoothSetup
+{
+    internal static async Task<T> WaitAsync<T>(Func<CancellationToken, Task<T>> start, CancellationToken ct, Action<T>? release = null,
+        TimeSpan? timeout = null)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(timeout ?? TimeSpan.FromSeconds(15));
+        var pending = start(deadline.Token);
+        try
+        {
+            return await pending.WaitAsync(deadline.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            _ = FinishAsync();
+            ct.ThrowIfCancellationRequested();
+            throw new TransportException(L.T("Windows took too long to set up Bluetooth. Close other radio apps and try again."), ex);
+        }
+
+        async Task FinishAsync()
+        {
+            try
+            {
+                var result = await pending.ConfigureAwait(false);
+                release?.Invoke(result);
+            }
+            catch { /* No caller remains to own the result. */ }
+        }
+    }
+}
 
 /// <summary>One notification stream per GATT attempt. A dropped subscription cannot be reactivated
 /// by Windows reconnecting the underlying device before discovery finishes.</summary>
@@ -221,6 +278,7 @@ internal static class BluetoothConnectRetry
 
     private static bool IsTransient(Exception error) =>
         error is BluetoothUnavailableException || BluetoothFailure.HandleLost(error) ||
+        BluetoothFailure.StaleAttribute(BluetoothFailure.AttError(error)) ||
         error.HResult == unchecked((int)0x800705B4); // ERROR_TIMEOUT
 
     internal static async Task RunAsync(Func<int, CancellationToken, Task> open, Func<Task> cleanup,
@@ -251,6 +309,14 @@ internal static class BluetoothConnectRetry
                     if (transient && dropped != null && dropped != error)
                         throw new BluetoothUnavailableException(BluetoothFailure.NeedsMessage(dropped) ? BluetoothFailure.Fallback : dropped.Message,
                             pairedLinkDropped: true, inner: error);
+                    if (BluetoothFailure.StaleAttribute(BluetoothFailure.AttError(error)))
+                        throw new TransportException(L.T("The Bluetooth service changed. Check the companion BLE firmware and reconnect."), error);
+                    if (BluetoothFailure.RequiresAuthentication(BluetoothFailure.AttError(error)))
+                    {
+                        var denied = new BluetoothPairingException(L.T("The radio refused Bluetooth authentication. Check its saved connection in Windows Bluetooth settings."), error);
+                        denied.Data[BluetoothErrors.PairingKey] = true;
+                        throw denied;
+                    }
                     if (BluetoothFailure.NeedsMessage(error)) throw BluetoothFailure.Explain(error);
                     throw;
                 }

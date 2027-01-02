@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/MC1.Core/MC1.Core.csproj" />
+    <None Update="broadcast-repair-vectors.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="mcb1-vectors.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/MC1.Android/AlertRoutes.cs" Link="Android/AlertRoutes.cs" />
   </ItemGroup>

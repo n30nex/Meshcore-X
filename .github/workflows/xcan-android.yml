@@ -2,7 +2,7 @@ name: MeshCore-XCAN Android
 
 on:
   push:
-    branches: [codex/xcan-112-preview1, codex/xcan-android-15, 'codex/xcan-release-*', codex/xcan-cross-platform-fdroid]
+    branches: [codex/xcan-112-preview1, codex/xcan-stability-1121, codex/xcan-android-15, 'codex/xcan-release-*', codex/xcan-cross-platform-fdroid]
   pull_request:
     branches: [main]
     paths: ['src/MC1.Android/**', '.github/workflows/xcan-android.yml']
@@ -13,11 +13,11 @@ permissions:
 jobs:
   android:
     # Build the actual branch commit once, never the PR merge ref for release.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || (github.head_ref != 'codex/xcan-android-15' && github.head_ref != 'codex/xcan-112-preview1')
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || (github.head_ref != 'codex/xcan-android-15' && (github.head_ref != 'codex/xcan-112-preview1' && github.head_ref != 'codex/xcan-stability-1121'))
     runs-on: windows-2025
     timeout-minutes: 35
     env:
-      XcanPatchPreview: ${{ github.ref == 'refs/heads/codex/xcan-112-preview1' }}
+      XcanPatchPreview: ${{ (github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-stability-1121') }}
       PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' }}
       DOTNET_NOLOGO: '1'
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -85,7 +85,7 @@ jobs:
 
   emulator:
     needs: android
-    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' || startsWith(github.ref, 'refs/heads/codex/xcan-release-')) }}
+    if: ${{ github.event_name == 'push' && ((github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-stability-1121') || github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' || startsWith(github.ref, 'refs/heads/codex/xcan-release-')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -98,7 +98,7 @@ jobs:
           path: ${{ runner.temp }}/phone
       - name: Verify the GitHub APK launches and restarts on Android 15
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/codex/xcan-112-preview1 ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/codex/xcan-112-preview1 || "$GITHUB_REF" == refs/heads/codex/xcan-stability-1121 ]]; then
             bash packaging/fdroid/smoke.sh feature
           elif [[ "$GITHUB_REF" == refs/heads/codex/xcan-cross-platform-fdroid ]]; then
             bash packaging/fdroid/smoke.sh preview

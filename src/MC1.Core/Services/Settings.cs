@@ -65,7 +65,7 @@ public sealed class AppSettings
     public bool AutoReconnect { get; set; } = true;
     // Let the user decide when to connect their companion.
     public bool ConnectOnLaunch { get; set; }
-    public string BluetoothPin { get; set; } = "123456";
+    public string BluetoothPin { get; set; } = "";
     /// <summary>Radio id → its Bluetooth and WiFi links, so either can be used (switch, reconnect). Empty in older settings.</summary>
     public Dictionary<string, SavedRadioLinks> RadioLinks { get; set; } = new();
 

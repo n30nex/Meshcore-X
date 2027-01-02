@@ -2,7 +2,7 @@ name: MeshCore-XCAN Windows x64
 
 on:
   push:
-    branches: [codex/xcan-112-preview1, codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater, codex/xcan-render-perf-1111, codex/xcan-cross-platform-fdroid]
+    branches: [codex/xcan-112-preview1, codex/xcan-stability-1121, codex/meshcore-xcan, 'codex/xcan-ui*', 'codex/xcan-release-*', codex/xcan-updater, codex/xcan-render-perf-1111, codex/xcan-cross-platform-fdroid]
   pull_request:
     branches: [main]
 
@@ -11,11 +11,11 @@ permissions:
 
 jobs:
   package:
-    if: github.head_ref != 'codex/xcan-112-preview1' || github.event.pull_request.head.repo.full_name != github.repository
+    if: (github.head_ref != 'codex/xcan-112-preview1' && github.head_ref != 'codex/xcan-stability-1121') || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-2025
     timeout-minutes: 40
     env:
-      XcanPatchPreview: ${{ github.ref == 'refs/heads/codex/xcan-112-preview1' }}
+      XcanPatchPreview: ${{ (github.ref == 'refs/heads/codex/xcan-112-preview1' || github.ref == 'refs/heads/codex/xcan-stability-1121') }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       XcanUiPreview: ${{ startsWith(github.ref, 'refs/heads/codex/xcan-ui') }}
       PerformancePreview: ${{ github.ref == 'refs/heads/codex/xcan-render-perf-1111' || github.ref == 'refs/heads/codex/xcan-cross-platform-fdroid' }}
@@ -38,6 +38,8 @@ jobs:
         run: dotnet test tests/MC1.Core.Tests -c Release
       - name: Check chat refresh, packet matching and route replay offline
         run: dotnet run --project tests/MC1.Windows.Screens -c Release -- --check-performance
+      - name: Check public repairs and private picture controls offline
+        run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/sstv" Dark sstv
       - name: Check update selection, archive validation and rollback offline
         run: dotnet run --project tests/MC1.Windows.Screens -c Release --no-build -- "${{ runner.temp }}/updates" Dark updates
       - name: Exercise the workspace with simulated traffic and no network requests

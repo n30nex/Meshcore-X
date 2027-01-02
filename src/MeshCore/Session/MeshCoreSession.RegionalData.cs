@@ -28,8 +28,16 @@ public sealed partial class MeshCoreSession
             return true;
         }, ct);
 
+    private static void CheckPictureWrite(CancellationToken ct, Func<bool>? authorize)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (authorize?.Invoke() == false) throw new OperationCanceledException(ct);
+        ct.ThrowIfCancellationRequested();
+    }
+
     // Never touch the session scope for a direct (0-hop) binary packet.
-    public Task SendNearbyDataAsync(ChannelInfo channel, ushort type, byte[] payload, CancellationToken ct = default)
+    public Task SendNearbyDataAsync(ChannelInfo channel, ushort type, byte[] payload, CancellationToken ct = default,
+        Func<bool>? authorize = null)
     {
         if (DeviceCapabilities is not { FirmwareVersion: >= 11 })
             throw new InvalidOperationException("Nearby pictures need companion protocol 11 or later.");
@@ -40,7 +48,7 @@ public sealed partial class MeshCoreSession
             if (actual.Name != channel.Name || !actual.Secret.SequenceEqual(channel.Secret))
                 throw new InvalidOperationException("The channel changed. Refresh channels before sending.");
             return await SendAndMatchHoldingSerialization(command, OkOrDeviceError, null, CancellationToken.None,
-                beforeSend: ct.ThrowIfCancellationRequested).ConfigureAwait(false);
+                beforeSend: () => CheckPictureWrite(ct, authorize)).ConfigureAwait(false);
         }, ct);
     }
 
@@ -48,18 +56,23 @@ public sealed partial class MeshCoreSession
     /// the companion default as one operation. A cancelled caller waits for any outstanding
     /// reply and the restore. No caller may consume one of this transaction's OKs.</summary>
     public Task SendRegionalDataAsync(ChannelInfo channel, FloodScope.Region region, ushort type, byte[] payload,
-        CancellationToken ct = default)
+        CancellationToken ct = default, Func<bool>? authorize = null)
     {
         if (DeviceCapabilities is not { FirmwareVersion: >= 11 } || string.IsNullOrWhiteSpace(region.Name.TrimStart('#')))
             throw new InvalidOperationException("A regional binary send requires a region and companion protocol 11 or later.");
         var command = PacketBuilder.SendChannelData(channel.Index, type, payload, PacketBuilder.FloodPathSentinel);
-        return SendRegionalFrameAsync(channel, region, command, ct);
+        return SendRegionalFrameAsync(channel, region, command, ct, authorize);
     }
 
-    public Task SendRegionalTextAsync(ChannelInfo channel, FloodScope.Region region, string text, CancellationToken ct = default)
+    public Task SendRegionalTextAsync(ChannelInfo channel, FloodScope.Region region, string text,
+        CancellationToken ct = default, bool shortPacket = false)
     {
-        if (DeviceCapabilities is not { FirmwareVersion: >= 11 } || string.IsNullOrWhiteSpace(region.Name.TrimStart('#')) ||
-            text.Length is 0 or > 100 || text.Any(c => c is < '!' or > '~')) throw new InvalidOperationException("Invalid S5 control.");
+        // Protocol 8 introduced temporary flood scopes. Only explicitly
+        // selected S4 text frames work below the binary protocol threshold.
+        if (DeviceCapabilities is not { } caps || caps.FirmwareVersion < (shortPacket ? 8 : 11) ||
+            string.IsNullOrWhiteSpace(region.Name.TrimStart('#')) || text.Length == 0 ||
+            text.Length > (shortPacket ? 80 : 100) || text.Any(c => c is < '!' or > '~'))
+            throw new InvalidOperationException("Invalid scoped picture packet.");
         return SendRegionalFrameAsync(channel, region,
             PacketBuilder.SendChannelMessage(channel.Index, text, DateTimeOffset.UtcNow), ct);
     }
@@ -78,7 +91,8 @@ public sealed partial class MeshCoreSession
             return true;
         }, ct);
 
-    private Task SendRegionalFrameAsync(ChannelInfo channel, FloodScope.Region region, byte[] command, CancellationToken ct)
+    private Task SendRegionalFrameAsync(ChannelInfo channel, FloodScope.Region region, byte[] command, CancellationToken ct,
+        Func<bool>? authorize = null)
     {
         var scope = PacketBuilder.SetFloodScope(region.ScopeKey());
         return WithSerialization(async () =>
@@ -89,21 +103,25 @@ public sealed partial class MeshCoreSession
             ct.ThrowIfCancellationRequested();
             Task<bool> Ack(byte[] cmd) =>
                 SendAndMatchHoldingSerialization(cmd, OkOrDeviceError, null, CancellationToken.None);
-            bool applied = false, uncertain = false;
+            bool applied = false, writing = false, uncertain = false;
             try
             {
                 await Ack(scope).ConfigureAwait(false);
                 applied = true;
-                ct.ThrowIfCancellationRequested();
-                await Ack(command).ConfigureAwait(false);
+                await SendAndMatchHoldingSerialization(command, OkOrDeviceError, null, CancellationToken.None,
+                    beforeSend: () =>
+                    {
+                        CheckPictureWrite(ct, authorize);
+                        writing = true;
+                    }).ConfigureAwait(false);
                 return true;
             }
             catch (MeshCoreException ex) when (ex.Kind == MeshCoreErrorKind.DeviceError) { throw; }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested && applied) { throw; }
             catch
             {
-                // A late OK would be indistinguishable from a restore OK. Retire this session.
-                uncertain = true;
+                // A local veto after setting the scope only needs a reset. For
+                // unconfirmed writes, a late OK could instead mask a failed reset.
+                uncertain = !applied || writing;
                 throw;
             }
             finally

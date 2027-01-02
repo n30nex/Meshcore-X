@@ -11,11 +11,26 @@ internal interface IBluetoothPairingRepair
 /// <summary>Only interactive Connect and Reconnect may offer to renew a failed pairing.</summary>
 internal static class BluetoothRepair
 {
+    // Approval belongs to this one interactive request, never an address, a profile or
+    // a later reconnect. Credentials stay out of persisted ConnectionTarget records.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ConnectionTarget, string> FixedPins = new();
+    internal static string? FixedPinFor(ConnectionTarget target) => FixedPins.TryGetValue(target, out var value) ? value : null;
+
+    internal static async Task WithFixedPinAsync(ConnectionTarget target, string pin, Func<Task> connect)
+    {
+        if (target.Kind != ConnectionKind.Bluetooth || pin.Length != 6 || !pin.All(char.IsAsciiDigit))
+            throw new InvalidOperationException(L.T("Enter a six-digit fixed PIN or let Windows ask for the current PIN."));
+        FixedPins.Add(target, pin);
+        try { await connect(); }
+        finally { FixedPins.Remove(target); }
+    }
+
     internal static async Task<bool> ConnectAsync(ConnectionTarget target, CancellationToken ct = default,
-        string? expectedRadio = null)
+        string? expectedRadio = null, string? fixedPin = null)
     {
         var core = AppHost.Core;
-        Task Connect() => expectedRadio == null ? core.ConnectAsync(target, ct) : core.ConnectProfileAsync(expectedRadio, target, ct);
+        Task Open() => expectedRadio == null ? core.ConnectAsync(target, ct) : core.ConnectProfileAsync(expectedRadio, target, ct);
+        Task Connect() => fixedPin == null ? Open() : WithFixedPinAsync(target, fixedPin, Open);
         if (target.Kind != ConnectionKind.Bluetooth || AppHost.Bluetooth is not IBluetoothPairingRepair windows ||
             AppHost.Dialogs is not DialogService dialogs)
         {
@@ -25,12 +40,9 @@ internal static class BluetoothRepair
 
         async Task<bool> Confirm()
         {
-            var pin = core.Settings.Current.BluetoothPin;
-            if (pin.Length != 6 || !pin.All(char.IsAsciiDigit))
-                throw new InvalidOperationException(L.T("Enter the six-digit radio PIN in Connect before pairing again."));
             var address = target.Address.Replace(":", "").Replace("-", "");
             var suffix = address.Length >= 4 ? address[^4..] : address;
-            var message = L.F("Windows lost {0} (address ending in {1}). Close other radio apps first. Pair again removes this pairing for all Windows apps, then tries the saved PIN. Keep the PIN ready in case you need to pair manually.", target.DisplayName ?? L.T("MeshCore radio"), suffix);
+            var message = L.F("Windows lost {0} (address ending in {1}). Close other radio apps first. Pair again removes this pairing for all Windows apps. Have the current radio PIN ready.", target.DisplayName ?? L.T("MeshCore radio"), suffix);
             return await dialogs.ConfirmPairingRepair(message);
         }
 

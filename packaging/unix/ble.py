@@ -35,14 +35,31 @@ async def run(args, reader):
 
     async with BleakClient(args[1], disconnected_callback=lambda _: reader.feed_eof(), timeout=25) as client:
         service = client.services.get_service(SERVICE)
-        if service is None or (tx := service.get_characteristic(WRITE)) is None:
+        if service is None:
             emit("error", message="Select a MeshCore companion running Bluetooth firmware.")
             return
-        await client.start_notify(NOTIFY, receive)
+        tx = service.get_characteristic(WRITE)
+        rx = service.get_characteristic(NOTIFY)
+        if (tx is None or not {"write", "write-without-response"}.intersection(tx.properties) or
+                rx is None or not {"notify", "indicate"}.intersection(rx.properties)):
+            emit("error", message="Check the companion BLE firmware. The UART channels are unavailable.")
+            return
+        await client.start_notify(rx, receive)
         emit("ready")
+        acknowledged = "write" in tx.properties
         while line := await reader.readline():
             data = base64.b64decode(line.strip(), validate=True)
-            await client.write_gatt_char(tx, data, response="write" in tx.properties)
+            # MeshCore expects one complete frame per write. Some BlueZ versions
+            # report the initial 20-byte limit briefly while negotiating the MTU.
+            if not acknowledged and len(data) > getattr(tx, "max_write_without_response_size", 20):
+                for _ in range(10):
+                    await asyncio.sleep(0.1)
+                    if len(data) <= getattr(tx, "max_write_without_response_size", 20):
+                        break
+                else:
+                    emit("error", message="This Bluetooth link cannot fit the packet. Check BlueZ and reconnect.")
+                    return
+            await client.write_gatt_char(tx, data, response=acknowledged)
             emit("sent")
 
 

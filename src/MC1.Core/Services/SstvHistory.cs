@@ -33,6 +33,7 @@ public sealed partial class SstvService
 
     private void ResetLocked()
     {
+        ResetRepairsLocked();
         _owner = _cache = null;
         _receiver = new();
         _source = null;

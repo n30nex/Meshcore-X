@@ -4,6 +4,11 @@ on:
     branches: [codex/xcan-stability-1121]
     paths: ['.github/workflows/xcan-install.yml', 'packaging/fdroid/smoke.sh', 'packaging/android/check-download.sh']
   workflow_dispatch:
+    inputs:
+      translate_arm:
+        description: 'Also debug ARM translation on x86 hosts (not native ARM)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -18,7 +23,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check the signed public installer and upgrade on a clean emulator
+      - name: Install signed ARM64 and x64 packages, launch clean and upgraded x64 apps
+        env:
+          XCAN_TRANSLATE_ARM: ${{ inputs.translate_arm || false }}
         run: bash packaging/fdroid/smoke.sh published "${{ matrix.image }}"
       - name: Save launch evidence
         if: ${{ !cancelled() }}

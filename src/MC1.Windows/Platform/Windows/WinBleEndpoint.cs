@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using MC1.Core.Services;
+using MC1.Windows.Services;
 using MC1.Windows.ViewModels;
 using MeshCore;
 using Windows.Devices.Bluetooth;
@@ -10,29 +11,34 @@ namespace MC1.Windows.Platform.Windows;
 
 internal static class WinBleEndpoint
 {
-    private const string AddressProperty = "System.Devices.Aep.DeviceAddress";
+    internal const string AddressProperty = "System.Devices.Aep.DeviceAddress";
 
     // A paired LE endpoint is an AssociationEndpoint, not a device interface. In particular
     // the endpoint ID preserves the adapter and public/random address type chosen by Windows.
     private static async Task<DeviceInformation?> ResolveAsync(ulong address, CancellationToken ct)
     {
-        var devices = await DeviceInformation.FindAllAsync(
+        var devices = await BluetoothSetup.WaitAsync(token => DeviceInformation.FindAllAsync(
             BluetoothLEDevice.GetDeviceSelectorFromPairingState(true), new[] { AddressProperty },
-            DeviceInformationKind.AssociationEndpoint).AsTask(ct).ConfigureAwait(false);
+            DeviceInformationKind.AssociationEndpoint).AsTask(token), ct).ConfigureAwait(false);
         return devices.SingleOrDefault(d => d.Pairing.IsPaired &&
             d.Properties.TryGetValue(AddressProperty, out var raw) && raw is string s &&
             string.Equals(s.Replace(":", "").Replace("-", ""), address.ToString("X12"), StringComparison.OrdinalIgnoreCase));
     }
 
     private static Task<BluetoothLEDevice> FromIdAsync(string id, CancellationToken ct) =>
-        Dispatcher.UIThread.InvokeAsync(async () => await BluetoothLEDevice.FromIdAsync(id).AsTask(ct));
+        Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return await BluetoothLEDevice.FromIdAsync(id).AsTask(ct);
+        });
 
-    internal static async Task<BluetoothLEDevice?> OpenAsync(ulong address, CancellationToken ct)
+    internal static async Task<BluetoothLEDevice?> OpenAsync(ulong address, BluetoothAddressType? type, CancellationToken ct)
     {
         var endpoint = await ResolveAsync(address, ct).ConfigureAwait(false);
-        var device = endpoint is null
-            ? await BluetoothLEDevice.FromBluetoothAddressAsync(address).AsTask(ct).ConfigureAwait(false)
-            : await FromIdAsync(endpoint.Id, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        var device = await BluetoothSetup.WaitAsync(token => endpoint is not null ? FromIdAsync(endpoint.Id, token)
+            : type is { } known ? BluetoothLEDevice.FromBluetoothAddressAsync(address, known).AsTask(token)
+            : BluetoothLEDevice.FromBluetoothAddressAsync(address).AsTask(token), ct, d => d?.Dispose()).ConfigureAwait(false);
         if (device is null || device.BluetoothAddress == address) return device;
         device.Dispose();
         throw new TransportException(L.T("The Bluetooth device changed. Scan and select the radio again."));
@@ -67,22 +73,24 @@ internal static class WinBleEndpoint
             watcher.Received += Received;
             watcher.Stopped += Stopped;
             watcher.Start();
-            var found = await seen.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(12), ct).ConfigureAwait(false);
-            if (!found || mode != BluetoothLEScanningMode.Active) return found;
-
-            // Stop() starts shutdown. Keep the event handler until Windows has
-            // released this scan before handing the adapter to service discovery.
-            ct.ThrowIfCancellationRequested();
-            if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
-            return await stopped.Task.WaitAsync(TimeSpan.FromMilliseconds(750), ct).ConfigureAwait(false);
+            await seen.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(12), ct).ConfigureAwait(false);
         }
         catch (TimeoutException) { return false; }
         finally
         {
             watcher.Received -= Received;
-            watcher.Stopped -= Stopped;
-            if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
+            try
+            {
+                // The no-advertisement path needs the same handoff as a hit.
+                if (watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started) watcher.Stop();
+                if (!stopped.Task.IsCompleted && watcher.Status != BluetoothLEAdvertisementWatcherStatus.Created)
+                    await stopped.Task.WaitAsync(TimeSpan.FromMilliseconds(750)).ConfigureAwait(false);
+            }
+            catch (TimeoutException) { /* Keep a pairing if shutdown was not confirmed. */ }
+            finally { watcher.Stopped -= Stopped; }
         }
+        ct.ThrowIfCancellationRequested();
+        return seen.Task.Result && stopped.Task.IsCompletedSuccessfully && stopped.Task.Result;
     }
 
     internal static async Task RemoveConfirmedPairingAsync(ConnectionTarget target, CancellationToken ct)
@@ -91,7 +99,8 @@ internal static class WinBleEndpoint
         var address = WinBleTransport.ParseAddress(target.Address);
         var failure = L.T("Could not verify the selected radio was nearby and disconnected. The Windows pairing was kept.");
         var endpoint = await ResolveAsync(address, ct).ConfigureAwait(false) ?? throw new TransportException(failure);
-        using var device = await FromIdAsync(endpoint.Id, ct).ConfigureAwait(false) ?? throw new TransportException(failure);
+        using var device = await BluetoothSetup.WaitAsync(token => FromIdAsync(endpoint.Id, token), ct, d => d?.Dispose())
+            .ConfigureAwait(false) ?? throw new TransportException(failure);
         if (device.BluetoothAddress != address || device.ConnectionStatus != BluetoothConnectionStatus.Disconnected ||
             !await IsAdvertisingAsync(address, device.BluetoothAddressType, ct).ConfigureAwait(false))
             throw new TransportException(failure);

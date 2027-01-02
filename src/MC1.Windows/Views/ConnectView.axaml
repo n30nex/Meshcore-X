@@ -109,8 +109,12 @@
             </Grid>
           </StackPanel>
           <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5" Margin="0,8,0,0">
-            <TextBlock Text="{l:T 'Pairing PIN'}" VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="{Binding UsesSavedPin}" />
-            <TextBox Grid.Column="1" Text="{Binding BluetoothPin}" MinWidth="0" HorizontalAlignment="Left" Width="96" Watermark="123456" MaxLength="6" IsVisible="{Binding UsesSavedPin}" />
+            <CheckBox Content="{l:T 'Use fixed PIN'}" IsChecked="{Binding UseFixedPin}" IsVisible="{Binding UsesSavedPin}" />
+            <Grid Grid.Column="1" IsVisible="{Binding UsesSavedPin}">
+              <TextBox Text="{Binding BluetoothPin}" MinWidth="0" HorizontalAlignment="Left" Width="96" PasswordChar="●" MaxLength="6" IsVisible="{Binding UseFixedPin}" />
+              <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
+                         Text="{l:T 'Enter the radio PIN in Windows when asked.'}" IsVisible="{Binding !UseFixedPin}" />
+            </Grid>
             <TextBlock Grid.ColumnSpan="2" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
                        Text="{l:T 'Enter the radio PIN when prompted.'}" IsVisible="{Binding !UsesSavedPin}" />
             <Button Grid.Column="2" Classes="accent" Content="{l:T 'Connect'}" Command="{Binding ConnectBluetoothCommand}" />
@@ -155,7 +159,7 @@
       </TabItem>
       <TabItem Header="{l:T 'TCP / Wi-Fi'}">
         <StackPanel Margin="0,12,0,0" Spacing="8">
-          <TextBlock Classes="hint" Text="{l:T 'Use a TCP companion on a trusted network. Enter a host or paste an address with its port.'}" />
+          <TextBlock Classes="hint" TextWrapping="Wrap" Text="{l:T 'Use a Wi-Fi companion or TCP bridge on a trusted network.'}" />
           <Grid ColumnDefinitions="*,Auto,76">
             <TextBox Text="{Binding Host}" AutomationProperties.Name="{l:T 'IP address or host name'}" MinWidth="0" Watermark="radio.local:5000" />
             <TextBlock Grid.Column="1" Text=":" VerticalAlignment="Center" Margin="6,0" />
